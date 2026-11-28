@@ -200,3 +200,45 @@ test("Codex #329: a suspension counts players already reported out before it dec
     [],
   );
 });
+
+test("Codex #329: absences that predate the latest transition do not make a later scratch a suspension", () => {
+  // Two Wizards pulled earlier (already reported Out), then a third teammate pulled on his own. Only
+  // players who vanished in the same snapshot count as one suspension, so the lone scratch is flagged.
+  const wiz = ["Anthony Davis", "Trae Young", "Alex Sarr", "Bilal Coulibaly"];
+  const magic = ["Paolo Banchero", "Franz Wagner", "Desmond Bane", "Jalen Suggs"];
+  const more = [
+    ...lines,
+    line("Bilal Coulibaly", "Washington Wizards", 27),
+    ...magic.map((p) => line(p, "Orlando Magic", 34)),
+  ];
+  const out = (player: string): Injury => ({
+    player,
+    team: "Washington Wizards",
+    status: "Out",
+    injury: "",
+  });
+  const known = [out("Alex Sarr"), out("Bilal Coulibaly")];
+  const snaps = ["player_points", "player_rebounds"].flatMap((m) => [
+    board("2026-11-28T18:00:00Z", m, [...wiz, ...magic]),
+    board("2026-11-28T20:00:00Z", m, ["Anthony Davis", "Trae Young", ...magic]),
+    board("2026-11-28T21:16:58Z", m, ["Trae Young", ...magic]),
+  ]);
+  assert.deepEqual(lateScratches(snaps, more, [...dtd, ...known], NOW), [
+    {
+      player: "Anthony Davis",
+      team: "Washington Wizards",
+      status: "Day-To-Day",
+      pulledAt: "2026-11-28T21:16:58Z",
+    },
+  ]);
+  // A suspension that persists across snapshots is still one suspension.
+  const held = ["player_points", "player_rebounds"].flatMap((m) => [
+    board("2026-11-28T19:31:47Z", m, [...wiz, ...magic]),
+    board("2026-11-28T20:16:59Z", m, magic),
+    board("2026-11-28T20:31:59Z", m, magic),
+  ]);
+  assert.deepEqual(
+    lateScratches(held, more, [], Date.parse("2026-11-28T20:35:00Z")),
+    [],
+  );
+});

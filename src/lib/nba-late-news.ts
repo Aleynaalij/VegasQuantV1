@@ -44,8 +44,9 @@ const KNOWN_OUT = new Set(["Out", "Doubtful"]);
 /**
  * Players FanDuel quoted in an earlier snapshot today but in none of its newest boards, who average
  * MIN_MINUTES or more and are not already reported Out or Doubtful. A newest board that is stale
- * (over an hour old) or thin (under half the players of the board before it) proves nothing, so that
- * market is ignored; so does a team with more than MAX_PER_TEAM players gone at once (a suspension).
+ * (over an hour old) or thin (under half the players of the fullest earlier board) proves nothing, so
+ * that market is ignored; so does a team with more than MAX_PER_TEAM players pulled in the same
+ * snapshot (a suspension).
  */
 export function lateScratches(
   snapshots: Snapshot[],
@@ -63,7 +64,7 @@ export function lateScratches(
     );
   const at = (s: Snapshot) =>
     s.observed_at || s.payload.provider_updated_at || s.recorded_at;
-  const pulled = new Map<string, string>();
+  const pulled = new Map<string, { at: string; batch: string }>();
   const current = new Set<string>();
   for (const market of MARKETS) {
     const boards = snapshots
@@ -82,13 +83,22 @@ export function lateScratches(
     // cannot vouch for itself (Codex review, #329).
     const fullest = Math.max(...older.map((b) => players(b).size));
     if (latest.size < fullest / 2) continue;
-    const earlier = new Set(older.flatMap((b) => [...players(b)]));
-    for (const p of earlier) if (!latest.has(p)) pulled.set(p, at(newest));
+    // Each missing player's batch is the first board without him (right after his last quote), so
+    // players pulled together share one and an absence that predates them does not (Codex, #329).
+    const seen = boards.map(players);
+    for (const p of new Set(seen.slice(1).flatMap((b) => [...b]))) {
+      if (latest.has(p) || pulled.has(p)) continue;
+      const last = seen.findIndex((b) => b.has(p));
+      pulled.set(p, {
+        at: at(newest),
+        batch: `${market}|${boards[last - 1].recorded_at}`,
+      });
+    }
   }
   const byName = new Map(lines.map((l) => [nameKey(l.player), l]));
   const report = new Map(injuries.map((i) => [nameKey(i.player), i]));
-  const gone: (LateScratch & { known: boolean })[] = [];
-  for (const [key, pulledAt] of pulled) {
+  const gone: (LateScratch & { known: boolean; batch: string })[] = [];
+  for (const [key, { at: pulledAt, batch }] of pulled) {
     // Still quoted in the other market: a line came off one board, not the player.
     if (current.has(key)) continue;
     const line = byName.get(key);
@@ -100,14 +110,16 @@ export function lateScratches(
       status: listed?.status ?? null,
       pulledAt,
       known: !!listed && KNOWN_OUT.has(listed.status),
+      batch,
     });
   }
-  // A suspension is decided on every rotation player gone at once, players already reported out
-  // included; only then are the known absences dropped (Codex review, #329).
-  const perTeam = new Map<string, number>();
-  for (const s of gone) perTeam.set(s.team, (perTeam.get(s.team) || 0) + 1);
+  // A suspension is decided on the rotation players of one team pulled in the same snapshot, players
+  // already reported out included; only then are the known absences dropped (Codex review, #329).
+  const together = (s: { team: string; batch: string }) => `${s.team}|${s.batch}`;
+  const perBatch = new Map<string, number>();
+  for (const s of gone) perBatch.set(together(s), (perBatch.get(together(s)) || 0) + 1);
   return gone
-    .filter((s) => !s.known && (perTeam.get(s.team) || 0) <= MAX_PER_TEAM)
-    .map(({ known: _known, ...s }) => s)
+    .filter((s) => !s.known && (perBatch.get(together(s)) || 0) <= MAX_PER_TEAM)
+    .map(({ known: _known, batch: _batch, ...s }) => s)
     .sort((a, b) => a.player.localeCompare(b.player));
 }
