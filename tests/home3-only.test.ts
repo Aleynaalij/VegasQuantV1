@@ -15,3 +15,18 @@ test("production Home renders the new Home directly, with no client-side swap fr
   // The redirect for old ?game= links still runs before any Home renders.
   assert.ok(home.indexOf('Object.hasOwn(query, "game")') < gate);
 });
+
+test("old /#home-games bookmarks still forward to the NFL game list from the new Home", () => {
+  const home3 = readFileSync(
+    "src/components/consumer/home3-experience.tsx",
+    "utf8",
+  );
+  const lobby = readFileSync("src/components/vq-lobby.tsx", "utf8");
+  for (const src of [home3, lobby]) assert.match(src, /<LegacyHashForward \/>/);
+  const fwd = readFileSync("src/components/legacy-hash-forward.tsx", "utf8");
+  assert.match(fwd, /window\.location\.hash !== "#home-games"/);
+  assert.match(
+    fwd,
+    /window\.location\.replace\(`\/nfl\$\{window\.location\.search\}#home-games`\)/,
+  );
+});
