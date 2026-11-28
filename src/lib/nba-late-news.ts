@@ -34,8 +34,8 @@ const MARKETS = ["player_points", "player_rebounds"];
 const MIN_MINUTES = 20;
 /**
  * FanDuel suspends a whole team's props while it reacts to news (2026-11-28 20:17 UTC: every Wizards
- * prop vanished, then all but Davis's came back at 20:47). More than this many rotation players of
- * one team gone at once is a suspension, not that many scratches.
+ * prop vanished, then all but Davis's came back at 20:47). More than this many players of one team
+ * (bench included) pulled in the same snapshot is a suspension, not that many scratches.
  */
 const MAX_PER_TEAM = 2;
 /** Statuses that already tell the board he is not playing (and drive the "w/o" splits). */
@@ -99,12 +99,15 @@ export function lateScratches(
   }
   const byName = new Map(lines.map((l) => [nameKey(l.player), l]));
   const report = new Map(injuries.map((i) => [nameKey(i.player), i]));
-  const gone: (LateScratch & { known: boolean; batches: string[] })[] = [];
+  const gone: (LateScratch & {
+    known: boolean;
+    quoted: boolean;
+    bench: boolean;
+    batches: string[];
+  })[] = [];
   for (const [key, { at: pulledAt, batches }] of pulled) {
-    // Still quoted in the other market: a line came off one board, not the player.
-    if (current.has(key)) continue;
     const line = byName.get(key);
-    if (!line || line.min < MIN_MINUTES) continue;
+    if (!line) continue;
     const listed = report.get(key);
     gone.push({
       player: line.player,
@@ -112,12 +115,16 @@ export function lateScratches(
       status: listed?.status ?? null,
       pulledAt,
       known: !!listed && KNOWN_OUT.has(listed.status),
+      // Still quoted in the other market: a line came off one board, not the player.
+      quoted: current.has(key),
+      bench: line.min < MIN_MINUTES,
       batches,
     });
   }
-  // A suspension is decided on the rotation players of one team pulled in the same snapshot of a
-  // market, players already reported out included; a player in any such batch is ignored, and only
-  // then are the known absences dropped (Codex review, #329).
+  // A suspension is decided on every player of one team pulled in the same snapshot of a market,
+  // bench players, players already reported out and players still quoted in the other market
+  // included; a player in any such batch is ignored, and only then are the bench, known-out and
+  // still-quoted filters applied (Codex review, #329).
   const perBatch = new Map<string, number>();
   for (const s of gone)
     for (const b of s.batches)
@@ -125,7 +132,7 @@ export function lateScratches(
   const suspended = (s: (typeof gone)[number]) =>
     s.batches.some((b) => (perBatch.get(`${s.team}|${b}`) || 0) > MAX_PER_TEAM);
   return gone
-    .filter((s) => !s.known && !suspended(s))
-    .map(({ known: _known, batches: _batches, ...s }) => s)
+    .filter((s) => !s.bench && !s.known && !s.quoted && !suspended(s))
+    .map(({ known: _k, quoted: _q, bench: _b, batches: _batches, ...s }) => s)
     .sort((a, b) => a.player.localeCompare(b.player));
 }

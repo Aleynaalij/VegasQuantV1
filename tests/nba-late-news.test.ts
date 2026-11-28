@@ -297,3 +297,41 @@ test("Codex #329: a stale board in the other market cannot vouch that a player i
     [],
   );
 });
+
+test("Codex #329: a suspension counts a teammate still quoted in the other market", () => {
+  // Davis, Young and Sarr vanish together from rebounds; Sarr is still quoted for points. The
+  // rebounds batch is a suspension, so neither Davis nor Young is flagged.
+  const magic = ["Paolo Banchero", "Franz Wagner", "Desmond Bane", "Jalen Suggs"];
+  const more = [...lines, ...magic.map((p) => line(p, "Orlando Magic", 34))];
+  const wiz = ["Anthony Davis", "Trae Young", "Alex Sarr"];
+  const snaps = [
+    board("2026-11-28T19:31:47Z", "player_rebounds", [...wiz, ...magic]),
+    board("2026-11-28T20:16:59Z", "player_rebounds", magic),
+    board("2026-11-28T19:31:47Z", "player_points", [...wiz, ...magic]),
+    board("2026-11-28T20:16:59Z", "player_points", ["Alex Sarr", ...magic]),
+  ];
+  assert.deepEqual(
+    lateScratches(snaps, more, [], Date.parse("2026-11-28T20:20:00Z")),
+    [],
+  );
+});
+
+test("a suspension counts bench players pulled with it", () => {
+  // Two rotation Wizards and three bench Wizards vanish together: a suspension, not two scratches.
+  const magic = ["Paolo Banchero", "Franz Wagner", "Desmond Bane", "Jalen Suggs"];
+  const bench = ["Bench Guy", "Bench Two", "Bench Three"];
+  const more = [
+    ...lines,
+    line("Bench Two", "Washington Wizards", 8),
+    line("Bench Three", "Washington Wizards", 7),
+    ...magic.map((p) => line(p, "Orlando Magic", 34)),
+  ];
+  const snaps = ["player_points", "player_rebounds"].flatMap((m) => [
+    board("2026-11-28T19:31:47Z", m, ["Anthony Davis", "Trae Young", ...bench, ...magic]),
+    board("2026-11-28T20:16:59Z", m, magic),
+  ]);
+  assert.deepEqual(
+    lateScratches(snaps, more, [], Date.parse("2026-11-28T20:20:00Z")),
+    [],
+  );
+});
