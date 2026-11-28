@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { ArrowRight, Grid2X2, Plus, Users, MessageCircle } from "lucide-react";
 import { Shell } from "./ui";
+import LegacyHashForward from "./legacy-hash-forward";
 import VqTonight from "./vq-tonight";
 import LobbyIntelligence from "./lobby-intelligence";
 import HomeRecordCard from "./home-record";
@@ -18,7 +19,6 @@ import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import type { Game } from "@/lib/domain";
 import "@/app/vq-lobby.css";
 
-
 // What each desk actually offers, in plain words (no counts, availability or results implied).
 const DESK: Record<Sport, string> = {
   nfl: "Weekly slate, game research, player props and published picks.",
@@ -28,34 +28,17 @@ const DESK: Record<Sport, string> = {
 };
 
 /**
- * Old links pointed at the NFL desk's game list on "/" with only a hash (which never reaches the
- * server), so the lobby forwards them to /nfl itself: on arrival and on a later hash change while
- * the lobby is open, keeping every query value (repeated keys included). `replace` swaps the old
- * entry, so Back returns to the page before it rather than looping into the lobby again.
- */
-function LegacyHashForward() {
-  useEffect(() => {
-    const forward = () => {
-      if (
-        window.location.pathname !== "/" ||
-        window.location.hash !== "#home-games"
-      )
-        return;
-      window.location.replace(`/nfl${window.location.search}#home-games`);
-    };
-    forward();
-    window.addEventListener("hashchange", forward);
-    return () => window.removeEventListener("hashchange", forward);
-  }, []);
-  return null;
-}
-
-/**
  * The neutral Vegas Quant lobby: every sport, tonight's games across them, and the member tools.
  * It belongs to no sport (no chip selected, no NFL-only claims) and shows only real data: games come
  * from VQ Tonight's checked schedules and the record card appears only when the record is public.
  */
-export default function VqLobby({ nflGames, nflUnavailable = false }: { nflGames: Game[]; nflUnavailable?: boolean }) {
+export default function VqLobby({
+  nflGames,
+  nflUnavailable = false,
+}: {
+  nflGames: Game[];
+  nflUnavailable?: boolean;
+}) {
   return (
     <Shell active="lobby">
       <LegacyHashForward />
@@ -111,7 +94,11 @@ export default function VqLobby({ nflGames, nflUnavailable = false }: { nflGames
       <CommunityStories placement="lobby" />
 
       <SectionBoundary name="VQ Tonight">
-        <VqTonight nflGames={nflGames} nflUnavailable={nflUnavailable} presentation="skybox" />
+        <VqTonight
+          nflGames={nflGames}
+          nflUnavailable={nflUnavailable}
+          presentation="skybox"
+        />
       </SectionBoundary>
 
       <LobbyIntelligence />
@@ -151,8 +138,8 @@ function ZoneSpotlight() {
         <small>THE COMMUNITY IS LIVE</small>
         <b>Enter The Zone</b>
         <span>
-          Talk every game with Vegas Quant members: takes, research cards
-          and reactions.
+          Talk every game with Vegas Quant members: takes, research cards and
+          reactions.
         </span>
       </span>
       <span className="vq-zone-spotlight-cta">
