@@ -1,0 +1,108 @@
+/**
+ * Late lineup news for the Prop Finder (Mike, 2026-11-28): a player FanDuel quoted earlier today but
+ * pulled from its newest prop board, while the injury report still lists him as available or only
+ * day-to-day, is probably a late scratch. On 2026-11-28 FanDuel pulled Anthony Davis's props about
+ * 45 minutes before Magic @ Wizards while ESPN still had him Day-To-Day, so every Wizards projection
+ * (built on minutes played next to him) read as an under.
+ *
+ * Pure: the slate passes one game's prop snapshots, the season lines and that game's injury report.
+ */
+import { nameKey, type Injury, type PlayerLine } from "./nba-research-tab";
+
+export type LateScratch = {
+  player: string;
+  team: string;
+  /** The injury report's status for him, if he is on it at all. */
+  status: string | null;
+  /** When FanDuel's newest board without him was observed. */
+  pulledAt: string;
+};
+
+type Snapshot = {
+  recorded_at: string;
+  observed_at?: string | null;
+  payload: {
+    book?: string;
+    market?: string;
+    provider_updated_at?: string;
+    outcomes?: { description?: string }[];
+  };
+};
+
+const MARKETS = ["player_points", "player_rebounds"];
+/** Rotation players only: a bench player's props coming off the board says little about the rest. */
+const MIN_MINUTES = 20;
+/**
+ * FanDuel suspends a whole team's props while it reacts to news (2026-11-28 20:17 UTC: every Wizards
+ * prop vanished, then all but Davis's came back at 20:47). More than this many rotation players of
+ * one team gone at once is a suspension, not that many scratches.
+ */
+const MAX_PER_TEAM = 2;
+/** Statuses that already tell the board he is not playing (and drive the "w/o" splits). */
+const KNOWN_OUT = new Set(["Out", "Doubtful"]);
+
+/**
+ * Players FanDuel quoted in an earlier snapshot today but in none of its newest boards, who average
+ * MIN_MINUTES or more and are not already reported Out or Doubtful. A newest board that is stale
+ * (over an hour old) or thin (under half the players of the board before it) proves nothing, so that
+ * market is ignored; so does a team with more than MAX_PER_TEAM players gone at once (a suspension).
+ */
+export function lateScratches(
+  snapshots: Snapshot[],
+  lines: PlayerLine[],
+  injuries: Injury[],
+  now: number,
+  book = "FanDuel",
+): LateScratch[] {
+  const players = (s: Snapshot) =>
+    new Set(
+      (s.payload.outcomes || [])
+        .map((o) => (o.description || "").trim())
+        .filter(Boolean)
+        .map(nameKey),
+    );
+  const at = (s: Snapshot) =>
+    s.observed_at || s.payload.provider_updated_at || s.recorded_at;
+  const pulled = new Map<string, string>();
+  const current = new Set<string>();
+  for (const market of MARKETS) {
+    const boards = snapshots
+      .filter((s) => s.payload?.book === book && s.payload?.market === market)
+      .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at));
+    if (boards.length < 2) {
+      for (const b of boards) for (const p of players(b)) current.add(p);
+      continue;
+    }
+    const [newest, previous] = boards;
+    const latest = players(newest);
+    const before = players(previous);
+    for (const p of latest) current.add(p);
+    const age = now - Date.parse(at(newest));
+    if (!(age >= -5 * 60000 && age <= 60 * 60000)) continue;
+    if (latest.size < before.size / 2) continue;
+    const earlier = new Set(boards.slice(1).flatMap((b) => [...players(b)]));
+    for (const p of earlier) if (!latest.has(p)) pulled.set(p, at(newest));
+  }
+  const byName = new Map(lines.map((l) => [nameKey(l.player), l]));
+  const report = new Map(injuries.map((i) => [nameKey(i.player), i]));
+  const out: LateScratch[] = [];
+  for (const [key, pulledAt] of pulled) {
+    // Still quoted in the other market: a line came off one board, not the player.
+    if (current.has(key)) continue;
+    const line = byName.get(key);
+    if (!line || line.min < MIN_MINUTES) continue;
+    const listed = report.get(key);
+    if (listed && KNOWN_OUT.has(listed.status)) continue;
+    out.push({
+      player: line.player,
+      team: line.team,
+      status: listed?.status ?? null,
+      pulledAt,
+    });
+  }
+  const perTeam = new Map<string, number>();
+  for (const s of out) perTeam.set(s.team, (perTeam.get(s.team) || 0) + 1);
+  return out
+    .filter((s) => (perTeam.get(s.team) || 0) <= MAX_PER_TEAM)
+    .sort((a, b) => a.player.localeCompare(b.player));
+}

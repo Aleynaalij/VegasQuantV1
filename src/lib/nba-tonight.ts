@@ -1,6 +1,7 @@
 /** Tonight's NBA slate for the research tab and the Prop Finder: season lines, injuries, FanDuel prop trends, every book's quotes. Browser-side reads only. */
 import { supabase } from "@/lib/supabase";
 import { lineMoves, type LineMove } from "./nba-line-moves";
+import { lateScratches, type LateScratch } from "./nba-late-news";
 import { nbaWhen } from "@/lib/nba-home";
 import {
   allBookQuotes,
@@ -45,6 +46,8 @@ export type Slate = {
   quotes: Map<string, BookQuote[]>;
   /** FanDuel line movement per game: `${market}|${player}` → open, now and each change. Members only. */
   moves: Map<string, Map<string, LineMove>>;
+  /** Per game: rotation players FanDuel pulled while the injury report still lists them available. */
+  scratches: Map<string, LateScratch[]>;
 };
 const HOUR = 3600000;
 const etDay = (iso: string) =>
@@ -128,6 +131,7 @@ export async function loadSlate(
       defense: [],
       quotes: new Map(),
       moves: new Map(),
+      scratches: new Map(),
     };
   const teams = [...new Set(games.flatMap((g) => [g.away_team, g.home_team]))];
   // This season's finished games only, so "season" numbers reset at the season boundary.
@@ -269,6 +273,7 @@ export async function loadSlate(
   let propsAt: string | null = null;
   const quotes = new Map<string, BookQuote[]>();
   const moves = new Map<string, Map<string, LineMove>>();
+  const scratches = new Map<string, LateScratch[]>();
   if (member) {
     // Injury reports and every book's props, each read in full (paged), so no book crowds out another.
     const observations = (kind: "injury" | "prop") =>
@@ -318,6 +323,18 @@ export async function loadSlate(
         ),
       );
       moves.set(g.id, lineMoves(props as Parameters<typeof lineMoves>[0]));
+      scratches.set(
+        g.id,
+        lateScratches(
+          props as Parameters<typeof lateScratches>[0],
+          gameLines,
+          [
+            ...(injuries.get(g.away_team) || []),
+            ...(injuries.get(g.home_team) || []),
+          ],
+          Date.now(),
+        ),
+      );
       trends.set(
         g.id,
         propTrends(
@@ -332,7 +349,17 @@ export async function loadSlate(
       );
     }
   }
-  return { games, lines, injuries, trends, propsAt, defense, quotes, moves };
+  return {
+    games,
+    lines,
+    injuries,
+    trends,
+    propsAt,
+    defense,
+    quotes,
+    moves,
+    scratches,
+  };
 }
 
 /** NBA research tab: tonight's slate, injuries, double-double rates and prop trends. Never picks. */

@@ -112,7 +112,16 @@ export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
           <b>{r.trend.player}</b>
           <small>
             {team} {r.home ? "vs" : "@"} {r.opponent} · {time(r.game.tipoff)}
-            {r.splits[0] && (
+            {r.lateNews[0] ? (
+              <em className="pf-mate pf-news">
+                {" "}
+                · lineup news: {
+                  r.lateNews[0].player.split(" ").slice(-1)[0]
+                }{" "}
+                props pulled
+              </em>
+            ) : null}
+            {!r.lateNews[0] && r.splits[0] && (
               <em className="pf-mate">
                 {" "}
                 · w/o {r.splits[0].teammate.split(" ").slice(-1)[0]}{" "}
@@ -126,9 +135,11 @@ export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
           <small>
             {r.stale
               ? `old line · ${r.trend.observedAt ? time(r.trend.observedAt) : "time unknown"}`
-              : s.gap == null
-                ? "our proj."
-                : `proj. · ${s.gap} ${s.over ? "over" : "under"}`}
+              : r.lateNews.length
+                ? "proj. held · lineup news"
+                : s.gap == null
+                  ? "our proj."
+                  : `proj. · ${s.gap} ${s.over ? "over" : "under"}`}
           </small>
         </span>
         <span className="pf-bet">
@@ -607,6 +618,19 @@ export default function NbaPropsBoard() {
     [slate, now],
   );
   const staleCount = rows.filter((r) => r.stale).length;
+  // Likely late scratches: FanDuel pulled the player while the injury report still lists him.
+  const news = useMemo(
+    () =>
+      slate
+        ? slate.games.flatMap((g) =>
+            (slate.scratches?.get(g.id) || []).map((x) => ({
+              ...x,
+              game: `${g.away_abbreviation || g.away_team} @ ${g.home_abbreviation || g.home_team}`,
+            })),
+          )
+        : [],
+    [slate],
+  );
   const shown = useMemo(
     () => sortRows(filterRows(rows, { market, game, query }), sort),
     [rows, market, game, query, sort],
@@ -692,6 +716,20 @@ export default function NbaPropsBoard() {
         ) : null}
       </div>
 
+      {news.length ? (
+        <p className="pf-stale pf-news-note" role="status">
+          <b>Lineup news.</b>{" "}
+          {news.map((x, i) => (
+            <span key={`${x.team}|${x.player}`}>
+              {i ? "; " : ""}FanDuel pulled {x.player}&rsquo;s props ({x.game})
+              while the injury report lists him{" "}
+              {x.status ? x.status.toLowerCase() : "available"}
+            </span>
+          ))}
+          . Likely a late scratch: his teammates&rsquo; projections assumed him,
+          so their projection gaps are held until the report updates.
+        </p>
+      ) : null}
       {staleCount ? (
         <p className="pf-stale" role="status">
           {staleCount} of {rows.length} FanDuel lines are over an hour old by

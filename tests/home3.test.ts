@@ -53,6 +53,7 @@ function row(p: {
     matchup: null,
     move: null,
     splits: [],
+    lateNews: [],
     game: {
       id: "g",
       tipoff: tip(p.tipIn ?? 1),

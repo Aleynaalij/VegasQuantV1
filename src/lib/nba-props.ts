@@ -10,6 +10,7 @@
 import {
   hitRate,
   matchupFor,
+  nameKey,
   projectedMinutes,
   propEstimate,
   quoteIsFresh,
@@ -27,6 +28,7 @@ import {
 } from "./nba-research-tab";
 import type { LineMove } from "./nba-line-moves";
 import { teammateSplits, type TeammateSplit } from "./nba-teammate";
+import type { LateScratch } from "./nba-late-news";
 
 export type PropSlateGame = {
   id: string;
@@ -78,6 +80,12 @@ export type PropRow = {
   move: LineMove | null;
   /** How he has done without each teammate who is out or doubtful tonight (members: injuries). */
   splits: TeammateSplit[];
+  /**
+   * Teammates FanDuel pulled while the injury report still lists them available (likely late
+   * scratches). While any is listed the projection gap is held: it was built on minutes played next
+   * to them.
+   */
+  lateNews: LateScratch[];
 };
 
 const implied = (o: number) => (o > 0 ? 100 / (o + 100) : -o / (-o + 100));
@@ -128,6 +136,7 @@ export function buildPropRows(
     defense: DefenseRow[];
     moves?: Map<string, Map<string, LineMove>>;
     injuries?: Map<string, Injury[]>;
+    scratches?: Map<string, LateScratch[]>;
   },
   now: number,
 ): PropRow[] {
@@ -159,6 +168,10 @@ export function buildPropRows(
         matchup?.factor,
       );
       const stale = !quoteIsFresh(trend.observedAt, now);
+      const lateNews = (slate.scratches?.get(game.id) || []).filter(
+        (s) =>
+          s.team === player.team && nameKey(s.player) !== nameKey(trend.player),
+      );
       const fair = stale ? null : noVig(trend.over, trend.under);
       const books = quotes.filter(
         (q) =>
@@ -185,7 +198,7 @@ export function buildPropRows(
         estimate,
         fair,
         projGap:
-          estimate && !stale
+          estimate && !stale && !lateNews.length
             ? Math.round((estimate.projection - trend.line) * 10) / 10
             : null,
         matchup,
@@ -204,6 +217,7 @@ export function buildPropRows(
           trend.market,
           trend.line,
         ),
+        lateNews,
       });
     }
   }
@@ -240,7 +254,8 @@ export function sortRows(rows: PropRow[], by: PropSort) {
  */
 export function lean(r: PropRow): "over" | "under" | null {
   if (r.projGap != null) return r.projGap >= 0 ? "over" : "under";
-  if (r.estimate)
+  // Held for lineup news: the projection assumed the scratched teammate, so it sets no direction.
+  if (r.estimate && !r.lateNews?.length)
     return r.estimate.projection >= r.trend.line ? "over" : "under";
   if (r.l10) return r.l10.pct >= 50 ? "over" : "under";
   return null;
