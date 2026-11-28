@@ -5,7 +5,7 @@ import HomeExperience from "@/components/consumer/home-experience";
 import { consumerExperienceEnabled } from "@/lib/consumer-experience";
 import VqLobby from "@/components/vq-lobby";
 import { productionOwnerPreviewConfigured } from "@/lib/production-owner-server";
-import ProductionOwnerExperience from "@/components/consumer/production-owner-experience";
+import Home3Experience from "@/components/consumer/home3-experience";
 export const dynamic = "force-dynamic";
 /**
  * The neutral Vegas Quant lobby. Old NFL-desk links that carried a game (`/?game=<slug>`, shared and
@@ -40,20 +40,15 @@ export default async function Home({
         />
       </Suspense>
     );
+  // Production: the new Home for everyone, rendered by the server, so the classic lobby never
+  // flashes first (Mike, 2026-11-28: "remove the old one entirely"). Signed-out visitors get it too;
+  // member-only sections lock themselves. Unsetting HOME2_PRODUCTION restores the classic lobby.
   if (productionOwnerPreviewConfigured())
     return (
-      <ProductionOwnerExperience
-        surface="home"
-        home={{
-          nflGames: desk.games,
-          nflUnavailable: Boolean(desk.unavailable),
-        }}
-      >
-        <VqLobby
-          nflGames={desk.games}
-          nflUnavailable={Boolean(desk.unavailable)}
-        />
-      </ProductionOwnerExperience>
+      <Home3Experience
+        nflGames={desk.games}
+        nflUnavailable={Boolean(desk.unavailable)}
+      />
     );
   return (
     <VqLobby nflGames={desk.games} nflUnavailable={Boolean(desk.unavailable)} />
