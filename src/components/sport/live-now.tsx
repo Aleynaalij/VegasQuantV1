@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   liveStrip,
@@ -124,15 +124,23 @@ async function lookup(sport: LiveSport, ids: string[]): Promise<Ours> {
 export default function LiveNow({
   sport,
   ours = [],
+  gameId,
+  showPicks = true,
+  renderGame,
 }: {
   sport: LiveSport;
   /** NFL's slate, to link a live game to its matchup. */
   ours?: OurGame[];
+  gameId?: string;
+  showPicks?: boolean;
+  renderGame?: (game: LiveGame | null, tracker: ReactNode, stale: boolean) => ReactNode;
 }) {
+  const scoped = Boolean(renderGame);
   const [games, setGames] = useState<LiveGame[]>([]),
     [stale, setStale] = useState(false),
     [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
+    if (scoped && !gameId) return;
     let live = true;
     async function load() {
       try {
@@ -140,7 +148,7 @@ export default function LiveNow({
         const d = await r.json();
         if (!live) return;
         if (!r.ok || !Array.isArray(d.games)) throw Error();
-        setGames(d.games);
+        setGames(gameId ? d.games.filter((g: LiveGame) => g.id === gameId) : d.games);
         setStale(false);
       } catch {
         if (live) setStale(true);
@@ -158,7 +166,7 @@ export default function LiveNow({
       clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
-  }, [sport]);
+  }, [sport, gameId, scoped]);
   const [known, setKnown] = useState<Ours>(NONE);
   const shown = games
     .filter((g) => g.state !== "pre")
@@ -167,22 +175,22 @@ export default function LiveNow({
     .join(",");
   useEffect(() => {
     let live = true;
-    void lookup(sport, shown ? shown.split(",") : []).then((o) => {
+    void lookup(sport, showPicks && shown ? shown.split(",") : []).then((o) => {
       if (live) setKnown(o);
     });
     return () => {
       live = false;
     };
-  }, [sport, shown]);
-  const isPicked = (g: LiveGame) => known.picks.has(g.id);
+  }, [sport, shown, showPicks]);
+  const isPicked = (g: LiveGame) => showPicks && known.picks.has(g.id);
   const { live, finals, more } = liveStrip(games, clock, 12, isPicked);
   // Player props need the live box score: read it for the picked NBA/NHL games the strip shows,
   // live games first, on the same 30-second rhythm as the scores.
   const boxIds =
     sport === "nba" || sport === "nhl"
-      ? [...new Set([...live, ...finals].map((g) => g.id))]
+      ? [...new Set((gameId ? games.filter((g) => g.state !== "pre") : [...live, ...finals]).map((g) => g.id))]
           .filter((id) =>
-            known.picks.get(id)?.some((p) => p.market.startsWith("player_")),
+            showPicks && known.picks.get(id)?.some((p) => p.market.startsWith("player_")),
           )
           .slice(0, 6)
           .join(",")
@@ -237,6 +245,10 @@ export default function LiveNow({
         home: g.home.abbreviation,
       }),
     }));
+  if (renderGame) {
+    const game = games.find((g) => g.id === gameId && g.state !== "pre") ?? null;
+    return renderGame(game, game && isPicked(game) ? <PickLines lines={sweats(game)} /> : null, stale);
+  }
   if (!live.length && !finals.length) return null;
   const href = (g: LiveGame) =>
     sport === "nhl" || sport === "ncaab"

@@ -10,7 +10,9 @@ import NbaTeamLogo from "./nba-team-logo";
 import { NbaGameDetails } from "./nba-game-board";
 import NbaGameSelections from "./nba-game-selections";
 import GameZonePosts from "./game-zone-posts";
+import LiveNow from "./sport/live-now";
 import { Shell } from "./ui";
+import "@/app/sport.css";
 import "@/app/nba-game-detail.css";
 function NbaGameDetailContent({ slug }: { slug: string }) {
   const [game, setGame] = useState<NbaGame | null>(null),
@@ -102,59 +104,73 @@ function NbaGameDetailContent({ slug }: { slug: string }) {
         {!loading && !error && !game && <h1>Matchup not found</h1>}
         {game && (
           <>
-            <header className="nba-matchup-ticket">
-              <span className="eyebrow">
-                NBA · {nbaPhase(game.season_type)}
-              </span>
-              <h1>
-                {game.away_team} @ {game.home_team}
-              </h1>
-              <div className="nba-matchup-teams">
-                <div>
-                  <NbaTeamLogo
-                    team={game.away_team}
-                    abbreviation={game.away_abbreviation}
-                    size={80}
-                  />
-                  <b>{nbaNickname(game.away_team)}</b>
-                  {score && <strong>{game.away_score}</strong>}
-                </div>
-                <span>@</span>
-                <div>
-                  <NbaTeamLogo
-                    team={game.home_team}
-                    abbreviation={game.home_abbreviation}
-                    size={80}
-                  />
-                  <b>{nbaNickname(game.home_team)}</b>
-                  {score && <strong>{game.home_score}</strong>}
-                </div>
-              </div>
-              <p>
-                {new Date(game.tipoff).toLocaleString("en-US", {
-                  timeZone: "America/New_York",
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  ...(game.tipoff_tbd
-                    ? {}
-                    : { hour: "numeric", minute: "2-digit" }),
-                })}
-                {game.tipoff_tbd ? " · Time TBD" : " ET"} ·{" "}
-                {game.venue || "Venue to be confirmed"}
-              </p>
-              <b>
-                {/FINAL/.test(game.status || "")
-                  ? "Final"
-                  : nbaIsLive(game, now)
-                    ? "Live"
-                    : /POSTPON|CANCEL|SUSPEND/.test(game.status || "")
-                      ? game.status?.replace("STATUS_", "").replaceAll("_", " ")
-                      : !game.tipoff_tbd && Date.parse(game.tipoff) <= now
-                        ? "Awaiting game update"
-                        : "Scheduled"}
-              </b>
-            </header>
+            <LiveNow
+              key={`live-${game.id}-${epoch}`}
+              sport="nba"
+              gameId={game.provider_id}
+              showPicks={allowed}
+              renderGame={(liveGame, tracker, stale) => (
+                <header className="nba-matchup-ticket">
+                  <span className="eyebrow">
+                    NBA · {nbaPhase(game.season_type)}
+                  </span>
+                  <h1>
+                    {game.away_team} @ {game.home_team}
+                  </h1>
+                  <div className="nba-matchup-teams">
+                    <div>
+                      <NbaTeamLogo
+                        team={game.away_team}
+                        abbreviation={game.away_abbreviation}
+                        size={80}
+                      />
+                      <b>{nbaNickname(game.away_team)}</b>
+                      {liveGame ? <strong>{liveGame.away.score ?? "–"}</strong> : score && <strong>{game.away_score}</strong>}
+                    </div>
+                    <span>@</span>
+                    <div>
+                      <NbaTeamLogo
+                        team={game.home_team}
+                        abbreviation={game.home_abbreviation}
+                        size={80}
+                      />
+                      <b>{nbaNickname(game.home_team)}</b>
+                      {liveGame ? <strong>{liveGame.home.score ?? "–"}</strong> : score && <strong>{game.home_score}</strong>}
+                    </div>
+                  </div>
+                  <p>
+                    {new Date(game.tipoff).toLocaleString("en-US", {
+                      timeZone: "America/New_York",
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      ...(game.tipoff_tbd
+                        ? {}
+                        : { hour: "numeric", minute: "2-digit" }),
+                    })}
+                    {game.tipoff_tbd ? " · Time TBD" : " ET"} ·{" "}
+                    {game.venue || "Venue to be confirmed"}
+                  </p>
+                  <b>
+                    {liveGame ? (liveGame.state === "post" ? liveGame.detail || "Final" : `Live · ${liveGame.detail}`) : /FINAL/.test(game.status || "")
+                      ? "Final"
+                      : nbaIsLive(game, now)
+                        ? "Live"
+                        : /POSTPON|CANCEL|SUSPEND/.test(game.status || "")
+                          ? game.status?.replace("STATUS_", "").replaceAll("_", " ")
+                          : !game.tipoff_tbd && Date.parse(game.tipoff) <= now
+                            ? "Awaiting game update"
+                            : "Scheduled"}
+                  </b>
+                  {stale ? (
+                      <p role="status">Live feed unavailable · showing last known status</p>
+                    ) : !liveGame && score && nbaIsLive(game, now) ? (
+                      <p role="status">Latest stored score · waiting for live feed</p>
+                    ) : null}
+                  {tracker}
+                </header>
+              )}
+            />
             <NbaGameSelections
               key={`selections-${game.id}-${epoch}`}
               game={game}

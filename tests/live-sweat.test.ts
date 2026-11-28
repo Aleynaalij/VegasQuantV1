@@ -352,3 +352,14 @@ test("one alert per pick, when it is decided: an Over mid-game, everything else 
     null,
   );
 });
+
+test("NBA matchup tracker reports six more points for 12 against 17.5", () => {
+  const box = parseLiveBox("nba", {
+    boxscore: { players: [{ statistics: [{
+      keys: ["minutes", "points", "rebounds"],
+      athletes: [{ athlete: { displayName: "AJ Dybantsa" }, stats: ["16", "12", "3"] }],
+    }] }] },
+  });
+  const selection = pick({ market: "player_points", player: "AJ Dybantsa", line: 17.5, direction: "Over" });
+  assert.equal(sweat(selection, game(63, 36), box, teams)?.detail, "12 PTS, needs 6");
+});
