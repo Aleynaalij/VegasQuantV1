@@ -112,3 +112,20 @@ test("only Out and Doubtful count, only for his team", () => {
   assert.deepEqual(a.out, ["Joel Embiid"]);
   assert.ok(a.minutes > a.base);
 });
+
+test("Codex #334: a teammate who is not in his recent games takes no minutes from the pool", () => {
+  // Traded away after game 5: his last game is still this team's, but he is in none of the last five.
+  // With him counted, the remaining rotation fills 240 and nobody gains; without him, they do.
+  const extra = seasonLines([
+    ...roster,
+    ...rows("11", "Traded Away", "G", 34, (n) => n <= 5),
+    ...rows("12", "Extra Two", "F", 30),
+  ]);
+  const a = availabilityAdjust(
+    extra.find((l) => l.player === "Jared McCain")!,
+    extra,
+    key("Joel Embiid"),
+    18,
+  )!;
+  assert.ok(a.minutes > 18, `expected a gain once the traded player is ignored, got ${a.minutes}`);
+});

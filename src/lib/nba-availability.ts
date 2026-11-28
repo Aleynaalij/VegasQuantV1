@@ -13,9 +13,9 @@
  * Calibrated on the 2026-27 replay (scripts/nba-availability/replay.ts: every player game projected
  * from the games before it; out = the 24+ minute teammates who did not play, everyone else assumed
  * available, as the app assumes for players the injury report does not list). On the 1,693 player
- * games with such a teammate out, points bias (actual − projection) fell from +1.04 to +0.54 and mean
+ * games with such a teammate out, points bias (actual − projection) fell from +1.04 to +0.45 and mean
  * absolute error from 4.79 to 4.74, minutes error from 4.93 to 4.73; where the player gained 4+ minutes
- * (152), points bias fell from +3.22 to +0.61 and error from 6.39 to 5.85. Rebounds were unchanged. A
+ * (168), points bias fell from +2.94 to +0.30 and error from 6.18 to 5.76. Rebounds were unchanged. A
  * per-minute usage bump and blending his own games without the teammate both made it worse, so
  * neither is here.
  */
@@ -112,9 +112,16 @@ export function availabilityAdjust(
     .sort((a, b) => b.vacated - a.vacated);
   if (!absent.length) return { base, minutes: base, out: [] };
 
+  // Available rotation: not out, real minutes, and in at least one of his last five games, so a
+  // teammate traded away or quietly not playing does not take minutes (Codex review, #334).
   const rotation = [
     { key: self, minutes: base, pos: group(player.position) },
-    ...mates.filter((m) => !out.has(m.key) && m.minutes >= ROTATION),
+    ...mates.filter(
+      (m) =>
+        !out.has(m.key) &&
+        m.minutes >= ROTATION &&
+        [...recent].some((id) => m.games.has(id)),
+    ),
   ];
   const vacated = absent.reduce((s, a) => s + a.vacated, 0);
   const free = Math.max(

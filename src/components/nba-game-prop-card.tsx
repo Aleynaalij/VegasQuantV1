@@ -33,24 +33,35 @@ const JOIN =
 /**
  * Before tip: his minutes tonight after the teammates this game's injury report has Out or
  * Doubtful (src/lib/nba-availability.ts), from his team's confirmed games this season and phase.
- * Null when either read fails (members-only reports, a network error): the card keeps its own
- * baseline then.
+ * Teammates traded away drop out there (they did not play his recent games). Null when a read
+ * fails (members-only reports, a network error): the card keeps its own baseline then.
  */
 async function teamAvailability(
   line: PlayerLine,
   game: Pick<NbaGame, "id" | "season" | "season_type" | "tipoff">,
 ): Promise<Availability | null> {
-  const [team, reports] = await Promise.all([
-    supabase
-      .from("nba_player_results")
-      .select(JOIN)
-      .eq("team", line.team)
-      .eq("played", true)
-      .eq("nba_game_results.nba_games.season", game.season!)
-      .eq("nba_game_results.nba_games.season_type", game.season_type!)
-      .lt("nba_game_results.nba_games.tipoff", game.tipoff)
-      .order("game_id")
-      .limit(2000),
+  // Paged: a full season of a team's box rows passes the API's 1,000-row page (Codex review, #334).
+  const history = async () => {
+    const all: Joined[] = [];
+    for (let from = 0; ; from += 1000) {
+      const page = await supabase
+        .from("nba_player_results")
+        .select(JOIN)
+        .eq("team", line.team)
+        .eq("played", true)
+        .eq("nba_game_results.nba_games.season", game.season!)
+        .eq("nba_game_results.nba_games.season_type", game.season_type!)
+        .lt("nba_game_results.nba_games.tipoff", game.tipoff)
+        .order("game_id")
+        .order("athlete_id")
+        .range(from, from + 999);
+      if (page.error) throw page.error;
+      all.push(...((page.data || []) as unknown as Joined[]));
+      if ((page.data || []).length < 1000) return all;
+    }
+  };
+  const [rows, reports] = await Promise.all([
+    history(),
     supabase
       .from("nba_observations")
       .select("recorded_at,observed_at,payload")
@@ -59,22 +70,19 @@ async function teamAvailability(
       .order("recorded_at", { ascending: false })
       .limit(500),
   ]);
-  if (team.error || reports.error) return null;
-  const rows = (team.data || []) as unknown as Joined[];
+  if (reports.error) return null;
   const ids = [...new Set(rows.map((r) => r.game_id))];
-  const progress = ids.length
-    ? await supabase
-        .from("nba_result_progress")
-        .select("game_id,status")
-        .in("game_id", ids)
-        .limit(ids.length)
-    : { data: [], error: null };
-  if (progress.error) return null;
-  const confirmed = new Set(
-    (progress.data || [])
-      .filter((p) => p.status === "FINAL")
-      .map((p) => p.game_id),
-  );
+  const confirmed = new Set<string>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const progress = await supabase
+      .from("nba_result_progress")
+      .select("game_id,status")
+      .in("game_id", ids.slice(i, i + 200))
+      .limit(200);
+    if (progress.error) return null;
+    for (const p of progress.data || [])
+      if (p.status === "FINAL") confirmed.add(p.game_id);
+  }
   const lines = seasonLines(
     boxRowsFromGames(
       rows
