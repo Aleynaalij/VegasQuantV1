@@ -7,6 +7,7 @@ import { latestRequest } from "@/lib/latest-request";
 import { noAccess, type Access } from "@/lib/membership";
 import NbaLineups from "./nba-lineups";
 import NbaPropCard from "./nba-prop-card";
+import { tonightAvailability } from "@/lib/nba-availability";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { doubleDoubleWatch, threePointLeaders } from "@/lib/nba-research-tab";
 import { loadSlate, type Slate } from "@/lib/nba-tonight";
@@ -287,6 +288,12 @@ export default function NbaResearchTab() {
                                   <NbaPropCard
                                     trend={t}
                                     player={player}
+                                    availability={tonightAvailability(
+                                      player,
+                                      slate.lines,
+                                      slate.injuries.get(player.team) || [],
+                                      g.tipoff,
+                                    )}
                                     defense={slate.defense}
                                     tonight={{
                                       tipoff: g.tipoff,

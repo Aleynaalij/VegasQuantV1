@@ -164,3 +164,24 @@ test("the detail card opened from a held row hides the projection too", async ()
   assert.equal(heldRate[2], "projection held · lineup news");
   assert.notEqual(rate(card(false))[1], "—");
 });
+
+test("a row whose minutes rose for tonight's absences says so", async () => {
+  const { PropRowItem } = await components();
+  const { slate, now } = heldFixture();
+  const row = buildPropRows(slate, now).find((r) => r.estimate)!;
+  const html = renderToStaticMarkup(
+    createElement(PropRowItem, {
+      r: { ...row, availability: { base: 18, minutes: 26.4, out: ["Joel Embiid", "Tyrese Maxey"] } },
+      onOpen: () => {},
+    }),
+  );
+  assert.match(html, /\+8\.4 min · Embiid, Maxey out/);
+  // Under a minute of change: no note.
+  const quiet = renderToStaticMarkup(
+    createElement(PropRowItem, {
+      r: { ...row, availability: { base: 18, minutes: 18.5, out: ["Joel Embiid"] } },
+      onOpen: () => {},
+    }),
+  );
+  assert.doesNotMatch(quiet, /min · /);
+});

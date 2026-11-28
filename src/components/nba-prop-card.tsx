@@ -15,6 +15,10 @@ import {
   type Rest,
   type Venue,
 } from "@/lib/nba-research-tab";
+import {
+  availabilityNote,
+  type Availability,
+} from "@/lib/nba-availability";
 
 const STAT = { player_points: "points", player_rebounds: "rebounds" } as const;
 const BARS = 10;
@@ -47,6 +51,7 @@ export default function NbaPropCard({
   tonight,
   book = "FanDuel",
   held = false,
+  availability,
 }: {
   trend: PropTrend;
   player: PlayerLine;
@@ -56,6 +61,8 @@ export default function NbaPropCard({
   tonight: { tipoff: string; home: boolean; opponent: string; defense: string };
   /** Lineup news (a teammate likely scratched): hide the projection, keep the game log. */
   held?: boolean;
+  /** Tonight's minutes after teammates the injury report has out; the card's own baseline if absent. */
+  availability?: Availability | null;
 }) {
   const [venue, setVenue] = useState<Venue>("all");
   const [rest, setRest] = useState<Rest>("any");
@@ -85,7 +92,9 @@ export default function NbaPropCard({
     player.position,
     trend.market,
   );
-  const projMin = projectedMinutes(player.games, tonightRest);
+  const projMin =
+    availability?.minutes ?? projectedMinutes(player.games, tonightRest);
+  const absenceNote = availabilityNote(availability);
   const estimate = propEstimate(
     player.games,
     trend.market,
@@ -128,6 +137,7 @@ export default function NbaPropCard({
         {projMin != null ? (
           <span className="npc-chip">
             <b>{projMin.toFixed(1)}</b> proj min
+            {absenceNote ? <> ({absenceNote})</> : null}
           </span>
         ) : null}
         {fair != null ? (
@@ -329,7 +339,8 @@ export default function NbaPropCard({
 
       <p className="nbar-note">
         Our projection: his per-minute {STAT[trend.market]} (season and last 10)
-        times projected minutes, adjusted for tonight&rsquo;s defense against
+        times projected minutes (with the minutes rotation teammates listed Out
+        or Doubtful leave tonight), adjusted for tonight&rsquo;s defense against
         his position. From our recorded box scores. A projection, not a win
         chance or an edge; research, not a pick.
       </p>

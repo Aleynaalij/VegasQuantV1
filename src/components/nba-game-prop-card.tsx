@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import type { NbaGame } from "@/lib/nba-board";
 import {
   boxRowsFromGames,
+  latestInjuries,
   propTrends,
   seasonLines,
   type DefenseRow,
@@ -13,9 +14,83 @@ import {
   type PropTrend,
 } from "@/lib/nba-research-tab";
 import NbaPropCard from "./nba-prop-card";
+import {
+  tonightAvailability,
+  type Availability,
+} from "@/lib/nba-availability";
 import "@/app/nba-research-tab.css";
 
-type Loaded = { line: PlayerLine; trend: PropTrend; defense: DefenseRow[] };
+type Loaded = {
+  line: PlayerLine;
+  trend: PropTrend;
+  defense: DefenseRow[];
+  availability: Availability | null;
+};
+
+const JOIN =
+  "game_id,athlete_id,player,team,played,minutes,points,rebounds,assists,threes,position,nba_game_results!inner(nba_games!inner(tipoff,season,season_type,away_team,home_team,away_abbreviation,home_abbreviation))";
+
+/**
+ * Before tip: his minutes tonight after the teammates this game's injury report has Out or
+ * Doubtful (src/lib/nba-availability.ts), from his team's confirmed games this season and phase.
+ * Null when either read fails (members-only reports, a network error): the card keeps its own
+ * baseline then.
+ */
+async function teamAvailability(
+  line: PlayerLine,
+  game: Pick<NbaGame, "id" | "season" | "season_type" | "tipoff">,
+): Promise<Availability | null> {
+  const [team, reports] = await Promise.all([
+    supabase
+      .from("nba_player_results")
+      .select(JOIN)
+      .eq("team", line.team)
+      .eq("played", true)
+      .eq("nba_game_results.nba_games.season", game.season!)
+      .eq("nba_game_results.nba_games.season_type", game.season_type!)
+      .lt("nba_game_results.nba_games.tipoff", game.tipoff)
+      .order("game_id")
+      .limit(2000),
+    supabase
+      .from("nba_observations")
+      .select("recorded_at,observed_at,payload")
+      .eq("game_id", game.id)
+      .eq("kind", "injury")
+      .order("recorded_at", { ascending: false })
+      .limit(500),
+  ]);
+  if (team.error || reports.error) return null;
+  const rows = (team.data || []) as unknown as Joined[];
+  const ids = [...new Set(rows.map((r) => r.game_id))];
+  const progress = ids.length
+    ? await supabase
+        .from("nba_result_progress")
+        .select("game_id,status")
+        .in("game_id", ids)
+        .limit(ids.length)
+    : { data: [], error: null };
+  if (progress.error) return null;
+  const confirmed = new Set(
+    (progress.data || [])
+      .filter((p) => p.status === "FINAL")
+      .map((p) => p.game_id),
+  );
+  const lines = seasonLines(
+    boxRowsFromGames(
+      rows
+        .filter((r) => confirmed.has(r.game_id))
+        .map(({ nba_game_results, ...r }) => ({
+          ...r,
+          ...nba_game_results.nba_games,
+        })),
+      new Map(),
+    ),
+  );
+  const injuries = latestInjuries(
+    (reports.data || []) as Parameters<typeof latestInjuries>[0],
+  );
+  return tonightAvailability(line, lines, injuries, game.tipoff);
+}
 type Joined = Omit<
   JoinedBoxRow,
   | "tipoff"
@@ -150,7 +225,15 @@ export default function NbaGamePropCard({
             rebounds: Number(r.rebounds),
           }),
         );
-        if (live) setData({ line, trend, defense });
+        const availability = pregame
+          ? await teamAvailability(line, {
+              id: game.id,
+              season: game.season,
+              season_type: game.season_type,
+              tipoff: game.tipoff,
+            }).catch(() => null)
+          : null;
+        if (live) setData({ line, trend, defense, availability });
       } catch (e) {
         if (live)
           setError(
@@ -172,6 +255,7 @@ export default function NbaGamePropCard({
     point,
     over,
     under,
+    game.id,
     game.season,
     game.season_type,
     game.tipoff,
@@ -199,6 +283,7 @@ export default function NbaGamePropCard({
             <NbaPropCard
               trend={data.trend}
               player={data.line}
+              availability={data.availability}
               defense={data.defense}
               book={book}
               tonight={{
