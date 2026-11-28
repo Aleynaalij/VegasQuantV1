@@ -11,11 +11,9 @@ import {
   hitRate,
   matchupFor,
   nameKey,
-  projectedMinutes,
   propEstimate,
   quoteIsFresh,
   propGames,
-  restDays,
   type BookQuote,
   type DefenseRow,
   type Estimate,
@@ -28,6 +26,7 @@ import {
 } from "./nba-research-tab";
 import type { LineMove } from "./nba-line-moves";
 import { teammateSplits, type TeammateSplit } from "./nba-teammate";
+import { tonightAvailability, type Availability } from "./nba-availability";
 import type { LateScratch } from "./nba-late-news";
 
 export type PropSlateGame = {
@@ -56,7 +55,10 @@ export type PropRow = {
   season: ReturnType<typeof hitRate>;
   /** Overs (positive) or unders (negative) in a row, newest game first. */
   streak: number;
+  /** Projected minutes tonight, after teammates the injury report has out (see availability). */
   minutes: number | null;
+  /** Minutes before and after tonight's absences, and who they were. */
+  availability: Availability | null;
   estimate: Estimate | null;
   /** FanDuel's over chance with the vig removed. */
   fair: number | null;
@@ -149,10 +151,13 @@ export function buildPropRows(
       if (!player) continue;
       const home = player.team === game.home_team;
       const games = propGames(player, trend.market, trend.line);
-      const minutes = projectedMinutes(
-        player.games,
-        restDays(player.games[0]?.at, game.tipoff),
+      const availability = tonightAvailability(
+        player,
+        slate.lines,
+        slate.injuries?.get(player.team) || [],
+        game.tipoff,
       );
+      const minutes = availability?.minutes ?? null;
       const defense = home ? game.away_team : game.home_team;
       const matchup = matchupFor(
         slate.defense,
@@ -195,6 +200,7 @@ export function buildPropRows(
         season: hitRate(games),
         streak: streakOf(games),
         minutes,
+        availability,
         estimate,
         fair,
         projGap:

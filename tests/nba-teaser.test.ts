@@ -42,6 +42,7 @@ function row(p: {
     move: null,
     splits: [],
     lateNews: [],
+    availability: null,
     game: {
       id: "g",
       tipoff: tip(p.tipIn ?? 1),

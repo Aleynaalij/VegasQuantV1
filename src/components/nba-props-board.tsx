@@ -23,6 +23,7 @@ import { signed } from "@/lib/nba-line-moves";
 import { liveTeaserRows, type Teaser, type TeaserRow } from "@/lib/nba-teaser";
 import { heat } from "@/lib/home3";
 import NbaPropCard from "./nba-prop-card";
+import { availabilityNote } from "@/lib/nba-availability";
 import { loadLastOpponent } from "@/lib/nba-last-opponent";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
@@ -122,7 +123,13 @@ export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
                 props pulled
               </em>
             ) : null}
-            {!r.lateNews[0] && r.splits[0] && (
+            {!r.lateNews[0] && availabilityNote(r.availability) ? (
+              <em className="pf-mate pf-minutes">
+                {" "}
+                · {availabilityNote(r.availability)}
+              </em>
+            ) : null}
+            {!r.lateNews[0] && !availabilityNote(r.availability) && r.splits[0] && (
               <em className="pf-mate">
                 {" "}
                 · w/o {r.splits[0].teammate.split(" ").slice(-1)[0]}{" "}
@@ -380,6 +387,7 @@ export function PropSheet({
         <div className="nbar">
           <NbaPropCard
             held={r.lateNews.length > 0}
+            availability={r.availability}
             trend={r.trend}
             player={r.player}
             defense={slate.defense}
@@ -818,7 +826,9 @@ export default function NbaPropsBoard() {
           )}
           <p className="pf-note pf-foot">
             Our projection is the player&rsquo;s per-minute production times
-            projected minutes, adjusted for tonight&rsquo;s matchup; the gap is
+            projected minutes (his recent minutes plus the minutes rotation
+            teammates listed Out or Doubtful leave tonight), adjusted for
+            tonight&rsquo;s matchup; the gap is
             how far it sits from the line. It is a projection, not a win chance
             or an edge: the line already prices in most of what it knows.
             History and projections, not picks.

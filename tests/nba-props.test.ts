@@ -27,6 +27,7 @@ const box = (
     rebounds: reb,
     assists: 3,
     position: "G",
+    game_id: `${team}|${i}`,
     tipoff: new Date(Date.UTC(2026, 10, 16 - i * 2, 0)).toISOString(),
     opponent_abbr: "BOS",
     home: i % 2 === 0,
@@ -451,4 +452,27 @@ test("Freshness is judged per quote against the clock: stale lines are labelled 
   ).find((r) => r.trend.player === "Tyrese Maxey")!;
   assert.deepEqual(other.lateNews, []);
   assert.notEqual(other.projGap, null);
+
+  // Tonight's injury report feeds the minutes: with Embiid Out, Maxey's projected minutes and
+  // projection rise; Questionable changes nothing.
+  const report = (status: string) =>
+    buildPropRows(
+      {
+        ...slate,
+        injuries: new Map([
+          [
+            "Philadelphia 76ers",
+            [{ player: "Joel Embiid", team: "Philadelphia 76ers", status, injury: "Knee" }],
+          ],
+        ]),
+      },
+      NOW,
+    ).find((r) => r.trend.player === "Tyrese Maxey")!;
+  const usual = report("Questionable");
+  const without = report("Out");
+  assert.deepEqual(usual.availability?.out, []);
+  assert.equal(usual.minutes, usual.availability?.base);
+  assert.deepEqual(without.availability?.out, ["Joel Embiid"]);
+  assert.ok(without.minutes! > usual.minutes!);
+  assert.ok(without.estimate!.projection > usual.estimate!.projection);
 });
