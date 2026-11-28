@@ -242,3 +242,20 @@ test("Codex #329: absences that predate the latest transition do not make a late
     [],
   );
 });
+
+test("Codex #329: a suspension visible in one market is not fragmented by the other", () => {
+  // Points quotes two Wizards, rebounds three; then every Wizards prop goes in both markets. The
+  // rebounds batch alone is a suspension, so nobody is flagged.
+  const magic = ["Paolo Banchero", "Franz Wagner", "Desmond Bane", "Jalen Suggs"];
+  const more = [...lines, ...magic.map((p) => line(p, "Orlando Magic", 34))];
+  const snaps = [
+    board("2026-11-28T19:31:47Z", "player_points", ["Anthony Davis", "Trae Young", ...magic]),
+    board("2026-11-28T20:16:59Z", "player_points", magic),
+    board("2026-11-28T19:31:47Z", "player_rebounds", ["Anthony Davis", "Trae Young", "Alex Sarr", ...magic]),
+    board("2026-11-28T20:16:59Z", "player_rebounds", magic),
+  ];
+  assert.deepEqual(
+    lateScratches(snaps, more, [], Date.parse("2026-11-28T20:20:00Z")),
+    [],
+  );
+});

@@ -64,7 +64,7 @@ export function lateScratches(
     );
   const at = (s: Snapshot) =>
     s.observed_at || s.payload.provider_updated_at || s.recorded_at;
-  const pulled = new Map<string, { at: string; batch: string }>();
+  const pulled = new Map<string, { at: string; batches: string[] }>();
   const current = new Set<string>();
   for (const market of MARKETS) {
     const boards = snapshots
@@ -83,22 +83,24 @@ export function lateScratches(
     // cannot vouch for itself (Codex review, #329).
     const fullest = Math.max(...older.map((b) => players(b).size));
     if (latest.size < fullest / 2) continue;
-    // Each missing player's batch is the first board without him (right after his last quote), so
-    // players pulled together share one and an absence that predates them does not (Codex, #329).
+    // Each missing player's batch in this market is the first board without him (right after his
+    // last quote), so players pulled together share one and an absence that predates them does not.
+    // Every market's batch is kept, so one market cannot fragment a suspension the other shows
+    // (Codex review, #329).
     const seen = boards.map(players);
     for (const p of new Set(seen.slice(1).flatMap((b) => [...b]))) {
-      if (latest.has(p) || pulled.has(p)) continue;
+      if (latest.has(p)) continue;
       const last = seen.findIndex((b) => b.has(p));
-      pulled.set(p, {
-        at: at(newest),
-        batch: `${market}|${boards[last - 1].recorded_at}`,
-      });
+      const batch = `${market}|${boards[last - 1].recorded_at}`;
+      const prior = pulled.get(p);
+      if (prior) prior.batches.push(batch);
+      else pulled.set(p, { at: at(newest), batches: [batch] });
     }
   }
   const byName = new Map(lines.map((l) => [nameKey(l.player), l]));
   const report = new Map(injuries.map((i) => [nameKey(i.player), i]));
-  const gone: (LateScratch & { known: boolean; batch: string })[] = [];
-  for (const [key, { at: pulledAt, batch }] of pulled) {
+  const gone: (LateScratch & { known: boolean; batches: string[] })[] = [];
+  for (const [key, { at: pulledAt, batches }] of pulled) {
     // Still quoted in the other market: a line came off one board, not the player.
     if (current.has(key)) continue;
     const line = byName.get(key);
@@ -110,16 +112,20 @@ export function lateScratches(
       status: listed?.status ?? null,
       pulledAt,
       known: !!listed && KNOWN_OUT.has(listed.status),
-      batch,
+      batches,
     });
   }
-  // A suspension is decided on the rotation players of one team pulled in the same snapshot, players
-  // already reported out included; only then are the known absences dropped (Codex review, #329).
-  const together = (s: { team: string; batch: string }) => `${s.team}|${s.batch}`;
+  // A suspension is decided on the rotation players of one team pulled in the same snapshot of a
+  // market, players already reported out included; a player in any such batch is ignored, and only
+  // then are the known absences dropped (Codex review, #329).
   const perBatch = new Map<string, number>();
-  for (const s of gone) perBatch.set(together(s), (perBatch.get(together(s)) || 0) + 1);
+  for (const s of gone)
+    for (const b of s.batches)
+      perBatch.set(`${s.team}|${b}`, (perBatch.get(`${s.team}|${b}`) || 0) + 1);
+  const suspended = (s: (typeof gone)[number]) =>
+    s.batches.some((b) => (perBatch.get(`${s.team}|${b}`) || 0) > MAX_PER_TEAM);
   return gone
-    .filter((s) => !s.known && (perBatch.get(together(s)) || 0) <= MAX_PER_TEAM)
-    .map(({ known: _known, batch: _batch, ...s }) => s)
+    .filter((s) => !s.known && !suspended(s))
+    .map(({ known: _known, batches: _batches, ...s }) => s)
     .sort((a, b) => a.player.localeCompare(b.player));
 }
