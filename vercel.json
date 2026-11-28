@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/nba-last-opponent": false,
       "codex/private-development-transition": false,
       "codex/atlas-combined-stage": false,
       "codex/atlas-isolated-db-prep": false,

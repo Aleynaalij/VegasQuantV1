@@ -23,6 +23,7 @@ import { signed } from "@/lib/nba-line-moves";
 import { liveTeaserRows, type Teaser, type TeaserRow } from "@/lib/nba-teaser";
 import { heat } from "@/lib/home3";
 import NbaPropCard from "./nba-prop-card";
+import { loadLastOpponent } from "@/lib/nba-last-opponent";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
 
@@ -268,6 +269,46 @@ export function PropTeaser({
   );
 }
 
+function LastOpponent({ row }: { row: PropRow }) {
+  const { athlete_id: athleteId } = row.player;
+  const { tipoff } = row.game;
+  const { market, line } = row.trend;
+  const opponent = row.defense;
+  const [history, setHistory] = useState<
+    Awaited<ReturnType<typeof loadLastOpponent>> | "loading" | "error"
+  >("loading");
+
+  useEffect(() => {
+    const request = new AbortController();
+    loadLastOpponent(supabase, athleteId, opponent, tipoff, market, line, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) setHistory(result);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setHistory("error");
+      });
+    return () => request.abort();
+  }, [athleteId, opponent, tipoff, market, line]);
+
+  return (
+    <section className="pf-move-box" aria-label={`Last game vs ${opponent}`}>
+      <p><b>Last vs {nbaNickname(opponent)}</b></p>
+      {history === "loading" ? <span role="status">Loading game history…</span>
+        : history === "error" ? <span>Game history is temporarily unavailable.</span>
+        : history === null ? <span>No verified prior appearance in the stored game history.</span>
+        : (
+          <div>
+            <b>{history.value} {SHORT[market]}</b>
+            {history.minutes != null ? ` · ${history.minutes} MIN` : ""}
+            {" · "}{nbaWhen(history.at, { month: "short", day: "numeric", year: "numeric" })}
+            <p>{history.comparison === "matched" ? "Matched" : history.comparison === "above" ? "Above" : "Below"} tonight’s {line} line</p>
+            <a href={history.source} target="_blank" rel="noreferrer">Prior box score</a>
+          </div>
+        )}
+    </section>
+  );
+}
+
 export function PropSheet({
   r,
   slate,
@@ -318,6 +359,7 @@ export function PropSheet({
             ×
           </button>
         </header>
+        <LastOpponent key={`${r.game.id}|${r.player.athlete_id}|${r.trend.market}|${r.trend.line}`} row={r} />
         {books.length > 1 ? (
           <section className="pf-books" aria-label="Prices across books">
             <p>
