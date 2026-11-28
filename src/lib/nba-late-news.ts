@@ -70,15 +70,15 @@ export function lateScratches(
     const boards = snapshots
       .filter((s) => s.payload?.book === book && s.payload?.market === market)
       .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at));
-    if (boards.length < 2) {
-      for (const b of boards) for (const p of players(b)) current.add(p);
-      continue;
-    }
+    if (!boards.length) continue;
     const [newest, ...older] = boards;
     const latest = players(newest);
-    for (const p of latest) current.add(p);
     const age = now - Date.parse(at(newest));
+    // A stale board proves nothing either way: it cannot flag a player, nor vouch that one is still
+    // offered when the other market has pulled him (Codex review, #329).
     if (!(age >= -5 * 60000 && age <= 60 * 60000)) continue;
+    for (const p of latest) current.add(p);
+    if (!older.length) continue;
     // Thin against the fullest earlier board, so a partial board that persists for two snapshots
     // cannot vouch for itself (Codex review, #329).
     const fullest = Math.max(...older.map((b) => players(b).size));

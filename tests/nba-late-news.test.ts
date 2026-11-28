@@ -259,3 +259,41 @@ test("Codex #329: a suspension visible in one market is not fragmented by the ot
     [],
   );
 });
+
+test("Codex #329: a stale board in the other market cannot vouch that a player is still offered", () => {
+  // Points pulled Davis at 21:16:58; rebounds stopped updating at 18:47 with him still on it.
+  const points = [
+    board("2026-11-28T18:47:00Z", "player_points", morning),
+    board("2026-11-28T21:16:58Z", "player_points", late),
+  ];
+  const flagged = [
+    {
+      player: "Anthony Davis",
+      team: "Washington Wizards",
+      status: "Day-To-Day",
+      pulledAt: "2026-11-28T21:16:58Z",
+    },
+  ];
+  assert.deepEqual(
+    lateScratches([...points, board("2026-11-28T18:47:00Z", "player_rebounds", morning)], lines, dtd, NOW),
+    flagged,
+  );
+  assert.deepEqual(
+    lateScratches(
+      [
+        ...points,
+        board("2026-11-28T17:00:00Z", "player_rebounds", morning),
+        board("2026-11-28T18:47:00Z", "player_rebounds", morning),
+      ],
+      lines,
+      dtd,
+      NOW,
+    ),
+    flagged,
+  );
+  // A fresh rebounds board that still quotes him does veto it (one line came off, not the player).
+  assert.deepEqual(
+    lateScratches([...points, board("2026-11-28T21:16:58Z", "player_rebounds", morning)], lines, dtd, NOW),
+    [],
+  );
+});
