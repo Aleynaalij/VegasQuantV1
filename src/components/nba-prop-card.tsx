@@ -46,6 +46,7 @@ export default function NbaPropCard({
   defense,
   tonight,
   book = "FanDuel",
+  held = false,
 }: {
   trend: PropTrend;
   player: PlayerLine;
@@ -53,6 +54,8 @@ export default function NbaPropCard({
   /** The book whose over/under prices are shown. */
   book?: string;
   tonight: { tipoff: string; home: boolean; opponent: string; defense: string };
+  /** Lineup news (a teammate likely scratched): hide the projection, keep the game log. */
+  held?: boolean;
 }) {
   const [venue, setVenue] = useState<Venue>("all");
   const [rest, setRest] = useState<Rest>("any");
@@ -110,9 +113,11 @@ export default function NbaPropCard({
           </small>
         </div>
         <div className="npc-rate">
-          <b>{estimate ? estimate.projection : "—"}</b>
+          <b>{estimate && !held ? estimate.projection : "—"}</b>
           <small>
-            {estimate
+            {held
+              ? "projection held · lineup news"
+              : estimate
               ? `our projection · ${Math.abs(Math.round((estimate.projection - trend.line) * 10) / 10)} ${estimate.projection >= trend.line ? "over" : "under"} the line`
               : "projection needs 5 games"}
           </small>

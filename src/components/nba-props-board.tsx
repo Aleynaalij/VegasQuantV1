@@ -131,7 +131,9 @@ export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
           </small>
         </span>
         <span className={`pf-score ${tone}`}>
-          <b>{s.projection == null ? "—" : s.projection}</b>
+          {/* Lineup news: the projection assumed a teammate who is likely out, so no number is shown
+              (Mike's review, #329); the L10 record stays in its own column. */}
+          <b>{r.lateNews.length || s.projection == null ? "—" : s.projection}</b>
           <small>
             {r.stale
               ? `old line · ${r.trend.observedAt ? time(r.trend.observedAt) : "time unknown"}`
@@ -335,6 +337,7 @@ export function PropSheet({
         {r.splits.length > 0 && <Splits r={r} />}
         <div className="nbar">
           <NbaPropCard
+            held={r.lateNews.length > 0}
             trend={r.trend}
             player={r.player}
             defense={slate.defense}
