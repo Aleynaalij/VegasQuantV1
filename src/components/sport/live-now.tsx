@@ -135,10 +135,12 @@ export default function LiveNow({
   showPicks?: boolean;
   renderGame?: (game: LiveGame | null, tracker: ReactNode, stale: boolean) => ReactNode;
 }) {
+  const scoped = Boolean(renderGame);
   const [games, setGames] = useState<LiveGame[]>([]),
     [stale, setStale] = useState(false),
     [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
+    if (scoped && !gameId) return;
     let live = true;
     async function load() {
       try {
@@ -164,7 +166,7 @@ export default function LiveNow({
       clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
-  }, [sport, gameId]);
+  }, [sport, gameId, scoped]);
   const [known, setKnown] = useState<Ours>(NONE);
   const shown = games
     .filter((g) => g.state !== "pre")
@@ -243,7 +245,7 @@ export default function LiveNow({
         home: g.home.abbreviation,
       }),
     }));
-  if (renderGame && gameId) {
+  if (renderGame) {
     const game = games.find((g) => g.id === gameId && g.state !== "pre") ?? null;
     return renderGame(game, game && isPicked(game) ? <PickLines lines={sweats(game)} /> : null, stale);
   }
