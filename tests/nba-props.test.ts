@@ -421,4 +421,34 @@ test("Freshness is judged per quote against the clock: stale lines are labelled 
     ).find((r) => r.trend.player === "Tyrese Maxey")!.move;
   assert.equal(withMove(24.5)?.delta, 1);
   assert.equal(withMove(25.5), null);
+
+  // Lineup news: FanDuel pulled a 76ers starter still listed Day-To-Day. His teammates' projection
+  // gaps are held (their projections assumed him) and the lean falls back to the L10 hit rate.
+  const scratch = {
+    player: "Joel Embiid",
+    team: "Philadelphia 76ers",
+    status: "Day-To-Day",
+    pulledAt: FRESH,
+  };
+  const held = buildPropRows(
+    { ...slate, scratches: new Map([["g1", [scratch]]]) },
+    NOW,
+  ).find((r) => r.trend.player === "Tyrese Maxey")!;
+  assert.deepEqual(held.lateNews, [scratch]);
+  assert.equal(held.projGap, null);
+  assert.ok(held.estimate, "the projection is still computed, only not ranked");
+  assert.equal(
+    lean(held),
+    held.l10 ? (held.l10.pct >= 50 ? "over" : "under") : null,
+  );
+  // Another team's scratch changes nothing.
+  const other = buildPropRows(
+    {
+      ...slate,
+      scratches: new Map([["g1", [{ ...scratch, team: "Orlando Magic" }]]]),
+    },
+    NOW,
+  ).find((r) => r.trend.player === "Tyrese Maxey")!;
+  assert.deepEqual(other.lateNews, []);
+  assert.notEqual(other.projGap, null);
 });
