@@ -73,36 +73,41 @@ export function lateScratches(
       for (const b of boards) for (const p of players(b)) current.add(p);
       continue;
     }
-    const [newest, previous] = boards;
+    const [newest, ...older] = boards;
     const latest = players(newest);
-    const before = players(previous);
     for (const p of latest) current.add(p);
     const age = now - Date.parse(at(newest));
     if (!(age >= -5 * 60000 && age <= 60 * 60000)) continue;
-    if (latest.size < before.size / 2) continue;
-    const earlier = new Set(boards.slice(1).flatMap((b) => [...players(b)]));
+    // Thin against the fullest earlier board, so a partial board that persists for two snapshots
+    // cannot vouch for itself (Codex review, #329).
+    const fullest = Math.max(...older.map((b) => players(b).size));
+    if (latest.size < fullest / 2) continue;
+    const earlier = new Set(older.flatMap((b) => [...players(b)]));
     for (const p of earlier) if (!latest.has(p)) pulled.set(p, at(newest));
   }
   const byName = new Map(lines.map((l) => [nameKey(l.player), l]));
   const report = new Map(injuries.map((i) => [nameKey(i.player), i]));
-  const out: LateScratch[] = [];
+  const gone: (LateScratch & { known: boolean })[] = [];
   for (const [key, pulledAt] of pulled) {
     // Still quoted in the other market: a line came off one board, not the player.
     if (current.has(key)) continue;
     const line = byName.get(key);
     if (!line || line.min < MIN_MINUTES) continue;
     const listed = report.get(key);
-    if (listed && KNOWN_OUT.has(listed.status)) continue;
-    out.push({
+    gone.push({
       player: line.player,
       team: line.team,
       status: listed?.status ?? null,
       pulledAt,
+      known: !!listed && KNOWN_OUT.has(listed.status),
     });
   }
+  // A suspension is decided on every rotation player gone at once, players already reported out
+  // included; only then are the known absences dropped (Codex review, #329).
   const perTeam = new Map<string, number>();
-  for (const s of out) perTeam.set(s.team, (perTeam.get(s.team) || 0) + 1);
-  return out
-    .filter((s) => (perTeam.get(s.team) || 0) <= MAX_PER_TEAM)
+  for (const s of gone) perTeam.set(s.team, (perTeam.get(s.team) || 0) + 1);
+  return gone
+    .filter((s) => !s.known && (perTeam.get(s.team) || 0) <= MAX_PER_TEAM)
+    .map(({ known: _known, ...s }) => s)
     .sort((a, b) => a.player.localeCompare(b.player));
 }

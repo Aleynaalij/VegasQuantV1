@@ -148,3 +148,55 @@ test("a whole team's props vanishing at once is a market suspension, not a run o
     [],
   );
 });
+
+test("Codex #329: a partial board that persists is still compared with the full board", () => {
+  // Full board, then two snapshots with one player from each side. The second partial board must
+  // not validate the first one: compare against the fullest earlier board.
+  const full = [
+    "Anthony Davis",
+    "Trae Young",
+    "Alex Sarr",
+    "Paolo Banchero",
+    "Franz Wagner",
+    "Desmond Bane",
+  ];
+  const thin = ["Trae Young", "Paolo Banchero"];
+  const more = [
+    ...lines,
+    ...["Paolo Banchero", "Franz Wagner", "Desmond Bane"].map((p) =>
+      line(p, "Orlando Magic", 34),
+    ),
+  ];
+  const snaps = ["player_points", "player_rebounds"].flatMap((m) => [
+    board("2026-11-28T19:31:47Z", m, full),
+    board("2026-11-28T20:16:59Z", m, thin),
+    board("2026-11-28T20:46:59Z", m, thin),
+  ]);
+  assert.deepEqual(
+    lateScratches(snaps, more, [], Date.parse("2026-11-28T20:50:00Z")),
+    [],
+  );
+});
+
+test("Codex #329: a suspension counts players already reported out before it decides", () => {
+  // Three Wizards gone at once is a suspension even when one of them is already listed Out.
+  const wiz = ["Anthony Davis", "Trae Young", "Alex Sarr"];
+  const magic = ["Paolo Banchero", "Franz Wagner", "Desmond Bane"];
+  const more = [...lines, ...magic.map((p) => line(p, "Orlando Magic", 34))];
+  const snaps = ["player_points", "player_rebounds"].flatMap((m) => [
+    board("2026-11-28T19:31:47Z", m, [...wiz, ...magic]),
+    board("2026-11-28T20:16:59Z", m, magic),
+  ]);
+  const sarrOut: Injury[] = [
+    {
+      player: "Alex Sarr",
+      team: "Washington Wizards",
+      status: "Out",
+      injury: "",
+    },
+  ];
+  assert.deepEqual(
+    lateScratches(snaps, more, sarrOut, Date.parse("2026-11-28T20:20:00Z")),
+    [],
+  );
+});
