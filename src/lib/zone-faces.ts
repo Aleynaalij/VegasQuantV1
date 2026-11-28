@@ -78,6 +78,19 @@ function registries() {
 const SPORTS: FaceSport[] = ["nba", "nfl", "nhl"];
 
 /**
+ * The text a post's faces come from: who the post is about, so its title and legs. The body is read
+ * only for an untitled member post ("Community post"); a titled post such as a matchup cheat sheet
+ * names players in passing (a featured line, an injury note) and those are not its subject
+ * (Mike, 2026-11-28).
+ */
+export function faceText(title: string, legs: string[], body: string) {
+  const untitled = !title.trim() || title === "Community post";
+  return [title, ...legs, ...(untitled ? [body.slice(0, 400)] : [])].join(
+    " \n ",
+  );
+}
+
+/**
  * Up to `limit` distinct players named in `text`, in order of first mention. A post tagged with one
  * of the three sports only matches that sport's players; anything else tries all three.
  */

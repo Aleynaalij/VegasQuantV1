@@ -2,7 +2,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { zone2Excerpt, type Zone2Post } from "@/lib/zone2";
-import { faceInitials, findFaces, type ZoneFace } from "@/lib/zone-faces";
+import {
+  faceInitials,
+  findFaces,
+  faceText,
+  type ZoneFace,
+} from "@/lib/zone-faces";
 import "./zone2.css";
 
 export function Zone2Tools({
@@ -167,10 +172,7 @@ export function Zone2Faces({
   body: string;
   sport: string;
 }) {
-  const faces = findFaces(
-    [title, ...legs, body.slice(0, 400)].join(" \n "),
-    sport,
-  );
+  const faces = findFaces(faceText(title, legs, body), sport);
   if (!faces.length) return null;
   return (
     <ul className="zone2-faces" aria-label="Players in this post">
