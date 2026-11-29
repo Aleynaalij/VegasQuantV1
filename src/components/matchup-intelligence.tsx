@@ -621,7 +621,10 @@ export default function MatchupIntelligence({
                                   ? "RESEARCH AVAILABLE · MEMBERS"
                                   : r.research_available === undefined
                                     ? "CHECKING RESEARCH"
-                                    : "NOT ANALYZED")}
+                                    : // No written analysis: the game page still has its stats,
+                                      // lines and props (Mike, 2026-11-29: "why do games say not
+                                      // analyzed").
+                                      "GAME RESEARCH")}
                         </Badge>
                         {r.market && (
                           <p>
@@ -725,7 +728,7 @@ export default function MatchupIntelligence({
                             ? "RESEARCH AVAILABLE · MEMBERS"
                             : row?.research_available === undefined
                               ? "CHECKING RESEARCH"
-                              : "BRIEFING PENDING")}
+                              : "GAME RESEARCH")}
                   </Badge>
                   {current && <span>Updated {time(current.created_at)}</span>}
                 </div>

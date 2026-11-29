@@ -51,3 +51,10 @@ test("NHL and NCAAB retain the same game-scoped markets in both destinations", (
     assert.match(text, /<NhlGameReport gameId=/);
   }
 });
+
+test("a game without a written analysis reads as game research, not as missing", () => {
+  const text = source("matchup-intelligence.tsx");
+  assert.doesNotMatch(text, /"NOT ANALYZED"/);
+  assert.doesNotMatch(text, /"BRIEFING PENDING"/);
+  assert.equal(text.match(/"GAME RESEARCH"\)\}/g)?.length, 2);
+});
