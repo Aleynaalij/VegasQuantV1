@@ -22,11 +22,11 @@ import ResearchSections from "./research-sections";
 import { researchFacts } from "@/lib/research-facts";
 import ResearchNotebook from "./research-notebook";
 import SourceStatus from "./source-status";
-import { gamePicksPath } from "@/lib/game-picks";
-import { homeGamePath } from "@/lib/journey";
 import NgsContext from "./ngs-context";
 import HomeGameList from "./home-game-list";
 import GameZonePosts from "./game-zone-posts";
+import GameHub from "./game-hub/game-hub";
+import PublishedLegBoard from "./published-leg-board";
 function Fields({ value }: { value: unknown }) {
   if (value == null) return <p className="muted">Not supplied.</p>;
   if (Array.isArray(value))
@@ -433,12 +433,6 @@ export default function MatchupIntelligence({
                 : "Choose your game for the case, injury updates, sources and discussion."}
             </p>
             {row && (
-              <div className="matchup-next" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <Link className="vq-btn" href={gamePicksPath(row.game.slug)}>View all game picks →</Link>
-                <Link className="vq-btn ghost" href={homeGamePath(row.game.slug)}>Props &amp; your lay →</Link>
-              </div>
-            )}
-            {row && (
               <div className="follow-row" aria-label="Follow these teams">
                 <FollowButton
                   topic={row.game.away_team}
@@ -685,10 +679,38 @@ export default function MatchupIntelligence({
                 }}
               />
             </details>
-            {playerResearchAllowed && (!selected || current?.id === versions[0]?.id) && (
-              <HomeGameList key={row.game.id} games={[row.game]} focused />
-            )}
-            <GameZonePosts key={`zone-${row.game.id}`} sport="nfl" gameId={row.game.id} />
+            <GameHub
+              sport="nfl"
+              members={!!desk.access?.allowed}
+              game={{
+                id: row.game.id,
+                away: row.game.away_team,
+                home: row.game.home_team,
+                start: row.game.kickoff,
+              }}
+              tabs={[
+                {
+                  id: "props",
+                  label: "Props",
+                  content:
+                    playerResearchAllowed && (!selected || current?.id === versions[0]?.id) ? (
+                      <HomeGameList key={row.game.id} games={[row.game]} focused />
+                    ) : (
+                      <p className="muted">
+                        <Link href="/membership">Sign in with research access</Link> for this game&rsquo;s player props.
+                      </p>
+                    ),
+                },
+                {
+                  id: "picks",
+                  label: "Picks",
+                  content: <PublishedLegBoard key={row.game.id} gameId={row.game.id} />,
+                },
+                {
+                  id: "research",
+                  label: "Research",
+                  content: (
+                    <>
             {loading && !current ? (
               <p role="status">Loading game research…</p>
             ) : error && !current ? (
@@ -913,9 +935,24 @@ export default function MatchupIntelligence({
                 </details>
               </>
             )}
+                    </>
+                  ),
+                },
+                {
+                  id: "zone",
+                  label: "Zone",
+                  content: (
+                    <>
+                      <GameZonePosts key={`zone-${row.game.id}`} sport="nfl" gameId={row.game.id} />
+                      <GameThread gameId={row.game.id} />
+                    </>
+                  ),
+                },
+              ]}
+            />
           </>
         )}
-        {row && <GameThread gameId={row.game.id} />}
+
       </Shell>
     </div>
   );

@@ -11,6 +11,7 @@ import { NbaGameDetails } from "./nba-game-board";
 import NbaGameSelections from "./nba-game-selections";
 import GameZonePosts from "./game-zone-posts";
 import LiveNow from "./sport/live-now";
+import GameHub from "./game-hub/game-hub";
 import { Shell } from "./ui";
 import "@/app/sport.css";
 import "@/app/nba-game-detail.css";
@@ -171,26 +172,53 @@ function NbaGameDetailContent({ slug }: { slug: string }) {
                 </header>
               )}
             />
-            <NbaGameSelections
-              key={`selections-${game.id}-${epoch}`}
-              game={game}
-              allowed={allowed}
-              now={now}
+            <GameHub
+              sport="nba"
+              members={allowed}
+              game={{
+                id: game.id,
+                providerId: game.provider_id,
+                away: game.away_team,
+                home: game.home_team,
+                start: game.tipoff,
+              }}
+              tabs={[
+                {
+                  id: "picks",
+                  label: "Picks",
+                  content: (
+                    <NbaGameSelections
+                      key={`selections-${game.id}-${epoch}`}
+                      game={game}
+                      allowed={allowed}
+                      now={now}
+                    />
+                  ),
+                },
+                {
+                  id: "props",
+                  label: "Props & lines",
+                  content: allowed ? (
+                    <NbaGameDetails
+                      key={`${game.id}-${epoch}`}
+                      game={game}
+                      now={now}
+                      defaultOpen
+                    />
+                  ) : (
+                    <p className="notice">
+                      <Link href="/membership">Sign in with research access</Link> for
+                      game lines, player props and recorded player form.
+                    </p>
+                  ),
+                },
+                {
+                  id: "zone",
+                  label: "Zone",
+                  content: <GameZonePosts key={`zone-${game.id}`} sport="nba" gameId={game.id} />,
+                },
+              ]}
             />
-            <GameZonePosts key={`zone-${game.id}`} sport="nba" gameId={game.id} />
-            {allowed ? (
-              <NbaGameDetails
-                key={`${game.id}-${epoch}`}
-                game={game}
-                now={now}
-                defaultOpen
-              />
-            ) : (
-              <p className="notice">
-                <Link href="/membership">Sign in with research access</Link> for
-                game lines, player props and recorded player form.
-              </p>
-            )}
           </>
         )}
       </div>

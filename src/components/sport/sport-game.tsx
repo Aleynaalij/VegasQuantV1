@@ -12,6 +12,7 @@ import SportLogo from "./sport-logo";
 import SportMarkets from "./sport-markets";
 import NhlGameReport from "./nhl-game-report";
 import GameZonePosts from "../game-zone-posts";
+import GameHub from "../game-hub/game-hub";
 
 const RESULT: Record<string, string> = {
   AWAITING_FINAL: "Awaiting the final",
@@ -170,42 +171,75 @@ export default function SportGame({
                 </div>
               </div>
             </section>
-            {page!.access ? (
-              <SportMarkets page={page!} gameId={raw.id} books={books} />
-            ) : (
-              <p role="status" className="sport-empty">
-                Sign in with research access to see this game’s markets and
-                selections.
-              </p>
-            )}
-            <GameZonePosts key={`zone-${raw.id}`} sport={sport} gameId={raw.id} />
-            {sport === "nhl" && page!.access ? <NhlGameReport gameId={raw.id} /> : null}
-            {page!.access && injuries ? (
-              <section className="sport-injuries">
-                <h2 className="sport-markets-title">Reported injuries</h2>
-                {injuries.lines.length ? (
-                  <ul>
-                    {injuries.lines.map((l) => (
-                      <li key={`${l.team}|${l.player}`}>
-                        <span>
-                          {l.player} <small>{l.team}</small>
-                        </span>
-                        <b>{l.status}</b>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="sport-empty">
-                    No injuries reported by the source yet.
-                  </p>
-                )}
-                {injuries.notes.map((n) => (
-                  <p key={n} className="sport-settle">
-                    {n}.
-                  </p>
-                ))}
-              </section>
-            ) : null}
+            <GameHub
+              sport={sport}
+              members={!!page!.access}
+              game={{
+                id: raw.id,
+                providerId: raw.provider_id,
+                away: raw.away.name,
+                home: raw.home.name,
+                start: raw.start_time,
+              }}
+              tabs={[
+                {
+                  id: "lines",
+                  label: "Lines",
+                  content: page!.access ? (
+                    <SportMarkets page={page!} gameId={raw.id} books={books} />
+                  ) : (
+                    <p role="status" className="sport-empty">
+                      Sign in with research access to see this game’s markets and
+                      selections.
+                    </p>
+                  ),
+                },
+                {
+                  id: "research",
+                  label: "Injuries & report",
+                  content: (
+                    <>
+                      {sport === "nhl" && page!.access ? <NhlGameReport gameId={raw.id} /> : null}
+                      {page!.access && injuries ? (
+                        <section className="sport-injuries">
+                          <h2 className="sport-markets-title">Reported injuries</h2>
+                          {injuries.lines.length ? (
+                            <ul>
+                              {injuries.lines.map((l) => (
+                                <li key={`${l.team}|${l.player}`}>
+                                  <span>
+                                    {l.player} <small>{l.team}</small>
+                                  </span>
+                                  <b>{l.status}</b>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="sport-empty">
+                              No injuries reported by the source yet.
+                            </p>
+                          )}
+                          {injuries.notes.map((n) => (
+                            <p key={n} className="sport-settle">
+                              {n}.
+                            </p>
+                          ))}
+                        </section>
+                      ) : !page!.access ? (
+                        <p className="sport-empty">
+                          Sign in with research access for injuries and the game report.
+                        </p>
+                      ) : null}
+                    </>
+                  ),
+                },
+                {
+                  id: "zone",
+                  label: "Zone",
+                  content: <GameZonePosts key={`zone-${raw.id}`} sport={sport} gameId={raw.id} />,
+                },
+              ]}
+            />
             <p className="vq-prop-note">
               Schedule and scores: ESPN, retrieved{" "}
               {easternTime(raw.source.retrieved_at, {
