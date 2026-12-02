@@ -12,6 +12,7 @@ import CommunityStories from "./community-stories";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
 import FrankNhlFeedback from "./frank-nhl-feedback";
+import SportIcon from "./sport-icon";
 import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
@@ -317,31 +318,7 @@ export function Shell({
                   className={pageSport === key ? "selected" : ""}
                   data-sport={key}
                 >
-                  <svg
-                    className="sports-rail-icon"
-                    viewBox="0 0 32 32"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    aria-hidden="true"
-                  >
-                    {key === "nfl" ? (
-                      <g transform="rotate(38 16 16)">
-                        <ellipse cx="16" cy="16" rx="8" ry="13" />
-                        <path d="M16 9v14M12 12h8M12 16h8M12 20h8" />
-                      </g>
-                    ) : key === "nhl" ? (
-                      <>
-                        <path d="m25 4-13 20H4v4h10L28 6" />
-                        <ellipse cx="25" cy="27" rx="4" ry="2" />
-                      </>
-                    ) : (
-                      <>
-                        <circle cx="16" cy="16" r="13" />
-                        <path d="M3 16h26M16 3v26M7 6c12 6 12 14 0 20M25 6c-12 6-12 14 0 20" />
-                      </>
-                    )}
-                  </svg>
+                  <SportIcon sport={key} className="sports-rail-icon" />
                   {SPORTS[key].label}
                 </Link>
               );

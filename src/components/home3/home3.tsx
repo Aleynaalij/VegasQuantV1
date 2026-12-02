@@ -17,7 +17,6 @@ import {
   Target,
   TrendingDown,
   TrendingUp,
-  Users,
 } from "lucide-react";
 import type { Game } from "@/lib/domain";
 import { supabase } from "@/lib/supabase";
@@ -44,6 +43,8 @@ import {
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
 import HomeDealer from "@/components/home2/home-dealer";
+import SportIcon from "@/components/sport-icon";
+import { NhlChipHold } from "@/components/frank-anniversary-gate";
 import "./home3.css";
 
 export type Home3Props = {
@@ -492,7 +493,10 @@ function Ticker({ rows }: { rows: BoardRow[] }) {
   );
 }
 
-/** The tools menu: a left rail, top to bottom (Mike's call: no tab row at the bottom of Home). */
+/**
+ * The left rail, top to bottom: the sports first, then the tools (Mike's call: no tab row at the
+ * bottom of Home). The Zone is not here: it has its own tab in the bottom bar.
+ */
 const TOOLS: {
   href: string;
   label: string;
@@ -500,7 +504,6 @@ const TOOLS: {
   hot?: boolean;
 }[] = [
   { href: "/nba/props", label: "Prop Finder", icon: Target, hot: true },
-  { href: "/community", label: "The Zone", icon: Users },
   { href: "/parlays", label: "My Lays", icon: Layers },
   { href: "/parlays?build=1", label: "Build a Lay", icon: SquarePlus },
   { href: "/saved", label: "Saved picks", icon: Bookmark },
@@ -511,7 +514,18 @@ const TOOLS: {
 
 function ToolRail() {
   return (
-    <nav className="h3-tools" aria-label="Your tools">
+    <nav className="h3-tools" aria-label="Sports and tools">
+      {liveSports().map((s) => {
+        const link = (
+          <Link key={s} href={SPORTS[s].home} className="h3-sport" data-sport={s}>
+            <SportIcon sport={s} />
+            <span>{SPORTS[s].label}</span>
+          </Link>
+        );
+        // Frank's surprise is NHL itself: its link waits for his invitation, as the sport chips do.
+        return s === "nhl" ? <NhlChipHold key={s}>{link}</NhlChipHold> : link;
+      })}
+      <hr aria-hidden="true" />
       {TOOLS.map(({ href, label, icon: Icon, hot }) => (
         <Link key={href} href={href} className={hot ? "hot" : ""}>
           <Icon size={19} aria-hidden="true" />
