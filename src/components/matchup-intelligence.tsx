@@ -26,7 +26,8 @@ import NgsContext from "./ngs-context";
 import HomeGameList from "./home-game-list";
 import GameZonePosts from "./game-zone-posts";
 import GameHub from "./game-hub/game-hub";
-import PublishedLegBoard from "./published-leg-board";
+import { homeGamePath } from "@/lib/journey";
+import OnDemandPicks from "./game-hub/on-demand-picks";
 function Fields({ value }: { value: unknown }) {
   if (value == null) return <p className="muted">Not supplied.</p>;
   if (Array.isArray(value))
@@ -433,6 +434,12 @@ export default function MatchupIntelligence({
                 : "Choose your game for the case, injury updates, sources and discussion."}
             </p>
             {row && (
+              <div className="matchup-next" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <a className="vq-btn" href="#game-picks">View all game picks →</a>
+                <Link className="vq-btn ghost" href={homeGamePath(row.game.slug)}>Props &amp; your lay →</Link>
+              </div>
+            )}
+            {row && (
               <div className="follow-row" aria-label="Follow these teams">
                 <FollowButton
                   topic={row.game.away_team}
@@ -704,7 +711,7 @@ export default function MatchupIntelligence({
                 {
                   id: "picks",
                   label: "Picks",
-                  content: <PublishedLegBoard key={row.game.id} gameId={row.game.id} />,
+                  content: <OnDemandPicks gameId={row.game.id} />,
                 },
                 {
                   id: "research",

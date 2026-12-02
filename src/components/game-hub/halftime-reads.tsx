@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LiveSummary } from "@/lib/live-game";
 import { halftimeReads, parlayPrice, type PregameLine, type Read } from "@/lib/halftime-reads";
 import { loadPregameLines } from "@/lib/game-lines";
-import { CARD_SIZE, drawParlayCard } from "@/lib/parlay-card";
+import { CARD_SIZE, MAX_CARD_LEGS, drawParlayCard } from "@/lib/parlay-card";
 import type { HubGame } from "./game-hub";
 
 type Leg = { line: string; odds: string };
@@ -31,14 +31,26 @@ export default function HalftimeReads({
   const [picked, setPicked] = useState<Map<string, Leg>>(new Map());
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  // Loaded when play starts (the last pregame quote is final by then), and retried every minute
+  // while none have come back, so a page opened before the start never keeps an early or empty
+  // read (Codex review, #336).
+  const inPlay = summary?.state === "in";
   useEffect(() => {
-    if (!members) return;
+    if (!members || !inPlay) return;
     let live = true;
-    loadPregameLines(sport, game.id, game.start).then((l) => live && setLines(l));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () =>
+      loadPregameLines(sport, game.id, game.start).then((l) => {
+        if (!live) return;
+        setLines(l);
+        if (!l.length) timer = setTimeout(load, 60000);
+      });
+    load();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [sport, game.id, game.start, members]);
+  }, [sport, game.id, game.start, members, inPlay]);
 
   const reads = useMemo(
     () => (summary && lines ? halftimeReads(summary.players, lines, summary.remaining) : []),
@@ -63,7 +75,8 @@ export default function HalftimeReads({
     setPicked((m) => {
       const n = new Map(m);
       if (n.has(keyOf(r))) n.delete(keyOf(r));
-      else n.set(keyOf(r), { line: String(r.takeAtOrBelow), odds: "-115" });
+      // The card shows at most eight legs; selection stops there so its price matches its legs.
+      else if (n.size < MAX_CARD_LEGS) n.set(keyOf(r), { line: String(r.takeAtOrBelow), odds: "-115" });
       return n;
     });
   const edit = (k: string, field: keyof Leg, v: string) =>
@@ -128,7 +141,12 @@ export default function HalftimeReads({
           return (
             <li key={k} className={leg ? "on" : undefined}>
               <label className="gh-read">
-                <input type="checkbox" checked={!!leg} onChange={() => toggle(r)} />
+                <input
+                  type="checkbox"
+                  checked={!!leg}
+                  disabled={!leg && picked.size >= MAX_CARD_LEGS}
+                  onChange={() => toggle(r)}
+                />
                 <span className="gh-read-who">
                   <b>{r.player}</b>
                   <small>
@@ -171,6 +189,7 @@ export default function HalftimeReads({
       <div className="gh-card-bar">
         <span>
           {chosen.length} leg{chosen.length === 1 ? "" : "s"}
+          {chosen.length >= MAX_CARD_LEGS ? ` (max ${MAX_CARD_LEGS})` : ""}
           {price != null ? ` · ≈ ${signed(price)} if independent` : ""}
         </span>
         <button type="button" disabled={!chosen.length || busy} onClick={makeCard}>

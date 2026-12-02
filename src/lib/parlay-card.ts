@@ -15,6 +15,8 @@ export type CardInput = {
 };
 
 export const CARD_SIZE = { width: 1080, height: 1350 } as const;
+/** The most legs a card shows; the hub stops selection here so the price always matches the legs. */
+export const MAX_CARD_LEGS = 8;
 const GOLD = "#d4af5f";
 const INK = "#f4f1ea";
 const MUTED = "#9aa1ad";
@@ -38,6 +40,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
 }
 
 export function drawParlayCard(ctx: CanvasRenderingContext2D, card: CardInput) {
+  if (card.legs.length > MAX_CARD_LEGS) throw Error(`A card holds at most ${MAX_CARD_LEGS} legs`);
   const { width: W, height: H } = CARD_SIZE;
   const font = (weight: number, size: number) =>
     `${weight} ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
@@ -111,7 +114,7 @@ export function drawParlayCard(ctx: CanvasRenderingContext2D, card: CardInput) {
   ctx.fillText(st, right - 30 - ctx.measureText(st).width, sy + 64);
 
   // Legs.
-  const legs = card.legs.slice(0, 8);
+  const legs = card.legs;
   const top = sy + 140,
     bottom = y0 + ch - 230;
   const step = Math.min(118, (bottom - top) / Math.max(legs.length, 1));

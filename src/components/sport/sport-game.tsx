@@ -227,7 +227,7 @@ export default function SportGame({
                         </section>
                       ) : !page!.access ? (
                         <p className="sport-empty">
-                          Sign in with research access for injuries and the game report.
+                          Injuries and the game report are part of research access.
                         </p>
                       ) : null}
                     </>

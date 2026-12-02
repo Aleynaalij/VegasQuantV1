@@ -5,8 +5,8 @@
  * score, latest plays), Halftime reads (NBA and NFL: what each player needs and the live line worth
  * taking, with a shareable card), then the page's own research, lines and Zone posts.
  *
- * The page keeps its header; the hub owns the tabs. The tab is in the URL (?tab=) so a link can open
- * a game straight to its box score or its reads.
+ * The page keeps its header; the hub is one page with every section visible and a sticky bar that
+ * jumps between them (and highlights the one on screen). Links can land on a section: #game-<id>.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LiveSport } from "@/lib/live-scores";
@@ -103,83 +103,99 @@ export default function GameHub({
 }) {
   const { summary, status } = useLiveSummary(sport, game);
   const reads = READ_SPORTS.has(sport);
+  const started = summary?.state === "in" || summary?.state === "post";
   const all = useMemo(() => {
-    const live: HubTab = {
-      id: "live",
-      label: summary?.state === "post" ? "Box score" : "Live",
-      content: <LiveBoard sport={sport} summary={summary} status={status} />,
-    };
-    const list = [live];
-    // Reads are for games in progress (and before, to say when they open); a final has none.
-    if (reads && summary?.state !== "post")
+    const list: HubTab[] = [];
+    // Live and reads appear once the game starts; before that the page is its own sections.
+    if (started)
+      list.push({
+        id: "live",
+        label: summary?.state === "post" ? "Box score" : "Live",
+        content: <LiveBoard sport={sport} summary={summary} status={status} />,
+      });
+    if (reads && summary?.state === "in")
       list.push({
         id: "reads",
         label: summary?.halftime ? "Halftime reads" : "Live reads",
         content: <HalftimeReads sport={sport as "nba" | "nfl"} game={game} summary={summary} members={members} />,
       });
     return [...list, ...tabs];
-  }, [sport, summary, status, reads, game, members, tabs]);
+  }, [sport, summary, status, reads, started, game, members, tabs]);
 
-  const fallback = summary?.state === "pre" || (!summary && status !== "ready") ? tabs[0]?.id || "live" : "live";
-  const [chosen, setChosen] = useState<string | null>(null);
+  // The bar highlights the section on screen; a link (#game-<id>) jumps to one.
+  const [active, setActive] = useState<string | null>(null);
+  const ids = all.map((t) => t.id).join("|");
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get("tab");
-    if (t) setChosen(t);
+    if (typeof IntersectionObserver === "undefined") return;
+    const seen = new Map<string, number>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id.replace(/^game-/, ""), e.isIntersecting ? e.boundingClientRect.top : Infinity);
+        const top = [...seen.entries()].filter(([, y]) => y !== Infinity).sort((a, b) => a[1] - b[1])[0];
+        if (top) setActive(top[0]);
+      },
+      { rootMargin: "-140px 0px -55% 0px" },
+    );
+    for (const id of ids.split("|")) {
+      const el = document.getElementById(`game-${id}`);
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+  }, [ids]);
+  const jump = useCallback((id: string) => {
+    document.getElementById(`game-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.history.replaceState(null, "", `#game-${id}`);
+    setActive(id);
   }, []);
-  const active = all.some((t) => t.id === chosen) ? chosen! : fallback;
-  const choose = useCallback((id: string) => {
-    setChosen(id);
-    const u = new URL(window.location.href);
-    u.searchParams.set("tab", id);
-    window.history.replaceState(null, "", u);
-  }, []);
+  // A link that arrives with #game-<id> lands on that section once it exists.
+  useEffect(() => {
+    const m = window.location.hash.match(/^#game-([a-z]+)$/);
+    if (m && all.some((t) => t.id === m[1])) document.getElementById(`game-${m[1]}`)?.scrollIntoView({ block: "start" });
+    // Only when the set of sections changes (e.g. Live appears at the start).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
 
   return (
     <section className="gh" aria-label="Game hub">
       <div className="gh-bar">
-        <div className="gh-score" aria-live="polite">
-          {summary ? (
-            <>
-              <span>
-                {summary.away.abbreviation} <b>{summary.away.score ?? "–"}</b>
-              </span>
-              <span>
-                {summary.home.abbreviation} <b>{summary.home.score ?? "–"}</b>
-              </span>
-              <em className={summary.state === "in" ? "gh-live" : undefined}>{summary.detail}</em>
-            </>
-          ) : (
-            <em>{status === "loading" ? "Checking the live feed…" : "Live feed unavailable"}</em>
-          )}
-        </div>
-        <nav className="gh-tabs" role="tablist" aria-label="Game sections">
+        {started || status === "loading" ? (
+          <div className="gh-score" aria-live="polite">
+            {summary ? (
+              <>
+                <span>
+                  {summary.away.abbreviation} <b>{summary.away.score ?? "–"}</b>
+                </span>
+                <span>
+                  {summary.home.abbreviation} <b>{summary.home.score ?? "–"}</b>
+                </span>
+                <em className={summary.state === "in" ? "gh-live" : undefined}>{summary.detail}</em>
+              </>
+            ) : (
+              <em>Checking the live feed…</em>
+            )}
+          </div>
+        ) : null}
+        <nav className="gh-tabs" aria-label="Game sections">
           {all.map((t) => (
-            <button
+            <a
               key={t.id}
-              type="button"
-              role="tab"
-              id={`gh-tab-${t.id}`}
-              aria-selected={t.id === active}
-              aria-controls={`gh-panel-${t.id}`}
+              href={`#game-${t.id}`}
+              aria-current={t.id === active ? "location" : undefined}
               className={t.id === active ? "on" : undefined}
-              onClick={() => choose(t.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                jump(t.id);
+              }}
             >
               {t.label}
-            </button>
+            </a>
           ))}
         </nav>
       </div>
       {all.map((t) => (
-        <div
-          key={t.id}
-          id={`gh-panel-${t.id}`}
-          role="tabpanel"
-          aria-labelledby={`gh-tab-${t.id}`}
-          hidden={t.id !== active}
-          className="gh-panel"
-        >
+        <section key={t.id} id={`game-${t.id}`} aria-label={t.label} className="gh-panel">
           {t.content}
-        </div>
+        </section>
       ))}
     </section>
   );

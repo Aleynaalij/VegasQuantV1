@@ -53,7 +53,17 @@ export async function fetchGameSummary(
   let id = game.id && /^\d{1,15}$/.test(game.id) ? game.id : null;
   if (!id && game.away && game.home && game.start) {
     const ours = { away: game.away, home: game.home, start: game.start };
-    id = (await fetchLiveGames(sport)).find((g) => sameGame(g, ours))?.id ?? null;
+    // The scoreboard for the game's own date (Eastern), not today's: a past or future game is
+    // found too (Codex review, #336).
+    const day = new Date(game.start)
+      .toLocaleDateString("en-CA", { timeZone: "America/New_York" })
+      .replaceAll("-", "");
+    const r = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/${LIVE_PATHS[sport]}/scoreboard?dates=${day}&limit=500${sport === "ncaab" ? "&groups=50" : ""}`,
+      { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) },
+    );
+    if (!r.ok) throw Error(`Scores ${r.status}`);
+    id = parseScoreboard(await r.json()).find((g) => sameGame(g, ours))?.id ?? null;
   }
   if (!id) return null;
   const r = await fetch(

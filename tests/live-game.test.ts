@@ -122,3 +122,58 @@ test("pregame lines: newest FanDuel Over per player and market, before the start
   );
   assert.deepEqual(lines, [{ player: "Chuba Hubbard", market: "player_rush_yds", line: 65.5, price: -113 }]);
 });
+
+test("Codex #336: an NFL game without an ESPN id is found on its own date's scoreboard", async () => {
+  const { fetchGameSummary } = await import("../src/lib/live-fetch");
+  const urls: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes("/scoreboard"))
+      return new Response(
+        JSON.stringify({
+          events: [
+            {
+              id: "401873094",
+              date: "2026-12-01T01:15Z",
+              status: { type: { state: "post", shortDetail: "Final" } },
+              competitions: [
+                {
+                  competitors: [
+                    { homeAway: "away", score: "38", team: { displayName: "Carolina Panthers", abbreviation: "CAR" } },
+                    { homeAway: "home", score: "20", team: { displayName: "Tampa Bay Buccaneers", abbreviation: "TB" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    return new Response(JSON.stringify(fixture("espn-nfl-car-tb-half")));
+  }) as typeof fetch;
+  try {
+    const s = await fetchGameSummary("nfl", {
+      away: "Carolina Panthers",
+      home: "Tampa Bay Buccaneers",
+      start: "2026-12-01T01:15:00Z",
+    });
+    // Monday night, Nov 30 Eastern, whatever today is.
+    assert.match(urls[0], /scoreboard\?dates=20261130/);
+    assert.match(urls[1], /summary\?event=401873094/);
+    assert.equal(s?.away.abbreviation, "CAR");
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("Codex #336: a card never shows fewer legs than its price counts", async () => {
+  const { drawParlayCard, MAX_CARD_LEGS } = await import("../src/lib/parlay-card");
+  const leg = { player: "P", label: "Points", line: "O 10.5", odds: "-115" };
+  const card = {
+    title: "t", subtitle: "s", status: "Halftime",
+    away: { abbreviation: "A", score: 1 }, home: { abbreviation: "B", score: 2 },
+    legs: Array.from({ length: MAX_CARD_LEGS + 1 }, () => leg), price: "+100",
+  };
+  assert.throws(() => drawParlayCard({} as CanvasRenderingContext2D, card), /at most 8 legs/);
+});

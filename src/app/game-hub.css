@@ -76,7 +76,7 @@
 .gh-tabs::-webkit-scrollbar {
   display: none;
 }
-.gh-tabs button {
+.gh-tabs a {
   flex: none;
   padding: 8px 14px;
   border: 1px solid transparent;
@@ -86,12 +86,12 @@
   font-weight: 600;
   font-size: 0.92rem;
 }
-.gh-tabs button.on {
+.gh-tabs a.on {
   border-color: color-mix(in srgb, var(--gh-gold) 55%, transparent);
   background: color-mix(in srgb, var(--gh-gold) 14%, transparent);
   color: var(--text, #f3f1ea);
 }
-.gh-tabs button:focus-visible,
+.gh-tabs a:focus-visible,
 .gh-seg button:focus-visible,
 .gh-card-bar button:focus-visible {
   outline: 2px solid var(--gh-gold);
@@ -103,8 +103,11 @@
   min-width: 0;
   max-width: 100%;
 }
-.gh-panel[hidden] {
-  display: none;
+.gh-panel {
+  scroll-margin-top: 150px;
+}
+.gh-panel + .gh-panel {
+  margin-top: 26px;
 }
 .gh-note {
   padding: 18px;
@@ -394,4 +397,12 @@
   .gh-bar {
     top: 68px;
   }
+}
+.gh-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gh-gold);
+  font-weight: 700;
+  text-decoration: underline;
 }
