@@ -739,3 +739,24 @@ html[data-theme] body:has(.home3) {
     transition: none;
   }
 }
+
+/* Sports at the top of the left rail, then a rule, then the tools. */
+.h3-tools .h3-sport svg {
+  width: 21px;
+  height: 21px;
+}
+.h3-tools .h3-sport {
+  color: var(--text);
+}
+.h3-tools hr {
+  width: 70%;
+  margin: 4px auto;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 950px) {
+  .h3-tools hr {
+    width: auto;
+    margin: 6px 12px;
+  }
+}
