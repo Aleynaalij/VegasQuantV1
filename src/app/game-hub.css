@@ -1,0 +1,408 @@
+/* Game hub: one place per game (src/components/game-hub). */
+.gh {
+  min-width: 0;
+  max-width: 100%;
+  --gh-gold: var(--gold, #e8c46a);
+  --gh-panel: color-mix(in srgb, var(--panel, #0e1117) 92%, white 3%);
+  --gh-line: var(--line, #242833);
+  margin: 18px 0 28px;
+}
+.gh-bar {
+  position: sticky;
+  /* Just under the app's sticky top bar (64px on phones, 68px on desktop). */
+  top: 64px;
+  z-index: 20;
+  margin: 0 -4px 14px;
+  padding: 10px 4px 0;
+  background: var(--bg, #07080b);
+  box-shadow: 0 10px 18px -12px rgba(0, 0, 0, 0.8);
+}
+.gh-score {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.gh-score span {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.gh-score b {
+  margin-left: 6px;
+  font-size: 1.35rem;
+  color: var(--gh-gold);
+}
+.gh-score em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 0.85rem;
+  color: var(--muted, #aeb2bd);
+}
+.gh-score em.gh-live {
+  color: #ff6b5e;
+  font-weight: 700;
+}
+.gh-score em.gh-live::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+  animation: gh-pulse 1.6s ease-in-out infinite;
+}
+@keyframes gh-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-score em.gh-live::before {
+    animation: none;
+  }
+}
+.gh-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  padding-bottom: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--gh-line);
+}
+.gh-tabs::-webkit-scrollbar {
+  display: none;
+}
+.gh-tabs a {
+  flex: none;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted, #aeb2bd);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.gh-tabs a.on {
+  border-color: color-mix(in srgb, var(--gh-gold) 55%, transparent);
+  background: color-mix(in srgb, var(--gh-gold) 14%, transparent);
+  color: var(--text, #f3f1ea);
+}
+.gh-tabs a:focus-visible,
+.gh-seg button:focus-visible,
+.gh-card-bar button:focus-visible {
+  outline: 2px solid var(--gh-gold);
+  outline-offset: 2px;
+}
+.gh-panel,
+.gh-live-board,
+.gh-box {
+  min-width: 0;
+  max-width: 100%;
+}
+.gh-panel {
+  scroll-margin-top: 150px;
+}
+.gh-panel + .gh-panel {
+  margin-top: 26px;
+}
+.gh-note {
+  padding: 18px;
+  border: 1px dashed var(--gh-line);
+  border-radius: 14px;
+  color: var(--muted, #aeb2bd);
+}
+.gh-note a {
+  color: var(--gh-gold);
+  text-decoration: underline;
+}
+.gh-source {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--muted, #aeb2bd);
+}
+.gh h3 {
+  margin: 22px 0 10px;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted, #aeb2bd);
+}
+
+/* Live board */
+.gh-lines,
+.gh-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.gh-lines th,
+.gh-lines td {
+  padding: 8px 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--gh-line);
+}
+.gh-lines th[scope="row"],
+.gh-lines thead th:first-child {
+  text-align: left;
+}
+.gh-lines td b {
+  color: var(--gh-gold);
+}
+.gh-compare {
+  padding: 4px 14px 10px;
+  border-radius: 16px;
+  background: var(--gh-panel);
+}
+.gh-compare-head,
+.gh-compare-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  align-items: center;
+  padding: 7px 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gh-compare-row + .gh-compare-row {
+  border-top: 1px solid var(--gh-line);
+}
+.gh-compare-row em {
+  font-style: normal;
+  font-size: 0.85rem;
+  color: var(--muted, #aeb2bd);
+}
+.gh-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gh-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--gh-line);
+  border-radius: 999px;
+}
+.gh-seg button {
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted, #aeb2bd);
+  font-weight: 700;
+}
+.gh-seg button[aria-pressed="true"] {
+  background: var(--gh-gold);
+  color: #0b0e14;
+}
+.gh-table-wrap {
+  max-width: 100%;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  border-radius: 14px;
+  background: var(--gh-panel);
+}
+.gh-table caption {
+  padding: 10px 12px 4px;
+  text-align: left;
+  font-weight: 700;
+}
+.gh-table th,
+.gh-table td {
+  padding: 7px 8px;
+  text-align: right;
+  white-space: nowrap;
+  border-top: 1px solid var(--gh-line);
+  font-size: 0.88rem;
+}
+.gh-table thead th {
+  color: var(--muted, #aeb2bd);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.gh-table th[scope="row"],
+.gh-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  background: var(--gh-panel);
+}
+.gh-plays ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-plays li {
+  display: grid;
+  gap: 2px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--gh-line);
+}
+.gh-plays li small {
+  color: var(--muted, #aeb2bd);
+  font-size: 0.75rem;
+}
+.gh-plays li.gh-scoring span {
+  color: var(--gh-gold);
+  font-weight: 600;
+}
+
+/* Halftime reads */
+.gh-reads-how {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--muted, #aeb2bd);
+}
+.gh-reads-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-reads-list li {
+  margin-bottom: 8px;
+  border: 1px solid var(--gh-line);
+  border-radius: 14px;
+  background: var(--gh-panel);
+}
+.gh-reads-list li.on {
+  border-color: color-mix(in srgb, var(--gh-gold) 60%, transparent);
+}
+.gh-read {
+  display: grid;
+  grid-template-columns: auto 1fr repeat(3, minmax(54px, auto));
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.gh-read input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--gh-gold);
+}
+.gh-read-who {
+  display: grid;
+  min-width: 0;
+}
+.gh-read-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-read small {
+  font-size: 0.72rem;
+  color: var(--muted, #aeb2bd);
+}
+.gh-read-now,
+.gh-read-proj,
+.gh-read-take {
+  display: grid;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gh-read-take b {
+  color: var(--gh-gold);
+}
+.gh-leg-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 0 12px 12px 40px;
+}
+.gh-leg-edit label {
+  display: grid;
+  gap: 3px;
+  font-size: 0.75rem;
+  color: var(--muted, #aeb2bd);
+}
+.gh-leg-edit input {
+  width: 88px;
+  padding: 6px 8px;
+  border: 1px solid var(--gh-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text, #f3f1ea);
+}
+.gh-leg-edit em {
+  font-style: normal;
+  font-size: 0.78rem;
+  color: #ff9b8f;
+}
+.gh-card-bar {
+  position: sticky;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--gh-gold) 50%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg, #07080b) 88%, var(--gh-gold) 6%);
+  backdrop-filter: blur(6px);
+}
+.gh-card-bar button {
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gh-gold);
+  color: #0b0e14;
+  font-weight: 800;
+}
+.gh-card-bar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 560px) {
+  .gh-read {
+    grid-template-columns: auto 1fr repeat(3, auto);
+    gap: 8px;
+    padding: 10px;
+  }
+  .gh-read-who small {
+    white-space: normal;
+  }
+  .gh-leg-edit {
+    padding-left: 12px;
+  }
+}
+/* The app's global table styles are for light documents; the hub's tables sit on dark panels. */
+.gh table,
+.gh thead,
+.gh tbody,
+.gh tr {
+  background: transparent;
+}
+.gh .gh-lines th,
+.gh .gh-lines td,
+.gh .gh-table th,
+.gh .gh-table td {
+  background: transparent;
+  color: var(--text, #f3f1ea);
+}
+.gh .gh-lines thead th,
+.gh .gh-table thead th {
+  color: var(--muted, #aeb2bd);
+}
+.gh .gh-table th[scope="row"],
+.gh .gh-table thead th:first-child {
+  background: var(--gh-panel);
+  font-weight: 600;
+}
+@media (min-width: 900px) {
+  .gh-bar {
+    top: 68px;
+  }
+}
+.gh-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gh-gold);
+  font-weight: 700;
+  text-decoration: underline;
+}

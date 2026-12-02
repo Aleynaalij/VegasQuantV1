@@ -24,6 +24,7 @@ import { liveTeaserRows, type Teaser, type TeaserRow } from "@/lib/nba-teaser";
 import { heat } from "@/lib/home3";
 import NbaPropCard from "./nba-prop-card";
 import { availabilityNote } from "@/lib/nba-availability";
+import { gameHubPath } from "@/lib/game-hub-path";
 import { loadLastOpponent } from "@/lib/nba-last-opponent";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
@@ -355,6 +356,9 @@ export function PropSheet({
               {nbaNickname(r.player.team)} {r.home ? "vs" : "@"}{" "}
               {nbaNickname(r.defense)} · {time(r.game.tipoff)} ET
             </small>
+            <Link className="pf-hub-link" href={gameHubPath("nba", r.game.id, "live")}>
+              Game hub: live box &amp; reads →
+            </Link>
           </div>
           <button
             ref={close}

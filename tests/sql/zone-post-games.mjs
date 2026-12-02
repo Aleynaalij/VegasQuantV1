@@ -7,6 +7,11 @@ const db = new PGlite();
 const DEALER = "00000000-0000-4000-8000-0000000000d1";
 const MEMBER = "00000000-0000-4000-8000-0000000000a1";
 const G = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+// The migration backfills only posts from the last 21 days, so the backfilled post and its game are
+// dated relative to now (fixed November dates stopped matching on Dec 1, 2026).
+const DAY = 86400000;
+const BACKFILL_GAME_START = new Date(Date.now() - DAY).toISOString();
+const BACKFILL_POST_AT = new Date(Date.now() - 2 * DAY).toISOString();
 await db.exec(`create role anon; create role authenticated; create role service_role;
 create schema private; create schema auth;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
@@ -38,10 +43,10 @@ insert into public.nba_editorial_picks(game_id,player,published_at) values ('${G
 create table public.sports_games(id uuid primary key, sport text, start_time timestamptz, payload jsonb);
 insert into public.sports_games values
  ('${G(21)}','nhl','2026-11-11 03:00+00','{"away":{"name":"Nashville Predators","short_name":"Predators","abbreviation":"NSH"},"home":{"name":"Los Angeles Kings","short_name":"Kings","abbreviation":"LA"}}'),
- ('${G(22)}','nhl','2026-11-11 00:00+00','{"away":{"name":"New Jersey Devils","short_name":"Devils","abbreviation":"NJ"},"home":{"name":"Winnipeg Jets","short_name":"Jets","abbreviation":"WPG"}}'),
+ ('${G(22)}','nhl','${BACKFILL_GAME_START}','{"away":{"name":"New Jersey Devils","short_name":"Devils","abbreviation":"NJ"},"home":{"name":"Winnipeg Jets","short_name":"Jets","abbreviation":"WPG"}}'),
  ('${G(31)}','ncaab','2026-11-11 02:00+00','{"away":{"name":"Utah Tech Trailblazers","short_name":"Utah Tech","abbreviation":"UTU"},"home":{"name":"Utah State Aggies","short_name":"Utah State","abbreviation":"USU"}}'),
  ('${G(32)}','ncaab','2026-11-11 02:00+00','{"away":{"name":"Queens University Royals","short_name":"Queens","abbreviation":"QUC"},"home":{"name":"Utah Utes","short_name":"Utah","abbreviation":"UTAH"}}');
-insert into public.community_posts(user_id,sport,title,body,created_at) values ('${DEALER}','nhl','Devils at Jets: New Jersey Devils moneyline','x','2026-11-10 19:00+00');`);
+insert into public.community_posts(user_id,sport,title,body,created_at) values ('${DEALER}','nhl','Devils at Jets: New Jersey Devils moneyline','x','${BACKFILL_POST_AT}');`);
 // The migration (and its backfill of an existing NHL post) must run before the NHL charts table exists.
 await db.exec(fs.readFileSync("supabase/migrations/20261111010000_zone_post_games.sql", "utf8"));
 assert.equal((await db.query("select count(*)::int n from private.zone_post_games where game_id=$1", [G(22)])).rows[0].n, 1, "backfill tags without the charts table");
@@ -81,7 +86,7 @@ assert.deepEqual(await games(await post("nba", "Thunder @ Trail Blazers preview"
   "two-word nickname; a repeat meeting two days later is not tagged too");
 // 3. NHL: "at" form and the recorded charts link.
 assert.deepEqual(await games(await post("nhl", "Predators at Kings: Nashville Predators moneyline", "x")), [G(21)]);
-const charts = await post("nhl", "NHL Charts", "Nine visual research pages.");
+const charts = await post("nhl", "NHL Charts", "Nine visual research pages.", { at: BACKFILL_POST_AT });
 await db.exec(`insert into private.nhl_chart_snapshots(game_id,post_id) values ('${G(22)}','${charts}'); update public.community_posts set body=body||' ' where id='${charts}'`);
 assert.deepEqual(await games(charts), [G(22)], "re-tagged on edit, using the recorded link");
 // 4. College names that nest: "Utah" must not claim "Utah State".

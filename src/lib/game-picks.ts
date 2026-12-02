@@ -32,8 +32,9 @@ export function footballPickGames(games: Game[], now = new Date()): Game[] {
   );
 }
 
+/** A game's published picks live on its game hub, in its Picks section (one place per game). */
 export const gamePicksPath = (slug: string) =>
-  `/matchups/${encodeURIComponent(slug)}/picks`;
+  `/matchups/${encodeURIComponent(slug)}#game-picks`;
 
 /** Page the game-scoped view, not the global feed or current-week catalog. */
 export async function readGamePublications<T extends { leg_key: string }>(

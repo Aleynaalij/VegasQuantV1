@@ -39,7 +39,7 @@ test("football links exclude NBA and invalid dates, include every game in the ne
   assert.deepEqual(footballPickGames([], new Date("2026-11-07T20:00:00Z")), []);
   assert.equal(
     gamePicksPath("ne-chi-2026-2-7"),
-    "/matchups/ne-chi-2026-2-7/picks",
+    "/matchups/ne-chi-2026-2-7#game-picks",
   );
 });
 

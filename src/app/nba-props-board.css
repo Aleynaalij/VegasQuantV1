@@ -671,3 +671,10 @@
 .pf-unlock {
   margin-top: 8px;
 }
+.pf-hub-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--gold, #e8c46a);
+}
