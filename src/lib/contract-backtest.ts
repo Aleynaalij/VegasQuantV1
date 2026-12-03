@@ -6,6 +6,8 @@
  *  - Point-in-time only. At each game we use the stats before it, and an incentive counts only if its
  *    source was published before that game (no look-ahead).
  *  - "Near" means the remaining amount is at most `nearGames` games at his season pace so far.
+ *  - Both groups are observed over the same fixed horizon of weeks from that point, whatever happens
+ *    in it, so the window length never depends on the outcome being measured.
  *  - Controls: players in the same season without a known incentive in the stat are given a
  *    pseudo-threshold at the same distance from their own pace on the same week, so late-season
  *    effects (weather, tanking, rest) hit both groups alike.
@@ -34,15 +36,33 @@ export type BtPlayer = {
   incentive: { threshold: number; sourcePublishedAt: string } | null;
 };
 
-export type BtOptions = { nearGames?: number; minBaselineGames?: number; draws?: number; seed?: number };
+export type BtOptions = {
+  nearGames?: number;
+  minBaselineGames?: number;
+  /** Weeks observed from the first near game, for treated and controls alike. Defaults to nearGames. */
+  horizonWeeks?: number;
+  draws?: number;
+  seed?: number;
+};
 
 type Window = { baseline: number; window: number[] };
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const adj = (g: BtGame) => g.value / (g.opponentFactor && g.opponentFactor > 0 ? g.opponentFactor : 1);
 
-/** The games a treated player played while near his threshold, judged before each game. */
-export function treatedWindow(p: BtPlayer, nearGames = 2, minBaselineGames = 4): (Window & { startWeek: number; endWeek: number }) | null {
+/**
+ * A treated player's window: the fixed `horizonWeeks` from the first game he went into near his
+ * threshold (judged before that game). The window does not stop when he crosses the threshold:
+ * stopping on the outcome would end it early after big games and extend it after small ones, a
+ * selection artifact that controls cannot match (Codex review, #339). Both groups use the same
+ * outcome-independent horizon instead.
+ */
+export function treatedWindow(
+  p: BtPlayer,
+  nearGames = 2,
+  minBaselineGames = 4,
+  horizonWeeks = nearGames,
+): (Window & { startWeek: number; endWeek: number }) | null {
   if (!p.incentive) return null;
   const { threshold, sourcePublishedAt } = p.incentive;
   const known = Date.parse(sourcePublishedAt);
@@ -53,17 +73,14 @@ export function treatedWindow(p: BtPlayer, nearGames = 2, minBaselineGames = 4):
     const remaining = threshold - total;
     const near = before.length >= minBaselineGames && remaining > 0 && remaining <= nearGames * pace;
     if (near && Date.parse(g.date) > known) {
-      const window = p.games.filter((x) => x.week >= g.week && total + sumUntil(p.games, g.week, x.week) < threshold);
-      return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week, endWeek: window.length ? window[window.length - 1].week : g.week };
+      const endWeek = g.week + Math.max(1, Math.round(horizonWeeks)) - 1;
+      const window = p.games.filter((x) => x.week >= g.week && x.week <= endWeek);
+      return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week, endWeek };
     }
     total += g.value;
     before.push(g);
   }
   return null;
-}
-/** Sum of values from week `from` up to (not including) week `to`. */
-function sumUntil(games: BtGame[], from: number, to: number) {
-  return games.filter((x) => x.week >= from && x.week < to).reduce((a, b) => a + b.value, 0);
 }
 
 /**
@@ -106,13 +123,14 @@ function rng(seed: number) {
 export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult {
   const nearGames = opts.nearGames ?? 2;
   const minBase = opts.minBaselineGames ?? 4;
+  const horizon = opts.horizonWeeks ?? nearGames;
   const treated: { change: number; games: number; startWeek: number; endWeek: number; length: number; season: number }[] = [];
   let excludedForLookAhead = 0;
   for (const p of players.filter((x) => x.incentive)) {
-    const w = treatedWindow(p, nearGames, minBase);
+    const w = treatedWindow(p, nearGames, minBase, horizon);
     if (!w) {
       // Would it have qualified if we ignored when the incentive became public? Then it was look-ahead.
-      const leak = treatedWindow({ ...p, incentive: { ...p.incentive!, sourcePublishedAt: "1900-01-01" } }, nearGames, minBase);
+      const leak = treatedWindow({ ...p, incentive: { ...p.incentive!, sourcePublishedAt: "1900-01-01" } }, nearGames, minBase, horizon);
       if (leak) excludedForLookAhead++;
       continue;
     }

@@ -181,7 +181,7 @@ The directive's worked example is reproduced in the tests exactly: 957 of 1,000 
 - **Point in time:**
   - At each game only earlier stats are used.
   - An incentive counts only if its source was published before that game. Records that would have qualified only with look-ahead are counted in `excludedForLookAhead` and excluded.
-- **Treatment window:** from the first game where remaining ≤ 2 games at his season pace so far (with at least 4 baseline games) until the threshold is crossed.
+- **Treatment window:** from the first game where remaining ≤ 2 games at his season pace so far (with at least 4 baseline games), for a fixed horizon of weeks (default 2, `horizonWeeks`) whatever happens in them. The window deliberately does not stop when the threshold is crossed: a stop that depends on the outcome ends windows early after big games and extends them after small ones, which shows a spurious positive effect even when both groups produce identically.
 - **Controls:** same-season players with no known incentive in that stat, over exactly the same weeks as the treated window (a missed game is left out, never filled with a later one), each measured against his own pace. This cancels shared late-season effects such as weather, tanking, rest and playoff positioning.
 - **Estimate:** difference in differences per player (window average minus his own baseline), treated minus matched controls. Values are opponent-adjusted when a factor is supplied.
 - **Uncertainty:** a cluster bootstrap that resamples players independently in both groups and recomputes the matched control means on every draw (2,000 seeded draws) gives a 95% interval. The verdict is `no_measurable_difference` whenever the interval covers zero, and `insufficient_sample` below 5 treated players or 2 controls.
@@ -189,6 +189,7 @@ The directive's worked example is reproduced in the tests exactly: 957 of 1,000 
   - With no true effect and a built-in late-season fade, the interval covers zero, while the naive before/after estimate is negative. This shows why the controls matter.
   - An injected effect of +15 per game is recovered within 8 to 22.
   - Look-ahead records are excluded.
+  - Two cohorts with identical production (every combination of eight 0/200 games) show an effect of exactly 0. A stop-at-crossing window reported +38.55 on the same data.
 - **Outcomes to run once real records exist:**
   - Production (yards, points, sacks).
   - Opportunity (targets, snaps, minutes, shot attempts, usage). The same function runs with `value` set to the opportunity stat.

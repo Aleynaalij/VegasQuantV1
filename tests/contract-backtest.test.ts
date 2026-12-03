@@ -97,6 +97,27 @@ test("controls are compared over the treated weeks only, missed games not filled
   assert.equal(res.verdict, "no_measurable_difference");
 });
 
+test("identical production in both groups shows no effect: windows don't stop on the outcome (Codex #339)", () => {
+  // Every combination of eight 0/200 games after five 100-game baselines, once treated and once control.
+  const cohort = (treated: boolean) =>
+    Array.from({ length: 256 }, (_, m) => {
+      const vals = [100, 100, 100, 100, 100, ...Array.from({ length: 8 }, (_, b) => ((m >> b) & 1 ? 200 : 0))];
+      return {
+        id: `${treated ? "t" : "c"}${m}`,
+        season: 2026,
+        games: vals.map((value, i) => ({ week: i + 1, date: `2026-10-${String(i + 1).padStart(2, "0")}`, value })),
+        incentive: treated ? { threshold: 650, sourcePublishedAt: "2026-01-01" } : null,
+      };
+    });
+  const res = runBacktest([...cohort(true), ...cohort(false)], { draws: 400 });
+  assert.equal(res.effect, 0);
+  assert.equal(res.verdict, "no_measurable_difference");
+  // A longer horizon is still the same for both groups.
+  const long = runBacktest([...cohort(true), ...cohort(false)], { draws: 400, horizonWeeks: 4 });
+  assert.equal(long.effect, 0);
+  assert.equal(long.verdict, "no_measurable_difference");
+});
+
 test("small samples say so instead of guessing", () => {
   const res = runBacktest(league(0, 4).filter((p, i) => !p.incentive || i < 3));
   assert.equal(res.verdict, "insufficient_sample");
