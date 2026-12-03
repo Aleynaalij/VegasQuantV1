@@ -172,6 +172,21 @@ test("a shared proportional decline cancels across production levels (Codex #339
   assert.equal(res.verdict, "no_measurable_difference");
 });
 
+test("controls use the treated publication cutoff, so a late-published incentive keeps its controls (Codex #339)", () => {
+  const g = (vals: number[]) => vals.map((value, i) => ({ week: i + 1, date: `2026-10-0${i + 1}`, value }));
+  // Near from week 6, but the source appeared between games 6 and 7: the window starts at week 7.
+  const treated = Array.from({ length: 5 }, (_, i) => ({
+    id: `t${i}`, season: 2026, games: g([100, 100, 100, 100, 100, 100, 100]),
+    incentive: { threshold: 650, sourcePublishedAt: "2026-10-06T12:00:00Z" },
+  }));
+  const controls = ["c1", "c2"].map((id) => ({ id, season: 2026, games: g([100, 100, 100, 100, 100, 100, 100]), incentive: null }));
+  const res = runBacktest([...treated, ...controls]);
+  assert.equal(res.treatedPlayers, 5);
+  assert.equal(res.controlPlayers, 2);
+  assert.equal(res.effect, 0);
+  assert.equal(res.verdict, "no_measurable_difference");
+});
+
 test("small samples say so instead of guessing", () => {
   const res = runBacktest(league(0, 4).filter((p, i) => !p.incentive || i < 3));
   assert.equal(res.verdict, "insufficient_sample");

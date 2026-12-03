@@ -65,6 +65,8 @@ type TreatedWindow = Window & {
   endWeek: number;
   /** Threshold over his expected level (see `expectedPerGame`); null if that level was 0. */
   thresholdRatio: number | null;
+  /** When his incentive became public: controls are judged with the same information cutoff. */
+  sourcePublishedAt: string;
 };
 /** His expected level: the preseason expectation if given, else his first `n` games. */
 const form = (p: BtPlayer, n: number) =>
@@ -101,7 +103,8 @@ export function treatedWindow(
       const endWeek = g.week + Math.max(1, Math.round(horizonWeeks)) - 1;
       const window = p.games.filter((x) => x.week >= g.week && x.week <= endWeek);
       return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week, endWeek,
-        thresholdRatio: form(p, minBaselineGames) > 0 ? threshold / form(p, minBaselineGames) : null };
+        thresholdRatio: form(p, minBaselineGames) > 0 ? threshold / form(p, minBaselineGames) : null,
+        sourcePublishedAt };
     }
     total += g.value;
     before.push(g);
@@ -112,18 +115,19 @@ export function treatedWindow(
 /**
  * A control player's window for one treated window. The control gets a pseudo-threshold at the same
  * multiple of his expected level as the treated player's threshold, and counts only if, judged
- * game by game exactly like a treated player, it would first have put him near on that same week.
+ * game by game exactly like a treated player and with the same publication cutoff, it would first
+ * have put him near on that same week (so a late-published incentive keeps comparable controls).
  * He is then observed over the same weeks. Missed games are not filled from later weeks (Codex, #339).
  */
 export function controlWindow(
   p: BtPlayer,
-  t: Pick<TreatedWindow, "startWeek" | "endWeek" | "thresholdRatio">,
+  t: Pick<TreatedWindow, "startWeek" | "endWeek" | "thresholdRatio"> & { sourcePublishedAt?: string },
   nearGames = 2,
   minBaselineGames = 4,
 ): Window | null {
   const level = form(p, minBaselineGames);
   if (t.thresholdRatio == null || !(level > 0)) return null;
-  const pseudo: BtPlayer = { ...p, incentive: { threshold: t.thresholdRatio * level, sourcePublishedAt: "1900-01-01" } };
+  const pseudo: BtPlayer = { ...p, incentive: { threshold: t.thresholdRatio * level, sourcePublishedAt: t.sourcePublishedAt ?? "1900-01-01" } };
   const w = treatedWindow(pseudo, nearGames, minBaselineGames, t.endWeek - t.startWeek + 1);
   if (!w || w.startWeek !== t.startWeek || !w.window.length) return null;
   return { baseline: w.baseline, window: w.window };
@@ -166,6 +170,7 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
     startWeek: number;
     endWeek: number;
     thresholdRatio: number | null;
+    sourcePublishedAt: string;
     season: number;
   }[] = [];
   let excludedForLookAhead = 0;
@@ -178,7 +183,7 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       continue;
     }
     if (!w.window.length) continue;
-    treated.push({ id: p.id, change: avg(w.window) - w.baseline, baseline: w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, thresholdRatio: w.thresholdRatio, season: p.season });
+    treated.push({ id: p.id, change: avg(w.window) - w.baseline, baseline: w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, thresholdRatio: w.thresholdRatio, sourcePublishedAt: w.sourcePublishedAt, season: p.season });
   }
   const controls = players.filter((x) => !x.incentive);
   // Each treated player is matched with every control in his season that passes the same entry rule
