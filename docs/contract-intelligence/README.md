@@ -6,7 +6,7 @@ What exists after this PR:
 
 | Piece | File | State |
 | --- | --- | --- |
-| Registry schema, RLS, verification, audit log, review queue | `supabase/migrations/20261203120000_contract_intelligence.sql` | Written and tested in local Postgres (PGlite). **Not applied.** |
+| Registry schema, RLS, verification, audit log, review queue | `supabase/migrations/20261203120000_contract_intelligence.sql` | Tested in local Postgres (PGlite). **Applied to staging** (`caynldluziwrzmvuslzg`) on 2026-12-03 and smoke-tested; **not applied to production.** |
 | Calculation engine and radar | `src/lib/contract-intelligence.ts` | Done, unit-tested |
 | Backtest framework | `src/lib/contract-backtest.ts` | Done, validated on synthetic seasons only |
 | Synthetic demo data | `src/lib/contract-synthetic.ts` | Invented players and example.com sources |
@@ -116,7 +116,7 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
 | Step | What happens | Status |
 | --- | --- | --- |
 | 1 | Run the local PGlite test (`node tests/sql/contract-intelligence.mjs`), which also runs in CI | Done |
-| 2 | Apply to the approved staging project and run the same assertions against it | Needs the staging go-ahead |
+| 2 | Apply to the approved staging project and run the same assertions against it | **Done 2026-12-03** (CEO go). RLS on all seven tables, nothing granted to anon. A synthetic smoke test, rolled back, gave single_source → corroborated, refused a terms edit and a non-admin publish, and logged 3 revisions. No data left behind. |
 | 3 | Apply to production | **Needs explicit CEO authorization** |
 
 The migration only adds objects; it alters none of the existing tables. Rollback means dropping the seven tables, the view and the five `private.contract_*` functions. Nothing else depends on them.
@@ -274,19 +274,21 @@ Job logs print counts only (the repo is public). Rate limits are a one-request-p
 | 2 NFL MVP | Registry, engine, radar, admin preview | **Built in this PR on synthetic data; migration awaiting approval** |
 | 2b | Admin entry form; nightly NFL progress reconciliation from nflverse; review-queue screen | Next, after the migration is approved |
 | 3 Historical validation | Build a 2021–2025 incentive set from cited public reporting; run the backtest on production and opportunity | Framework ready; data not yet collected |
-| 4 Consumer experience | Member page, player-page and game-hub integration, notifications (verified events only) | After Phase 3 shows value, or as context only, by CEO decision |
+| 4 Consumer experience | Member page, player-page and game-hub integration, notifications (verified events only) | **CEO decision 2026-12-03: ships as contract context without waiting for the backtest.** Edge labels still wait for it. |
 | 5 NBA expansion | Games-played and minutes eligibility, awards, per-game averages (engine already supports per-game and rate measures) | After the NFL MVP |
 | 6 Automation | Scheduled reconciliation, staleness alerts, weekly report, licensed feed adapter if signed | Ongoing |
 
 ## 12. Open questions and blockers
 
-1. **Licensing.**
-   - Can we approach Spotrac and Over the Cap for a data license, or stay with cited public reporting only?
-   - Their terms could not be read from this environment because the hosts are blocked.
-2. **Migration.** Approval to apply it to staging, then to production.
-3. **Member exposure.** Should incentive cards ever be member-facing before the backtest shows value, or stay as admin research until then?
-4. **Elo review.** The directive asks for coordination with Elo. Elo's GitHub handle is not recorded in this repo, so the draft PR asks Codex for review and leaves an open request for Elo.
-5. **NBA rules.** The 2023 CBA's incentive limits and likely/unlikely rules need confirming against the CBA text before NBA records are entered.
+1. **NBA rules.** The 2023 CBA's incentive limits and likely/unlikely rules need confirming against the CBA text before NBA records are entered.
+2. **Production migration.** Needs a separate, explicit CEO go.
+3. **Outreach to Over the Cap.** Recommended below; a person has to send it, and any paid license needs CEO authorization.
+
+CEO decisions (2026-12-03):
+- **Licensing: our recommendation, adopted.** Launch on cited public reporting only (team and league releases, named reporters), with a link and license basis on every record. This costs nothing, has no dependency, and is where incentives are first disclosed anyway. In parallel, approach **Over the Cap** first for a license (an independent, NFL-focused site, likelier to license on reasonable terms), and Spotrac only if that fails. No scraping or paywalled data meanwhile.
+- **Staging: approved and applied** (see the migration plan). Production still needs its own go.
+- **Members see incentive cards before the backtest.** The feature is unique, so it ships as contract context once verified records exist. What does not change: only published, verified, fresh records on active contracts reach members (enforced in the database); the facts / calculations / projections / context split and the disclaimer stay; and nothing is labelled a betting edge until the backtest independently shows one, as the directive requires.
+- **Review:** the PR number is passed to Elo by the CEO.
 
 Decisions made:
 - Admin-entered records first rather than scraping.
