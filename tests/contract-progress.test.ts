@@ -128,3 +128,10 @@ test("Codex #340: a traded player's games left follow the contract's team, not h
   // A contract code the data does not use (say, a typo) falls back to his latest line.
   assert.equal(reconcileNfl([inc({ team: "XX" })], ROWS, 2026, AS_OF).snapshots[0].games_remaining, 14);
 });
+
+test("Codex #340: the job reads each incentive's latest snapshot on its own and pages the incentives", () => {
+  const src = readFileSync("scripts/contract-progress/run.ts", "utf8");
+  assert.match(src, /\.eq\("incentive_id", s\.incentive_id\)\s*\.order\("as_of", \{ ascending: false \}\)\s*\.limit\(1\)/);
+  assert.match(src, /\.range\(from, from \+ PAGE - 1\)/);
+  assert.doesNotMatch(src, /\.in\(\s*"incentive_id"/);
+});

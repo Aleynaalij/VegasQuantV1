@@ -36,19 +36,28 @@ async function main() {
     return;
   }
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const q = await db
-    .from("contract_incentives")
-    .select(
-      "id,season,category,measure,threshold,contracts!inner(team,status,contract_players!inner(league,league_player_id))",
-    )
-    .eq("season", season)
-    .eq("incentive_status", "active")
-    .in("category", Object.keys(NFL_STAT_FIELDS))
-    .in("measure", RECONCILED_MEASURES)
-    .eq("contracts.status", "active")
-    .eq("contracts.contract_players.league", "nfl");
-  if (q.error) throw new Error(`incentives: ${q.error.message}`);
-  const tracked: TrackedIncentive[] = ((q.data ?? []) as unknown as Row[]).map((r) => ({
+  // Paged, so no tracked incentive is dropped by the API's row limit.
+  const PAGE = 500;
+  const found: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const q = await db
+      .from("contract_incentives")
+      .select(
+        "id,season,category,measure,threshold,contracts!inner(team,status,contract_players!inner(league,league_player_id))",
+      )
+      .eq("season", season)
+      .eq("incentive_status", "active")
+      .in("category", Object.keys(NFL_STAT_FIELDS))
+      .in("measure", RECONCILED_MEASURES)
+      .eq("contracts.status", "active")
+      .eq("contracts.contract_players.league", "nfl")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (q.error) throw new Error(`incentives: ${q.error.message}`);
+    found.push(...((q.data ?? []) as unknown as Row[]));
+    if ((q.data ?? []).length < PAGE) break;
+  }
+  const tracked: TrackedIncentive[] = found.map((r) => ({
     id: r.id,
     season: r.season,
     category: r.category,
@@ -69,18 +78,28 @@ async function main() {
   const asOf = new Date(Math.floor(Date.now() / 60000) * 60000);
   const { snapshots, skipped } = reconcileNfl(tracked, rows, season, asOf);
 
-  // Only write a snapshot when something moved since the latest one.
-  const prev = await db
-    .from("contract_incentive_progress")
-    .select("incentive_id,stat_value,games_played,games_remaining,as_of")
-    .in(
-      "incentive_id",
-      snapshots.map((s) => s.incentive_id),
-    )
-    .order("as_of", { ascending: false });
-  if (prev.error) throw new Error(`progress: ${prev.error.message}`);
-  const latest = new Map<string, { stat_value: number; games_played: number; games_remaining: number }>();
-  for (const p of prev.data ?? []) if (!latest.has(p.incentive_id)) latest.set(p.incentive_id, p);
+  // Only write a snapshot when something moved since the latest one. Each incentive's latest row is read
+  // on its own, so a long history can never push it out of a page (Codex, #340).
+  type Last = { stat_value: number; games_played: number; games_remaining: number };
+  const latest = new Map<string, Last>();
+  for (let k = 0; k < snapshots.length; k += 10) {
+    const batch = await Promise.all(
+      snapshots.slice(k, k + 10).map((s) =>
+        db
+          .from("contract_incentive_progress")
+          .select("stat_value,games_played,games_remaining")
+          .eq("incentive_id", s.incentive_id)
+          .order("as_of", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+          .then((r) => ({ id: s.incentive_id, r })),
+      ),
+    );
+    for (const { id, r } of batch) {
+      if (r.error) throw new Error(`progress: ${r.error.message}`);
+      if (r.data) latest.set(id, r.data as Last);
+    }
+  }
   const fresh = snapshots.filter((s) => !unchanged(latest.get(s.incentive_id), s));
 
   const reasons = skipped.reduce<Record<string, number>>((m, s) => ((m[s.reason] = (m[s.reason] ?? 0) + 1), m), {});
