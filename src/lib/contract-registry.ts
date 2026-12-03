@@ -4,6 +4,7 @@
  * database's own so an admin sees a plain message before a write. The database stays the authority:
  * verification is derived from linked sources, only an admin can publish, and terms never change.
  */
+import { NFL_TEAMS } from "./contract-progress";
 
 export const SOURCE_KINDS = [
   "team_announcement",
@@ -122,6 +123,9 @@ export function parseContract(f: Form): Parsed<ContractRow> {
   const e: string[] = [];
   const team = str(f, "team").toUpperCase();
   if (!/^[A-Z]{2,3}$/.test(team)) e.push("Team is the 2–3 letter code (NFL: nflverse codes, e.g. KC, LA, LV).");
+  // NFL contracts use nflverse codes, which the progress job matches games on (Elo, #340).
+  if (str(f, "league") === "nfl" && /^[A-Z]{2,3}$/.test(team) && !NFL_TEAMS.has(team))
+    e.push(`${team} is not an nflverse team code (e.g. LA for the Rams, LV for the Raiders, WAS for Washington).`);
   const signed = str(f, "signed_at");
   if (signed && !validDate(signed)) e.push("Signed date must be YYYY-MM-DD.");
   const from = str(f, "effective_from");

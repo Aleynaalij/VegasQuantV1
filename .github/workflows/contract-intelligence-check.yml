@@ -11,6 +11,7 @@ on:
       - 'src/app/admin/contract-intelligence/**'
       - '.github/workflows/contract-progress.yml'
       - '.github/workflows/contract-intelligence-check.yml'
+      - 'docs/contract-intelligence/progress-writer.proposal.sql'
 permissions:
   contents: read
 jobs:
@@ -27,3 +28,4 @@ jobs:
       - run: node --import tsx --test tests/contract-intelligence.test.ts tests/contract-backtest.test.ts tests/contract-progress.test.ts tests/contract-registry.test.ts
       - run: node tests/sql/contract-intelligence.mjs
       - run: node --import tsx tests/sql/contract-registry-flow.mjs
+      - run: node tests/sql/contract-progress-writer.mjs

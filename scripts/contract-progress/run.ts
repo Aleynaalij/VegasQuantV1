@@ -76,7 +76,7 @@ async function main() {
   if (!res.ok) throw new Error(`nflverse ${season}: HTTP ${res.status}`);
   const rows = parseCsv(await res.text());
   const asOf = new Date(Math.floor(Date.now() / 60000) * 60000);
-  const { snapshots, skipped } = reconcileNfl(tracked, rows, season, asOf);
+  const { snapshots, skipped, unidentified } = reconcileNfl(tracked, rows, season, asOf);
 
   // Only write a snapshot when something moved since the latest one. Each incentive's latest row is read
   // on its own, so a long history can never push it out of a page (Codex, #340).
@@ -106,7 +106,7 @@ async function main() {
   console.log(
     `Season ${season}: ${tracked.length} tracked, ${snapshots.length} reconciled, ${fresh.length} changed, ${skipped.length} skipped${
       skipped.length ? ` ${JSON.stringify(reasons)}` : ""
-    }.`,
+    }; ${unidentified} unidentified stat rows left out.`,
   );
   if (dry || !fresh.length) return console.log(dry ? "Dry run: nothing written." : "Nothing to write.");
   const ins = await db.from("contract_incentive_progress").insert(fresh);

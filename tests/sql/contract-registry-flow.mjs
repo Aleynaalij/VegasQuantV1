@@ -5,7 +5,8 @@ import registry from "../../src/lib/contract-registry.ts";
 import progress from "../../src/lib/contract-progress.ts";
 // The libraries compile as CommonJS under tsx, so their exports arrive on the default import.
 const { canPublish, parseContract, parseIncentive, parseLink, parsePlayer, parseSource } = registry;
-const { reconcileNfl, unchanged } = progress;
+const { REQUIRED_COLUMNS, reconcileNfl, unchanged } = progress;
+const full = (o) => ({ ...Object.fromEntries(REQUIRED_COLUMNS.map((c) => [c, "0"])), ...o });
 // The rows the admin registry screen and the nightly progress job actually send, replayed against the
 // real migration: the entry flow lands unverified, sources derive verification, the admin publishes,
 // the service role writes progress but cannot publish. Synthetic data. Run: node --import tsx <file>
@@ -70,8 +71,8 @@ assert.equal((await one(`select reason from public.contract_review_queue where i
 await as("", "service_role");
 await assert.rejects(db.exec(`update public.contract_incentives set published=true where id='${inc.id}'`), /Only an admin/);
 const rows = [
-  { player_id: "00-0012345", season: "2026", season_type: "REG", week: "1", game_id: "g1", team: "KC", receiving_yards: "90" },
-  { player_id: "00-0012345", season: "2026", season_type: "REG", week: "2", game_id: "g2", team: "KC", receiving_yards: "60" },
+  full({ player_id: "00-0012345", season: "2026", season_type: "REG", week: "1", game_id: "g1", team: "KC", receiving_yards: "90" }),
+  full({ player_id: "00-0012345", season: "2026", season_type: "REG", week: "2", game_id: "g2", team: "KC", receiving_yards: "60" }),
 ];
 const tracked = [{ id: inc.id, season: 2026, category: "receiving_yards", measure: "total", threshold: 1000, gsisId: "00-0012345", team: "KC" }];
 const { snapshots } = reconcileNfl(tracked, rows, 2026, new Date(Math.floor(Date.now() / 60000) * 60000));
