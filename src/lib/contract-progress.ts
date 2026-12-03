@@ -74,8 +74,8 @@ const round1 = (n: number) => {
 
 /**
  * One snapshot per supported incentive. `rows` is one season's stats_player_week file; only
- * regular-season rows count. Games left = the regular season less the games the player's team has
- * played (his latest team, or the contract's team before his first game).
+ * regular-season rows count. Games left = the regular season less the games his current team has
+ * played: the contract's team when its code appears in the data, else the team on his latest line.
  */
 export function reconcileNfl(
   incentives: TrackedIncentive[],
@@ -118,7 +118,10 @@ export function reconcileNfl(
       value: fields.reduce((s, f) => s + num(r[f]), 0),
       opponent: r.opponent_team || undefined,
     }));
-    const team = mine.length ? mine[mine.length - 1].team : inc.team;
+    // The contract names his current team. A traded player keeps his old team on his latest stat line
+    // until he records one for the new club, so the contract wins whenever its code is in this
+    // season's data (Codex, #340); otherwise his latest line does.
+    const team = teamGames.has(inc.team) || !mine.length ? inc.team : mine[mine.length - 1].team;
     const left = Math.max(0, regularSeasonGames(season) - (teamGames.get(team)?.size ?? 0));
     // A season can net negative yards. Progress values are non-negative in the schema, so it is skipped
     // with a reason rather than written as zero (Codex, #340).

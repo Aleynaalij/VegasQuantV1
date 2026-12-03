@@ -118,3 +118,13 @@ test("Codex #340: a negative season total is skipped, never recorded as zero", (
   assert.equal(r.snapshots.length, 0);
   assert.deepEqual(r.skipped, [{ id: "i1", reason: "negative_total" }]);
 });
+
+test("Codex #340: a traded player's games left follow the contract's team, not his last stat line", () => {
+  // Player A's lines are all KC (three games played); his new contract is with BUF (two games played).
+  const [s] = reconcileNfl([inc({ team: "BUF" })], ROWS, 2026, AS_OF).snapshots;
+  assert.equal(s.computed.team, "BUF");
+  assert.equal(s.games_remaining, 15);
+  assert.equal(s.stat_value, 125);
+  // A contract code the data does not use (say, a typo) falls back to his latest line.
+  assert.equal(reconcileNfl([inc({ team: "XX" })], ROWS, 2026, AS_OF).snapshots[0].games_remaining, 14);
+});
