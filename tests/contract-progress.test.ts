@@ -171,3 +171,8 @@ test("Codex #340: the job reads each incentive's latest snapshot on its own and 
   assert.match(src, /\.range\(from, from \+ PAGE - 1\)/);
   assert.doesNotMatch(src, /\.in\(\s*"incentive_id"/);
 });
+
+test("Elo #340: the nightly schedule stays off until it is explicitly enabled", () => {
+  const wf = readFileSync(".github/workflows/contract-progress.yml", "utf8");
+  assert.match(wf, /if: github\.event_name == 'workflow_dispatch' \|\| vars\.CONTRACT_PROGRESS_ENABLED == 'true'/);
+});

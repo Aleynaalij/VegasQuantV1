@@ -2,6 +2,8 @@ name: Contract incentive progress
 # Nightly: reconcile tracked NFL contract incentives against nflverse weekly player stats and write
 # progress snapshots (scripts/contract-progress/run.ts). The service role can add progress but never
 # publish. Logs counts only (public repo). Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY it does nothing.
+# The schedule is OFF until the repository variable CONTRACT_PROGRESS_ENABLED is set to 'true' (Elo,
+# #340): merging alone starts nothing against production. A manual run (workflow_dispatch) still works.
 on:
   schedule:
     - cron: '41 11 * * *'
@@ -22,6 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   reconcile:
+    if: github.event_name == 'workflow_dispatch' || vars.CONTRACT_PROGRESS_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
