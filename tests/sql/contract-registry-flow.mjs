@@ -90,7 +90,23 @@ await db.exec(`update public.contract_incentives set incentive_status='voided' w
 assert.equal((await one(`select published from public.contract_incentives where id='${inc.id}'`)).published, false);
 assert.equal((await db.query(`select 1 from public.contract_review_queue where id='${inc.id}'`)).rows.length, 0);
 
-// 5. A visitor's session (not an admin) cannot use the entry form at all.
+// 5. Codex #340: replacing a contract is its own step. The replacement alone amends the old deal and
+// unpublishes its incentives; the incentive is then recorded on the new contract. A contract chosen
+// for another player fails the ownership check the screen runs before writing.
+const p2 = await insert("contract_players", ok(parsePlayer({ ...form, league_player_id: "00-0054321", display_name: "Second Player" })));
+const c2 = await insert("contracts", { ...ok(parseContract(form)), player_id: p2.id, source_id: src.id });
+const i2 = await insert("contract_incentives", { ...ok(parseIncentive({ ...form, category: "receptions", threshold: "80" })), contract_id: c2.id });
+await insert("contract_incentive_sources", { incentive_id: i2.id, source_id: team.id, stance: "supports" });
+await db.exec(`update public.contract_incentives set published=true where id='${i2.id}'`);
+const repl = await insert("contracts", { ...ok(parseContract({ ...form, effective_from: "2026-11-01", effective_to: "2030-02-28", supersedes: c2.id })), player_id: p2.id, source_id: team.id });
+assert.equal((await one(`select status from public.contracts where id='${c2.id}'`)).status, "amended");
+assert.equal((await one(`select published from public.contract_incentives where id='${i2.id}'`)).published, false);
+await insert("contract_incentives", { ...ok(parseIncentive({ ...form, category: "receptions", threshold: "80" })), contract_id: repl.id });
+const own = async (cid, pid) => (await db.query(`select id from public.contracts where id=$1 and player_id=$2`, [cid, pid])).rows.length;
+assert.equal(await own(repl.id, p2.id), 1);
+assert.equal(await own(repl.id, player.id), 0);
+
+// 6. A visitor's session (not an admin) cannot use the entry form at all.
 await as("00000000-0000-4000-8000-0000000000b2");
 await assert.rejects(insert("contract_sources", ok(parseSource({ ...form, url: "https://example.com/x" }, new Date()))), /row-level security|permission/);
 console.log("contract registry flow: ok");

@@ -98,3 +98,12 @@ test("the registry screen writes as the signed-in admin, never with a service ke
   assert.doesNotMatch(src, /service_role|SERVICE_ROLE|verification_status:\s*["']/);
   assert.doesNotMatch(src, /\.delete\(/);
 });
+
+test("Codex #340: lookups answer only for the identity asked; replacements are their own step", () => {
+  const src = readFileSync("src/components/contract-intel/contract-registry.tsx", "utf8");
+  assert.match(src, /if \(identity\.current !== asked\) return;/);
+  assert.match(src, /\.eq\("id", cid\)\.eq\("player_id", pid\)/);
+  const replace = src.slice(src.indexOf("if (contract?.row.supersedes)"), src.indexOf('void run("Recorded."'));
+  assert.match(replace, /from\("contracts"\)/);
+  assert.doesNotMatch(replace, /contract_incentives|contract_incentive_sources/);
+});

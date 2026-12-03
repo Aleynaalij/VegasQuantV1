@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Shell } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { useIsAdmin } from "@/lib/use-admin";
@@ -19,6 +19,7 @@ import {
   parsePlayer,
   parseSource,
   type Form,
+  type PlayerRow,
   type SourceRow,
 } from "@/lib/contract-registry";
 import "@/app/contract-intelligence.css";
@@ -297,27 +298,55 @@ function NewRecord({ busy, run }: { busy: boolean; run: Run }) {
   const [known, setKnown] = useState<string | null>(null);
   const [contractChoice, setContractChoice] = useState("new");
   const [errors, setErrors] = useState<string[]>([]);
+  // The identity the form currently shows. A lookup answers only if it is still the identity asked
+  // about, so a slow reply for one player can never fill in another's contracts (Codex, #340).
+  const identity = useRef("nfl|");
+  // A source already written for these exact fields, reused when Record is pressed again.
+  const lastSource = useRef<{ key: string; id: string } | null>(null);
 
   // A contract chosen for one player must never carry over to another.
-  const forget = () => {
+  const forget = (next: string) => {
+    identity.current = next;
     setContracts(null);
     setKnown(null);
     setContractChoice("new");
   };
-  const lookup = async () => {
-    setContracts(null);
-    setKnown(null);
+  const lookup = async (select?: string) => {
+    const asked = `${league}|${playerId.trim()}`;
+    forget(asked);
     const p = await supabase
       .from("contract_players")
       .select("id,display_name,contracts(id,team,effective_from,effective_to,status)")
       .eq("league", league)
       .eq("league_player_id", playerId.trim())
       .maybeSingle();
+    if (identity.current !== asked) return;
     if (p.error) return setErrors([p.error.message]);
     setKnown(p.data ? (p.data.display_name as string) : "");
     const list = ((p.data?.contracts ?? []) as ContractOption[]).sort((a, b) => b.effective_from.localeCompare(a.effective_from));
     setContracts(list);
-    setContractChoice(list.find((c) => c.status === "active")?.id ?? "new");
+    setContractChoice(select ?? list.find((c) => c.status === "active")?.id ?? "new");
+  };
+
+  const sourceFor = async (row: SourceRow) => {
+    const key = JSON.stringify({ ...row, retrieved_at: null });
+    if (lastSource.current?.key === key) return lastSource.current.id;
+    const id = await insertSource(row);
+    lastSource.current = { key, id };
+    return id;
+  };
+  const playerFor = async (row: PlayerRow) => {
+    const existing = await supabase
+      .from("contract_players")
+      .select("id")
+      .eq("league", row.league)
+      .eq("league_player_id", row.league_player_id)
+      .maybeSingle();
+    if (existing.error) throw new Error(`Player: ${existing.error.message}`);
+    if (existing.data) return existing.data.id as string;
+    const ins = await supabase.from("contract_players").insert(row).select("id").single();
+    if (ins.error) throw new Error(`Player: ${ins.error.message}`);
+    return ins.data.id as string;
   };
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -333,24 +362,34 @@ function NewRecord({ busy, run }: { busy: boolean; run: Run }) {
     const all = [player, contract, incentive, source, link].flatMap((p) => (p && !p.ok ? p.errors : []));
     setErrors(all);
     if (all.length || !player.ok || !incentive.ok || !source.ok || !link.ok || (contract && !contract.ok)) return;
+    const asked = identity.current;
+
+    // Replacing a contract amends the old one and unpublishes its incentives at once, so it is its own
+    // single-statement step: it never happens as a side effect of an entry that then fails
+    // (Codex, #340). The incentive is recorded on the new contract with a second press.
+    if (contract?.row.supersedes) {
+      if (!confirm("Record this replacement contract? The current contract becomes amended and its published incentives are unpublished."))
+        return;
+      void run("Contract replaced.", async () => {
+        const pid = await playerFor(player.row);
+        const c = await supabase
+          .from("contracts")
+          .insert({ ...contract.row, player_id: pid, source_id: await sourceFor(source.row) })
+          .select("id")
+          .single();
+        if (c.error) throw new Error(`Contract: ${c.error.message}`);
+        if (identity.current === asked) await lookup(c.data.id as string);
+        return "Replacement contract recorded; the previous contract is amended. Check the terms and press Record to add the incentive to it.";
+      });
+      return;
+    }
+
     void run("Recorded.", async () => {
-      // Steps run in order; a failure part-way leaves only unverified, unpublished rows behind.
-      const sourceId = await insertSource(source.row);
-      let pid: string;
-      const existing = await supabase
-        .from("contract_players")
-        .select("id")
-        .eq("league", player.row.league)
-        .eq("league_player_id", player.row.league_player_id)
-        .maybeSingle();
-      if (existing.error) throw new Error(`Player: ${existing.error.message}`);
-      if (existing.data) pid = existing.data.id as string;
-      else {
-        const ins = await supabase.from("contract_players").insert(player.row).select("id").single();
-        if (ins.error) throw new Error(`Player: ${ins.error.message}`);
-        pid = ins.data.id as string;
-      }
+      // Steps run in order. A failure part-way leaves only unverified, unpublished rows behind.
+      const sourceId = await sourceFor(source.row);
+      const pid = await playerFor(player.row);
       let cid = contractChoice;
+      let created = false;
       if (contract) {
         const c = await supabase
           .from("contracts")
@@ -359,22 +398,29 @@ function NewRecord({ busy, run }: { busy: boolean; run: Run }) {
           .single();
         if (c.error) throw new Error(`Contract: ${c.error.message}`);
         cid = c.data.id as string;
+        created = true;
+      } else {
+        // The chosen contract must belong to the player being recorded (Codex, #340).
+        const own = await supabase.from("contracts").select("id").eq("id", cid).eq("player_id", pid).maybeSingle();
+        if (own.error || !own.data) throw new Error("The chosen contract is not this player's. Look the player up again.");
       }
+      const after = created ? " The contract was recorded: look the player up again and choose it." : "";
       const i = await supabase
         .from("contract_incentives")
         .insert({ ...incentive.row, contract_id: cid })
         .select("id")
         .single();
-      if (i.error) throw new Error(`Incentive: ${i.error.message}`);
+      if (i.error) throw new Error(`Incentive: ${i.error.message}.${after}`);
       const l = await supabase
         .from("contract_incentive_sources")
         .insert({ incentive_id: i.data.id, source_id: sourceId, ...link.row });
-      if (l.error) throw new Error(`Source link: ${l.error.message}`);
+      if (l.error) throw new Error(`Source link: ${l.error.message}. The incentive was recorded unverified; link the source from the queue.`);
       const v = await supabase.from("contract_incentives").select("verification_status").eq("id", i.data.id).single();
       form.reset();
-      setContracts(null);
-      setKnown(null);
+      forget("nfl|");
+      setLeague("nfl");
       setPlayerId("");
+      lastSource.current = null;
       return `Recorded. Verification: ${String(v.data?.verification_status ?? "unknown").replace("_", " ")}. It is in the review queue until published.`;
     });
   };
@@ -392,7 +438,7 @@ function NewRecord({ busy, run }: { busy: boolean; run: Run }) {
               value={league}
               onChange={(e) => {
                 setLeague(e.target.value as "nfl" | "nba");
-                forget();
+                forget(`${e.target.value}|${playerId.trim()}`);
               }}
             >
               <option value="nfl">NFL</option>
@@ -403,12 +449,12 @@ function NewRecord({ busy, run }: { busy: boolean; run: Run }) {
             {league === "nfl" ? "GSIS id (nflverse)" : "NBA person id"}
             <input name="league_player_id" value={playerId} onChange={(e) => {
                 setPlayerId(e.target.value);
-                forget();
+                forget(`${league}|${e.target.value.trim()}`);
               }}
               required
             />
           </label>
-          <button type="button" onClick={lookup} disabled={busy || !playerId.trim()}>
+          <button type="button" onClick={() => void lookup()} disabled={busy || !playerId.trim()}>
             Look up
           </button>
           {known !== null && <p className="ci-muted">{known ? `On file: ${known}` : "New player."}</p>}
