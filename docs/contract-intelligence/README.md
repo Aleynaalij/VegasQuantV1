@@ -182,7 +182,7 @@ The directive's worked example is reproduced in the tests exactly: 957 of 1,000 
   - At each game only earlier stats are used.
   - An incentive counts only if its source was published before that game. Records that would have qualified only with look-ahead are counted in `excludedForLookAhead` and excluded.
 - **Treatment window:** from the first game where remaining ≤ 2 games at his season pace so far (with at least 4 baseline games), for a fixed horizon of weeks (default 2, `horizonWeeks`) whatever happens in them. The window deliberately does not stop when the threshold is crossed: a stop that depends on the outcome ends windows early after big games and extends them after small ones, which shows a spurious positive effect even when both groups produce identically.
-- **Controls:** same-season players with no known incentive in that stat, over exactly the same weeks as the treated window (a missed game is left out, never filled with a later one), each measured against his own pace. This cancels shared late-season effects such as weather, tanking, rest and playoff positioning.
+- **Controls:** same-season players with no known incentive in that stat. Each gets a pseudo-threshold at the same multiple of his expected level as the treated player's real threshold is of his, and counts only if that pseudo-threshold would first have put him "near" on the same week, by the same game-by-game rule. Treated players qualify after strong games, so without this entry rule regression to the mean reads as an effect. The expected level is a preseason expectation (`expectedPerGame`, e.g. last season's per-game average), because real thresholds are set against expectations; without it the first 4 games stand in. Controls are then observed over exactly the same weeks (a missed game is left out, never filled with a later one), each measured against his own pace. This cancels shared late-season effects such as weather, tanking, rest and playoff positioning.
 - **Estimate:** difference in differences per player (window average minus his own baseline), treated minus matched controls. Values are opponent-adjusted when a factor is supplied.
 - **Uncertainty:** a cluster bootstrap that resamples players independently in both groups and recomputes the matched control means on every draw (2,000 seeded draws) gives a 95% interval. The verdict is `no_measurable_difference` whenever the interval covers zero, and `insufficient_sample` below 5 treated players or 2 controls.
 - **Synthetic validation (tests):**
@@ -190,6 +190,9 @@ The directive's worked example is reproduced in the tests exactly: 957 of 1,000 
   - An injected effect of +15 per game is recovered within 8 to 22.
   - Look-ahead records are excluded.
   - Two cohorts with identical production (every combination of eight 0/200 games) show an effect of exactly 0. A stop-at-crossing window reported +38.55 on the same data.
+  - The same cohorts with a 1,250 threshold, which only strong runs reach, also show exactly 0. Unmatched controls reported −12.61 (`lower_near_threshold`) there.
+  - Across 20 synthetic no-effect seasons, 18 report no measurable difference (about the 5% per side expected); a +15 effect is detected in 20 of 20.
+- **Data the real run needs:** a preseason expectation for every player (prior-season per-game average), not only the incentive players.
 - **Outcomes to run once real records exist:**
   - Production (yards, points, sacks).
   - Opportunity (targets, snaps, minutes, shot attempts, usage). The same function runs with `value` set to the opportunity stat.

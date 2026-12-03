@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runBacktest, treatedWindow, type BtPlayer } from "../src/lib/contract-backtest";
+import { controlWindow, runBacktest, treatedWindow, type BtPlayer } from "../src/lib/contract-backtest";
 
 // Synthetic seasons: every player's output fades late in the year (a shared confounder), and some
 // players carry an incentive. `effect` is added to a treated player's games while he is near it.
@@ -30,7 +30,8 @@ function league(effect: number, seed: number, publishedAt = "2026-01-01"): BtPla
       games.push({ week: w, date: new Date(Date.UTC(2026, 8, 10 + 7 * (w - 1))).toISOString().slice(0, 10), value });
       total += value;
     }
-    players.push({ id: `p${i}`, season: 2026, games, incentive: treated ? { threshold, sourcePublishedAt: publishedAt } : null });
+    // Thresholds are set against what was expected of him; the backtest is told the same expectation.
+    players.push({ id: `p${i}`, season: 2026, games, expectedPerGame: talent, incentive: treated ? { threshold, sourcePublishedAt: publishedAt } : null });
   }
   return players;
 }
@@ -116,6 +117,35 @@ test("identical production in both groups shows no effect: windows don't stop on
   const long = runBacktest([...cohort(true), ...cohort(false)], { draws: 400, horizonWeeks: 4 });
   assert.equal(long.effect, 0);
   assert.equal(long.verdict, "no_measurable_difference");
+});
+
+test("controls pass the same entry rule, so regression to the mean is not an effect (Codex #339)", () => {
+  // A 1250 threshold is only reached "near" after strong games; unselected controls would regress less.
+  const cohort = (treated: boolean) =>
+    Array.from({ length: 256 }, (_, m) => {
+      const vals = [100, 100, 100, 100, 100, ...Array.from({ length: 8 }, (_, b) => ((m >> b) & 1 ? 200 : 0))];
+      return {
+        id: `${treated ? "t" : "c"}${m}`,
+        season: 2026,
+        games: vals.map((value, i) => ({ week: i + 1, date: `2026-10-${String(i + 1).padStart(2, "0")}`, value })),
+        incentive: treated ? { threshold: 1250, sourcePublishedAt: "2026-01-01" } : null,
+      };
+    });
+  const res = runBacktest([...cohort(true), ...cohort(false)], { draws: 400 });
+  assert.ok(res.treatedPlayers >= 5, `treated ${res.treatedPlayers}`);
+  assert.equal(res.effect, 0);
+  assert.equal(res.verdict, "no_measurable_difference");
+});
+
+test("a control counts only if his pseudo-threshold would have put him near that same week", () => {
+  const g = (vals: number[]) => vals.map((value, i) => ({ week: i + 1, date: `2026-10-0${i + 1}`, value }));
+  // Treated threshold 6.5 × his early form; a control with early form 100 gets 650.
+  const t = { startWeek: 6, endWeek: 7, thresholdRatio: 6.5 };
+  const ctl = (vals: number[]) => controlWindow({ id: "c", season: 2026, games: g(vals), incentive: null }, t);
+  assert.deepEqual(ctl([100, 100, 100, 100, 100, 100, 100]), { baseline: 100, window: [100, 100] });
+  // A weak week 5 leaves 650 out of reach on week 6; a big one has already passed it.
+  assert.equal(ctl([100, 100, 100, 100, 0, 100, 100]), null);
+  assert.equal(ctl([100, 100, 100, 100, 300, 100, 100]), null);
 });
 
 test("small samples say so instead of guessing", () => {

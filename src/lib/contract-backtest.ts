@@ -8,9 +8,13 @@
  *  - "Near" means the remaining amount is at most `nearGames` games at his season pace so far.
  *  - Both groups are observed over the same fixed horizon of weeks from that point, whatever happens
  *    in it, so the window length never depends on the outcome being measured.
- *  - Controls: players in the same season without a known incentive in the stat are given a
- *    pseudo-threshold at the same distance from their own pace on the same week, so late-season
- *    effects (weather, tanking, rest) hit both groups alike.
+ *  - Controls: players in the same season without a known incentive in the stat get a
+ *    pseudo-threshold at the same multiple of their expected level (a preseason expectation, or
+ *    else the first `minBaselineGames` games, before anyone can qualify) as the treated player's real threshold is of his, and count
+ *    only if it would first have put them "near" on the same week, by the same game-by-game rule.
+ *    Treated players qualify after strong games, so controls must pass the same entry rule or
+ *    regression to the mean reads as an effect (Codex review, #339). Late-season effects (weather, tanking, rest)
+ *    hit both groups alike.
  *  - Estimate: difference in differences. Each player's games in the window are compared with his
  *    own earlier average, opponent-adjusted when a factor is given; treated minus control.
  *  - Uncertainty: a cluster bootstrap over players in both groups (each player's games stay together),
@@ -32,6 +36,12 @@ export type BtPlayer = {
   id: string;
   season: number;
   games: BtGame[];
+  /**
+   * What was expected of him per game before the season (e.g. last season's average). Thresholds are
+   * set against expectations like this, so controls' pseudo-thresholds are scaled by it. When it is
+   * missing, his first `minBaselineGames` games stand in. Give it for every player or for none.
+   */
+  expectedPerGame?: number;
   /** Null for a control player. */
   incentive: { threshold: number; sourcePublishedAt: string } | null;
 };
@@ -46,6 +56,17 @@ export type BtOptions = {
 };
 
 type Window = { baseline: number; window: number[] };
+type TreatedWindow = Window & {
+  startWeek: number;
+  endWeek: number;
+  /** Threshold over his expected level (see `expectedPerGame`); null if that level was 0. */
+  thresholdRatio: number | null;
+};
+/** His expected level: the preseason expectation if given, else his first `n` games. */
+const form = (p: BtPlayer, n: number) =>
+  p.expectedPerGame != null ? p.expectedPerGame : p.games.length >= n ? avg(p.games.slice(0, n).map((g) => g.value)) : 0;
+/** Guards the "near" comparison against rounding when a control's pseudo-threshold is rebuilt. */
+const EPS = 1e-9;
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const adj = (g: BtGame) => g.value / (g.opponentFactor && g.opponentFactor > 0 ? g.opponentFactor : 1);
@@ -62,7 +83,7 @@ export function treatedWindow(
   nearGames = 2,
   minBaselineGames = 4,
   horizonWeeks = nearGames,
-): (Window & { startWeek: number; endWeek: number }) | null {
+): TreatedWindow | null {
   if (!p.incentive) return null;
   const { threshold, sourcePublishedAt } = p.incentive;
   const known = Date.parse(sourcePublishedAt);
@@ -71,11 +92,12 @@ export function treatedWindow(
   for (const g of p.games) {
     const pace = before.length ? total / before.length : 0;
     const remaining = threshold - total;
-    const near = before.length >= minBaselineGames && remaining > 0 && remaining <= nearGames * pace;
+    const near = before.length >= minBaselineGames && remaining > 0 && remaining <= nearGames * pace + EPS;
     if (near && Date.parse(g.date) > known) {
       const endWeek = g.week + Math.max(1, Math.round(horizonWeeks)) - 1;
       const window = p.games.filter((x) => x.week >= g.week && x.week <= endWeek);
-      return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week, endWeek };
+      return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week, endWeek,
+        thresholdRatio: form(p, minBaselineGames) > 0 ? threshold / form(p, minBaselineGames) : null };
     }
     total += g.value;
     before.push(g);
@@ -84,15 +106,23 @@ export function treatedWindow(
 }
 
 /**
- * A control player's window: his games in the same weeks as the treated window, against his own
- * pace. Missed games are not filled from later weeks, which would compare different parts of the
- * season (Codex review, #339).
+ * A control player's window for one treated window. The control gets a pseudo-threshold at the same
+ * multiple of his expected level as the treated player's threshold, and counts only if, judged
+ * game by game exactly like a treated player, it would first have put him near on that same week.
+ * He is then observed over the same weeks. Missed games are not filled from later weeks (Codex, #339).
  */
-export function controlWindow(p: BtPlayer, startWeek: number, endWeek: number, minBaselineGames = 4): Window | null {
-  const before = p.games.filter((g) => g.week < startWeek);
-  const window = p.games.filter((g) => g.week >= startWeek && g.week <= endWeek);
-  if (before.length < minBaselineGames || !window.length) return null;
-  return { baseline: avg(before.map(adj)), window: window.map(adj) };
+export function controlWindow(
+  p: BtPlayer,
+  t: Pick<TreatedWindow, "startWeek" | "endWeek" | "thresholdRatio">,
+  nearGames = 2,
+  minBaselineGames = 4,
+): Window | null {
+  const level = form(p, minBaselineGames);
+  if (t.thresholdRatio == null || !(level > 0)) return null;
+  const pseudo: BtPlayer = { ...p, incentive: { threshold: t.thresholdRatio * level, sourcePublishedAt: "1900-01-01" } };
+  const w = treatedWindow(pseudo, nearGames, minBaselineGames, t.endWeek - t.startWeek + 1);
+  if (!w || w.startWeek !== t.startWeek || !w.window.length) return null;
+  return { baseline: w.baseline, window: w.window };
 }
 
 export type BtResult = {
@@ -124,7 +154,7 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
   const nearGames = opts.nearGames ?? 2;
   const minBase = opts.minBaselineGames ?? 4;
   const horizon = opts.horizonWeeks ?? nearGames;
-  const treated: { change: number; games: number; startWeek: number; endWeek: number; length: number; season: number }[] = [];
+  const treated: { change: number; games: number; startWeek: number; endWeek: number; thresholdRatio: number | null; season: number }[] = [];
   let excludedForLookAhead = 0;
   for (const p of players.filter((x) => x.incentive)) {
     const w = treatedWindow(p, nearGames, minBase, horizon);
@@ -135,10 +165,11 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       continue;
     }
     if (!w.window.length) continue;
-    treated.push({ change: avg(w.window) - w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, length: w.window.length, season: p.season });
+    treated.push({ change: avg(w.window) - w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, thresholdRatio: w.thresholdRatio, season: p.season });
   }
   const controls = players.filter((x) => !x.incentive);
-  // Each treated player is matched with every control in his season, on his week and window length.
+  // Each treated player is matched with every control in his season that passes the same entry rule
+  // on the same week (see controlWindow), over the same weeks.
   // Each control's change is kept by control index so the bootstrap can resample controls too.
   const pairs = treated
     .map((t) => {
@@ -146,7 +177,7 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       const weeks: string[] = [];
       controls.forEach((c, ci) => {
         if (c.season !== t.season) return;
-        const w = controlWindow(c, t.startWeek, t.endWeek, minBase);
+        const w = controlWindow(c, t, nearGames, minBase);
         if (!w) return;
         changes.set(ci, avg(w.window) - w.baseline);
         for (const g of c.games) if (g.week >= t.startWeek && g.week <= t.endWeek) weeks.push(`${ci}|${g.week}`);
@@ -210,4 +241,4 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
   return { ...base, effect: round(effect), ci95, verdict };
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
+const round = (n: number) => Math.round(n * 100) / 100 || 0; // no "-0"
