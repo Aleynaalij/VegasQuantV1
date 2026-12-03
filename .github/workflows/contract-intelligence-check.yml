@@ -1,0 +1,25 @@
+name: Contract intelligence check
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261203120000_contract_intelligence.sql'
+      - 'src/lib/contract-*.ts'
+      - 'src/components/contract-intel/**'
+      - 'tests/contract-*.test.ts'
+      - 'tests/sql/contract-intelligence.mjs'
+      - '.github/workflows/contract-intelligence-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --import tsx --test tests/contract-intelligence.test.ts tests/contract-backtest.test.ts
+      - run: node tests/sql/contract-intelligence.mjs
