@@ -9,7 +9,12 @@
 import { analyzeIncentive, type GameLine, type Measure } from "./contract-intelligence";
 import type { StatRow } from "./nfl-weekly-cards";
 
-/** The nflverse columns each category sums, per game. games_played counts appearances. */
+/**
+ * The nflverse columns each category sums, per game. The feed has a row only for a game in which the
+ * player recorded a statistic, so appearances (games_played) and per-game averages cannot be
+ * reconciled from it and are skipped (Codex, #340); season totals are exact, since a missing game
+ * adds zero.
+ */
 export const NFL_STAT_FIELDS: Record<string, string[]> = {
   passing_yards: ["passing_yards"],
   passing_tds: ["passing_tds"],
@@ -20,13 +25,13 @@ export const NFL_STAT_FIELDS: Record<string, string[]> = {
   receptions: ["receptions"],
   sacks: ["def_sacks"],
   interceptions: ["def_interceptions"],
-  // Combined tackles as box scores count them: solo plus assists.
-  tackles: ["def_tackles_solo", "def_tackle_assists"],
-  games_played: [],
+  // Combined tackles: solo, plus tackles made with an assist, plus assists on another's tackle. nflverse
+  // keeps the middle group in its own column (Codex, #340).
+  tackles: ["def_tackles_solo", "def_tackles_with_assist", "def_tackle_assists"],
 };
 
 /** Measures the reconciliation can compute from a weekly stat line. */
-export const RECONCILED_MEASURES: Measure[] = ["total", "per_game"];
+export const RECONCILED_MEASURES: Measure[] = ["total"];
 
 export type TrackedIncentive = {
   id: string;
@@ -110,7 +115,7 @@ export function reconcileNfl(
     const mine = reg.filter((r) => r.player_id === inc.gsisId).sort((a, b) => num(a.week) - num(b.week));
     const games: GameLine[] = mine.map((r) => ({
       date: `${season} week ${num(r.week)}`,
-      value: fields.length ? fields.reduce((s, f) => s + num(r[f]), 0) : 1,
+      value: fields.reduce((s, f) => s + num(r[f]), 0),
       opponent: r.opponent_team || undefined,
     }));
     const team = mine.length ? mine[mine.length - 1].team : inc.team;
@@ -150,7 +155,8 @@ export function reconcileNfl(
         category: inc.category,
         measure: inc.measure,
         threshold: inc.threshold,
-        stat_fields: fields.length ? fields : ["appearances"],
+        stat_fields: fields,
+        games_basis: "games_played counts games with a recorded statistic in nflverse, not every appearance",
         percent_complete: a.calculations.percentComplete,
         remaining: a.calculations.remaining,
         required_per_game: a.calculations.requiredPerGame,

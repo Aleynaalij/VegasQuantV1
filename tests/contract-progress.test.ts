@@ -11,7 +11,7 @@ const ROWS: StatRow[] = [
   row({ player_id: "00-0000001", team: "KC", week: "1", game_id: "g1", receiving_yards: "80", def_sacks: "0" }),
   row({ player_id: "00-0000001", team: "KC", week: "3", game_id: "g3", receiving_yards: "45" }),
   row({ player_id: "00-0000009", team: "KC", week: "2", game_id: "g2", receiving_yards: "10" }),
-  row({ player_id: "00-0000002", team: "BUF", week: "1", game_id: "g4", def_sacks: "1.5", def_tackles_solo: "4", def_tackle_assists: "3" }),
+  row({ player_id: "00-0000002", team: "BUF", week: "1", game_id: "g4", def_sacks: "1.5", def_tackles_solo: "4", def_tackles_with_assist: "2", def_tackle_assists: "3" }),
   row({ player_id: "00-0000002", team: "BUF", week: "2", game_id: "g5", def_sacks: "0", def_tackles_solo: "2", def_tackle_assists: "1" }),
   row({ player_id: "00-0000001", team: "KC", week: "19", game_id: "p1", season_type: "POST", receiving_yards: "200" }),
   row({ player_id: "00-0000001", team: "KC", week: "1", game_id: "x", season: "2025", receiving_yards: "999" }),
@@ -35,13 +35,11 @@ test("totals count regular-season games of the right season only; games left use
   assert.doesNotMatch(JSON.stringify(s), /edge|lock|will (reach|chase|hit)|motivat/i);
 });
 
-test("half sacks, combined tackles, averages and appearances", () => {
+test("half sacks and combined tackles (solo, with assist, assists)", () => {
   const { snapshots } = reconcileNfl(
     [
       inc({ id: "s", category: "sacks", threshold: 10, gsisId: "00-0000002", team: "BUF" }),
       inc({ id: "t", category: "tackles", threshold: 100, gsisId: "00-0000002", team: "BUF" }),
-      inc({ id: "a", category: "receiving_yards", measure: "per_game", threshold: 70 }),
-      inc({ id: "g", category: "games_played", threshold: 15 }),
     ],
     ROWS,
     2026,
@@ -50,9 +48,19 @@ test("half sacks, combined tackles, averages and appearances", () => {
   const by = Object.fromEntries(snapshots.map((s) => [s.incentive_id, s]));
   assert.equal(by.s.stat_value, 1.5);
   assert.equal(by.s.games_remaining, 15);
-  assert.equal(by.t.stat_value, 10);
-  assert.equal(by.a.stat_value, 62.5);
-  assert.equal(by.g.stat_value, 2);
+  // Week 1: 4 solo + 2 with assist + 3 assists; week 2: 2 + 0 + 1. Codex #340: the middle column counts.
+  assert.equal(by.t.stat_value, 12);
+});
+
+test("Codex #340: appearances and per-game averages are skipped, since the feed omits stat-less games", () => {
+  const { snapshots, skipped } = reconcileNfl(
+    [inc({ id: "g", category: "games_played", threshold: 15 }), inc({ id: "a", measure: "per_game", threshold: 70 })],
+    ROWS,
+    2026,
+    AS_OF,
+  );
+  assert.equal(snapshots.length, 0);
+  assert.deepEqual(skipped.map((s) => s.reason), ["unsupported_category", "unsupported_measure"]);
 });
 
 test("a player with no game yet uses the contract's team; zero is a value, not a gap", () => {
