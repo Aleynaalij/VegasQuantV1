@@ -55,7 +55,7 @@ export type ProgressSnapshot = {
   computed: Record<string, unknown>;
 };
 
-export type SkipReason = "unsupported_category" | "unsupported_measure" | "no_season_data" | "wrong_season";
+export type SkipReason = "unsupported_category" | "unsupported_measure" | "no_season_data" | "wrong_season" | "negative_total";
 
 /** The NFL season a date falls in: from March, the season that starts that September. */
 export const nflSeasonOf = (d: Date) => (d.getUTCMonth() >= 2 ? d.getUTCFullYear() : d.getUTCFullYear() - 1);
@@ -120,6 +120,13 @@ export function reconcileNfl(
     }));
     const team = mine.length ? mine[mine.length - 1].team : inc.team;
     const left = Math.max(0, regularSeasonGames(season) - (teamGames.get(team)?.size ?? 0));
+    // A season can net negative yards. Progress values are non-negative in the schema, so it is skipped
+    // with a reason rather than written as zero (Codex, #340).
+    const total = games.reduce((t, g) => t + g.value, 0);
+    if (total < 0) {
+      skipped.push({ id: inc.id, reason: "negative_total" });
+      continue;
+    }
     const a = analyzeIncentive(
       {
         id: inc.id,
@@ -144,7 +151,7 @@ export function reconcileNfl(
     snapshots.push({
       incentive_id: inc.id,
       as_of: asOf.toISOString(),
-      stat_value: round1(Math.max(0, a.facts.current ?? 0)),
+      stat_value: round1(a.facts.current ?? 0),
       games_played: games.length,
       games_remaining: left,
       stat_source: "nflverse",

@@ -108,3 +108,13 @@ test("the workflow logs counts only and never prints ids or names", () => {
   for (const m of src.matchAll(/console\.(log|error)\(([\s\S]*?)\);/g))
     assert.doesNotMatch(m[2], /gsisId|league_player_id|display_name|incentive_id|\.id\b|stat_value/);
 });
+
+test("Codex #340: a negative season total is skipped, never recorded as zero", () => {
+  const rows = [
+    row({ player_id: "00-0000005", team: "KC", week: "1", game_id: "g1", rushing_yards: "-4" }),
+    row({ player_id: "00-0000005", team: "KC", week: "2", game_id: "g2", rushing_yards: "2" }),
+  ];
+  const r = reconcileNfl([inc({ category: "rushing_yards", threshold: 100, gsisId: "00-0000005" })], rows, 2026, AS_OF);
+  assert.equal(r.snapshots.length, 0);
+  assert.deepEqual(r.skipped, [{ id: "i1", reason: "negative_total" }]);
+});
