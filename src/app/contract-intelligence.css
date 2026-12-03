@@ -272,3 +272,150 @@
   margin: 0;
   color: var(--ci-muted);
 }
+
+/* Registry (admin entry and review queue). */
+.ci-registry h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.ci-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ci-line);
+  border-radius: 14px;
+  background: var(--ci-panel);
+}
+.ci-queue {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ci-queue > li {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ci-line);
+}
+.ci-queue > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.ci-queue-row {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ci-reason {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ci-line);
+  font-size: 12px;
+}
+.ci-reason-ready {
+  border-color: var(--ci-green);
+  color: var(--ci-green);
+}
+.ci-reason-contradicted,
+.ci-reason-stale {
+  border-color: #d9534f;
+  color: #f08a87;
+}
+.ci-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ci-actions button,
+.ci-form button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ci-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ci-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.ci-registry .ci-primary {
+  border-color: var(--ci-green);
+  background: var(--ci-green);
+  color: #0c0d0f;
+  font-weight: 700;
+}
+.ci-registry button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ci-form {
+  display: grid;
+  gap: 14px;
+}
+.ci-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+  align-items: end;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--ci-line);
+  border-radius: 12px;
+}
+.ci-form legend {
+  padding: 0 6px;
+  color: var(--ci-gold);
+  font-weight: 700;
+}
+.ci-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ci-muted);
+  font-size: 13px;
+}
+.ci-form .ci-wide {
+  grid-column: 1 / -1;
+}
+.ci-form .ci-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ci-form input:not([type="checkbox"]),
+.ci-form select,
+.ci-form textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--ci-line);
+  border-radius: 8px;
+  background: #0f1013;
+  color: var(--ci-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.ci-form p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.ci-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.ci-note-ok {
+  border: 1px solid var(--ci-green);
+  color: var(--ci-green);
+}
+.ci-note-error {
+  border: 1px solid #d9534f;
+  color: #f08a87;
+}
+ul.ci-note {
+  padding-left: 30px;
+}

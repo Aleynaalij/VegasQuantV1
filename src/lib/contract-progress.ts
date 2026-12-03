@@ -1,0 +1,175 @@
+/**
+ * Nightly progress reconciliation for tracked NFL incentives, from nflverse weekly player stats.
+ * Pure functions, no I/O: scripts/contract-progress/run.ts fetches and writes.
+ *
+ * A snapshot records facts (the season figure to date, games played, games left) and the
+ * calculations on them (percent complete, remaining, needed per game). It never says or implies that
+ * a player will chase or reach a number (docs/contract-intelligence/README.md §6).
+ */
+import { analyzeIncentive, type GameLine, type Measure } from "./contract-intelligence";
+import type { StatRow } from "./nfl-weekly-cards";
+
+/** The nflverse columns each category sums, per game. games_played counts appearances. */
+export const NFL_STAT_FIELDS: Record<string, string[]> = {
+  passing_yards: ["passing_yards"],
+  passing_tds: ["passing_tds"],
+  rushing_yards: ["rushing_yards"],
+  rushing_tds: ["rushing_tds"],
+  receiving_yards: ["receiving_yards"],
+  receiving_tds: ["receiving_tds"],
+  receptions: ["receptions"],
+  sacks: ["def_sacks"],
+  interceptions: ["def_interceptions"],
+  // Combined tackles as box scores count them: solo plus assists.
+  tackles: ["def_tackles_solo", "def_tackle_assists"],
+  games_played: [],
+};
+
+/** Measures the reconciliation can compute from a weekly stat line. */
+export const RECONCILED_MEASURES: Measure[] = ["total", "per_game"];
+
+export type TrackedIncentive = {
+  id: string;
+  season: number;
+  category: string;
+  measure: Measure;
+  threshold: number | null;
+  /** The player's GSIS id (contract_players.league_player_id). */
+  gsisId: string;
+  /** contracts.team, in nflverse team codes; used when the player has no game this season yet. */
+  team: string;
+};
+
+export type ProgressSnapshot = {
+  incentive_id: string;
+  as_of: string;
+  stat_value: number;
+  games_played: number;
+  games_remaining: number;
+  stat_source: "nflverse";
+  computed: Record<string, unknown>;
+};
+
+export type SkipReason = "unsupported_category" | "unsupported_measure" | "no_season_data" | "wrong_season";
+
+/** The NFL season a date falls in: from March, the season that starts that September. */
+export const nflSeasonOf = (d: Date) => (d.getUTCMonth() >= 2 ? d.getUTCFullYear() : d.getUTCFullYear() - 1);
+
+/** Regular-season games per team: 17 since 2021. */
+export const regularSeasonGames = (season: number) => (season >= 2021 ? 17 : 16);
+
+const num = (v: string | undefined) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const round1 = (n: number) => {
+  const r = Math.round(n * 10) / 10;
+  return r === 0 ? 0 : r;
+};
+
+/**
+ * One snapshot per supported incentive. `rows` is one season's stats_player_week file; only
+ * regular-season rows count. Games left = the regular season less the games the player's team has
+ * played (his latest team, or the contract's team before his first game).
+ */
+export function reconcileNfl(
+  incentives: TrackedIncentive[],
+  rows: StatRow[],
+  season: number,
+  asOf: Date,
+): { snapshots: ProgressSnapshot[]; skipped: { id: string; reason: SkipReason }[] } {
+  const reg = rows.filter((r) => (r.season_type || "REG") === "REG" && num(r.season) === season);
+  const teamGames = new Map<string, Set<string>>();
+  for (const r of reg) {
+    const s = teamGames.get(r.team) ?? new Set<string>();
+    s.add(r.game_id || `w${r.week}`);
+    teamGames.set(r.team, s);
+  }
+  const throughWeek = Math.max(0, ...reg.map((r) => num(r.week)));
+  const snapshots: ProgressSnapshot[] = [];
+  const skipped: { id: string; reason: SkipReason }[] = [];
+
+  for (const inc of incentives) {
+    const fields = NFL_STAT_FIELDS[inc.category];
+    if (!fields) {
+      skipped.push({ id: inc.id, reason: "unsupported_category" });
+      continue;
+    }
+    if (!RECONCILED_MEASURES.includes(inc.measure)) {
+      skipped.push({ id: inc.id, reason: "unsupported_measure" });
+      continue;
+    }
+    if (inc.season !== season) {
+      skipped.push({ id: inc.id, reason: "wrong_season" });
+      continue;
+    }
+    if (!reg.length) {
+      skipped.push({ id: inc.id, reason: "no_season_data" });
+      continue;
+    }
+    const mine = reg.filter((r) => r.player_id === inc.gsisId).sort((a, b) => num(a.week) - num(b.week));
+    const games: GameLine[] = mine.map((r) => ({
+      date: `${season} week ${num(r.week)}`,
+      value: fields.length ? fields.reduce((s, f) => s + num(r[f]), 0) : 1,
+      opponent: r.opponent_team || undefined,
+    }));
+    const team = mine.length ? mine[mine.length - 1].team : inc.team;
+    const left = Math.max(0, regularSeasonGames(season) - (teamGames.get(team)?.size ?? 0));
+    const a = analyzeIncentive(
+      {
+        id: inc.id,
+        league: "nfl",
+        player: "",
+        team,
+        season,
+        category: inc.category,
+        measure: inc.measure,
+        threshold: inc.threshold,
+        payoutUsd: null,
+        conditions: [],
+        teamDependent: false,
+        verification: "unverified",
+        status: "active",
+        lastVerifiedAt: null,
+        sources: [],
+      },
+      { asOf: asOf.toISOString(), games, gamesRemaining: left },
+      { draws: 0 },
+    );
+    snapshots.push({
+      incentive_id: inc.id,
+      as_of: asOf.toISOString(),
+      stat_value: round1(Math.max(0, a.facts.current ?? 0)),
+      games_played: games.length,
+      games_remaining: left,
+      stat_source: "nflverse",
+      computed: {
+        season,
+        through_week: throughWeek,
+        team,
+        category: inc.category,
+        measure: inc.measure,
+        threshold: inc.threshold,
+        stat_fields: fields.length ? fields : ["appearances"],
+        percent_complete: a.calculations.percentComplete,
+        remaining: a.calculations.remaining,
+        required_per_game: a.calculations.requiredPerGame,
+        attainability: a.calculations.attainability,
+        assumptions: a.calculations.assumptions,
+        method:
+          "nflverse stats_player_week, regular season only. Games left are the regular season less the games his team has played.",
+      },
+    });
+  }
+  return { snapshots, skipped };
+}
+
+/** True when a new snapshot would only repeat the latest one. */
+export const unchanged = (
+  prev: { stat_value: number | string; games_played: number; games_remaining: number } | undefined,
+  next: ProgressSnapshot,
+) =>
+  !!prev &&
+  Number(prev.stat_value) === next.stat_value &&
+  prev.games_played === next.games_played &&
+  prev.games_remaining === next.games_remaining;

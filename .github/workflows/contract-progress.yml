@@ -1,0 +1,40 @@
+name: Contract incentive progress
+# Nightly: reconcile tracked NFL contract incentives against nflverse weekly player stats and write
+# progress snapshots (scripts/contract-progress/run.ts). The service role can add progress but never
+# publish. Logs counts only (public repo). Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY it does nothing.
+on:
+  schedule:
+    - cron: '41 11 * * *'
+  workflow_dispatch:
+    inputs:
+      season:
+        description: NFL season (YYYY); default the current one
+        type: string
+        default: ''
+      dry_run:
+        description: Reconcile without writing
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: contract-progress
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SEASON: ${{ inputs.season }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Reconcile
+        shell: bash
+        run: npx tsx scripts/contract-progress/run.ts ${SEASON:+--season="$SEASON"} ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"

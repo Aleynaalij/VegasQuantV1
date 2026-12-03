@@ -6,7 +6,10 @@ on:
       - 'src/lib/contract-*.ts'
       - 'src/components/contract-intel/**'
       - 'tests/contract-*.test.ts'
-      - 'tests/sql/contract-intelligence.mjs'
+      - 'tests/sql/contract-*.mjs'
+      - 'scripts/contract-progress/**'
+      - 'src/app/admin/contract-intelligence/**'
+      - '.github/workflows/contract-progress.yml'
       - '.github/workflows/contract-intelligence-check.yml'
 permissions:
   contents: read
@@ -21,5 +24,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --import tsx --test tests/contract-intelligence.test.ts tests/contract-backtest.test.ts
+      - run: node --import tsx --test tests/contract-intelligence.test.ts tests/contract-backtest.test.ts tests/contract-progress.test.ts tests/contract-registry.test.ts
       - run: node tests/sql/contract-intelligence.mjs
+      - run: node --import tsx tests/sql/contract-registry-flow.mjs
