@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import registry from "../../src/lib/contract-registry.ts";
 import progress from "../../src/lib/contract-progress.ts";
 // The libraries compile as CommonJS under tsx, so their exports arrive on the default import.
-const { parseContract, parseIncentive, parseLink, parsePlayer, parseSource } = registry;
+const { canPublish, parseContract, parseIncentive, parseLink, parsePlayer, parseSource } = registry;
 const { reconcileNfl, unchanged } = progress;
 // The rows the admin registry screen and the nightly progress job actually send, replayed against the
 // real migration: the entry flow lands unverified, sources derive verification, the admin publishes,
@@ -101,6 +101,10 @@ await db.exec(`update public.contract_incentives set published=true where id='${
 const repl = await insert("contracts", { ...ok(parseContract({ ...form, effective_from: "2026-11-01", effective_to: "2030-02-28", supersedes: c2.id })), player_id: p2.id, source_id: team.id });
 assert.equal((await one(`select status from public.contracts where id='${c2.id}'`)).status, "amended");
 assert.equal((await one(`select published from public.contract_incentives where id='${i2.id}'`)).published, false);
+// The queue still calls it ready (verified and fresh), so the screen must check the contract too.
+assert.equal((await one(`select reason from public.contract_review_queue where id='${i2.id}'`)).reason, "ready");
+assert.equal(canPublish("ready", false, "amended"), false);
+await assert.rejects(db.exec(`update public.contract_incentives set published=true where id='${i2.id}'`), /contract is not active/);
 await insert("contract_incentives", { ...ok(parseIncentive({ ...form, category: "receptions", threshold: "80" })), contract_id: repl.id });
 const own = async (cid, pid) => (await db.query(`select id from public.contracts where id=$1 and player_id=$2`, [cid, pid])).rows.length;
 assert.equal(await own(repl.id, p2.id), 1);

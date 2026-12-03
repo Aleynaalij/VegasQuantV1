@@ -419,3 +419,7 @@
 ul.ci-note {
   padding-left: 30px;
 }
+.ci-reason-contract {
+  border-color: var(--ci-gold);
+  color: var(--ci-gold);
+}

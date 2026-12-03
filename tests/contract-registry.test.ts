@@ -6,6 +6,7 @@ import {
   MEASURES,
   SOURCE_KINDS,
   canPublish,
+  publishBlock,
   numberField,
   parseConditions,
   parseContract,
@@ -87,9 +88,13 @@ test("links support or contradict, with a short excerpt", () => {
 });
 
 test("publish is offered only where the guard accepts it", () => {
-  assert.equal(canPublish("ready", false), true);
-  for (const r of ["needs_sources", "contradicted", "stale", "threshold_undisclosed"]) assert.equal(canPublish(r, false), false);
-  assert.equal(canPublish("ready", true), false);
+  assert.equal(canPublish("ready", false, "active"), true);
+  for (const r of ["needs_sources", "contradicted", "stale", "threshold_undisclosed"]) assert.equal(canPublish(r, false, "active"), false);
+  assert.equal(canPublish("ready", true, "active"), false);
+  // Codex #340: a verified incentive left on an amended (replaced) contract is not offered.
+  for (const c of ["amended", "terminated", "expired", ""]) assert.equal(canPublish("ready", false, c), false);
+  assert.match(publishBlock("amended")!, /Contract is amended/);
+  assert.equal(publishBlock("active"), null);
 });
 
 test("the registry screen writes as the signed-in admin, never with a service key", () => {
@@ -106,4 +111,10 @@ test("Codex #340: lookups answer only for the identity asked; replacements are t
   const replace = src.slice(src.indexOf("if (contract?.row.supersedes)"), src.indexOf('void run("Recorded."'));
   assert.match(replace, /from\("contracts"\)/);
   assert.doesNotMatch(replace, /contract_incentives|contract_incentive_sources/);
+});
+
+test("Codex #340: the queue is fetched by id, not cut from a page of recent records", () => {
+  const src = readFileSync("src/components/contract-intel/contract-registry.tsx", "utf8");
+  assert.match(src, /\.in\("id", ids\.slice\(k, k \+ 100\)\)/);
+  assert.match(src, /contracts\(team,status,/);
 });

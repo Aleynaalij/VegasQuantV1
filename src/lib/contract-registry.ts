@@ -217,5 +217,10 @@ export const QUEUE_REASON: Record<string, string> = {
   ready: "Verified and ready to publish",
 };
 
-/** Publishing is offered only where the database guard would accept it. */
-export const canPublish = (reason: string, published: boolean) => reason === "ready" && !published;
+/** Why an incentive cannot be published because of its contract, or null when the contract is active. */
+export const publishBlock = (contractStatus: string) =>
+  contractStatus === "active" ? null : `Contract is ${contractStatus || "unknown"}: incentives on it cannot be published`;
+
+/** Publishing is offered only where the database guard would accept it, including an active contract (Codex, #340). */
+export const canPublish = (reason: string, published: boolean, contractStatus: string) =>
+  reason === "ready" && !published && publishBlock(contractStatus) === null;

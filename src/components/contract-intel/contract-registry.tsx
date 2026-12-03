@@ -13,6 +13,7 @@ import {
   SOURCE_KINDS,
   SOURCE_KIND_LABEL,
   canPublish,
+  publishBlock,
   parseContract,
   parseIncentive,
   parseLink,
@@ -45,6 +46,7 @@ type QueueRow = {
   reason: string | null;
   player: string;
   team: string;
+  contractStatus: string;
 };
 type ContractOption = { id: string; team: string; effective_from: string; effective_to: string; status: string };
 
@@ -83,33 +85,40 @@ function Registry() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [q, inc] = await Promise.all([
-      supabase.from("contract_review_queue").select("id,reason"),
-      supabase
-        .from("contract_incentives")
-        .select(
-          "id,season,category,measure,threshold,payout_usd,verification_status,incentive_status,published,last_verified_at,contracts(team,contract_players(display_name))",
-        )
-        .neq("incentive_status", "voided")
-        .order("updated_at", { ascending: false })
-        .limit(200),
-    ]);
-    if (q.error || inc.error) {
-      setMessage({ tone: "error", text: (q.error ?? inc.error)!.message });
-      return;
-    }
-    const reasons = new Map((q.data ?? []).map((r) => [r.id as string, r.reason as string]));
-    type Raw = Omit<QueueRow, "reason" | "player" | "team"> & {
-      contracts: { team: string; contract_players: { display_name: string } | null } | null;
+    const COLS =
+      "id,season,category,measure,threshold,payout_usd,verification_status,incentive_status,published,last_verified_at,contracts(team,status,contract_players(display_name))";
+    type Raw = Omit<QueueRow, "reason" | "player" | "team" | "contractStatus"> & {
+      contracts: { team: string; status: string; contract_players: { display_name: string } | null } | null;
     };
-    const rows: QueueRow[] = ((inc.data ?? []) as unknown as Raw[]).map(({ contracts, ...r }) => ({
-      ...r,
-      reason: reasons.get(r.id) ?? null,
-      player: contracts?.contract_players?.display_name ?? "—",
-      team: contracts?.team ?? "",
-    }));
-    setQueue(rows.filter((r) => r.reason));
-    setPublished(rows.filter((r) => r.published && !r.reason));
+    const shape = (data: unknown, reasons: Map<string, string>): QueueRow[] =>
+      ((data ?? []) as Raw[]).map(({ contracts, ...r }) => ({
+        ...r,
+        reason: reasons.get(r.id) ?? null,
+        player: contracts?.contract_players?.display_name ?? "—",
+        team: contracts?.team ?? "",
+        contractStatus: contracts?.status ?? "",
+      }));
+    // The queue is read in full and its rows fetched by id, so no outstanding review can fall
+    // outside a page of recent records (Codex, #340).
+    const q = await supabase.from("contract_review_queue").select("id,reason");
+    if (q.error) return setMessage({ tone: "error", text: q.error.message });
+    const reasons = new Map((q.data ?? []).map((r) => [r.id as string, r.reason as string]));
+    const ids = [...reasons.keys()];
+    const queued: QueueRow[] = [];
+    for (let k = 0; k < ids.length; k += 100) {
+      const r = await supabase.from("contract_incentives").select(COLS).in("id", ids.slice(k, k + 100));
+      if (r.error) return setMessage({ tone: "error", text: r.error.message });
+      queued.push(...shape(r.data, reasons));
+    }
+    const pub = await supabase
+      .from("contract_incentives")
+      .select(COLS)
+      .eq("published", true)
+      .order("updated_at", { ascending: false })
+      .limit(500);
+    if (pub.error) return setMessage({ tone: "error", text: pub.error.message });
+    setQueue(queued.sort((x, y) => x.player.localeCompare(y.player) || x.season - y.season));
+    setPublished(shape(pub.data, reasons).filter((r) => !r.reason));
   }, []);
   useEffect(() => {
     void load();
@@ -209,7 +218,11 @@ function Summary({ row }: { row: QueueRow }) {
         {row.verification_status.replace("_", " ")} · last verified {day(row.last_verified_at)}
         {row.published ? " · published" : ""}
       </span>
-      {row.reason && <span className={`ci-reason ci-reason-${row.reason}`}>{QUEUE_REASON[row.reason] ?? row.reason}</span>}
+      {row.reason && (
+        <span className={`ci-reason ci-reason-${publishBlock(row.contractStatus) ? "contract" : row.reason}`}>
+          {publishBlock(row.contractStatus) ?? QUEUE_REASON[row.reason] ?? row.reason}
+        </span>
+      )}
     </div>
   );
 }
@@ -248,7 +261,7 @@ function QueueItem({
     <li>
       <Summary row={row} />
       <div className="ci-actions">
-        {canPublish(row.reason ?? "", row.published) && (
+        {canPublish(row.reason ?? "", row.published, row.contractStatus) && (
           <button type="button" className="ci-primary" disabled={busy} onClick={() => setFlag(row.id, { published: true }, "Published.")}>
             Publish
           </button>
