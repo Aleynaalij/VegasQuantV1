@@ -92,6 +92,8 @@ test("controls are compared over the treated weeks only, missed games not filled
   const controls = ["c1", "c2"].map((id) => ({ id, season: 2026, games: g([100, 100, 100, 100, 100, 100, null, 0]), incentive: null }));
   const res = runBacktest([...treated, ...controls]);
   assert.equal(res.effect, 0);
+  // Two controls, each seen once in weeks 6–7: two control games, not 5 × 2 × 2.
+  assert.equal(res.controlGames, 2);
   assert.equal(res.verdict, "no_measurable_difference");
 });
 

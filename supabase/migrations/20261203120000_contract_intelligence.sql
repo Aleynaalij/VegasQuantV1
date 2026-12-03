@@ -234,6 +234,12 @@ begin
    and daterange(o.effective_from, o.effective_to, '[]') && daterange(new.effective_from, new.effective_to, '[]')) then
   raise exception 'Overlapping active contract for this player';
  end if;
+ -- A deal can only supersede the same player's contract (Codex, #339): a wrong reference would
+ -- otherwise amend, and unpublish, another player's records.
+ if new.supersedes is not null and not exists (
+  select 1 from public.contracts o where o.id = new.supersedes and o.player_id = new.player_id) then
+  raise exception 'A contract can only supersede the same player''s contract';
+ end if;
  if tg_op = 'INSERT' and new.supersedes is not null then
   update public.contracts set status = 'amended' where id = new.supersedes and status = 'active';
  end if;

@@ -125,22 +125,27 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
   const pairs = treated
     .map((t) => {
       const changes = new Map<number, number>();
+      const weeks: string[] = [];
       controls.forEach((c, ci) => {
         if (c.season !== t.season) return;
         const w = controlWindow(c, t.startWeek, t.endWeek, minBase);
-        if (w) changes.set(ci, avg(w.window) - w.baseline);
+        if (!w) return;
+        changes.set(ci, avg(w.window) - w.baseline);
+        for (const g of c.games) if (g.week >= t.startWeek && g.week <= t.endWeek) weeks.push(`${ci}|${g.week}`);
       });
-      return { t, changes };
+      return { t, changes, weeks };
     })
     .filter((p) => p.changes.size > 0);
   const usedControls = new Set<number>();
   for (const p of pairs) for (const ci of p.changes.keys()) usedControls.add(ci);
+  // Distinct control games actually observed, not the treated window length times controls (Codex, #339).
+  const controlGameSet = new Set(pairs.flatMap((p) => p.weeks));
 
   const base = {
     treatedPlayers: pairs.length,
     controlPlayers: usedControls.size,
     treatedGames: pairs.reduce((a, p) => a + p.t.games, 0),
-    controlGames: pairs.reduce((a, p) => a + p.changes.size * p.t.length, 0),
+    controlGames: controlGameSet.size,
     naiveTreatedChange: treated.length ? round(avg(treated.map((t) => t.change))) : null,
     excludedForLookAhead,
   };

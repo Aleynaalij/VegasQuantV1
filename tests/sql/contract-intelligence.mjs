@@ -192,4 +192,10 @@ await db.exec(`reset role; alter table public.contract_incentives disable trigge
 await as(ADMIN);
 assert.equal((await one(`select reason from public.contract_review_queue where id='${aging}'`)).reason, "stale");
 
+// Codex #339: a contract cannot supersede another player's contract.
+const other = (await one(`insert into public.contract_players(league,league_player_id,display_name) values('nfl','00-0088888','Other Synthetic') returning id`)).id;
+await fails(`insert into public.contracts(player_id,team,effective_from,effective_to,source_id,supersedes)
+ values('${other}','NYG','2030-03-15','2031-03-14','${fresh2}','${live}')`, /same player/);
+assert.equal((await one(`select status from public.contracts where id='${live}'`)).status, "active");
+
 console.log("contract intelligence registry: ok");
