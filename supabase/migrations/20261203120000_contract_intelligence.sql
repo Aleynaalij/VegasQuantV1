@@ -230,7 +230,10 @@ create function private.contract_overlap_guard() returns trigger language plpgsq
 begin
  if new.status = 'active' and exists (
   select 1 from public.contracts o where o.player_id = new.player_id and o.id <> new.id
-   and o.status = 'active' and o.id is distinct from new.supersedes
+   and o.status = 'active'
+   -- The predecessor is exempt only on insert, where it is amended just below. On a later status
+   -- change (say, reactivating the replacement) it is checked like any other contract (Codex, #339).
+   and (tg_op = 'UPDATE' or o.id is distinct from new.supersedes)
    and daterange(o.effective_from, o.effective_to, '[]') && daterange(new.effective_from, new.effective_to, '[]')) then
   raise exception 'Overlapping active contract for this player';
  end if;

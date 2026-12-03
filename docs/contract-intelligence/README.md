@@ -75,7 +75,7 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
   - `espn_id` is optional and unique per league.
 - `contracts`
   - Columns: team, signed date, effective dates, status, `supersedes`, and the source.
-  - A trigger refuses two overlapping *active* contracts for the same player. A superseding deal marks the old one `amended`, which stops stale contract assignments.
+  - A trigger refuses two overlapping *active* contracts for the same player. A superseding deal marks the old one `amended`, which stops stale contract assignments. Reactivating a replacement is checked against its predecessor like any other contract.
 - `contract_incentives`
   - **Terms:** season, category (all NFL and NBA categories in the directive), and measure (`total`, `per_game`, `percentage`, `award`, `team_outcome`).
   - **Values:** threshold, payout, tier and conditions (JSON). `team_dependent` and `cap_treatment` (LTBE/NLTBE/unknown) record what the payout depends on and how the cap counts it.
@@ -116,7 +116,7 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
 | Step | What happens | Status |
 | --- | --- | --- |
 | 1 | Run the local PGlite test (`node tests/sql/contract-intelligence.mjs`), which also runs in CI | Done |
-| 2 | Apply to the approved staging project and run the same assertions against it | **Done 2026-12-03** (CEO go). RLS on all seven tables, nothing granted to anon. A synthetic smoke test, rolled back, gave single_source → corroborated, refused a terms edit and a non-admin publish, and logged 3 revisions. No data left behind. |
+| 2 | Apply to the approved staging project and run the same assertions against it | **Done 2026-12-03** (CEO go). RLS on all seven tables, nothing granted to anon. A synthetic smoke test, rolled back, gave single_source → corroborated, refused a terms edit and a non-admin publish, and logged 3 revisions. No data left behind. The later overlap-guard fix (reactivating a replacement contract) was applied to staging the same day as `contract_overlap_guard_reactivation`, and it refuses that case there too. |
 | 3 | Apply to production | **Needs explicit CEO authorization** |
 
 The migration only adds objects; it alters none of the existing tables. Rollback means dropping the seven tables, the view and the five `private.contract_*` functions. Nothing else depends on them.

@@ -198,4 +198,16 @@ await fails(`insert into public.contracts(player_id,team,effective_from,effectiv
  values('${other}','NYG','2030-03-15','2031-03-14','${fresh2}','${live}')`, /same player/);
 assert.equal((await one(`select status from public.contracts where id='${live}'`)).status, "active");
 
+// Codex #339: reactivating a replacement does not skip the overlap check against its predecessor.
+const p3 = (await one(`insert into public.contract_players(league,league_player_id,display_name) values('nfl','00-0077777','Third Synthetic') returning id`)).id;
+const ca = (await one(`insert into public.contracts(player_id,team,effective_from,effective_to,source_id)
+ values('${p3}','KC','2030-03-15','2032-03-14','${fresh2}') returning id`)).id;
+const cb = (await one(`insert into public.contracts(player_id,team,effective_from,effective_to,source_id,supersedes)
+ values('${p3}','KC','2030-03-15','2032-03-14','${fresh2}','${ca}') returning id`)).id;
+assert.equal((await one(`select status from public.contracts where id='${ca}'`)).status, "amended");
+await db.exec(`update public.contracts set status='terminated' where id='${cb}'`);
+await db.exec(`update public.contracts set status='active' where id='${ca}'`);
+await fails(`update public.contracts set status='active' where id='${cb}'`, /Overlapping active contract/);
+assert.equal((await db.query(`select id from public.contracts where player_id='${p3}' and status='active'`)).rows.length, 1);
+
 console.log("contract intelligence registry: ok");
