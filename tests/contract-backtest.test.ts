@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runBacktest, treatedWindow, type BtPlayer } from "../src/lib/contract-backtest";
+
+// Synthetic seasons: every player's output fades late in the year (a shared confounder), and some
+// players carry an incentive. `effect` is added to a treated player's games while he is near it.
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function league(effect: number, seed: number, publishedAt = "2026-01-01"): BtPlayer[] {
+  const r = rng(seed);
+  const players: BtPlayer[] = [];
+  for (let i = 0; i < 160; i++) {
+    const treated = i < 60;
+    const talent = 50 + r() * 40;
+    const threshold = Math.round(talent * 14);
+    let total = 0;
+    const games = [];
+    for (let w = 1; w <= 17; w++) {
+      const fade = w > 12 ? 0.85 : 1; // late-season fade hits everyone
+      const near = treated && threshold - total > 0 && threshold - total <= 2 * (total / Math.max(1, w - 1)) && w > 5;
+      const value = Math.max(0, talent * fade * (0.6 + 0.8 * r()) + (near ? effect : 0));
+      games.push({ week: w, date: new Date(Date.UTC(2026, 8, 10 + 7 * (w - 1))).toISOString().slice(0, 10), value });
+      total += value;
+    }
+    players.push({ id: `p${i}`, season: 2026, games, incentive: treated ? { threshold, sourcePublishedAt: publishedAt } : null });
+  }
+  return players;
+}
+
+test("no true effect: the interval covers zero, though the naive estimate looks negative", () => {
+  const res = runBacktest(league(0, 1));
+  assert.ok(res.treatedPlayers >= 20, `treated ${res.treatedPlayers}`);
+  assert.equal(res.verdict, "no_measurable_difference");
+  assert.ok(res.ci95![0] <= 0 && res.ci95![1] >= 0);
+  // The late-season fade would fool a before/after comparison with no controls.
+  assert.ok(res.naiveTreatedChange! < 0);
+});
+
+test("an injected effect is detected with the right sign and size", () => {
+  const res = runBacktest(league(15, 2));
+  assert.equal(res.verdict, "higher_near_threshold");
+  assert.ok(res.effect! > 8 && res.effect! < 22, `effect ${res.effect}`);
+});
+
+test("look-ahead: an incentive published after the window is excluded", () => {
+  const res = runBacktest(league(15, 3, "2027-06-01"));
+  assert.equal(res.treatedPlayers, 0);
+  assert.equal(res.verdict, "insufficient_sample");
+  assert.ok(res.excludedForLookAhead >= 20);
+});
+
+test("the window starts only once he is near, judged before each game", () => {
+  const games = [100, 100, 100, 100, 100, 100, 100].map((value, i) => ({ week: i + 1, date: `2026-10-0${i + 1}`, value }));
+  const w = treatedWindow({ id: "x", season: 2026, games, incentive: { threshold: 650, sourcePublishedAt: "2026-01-01" } });
+  // After 4 games (400) he needs 250 = 2.5 games: not near. After 5 (500) needs 150 ≤ 200: near from game 6.
+  assert.equal(w!.startWeek, 6);
+  assert.equal(w!.window.length, 2);
+  assert.equal(w!.baseline, 100);
+});
+
+test("small samples say so instead of guessing", () => {
+  const res = runBacktest(league(0, 4).filter((p, i) => !p.incentive || i < 3));
+  assert.equal(res.verdict, "insufficient_sample");
+  assert.equal(res.effect, null);
+});
