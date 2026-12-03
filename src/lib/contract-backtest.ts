@@ -42,7 +42,7 @@ const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const adj = (g: BtGame) => g.value / (g.opponentFactor && g.opponentFactor > 0 ? g.opponentFactor : 1);
 
 /** The games a treated player played while near his threshold, judged before each game. */
-export function treatedWindow(p: BtPlayer, nearGames = 2, minBaselineGames = 4): (Window & { startWeek: number }) | null {
+export function treatedWindow(p: BtPlayer, nearGames = 2, minBaselineGames = 4): (Window & { startWeek: number; endWeek: number }) | null {
   if (!p.incentive) return null;
   const { threshold, sourcePublishedAt } = p.incentive;
   const known = Date.parse(sourcePublishedAt);
@@ -54,7 +54,7 @@ export function treatedWindow(p: BtPlayer, nearGames = 2, minBaselineGames = 4):
     const near = before.length >= minBaselineGames && remaining > 0 && remaining <= nearGames * pace;
     if (near && Date.parse(g.date) > known) {
       const window = p.games.filter((x) => x.week >= g.week && total + sumUntil(p.games, g.week, x.week) < threshold);
-      return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week };
+      return { baseline: avg(before.map(adj)), window: window.map(adj), startWeek: g.week, endWeek: window.length ? window[window.length - 1].week : g.week };
     }
     total += g.value;
     before.push(g);
@@ -66,10 +66,14 @@ function sumUntil(games: BtGame[], from: number, to: number) {
   return games.filter((x) => x.week >= from && x.week < to).reduce((a, b) => a + b.value, 0);
 }
 
-/** A control player's window: the same number of games from the same week, against his own pace. */
-export function controlWindow(p: BtPlayer, startWeek: number, length: number, minBaselineGames = 4): Window | null {
+/**
+ * A control player's window: his games in the same weeks as the treated window, against his own
+ * pace. Missed games are not filled from later weeks, which would compare different parts of the
+ * season (Codex review, #339).
+ */
+export function controlWindow(p: BtPlayer, startWeek: number, endWeek: number, minBaselineGames = 4): Window | null {
   const before = p.games.filter((g) => g.week < startWeek);
-  const window = p.games.filter((g) => g.week >= startWeek).slice(0, length);
+  const window = p.games.filter((g) => g.week >= startWeek && g.week <= endWeek);
   if (before.length < minBaselineGames || !window.length) return null;
   return { baseline: avg(before.map(adj)), window: window.map(adj) };
 }
@@ -102,7 +106,7 @@ function rng(seed: number) {
 export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult {
   const nearGames = opts.nearGames ?? 2;
   const minBase = opts.minBaselineGames ?? 4;
-  const treated: { change: number; games: number; startWeek: number; length: number; season: number }[] = [];
+  const treated: { change: number; games: number; startWeek: number; endWeek: number; length: number; season: number }[] = [];
   let excludedForLookAhead = 0;
   for (const p of players.filter((x) => x.incentive)) {
     const w = treatedWindow(p, nearGames, minBase);
@@ -113,7 +117,7 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       continue;
     }
     if (!w.window.length) continue;
-    treated.push({ change: avg(w.window) - w.baseline, games: w.window.length, startWeek: w.startWeek, length: w.window.length, season: p.season });
+    treated.push({ change: avg(w.window) - w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, length: w.window.length, season: p.season });
   }
   const controls = players.filter((x) => !x.incentive);
   // Each treated player is matched with every control in his season, on his week and window length.
@@ -123,7 +127,7 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       const changes = new Map<number, number>();
       controls.forEach((c, ci) => {
         if (c.season !== t.season) return;
-        const w = controlWindow(c, t.startWeek, t.length, minBase);
+        const w = controlWindow(c, t.startWeek, t.endWeek, minBase);
         if (w) changes.set(ci, avg(w.window) - w.baseline);
       });
       return { t, changes };

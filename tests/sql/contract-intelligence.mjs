@@ -165,4 +165,31 @@ await as(MEMBER);
 assert.equal((await db.query(`select id from public.contract_incentives`)).rows.length, 0);
 await as(ADMIN);
 
+// Codex #339: a voided record steps aside so the corrected terms can be recorded under the same key.
+await fails(`insert into public.contract_incentives(contract_id,season,category,measure,threshold,threshold_disclosed)
+ values('${amended}',2026,'receptions','total',95,true)`, /unique|duplicate/);
+await db.exec(`update public.contract_incentives set incentive_status='voided' where id='${stale}'`);
+const corrected = (await one(`insert into public.contract_incentives(contract_id,season,category,measure,threshold,threshold_disclosed,payout_usd,payout_disclosed)
+ values('${amended}',2026,'receptions','total',95,true,300000,true) returning id`)).id;
+assert.ok(corrected);
+
+// Codex #339: published rows whose evidence passes 14 days surface in the review queue as stale.
+// (Time travel: the test ages the evidence directly, which the guard otherwise forbids.)
+const fresh2 = (await one(`insert into public.contract_sources(url,publisher,kind,retrieved_at,license_basis)
+ values('https://example.net/team-release-2','Synthetic Team','team_announcement',now(),'public_record') returning id`)).id;
+const live = (await one(`insert into public.contracts(player_id,team,effective_from,effective_to,source_id)
+ values('${player}','DAL','2030-03-15','2031-03-14','${fresh2}') returning id`)).id;
+const aging = (await one(`insert into public.contract_incentives(contract_id,season,category,measure,threshold,threshold_disclosed)
+ values('${live}',2030,'receiving_yards','total',1100,true) returning id`)).id;
+await db.exec(`insert into public.contract_incentive_sources(incentive_id,source_id,stance) values('${aging}','${fresh2}','supports')`);
+await db.exec(`update public.contract_incentives set published=true where id='${aging}'`);
+assert.equal((await db.query(`select id from public.contract_review_queue where id='${aging}'`)).rows.length, 0);
+await db.exec(`reset role; alter table public.contract_incentives disable trigger contract_incentive_guard;
+ alter table public.contract_incentives disable trigger contract_incentive_log;
+ update public.contract_incentives set last_verified_at=now()-interval '15 days' where id='${aging}';
+ alter table public.contract_incentives enable trigger contract_incentive_guard;
+ alter table public.contract_incentives enable trigger contract_incentive_log;`);
+await as(ADMIN);
+assert.equal((await one(`select reason from public.contract_review_queue where id='${aging}'`)).reason, "stale");
+
 console.log("contract intelligence registry: ok");

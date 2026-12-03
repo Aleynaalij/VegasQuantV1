@@ -97,8 +97,9 @@ create table public.contract_incentives (
  check (measure in ('award','team_outcome') or threshold_disclosed or not published),
  check (measure <> 'percentage' or threshold is null or threshold <= 100)
 );
+-- Voided rows step aside so a corrected record can take their key (Codex, #339).
 create unique index contract_incentives_unique on public.contract_incentives
- (contract_id, season, category, measure, coalesce(threshold, -1), tier);
+ (contract_id, season, category, measure, coalesce(threshold, -1), tier) where incentive_status <> 'voided';
 create index contract_incentives_published on public.contract_incentives (season, category) where published;
 
 create table public.contract_incentive_sources (
@@ -260,16 +261,18 @@ create trigger contract_progress_immutable before update or delete on public.con
 create trigger contract_sources_immutable before update or delete on public.contract_sources
  for each row execute function private.immutable();
 
--- The review queue: everything not publishable as it stands.
+-- The review queue: everything not publishable as it stands, plus published rows whose evidence is
+-- past 14 days (members stop seeing them at 30), so the clock surfaces them (Codex, #339).
 create view public.contract_review_queue with (security_invoker = true) as
  select i.id, i.contract_id, i.season, i.category, i.verification_status, i.incentive_status, i.last_verified_at,
   case when i.verification_status = 'contradicted' then 'contradicted'
    when i.verification_status in ('unverified','single_source') then 'needs_sources'
-   when i.last_verified_at < now() - interval '14 days' then 'stale'
+   when i.last_verified_at is null or i.last_verified_at < now() - interval '14 days' then 'stale'
    when not i.threshold_disclosed and i.measure not in ('award','team_outcome') then 'threshold_undisclosed'
    else 'ready' end as reason
  from public.contract_incentives i
- where not i.published and i.incentive_status <> 'voided';
+ where i.incentive_status <> 'voided'
+  and (not i.published or i.last_verified_at is null or i.last_verified_at < now() - interval '14 days');
 
 do $$ declare t text; begin
  foreach t in array array['contract_sources','contract_players','contracts','contract_incentives',

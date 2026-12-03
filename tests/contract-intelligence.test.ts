@@ -54,6 +54,14 @@ test("attainability: achieved, beyond season best, out of games", () => {
   assert.equal(analyzeIncentive({ ...base, threshold: 301 }, { ...p, gamesRemaining: 0 }).calculations.attainability, "no_longer_attainable");
 });
 
+test("fractional totals stay fractional: 4.5 sacks is not 5 (Codex #339)", () => {
+  const inc = { ...base, category: "sacks", threshold: 5 };
+  const a = analyzeIncentive(inc, { asOf: SYNTHETIC_AS_OF, games: games([1, 0.5, 2, 1]), gamesRemaining: 3 });
+  assert.equal(a.facts.current, 4.5);
+  assert.equal(a.calculations.remaining, 0.5);
+  assert.notEqual(a.calculations.attainability, "achieved");
+});
+
 test("per-game average: the average needed over the remaining games", () => {
   const inc = { ...base, category: "points_per_game", measure: "per_game" as const, threshold: 25 };
   // 20 a game over 10 games; 10 left: needs 30 a game to finish at 25.

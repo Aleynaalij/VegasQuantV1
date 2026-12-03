@@ -81,7 +81,7 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
   - **Values:** threshold, payout, tier and conditions (JSON). `team_dependent` and `cap_treatment` (LTBE/NLTBE/unknown) record what the payout depends on and how the cap counts it.
   - **Status and audit:** verification status, incentive status, `published`, `last_verified_at` and `revision`.
   - **Unknown values stay null.** CHECK constraints tie `threshold_disclosed` and `payout_disclosed` to whether the value is present.
-  - A unique index on (contract, season, category, measure, threshold, tier) stops duplicates.
+  - A unique index on (contract, season, category, measure, threshold, tier) stops duplicates among non-voided rows, so a corrected record can replace a voided one.
 - `contract_incentive_sources`
   - A link to a source with a stance (`supports` or `contradicts`) and an excerpt of up to 300 characters.
 - `contract_incentive_revisions`
@@ -91,7 +91,7 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
   - Point-in-time progress snapshots: `as_of`, stat value, games played and remaining, stat source, computed JSON.
   - It cannot be changed or deleted, and future `as_of` values are refused.
 - `contract_review_queue` (a security-invoker view)
-  - Every unpublished, non-voided incentive, with a reason: `contradicted`, `needs_sources`, `stale`, `threshold_undisclosed` or `ready`.
+  - Every unpublished, non-voided incentive, plus published ones whose evidence is more than 14 days old, with a reason: `contradicted`, `needs_sources`, `stale`, `threshold_undisclosed` or `ready`.
 
 **Verification is derived, never typed in:**
 - `contradicted` if any linked source contradicts it.
@@ -182,7 +182,7 @@ The directive's worked example is reproduced in the tests exactly: 957 of 1,000 
   - At each game only earlier stats are used.
   - An incentive counts only if its source was published before that game. Records that would have qualified only with look-ahead are counted in `excludedForLookAhead` and excluded.
 - **Treatment window:** from the first game where remaining ≤ 2 games at his season pace so far (with at least 4 baseline games) until the threshold is crossed.
-- **Controls:** same-season players with no known incentive in that stat, over the same weeks and number of games, each measured against his own pace. This cancels shared late-season effects such as weather, tanking, rest and playoff positioning.
+- **Controls:** same-season players with no known incentive in that stat, over exactly the same weeks as the treated window (a missed game is left out, never filled with a later one), each measured against his own pace. This cancels shared late-season effects such as weather, tanking, rest and playoff positioning.
 - **Estimate:** difference in differences per player (window average minus his own baseline), treated minus matched controls. Values are opponent-adjusted when a factor is supplied.
 - **Uncertainty:** a cluster bootstrap that resamples players independently in both groups and recomputes the matched control means on every draw (2,000 seeded draws) gives a 95% interval. The verdict is `no_measurable_difference` whenever the interval covers zero, and `insufficient_sample` below 5 treated players or 2 controls.
 - **Synthetic validation (tests):**

@@ -82,6 +82,19 @@ test("shared controls' noise is in the interval (Codex #339 example)", () => {
   assert.ok(res.ci95![0] < 0 && res.ci95![1] > 0);
 });
 
+test("controls are compared over the treated weeks only, missed games not filled from later (Codex #339)", () => {
+  const g = (vals: (number | null)[]) =>
+    vals.flatMap((value, i) => (value == null ? [] : [{ week: i + 1, date: `2026-10-0${i + 1}`, value }]));
+  const treated = Array.from({ length: 5 }, (_, i) => ({
+    id: `t${i}`, season: 2026, games: g([100, 100, 100, 100, 100, 100, 100, 0]),
+    incentive: { threshold: 650, sourcePublishedAt: "2026-01-01" },
+  }));
+  const controls = ["c1", "c2"].map((id) => ({ id, season: 2026, games: g([100, 100, 100, 100, 100, 100, null, 0]), incentive: null }));
+  const res = runBacktest([...treated, ...controls]);
+  assert.equal(res.effect, 0);
+  assert.equal(res.verdict, "no_measurable_difference");
+});
+
 test("small samples say so instead of guessing", () => {
   const res = runBacktest(league(0, 4).filter((p, i) => !p.incentive || i < 3));
   assert.equal(res.verdict, "insufficient_sample");

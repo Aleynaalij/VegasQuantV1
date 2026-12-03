@@ -263,7 +263,8 @@ export function analyzeIncentive(inc: Incentive, progress: Progress, opts: { pro
     facts: {
       threshold: t,
       payoutUsd: inc.payoutUsd,
-      current: current == null ? null : round(current, inc.measure === "total" ? 0 : 1),
+      // One decimal for every measure: half sacks are real (Codex, #339).
+      current: current == null ? null : round(current, 1),
       gamesPlayed: gp,
       gamesRemaining: left,
       verification: inc.verification,
