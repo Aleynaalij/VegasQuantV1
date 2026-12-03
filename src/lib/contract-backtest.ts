@@ -16,9 +16,12 @@
  *    regression to the mean reads as an effect (Codex review, #339). Late-season effects (weather, tanking, rest)
  *    hit both groups alike.
  *  - Estimate: difference in differences. Each player's games in the window are compared with his
- *    own earlier average, opponent-adjusted when a factor is given; treated minus control.
- *  - Uncertainty: a cluster bootstrap over players in both groups (each player's games stay together),
- *    recomputing the matched control means on every draw.
+ *    own earlier average, opponent-adjusted when a factor is given. Controls' changes are taken as a
+ *    share of their own baseline and applied to the treated player's baseline, so a shared
+ *    proportional trend cancels across production levels (Codex review, #339); treated minus that.
+ *  - Uncertainty: a cluster bootstrap over players (by `id`, so all of a player's seasons and games
+ *    stay together) in both groups, recomputing the matched control means on every draw. Sample sizes
+ *    count distinct players, not player-seasons.
  * Output carries the sample sizes and an explicit verdict of "no measurable difference" whenever
  * the interval covers zero.
  */
@@ -33,6 +36,7 @@ export type BtGame = {
 };
 
 export type BtPlayer = {
+  /** Stable player identity across seasons (one row per player-season shares it). */
   id: string;
   season: number;
   games: BtGame[];
@@ -130,7 +134,7 @@ export type BtResult = {
   controlPlayers: number;
   treatedGames: number;
   controlGames: number;
-  /** Treated change minus control change, per game, in stat units. */
+  /** Treated change minus control change (scaled to the treated baseline), per game, in stat units. */
   effect: number | null;
   ci95: [number, number] | null;
   /** The naive estimate with no control group, for comparison. */
@@ -154,7 +158,16 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
   const nearGames = opts.nearGames ?? 2;
   const minBase = opts.minBaselineGames ?? 4;
   const horizon = opts.horizonWeeks ?? nearGames;
-  const treated: { change: number; games: number; startWeek: number; endWeek: number; thresholdRatio: number | null; season: number }[] = [];
+  const treated: {
+    id: string;
+    change: number;
+    baseline: number;
+    games: number;
+    startWeek: number;
+    endWeek: number;
+    thresholdRatio: number | null;
+    season: number;
+  }[] = [];
   let excludedForLookAhead = 0;
   for (const p of players.filter((x) => x.incentive)) {
     const w = treatedWindow(p, nearGames, minBase, horizon);
@@ -165,12 +178,13 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       continue;
     }
     if (!w.window.length) continue;
-    treated.push({ change: avg(w.window) - w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, thresholdRatio: w.thresholdRatio, season: p.season });
+    treated.push({ id: p.id, change: avg(w.window) - w.baseline, baseline: w.baseline, games: w.window.length, startWeek: w.startWeek, endWeek: w.endWeek, thresholdRatio: w.thresholdRatio, season: p.season });
   }
   const controls = players.filter((x) => !x.incentive);
   // Each treated player is matched with every control in his season that passes the same entry rule
   // on the same week (see controlWindow), over the same weeks.
-  // Each control's change is kept by control index so the bootstrap can resample controls too.
+  // Each control's change is kept by control index, as a share of his own baseline, so the bootstrap
+  // can resample controls too and levels do not matter.
   const pairs = treated
     .map((t) => {
       const changes = new Map<number, number>();
@@ -178,8 +192,8 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
       controls.forEach((c, ci) => {
         if (c.season !== t.season) return;
         const w = controlWindow(c, t, nearGames, minBase);
-        if (!w) return;
-        changes.set(ci, avg(w.window) - w.baseline);
+        if (!w || !(w.baseline > 0)) return;
+        changes.set(ci, (avg(w.window) - w.baseline) / w.baseline);
         for (const g of c.games) if (g.week >= t.startWeek && g.week <= t.endWeek) weeks.push(`${ci}|${g.week}`);
       });
       return { t, changes, weeks };
@@ -187,20 +201,31 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
     .filter((p) => p.changes.size > 0);
   const usedControls = new Set<number>();
   for (const p of pairs) for (const ci of p.changes.keys()) usedControls.add(ci);
+  // Clusters by stable player id: a player seen in several seasons is one player (Codex, #339).
+  const cluster = <T,>(items: T[], key: (x: T) => string) => {
+    const m = new Map<string, T[]>();
+    for (const x of items) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
+    return [...m.values()];
+  };
+  const treatedClusters = cluster(pairs.map((_, i) => i), (i) => pairs[i].t.id);
+  const controlClusters = cluster([...usedControls], (ci) => controls[ci].id);
   // Distinct control games actually observed, not the treated window length times controls (Codex, #339).
   const controlGameSet = new Set(pairs.flatMap((p) => p.weeks));
 
   const base = {
-    treatedPlayers: pairs.length,
-    controlPlayers: usedControls.size,
+    treatedPlayers: treatedClusters.length,
+    controlPlayers: controlClusters.length,
     treatedGames: pairs.reduce((a, p) => a + p.t.games, 0),
     controlGames: controlGameSet.size,
     naiveTreatedChange: treated.length ? round(avg(treated.map((t) => t.change))) : null,
     excludedForLookAhead,
   };
-  if (pairs.length < 5 || usedControls.size < 2) return { ...base, effect: null, ci95: null, verdict: "insufficient_sample" };
+  if (treatedClusters.length < 5 || controlClusters.length < 2) return { ...base, effect: null, ci95: null, verdict: "insufficient_sample" };
 
-  /** Treated change minus the mean change of the (possibly resampled, with repeats) matched controls. */
+  /**
+   * Treated change minus the mean relative change of the (possibly resampled, with repeats) matched
+   * controls, scaled to his baseline.
+   */
   const estimate = (treatedIdx: number[], controlIdx: number[]) => {
     let s = 0,
       n = 0;
@@ -216,22 +241,20 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
         }
       }
       if (!cn) continue;
-      s += p.t.change - cs / cn;
+      s += p.t.change - p.t.baseline * (cs / cn);
       n++;
     }
     return n ? s / n : null;
   };
-  const allTreated = pairs.map((_, i) => i);
-  const allControls = [...usedControls];
-  const effect = estimate(allTreated, allControls)!;
+  const effect = estimate(treatedClusters.flat(), controlClusters.flat())!;
   // Cluster bootstrap over players in both groups independently, recomputing the matched control
   // means on each draw, so shared controls' sampling noise is in the interval (Codex review, #339).
   const r = rng(opts.seed ?? 20261203);
   const draws = opts.draws ?? 2000;
   const boots: number[] = [];
   for (let d = 0; d < draws; d++) {
-    const ti = allTreated.map(() => allTreated[Math.floor(r() * allTreated.length)]);
-    const ci = allControls.map(() => allControls[Math.floor(r() * allControls.length)]);
+    const ti = treatedClusters.flatMap(() => treatedClusters[Math.floor(r() * treatedClusters.length)]);
+    const ci = controlClusters.flatMap(() => controlClusters[Math.floor(r() * controlClusters.length)]);
     const e = estimate(ti, ci);
     if (e != null) boots.push(e);
   }

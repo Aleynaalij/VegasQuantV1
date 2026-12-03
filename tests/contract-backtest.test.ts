@@ -148,6 +148,30 @@ test("a control counts only if his pseudo-threshold would have put him near that
   assert.equal(ctl([100, 100, 100, 100, 300, 100, 100]), null);
 });
 
+test("one player across five seasons is one player, not five (Codex #339)", () => {
+  const g = (vals: number[]) => vals.map((value, i) => ({ week: i + 1, date: `2026-10-0${i + 1}`, value }));
+  const rows = [2022, 2023, 2024, 2025, 2026].flatMap((season) => [
+    { id: "t", season, games: g([100, 100, 100, 100, 100, 150, 150]), incentive: { threshold: 650, sourcePublishedAt: "2000-01-01" } },
+    { id: "c", season, games: g([100, 100, 100, 100, 100, 100, 100]), incentive: null },
+  ]);
+  const res = runBacktest(rows);
+  assert.equal(res.treatedPlayers, 1);
+  assert.equal(res.controlPlayers, 1);
+  assert.equal(res.verdict, "insufficient_sample");
+});
+
+test("a shared proportional decline cancels across production levels (Codex #339)", () => {
+  const g = (vals: number[]) => vals.map((value, i) => ({ week: i + 1, date: `2026-10-0${i + 1}`, value }));
+  const treated = Array.from({ length: 5 }, (_, i) => ({
+    id: `t${i}`, season: 2026, games: g([100, 100, 100, 100, 100, 80, 80]),
+    incentive: { threshold: 650, sourcePublishedAt: "2026-01-01" },
+  }));
+  const controls = ["c1", "c2"].map((id) => ({ id, season: 2026, games: g([50, 50, 50, 50, 50, 40, 40]), incentive: null }));
+  const res = runBacktest([...treated, ...controls]);
+  assert.equal(res.effect, 0);
+  assert.equal(res.verdict, "no_measurable_difference");
+});
+
 test("small samples say so instead of guessing", () => {
   const res = runBacktest(league(0, 4).filter((p, i) => !p.incentive || i < 3));
   assert.equal(res.verdict, "insufficient_sample");
