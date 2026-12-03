@@ -162,14 +162,19 @@ test("parses a real-format nflverse CSV the job reads", () => {
 test("the workflow logs counts only and never prints ids or names", () => {
   const src = readFileSync("scripts/contract-progress/run.ts", "utf8");
   for (const m of src.matchAll(/console\.(log|error)\(([\s\S]*?)\);/g))
-    assert.doesNotMatch(m[2], /gsisId|league_player_id|display_name|incentive_id|\.id\b|stat_value/);
+    assert.doesNotMatch(m[2], /gsisId|league_player_id|display_name|incentive_id|\.id\b|stat_value|\braw\b|url|\bca\b/);
 });
 
-test("Codex #340: the job reads each incentive's latest snapshot on its own and pages the incentives", () => {
+test("Elo #340: the job connects as the least-privilege writer, never the service role, and reads each latest snapshot on its own", () => {
   const src = readFileSync("scripts/contract-progress/run.ts", "utf8");
-  assert.match(src, /\.eq\("incentive_id", s\.incentive_id\)\s*\.order\("as_of", \{ ascending: false \}\)\s*\.limit\(1\)/);
-  assert.match(src, /\.range\(from, from \+ PAGE - 1\)/);
-  assert.doesNotMatch(src, /\.in\(\s*"incentive_id"/);
+  const sql = readFileSync("scripts/contract-progress/sql.ts", "utf8");
+  assert.doesNotMatch(src, /SERVICE_ROLE|supabase-js/);
+  assert.match(src, /current_user[\s\S]*contract_progress_writer/);
+  assert.match(sql, /distinct on \(incentive_id\)[\s\S]*order by incentive_id, as_of desc/);
+  assert.doesNotMatch(sql, /\blimit\b/i);
+  const wf = readFileSync(".github/workflows/contract-progress.yml", "utf8");
+  assert.doesNotMatch(wf, /SERVICE_ROLE/);
+  assert.match(wf, /CONTRACT_PROGRESS_DATABASE_URL: \$\{\{ secrets\.CONTRACT_PROGRESS_DATABASE_URL \}\}/);
 });
 
 test("Elo #340: the nightly schedule stays off until it is explicitly enabled", () => {
