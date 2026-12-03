@@ -121,4 +121,48 @@ assert.ok(amended);
 assert.equal((await one(`select status from public.contracts where id='${contract}'`)).status, "amended");
 await fails(`update public.contract_incentives set published=true where id='${inc}'`, /not active/);
 
+// Codex #339: two articles from one publisher stay single-source (not unverified).
+const twin = (await one(`insert into public.contract_incentives(contract_id,season,category,measure,threshold,threshold_disclosed)
+ values('${amended}',2026,'receiving_tds','total',8,true) returning id`)).id;
+const sameDesk = (await one(`insert into public.contract_sources(url,publisher,kind,retrieved_at,license_basis)
+ values('https://example.com/synthetic-follow-up','Synthetic Wire','journalist',now(),'cite_and_link') returning id`)).id;
+await db.exec(`insert into public.contract_incentive_sources(incentive_id,source_id,stance) values('${twin}','${src}','supports'),('${twin}','${sameDesk}','supports')`);
+assert.equal((await one(`select verification_status from public.contract_incentives where id='${twin}'`)).verification_status, "single_source");
+
+// Codex #339: freshness is the newest supporting retrieval, so relinking old evidence cannot refresh it.
+const stale = (await one(`insert into public.contract_incentives(contract_id,season,category,measure,threshold,threshold_disclosed)
+ values('${amended}',2026,'receptions','total',95,true) returning id`)).id;
+const old1 = (await one(`insert into public.contract_sources(url,publisher,kind,retrieved_at,license_basis)
+ values('https://example.com/old-a','Old Desk A','journalist',now()-interval '20 days','cite_and_link') returning id`)).id;
+const old2 = (await one(`insert into public.contract_sources(url,publisher,kind,retrieved_at,license_basis)
+ values('https://example.com/old-b','Old Desk B','journalist',now()-interval '20 days','cite_and_link') returning id`)).id;
+await db.exec(`insert into public.contract_incentive_sources(incentive_id,source_id,stance) values('${stale}','${old1}','supports'),('${stale}','${old2}','supports')`);
+const st = await one(`select verification_status, last_verified_at < now()-interval '19 days' as old from public.contract_incentives where id='${stale}'`);
+assert.equal(st.verification_status, "corroborated");
+assert.equal(st.old, true);
+await fails(`update public.contract_incentives set published=true where id='${stale}'`, /Re-verify/);
+await db.exec(`delete from public.contract_incentive_sources where incentive_id='${stale}' and source_id='${old2}'`);
+await db.exec(`insert into public.contract_incentive_sources(incentive_id,source_id,stance) values('${stale}','${old2}','supports')`);
+await fails(`update public.contract_incentives set published=true where id='${stale}'`, /Re-verify/);
+// A fresh retrieval of the same URL re-verifies it.
+const fresh = (await one(`insert into public.contract_sources(url,publisher,kind,retrieved_at,license_basis)
+ values('https://example.com/old-b','Old Desk B','journalist',now(),'cite_and_link') returning id`)).id;
+await db.exec(`insert into public.contract_incentive_sources(incentive_id,source_id,stance) values('${stale}','${fresh}','supports')`);
+await db.exec(`update public.contract_incentives set published=true where id='${stale}'`);
+
+// Codex #339: published terms cannot change in place, from ingestion or an admin.
+await fails(`update public.contract_incentives set threshold=90 where id='${stale}'`, /terms are immutable/);
+await as("", "service_role");
+await fails(`update public.contract_incentives set payout_usd=1, payout_disclosed=true where id='${stale}'`, /terms are immutable/);
+await as(MEMBER);
+assert.equal((await db.query(`select id from public.contract_incentives where id='${stale}'`)).rows.length, 1);
+
+// Codex #339: a contract that stops being active unpublishes its incentives and hides them from members.
+await as(ADMIN);
+await db.exec(`update public.contracts set status='terminated' where id='${amended}'`);
+assert.equal((await one(`select published from public.contract_incentives where id='${stale}'`)).published, false);
+await as(MEMBER);
+assert.equal((await db.query(`select id from public.contract_incentives`)).rows.length, 0);
+await as(ADMIN);
+
 console.log("contract intelligence registry: ok");

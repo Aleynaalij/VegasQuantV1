@@ -98,13 +98,16 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
 - Otherwise `primary_verified` if a team, league or public-contract source supports it.
 - Otherwise `corroborated` if two independent publishers support it.
 - Otherwise `single_source` if one source supports it, and `unverified` if none does.
-- Editing the status or `last_verified_at` directly is refused. Re-verifying means linking a freshly retrieved source.
+- Editing the status or `last_verified_at` directly is refused.
+- `last_verified_at` is the newest retrieval among the supporting sources, not the moment a link was added. Re-linking old evidence cannot refresh a stale incentive; re-verifying means recording a fresh retrieval of a source and linking it.
+- **Terms never change in place.** Contract, season, category, measure, threshold, payout, tier and conditions are fixed once recorded. A correction or amendment is a new incentive, and the old one is voided.
 
 **Publishing rules, enforced in the database:**
 - Only an admin can publish (MFA-verified `is_admin`).
 - The incentive must be verified and checked within the last 14 days.
 - The contract must be active, and the incentive must not be voided.
 - A contradicting source unpublishes it automatically.
+- When a contract stops being active (superseded, terminated or expired), its incentives are unpublished, and members never see incentives on an inactive contract.
 - Members see a published row only while its verification is under 30 days old.
 - The service role (ingestion) can add records and links but cannot publish.
 
@@ -181,7 +184,7 @@ The directive's worked example is reproduced in the tests exactly: 957 of 1,000 
 - **Treatment window:** from the first game where remaining ≤ 2 games at his season pace so far (with at least 4 baseline games) until the threshold is crossed.
 - **Controls:** same-season players with no known incentive in that stat, over the same weeks and number of games, each measured against his own pace. This cancels shared late-season effects such as weather, tanking, rest and playoff positioning.
 - **Estimate:** difference in differences per player (window average minus his own baseline), treated minus matched controls. Values are opponent-adjusted when a factor is supplied.
-- **Uncertainty:** a cluster bootstrap over players (2,000 seeded draws) gives a 95% interval. The verdict is `no_measurable_difference` whenever the interval covers zero, and `insufficient_sample` below 5 treated players.
+- **Uncertainty:** a cluster bootstrap that resamples players independently in both groups and recomputes the matched control means on every draw (2,000 seeded draws) gives a 95% interval. The verdict is `no_measurable_difference` whenever the interval covers zero, and `insufficient_sample` below 5 treated players or 2 controls.
 - **Synthetic validation (tests):**
   - With no true effect and a built-in late-season fade, the interval covers zero, while the naive before/after estimate is negative. This shows why the controls matter.
   - An injected effect of +15 per game is recovered within 8 to 22.

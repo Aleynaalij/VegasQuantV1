@@ -66,6 +66,22 @@ test("the window starts only once he is near, judged before each game", () => {
   assert.equal(w!.baseline, 100);
 });
 
+test("shared controls' noise is in the interval (Codex #339 example)", () => {
+  const g = (vals: number[]) => vals.map((value, i) => ({ week: i + 1, date: `2026-10-0${i + 1}`, value }));
+  const treated = Array.from({ length: 5 }, (_, i) => ({
+    id: `t${i}`, season: 2026, games: g([100, 100, 100, 100, 100, 100, 100]),
+    incentive: { threshold: 650, sourcePublishedAt: "2026-01-01" },
+  }));
+  const controls = [
+    { id: "c1", season: 2026, games: g([100, 100, 100, 100, 100, 0, 0]), incentive: null },
+    { id: "c2", season: 2026, games: g([100, 100, 100, 100, 100, 300, 300]), incentive: null },
+  ];
+  const res = runBacktest([...treated, ...controls]);
+  assert.equal(res.effect, -50);
+  assert.equal(res.verdict, "no_measurable_difference");
+  assert.ok(res.ci95![0] < 0 && res.ci95![1] > 0);
+});
+
 test("small samples say so instead of guessing", () => {
   const res = runBacktest(league(0, 4).filter((p, i) => !p.incentive || i < 3));
   assert.equal(res.verdict, "insufficient_sample");

@@ -11,7 +11,8 @@
  *    effects (weather, tanking, rest) hit both groups alike.
  *  - Estimate: difference in differences. Each player's games in the window are compared with his
  *    own earlier average, opponent-adjusted when a factor is given; treated minus control.
- *  - Uncertainty: a cluster bootstrap over players (each player's games stay together).
+ *  - Uncertainty: a cluster bootstrap over players in both groups (each player's games stay together),
+ *    recomputing the matched control means on every draw.
  * Output carries the sample sizes and an explicit verdict of "no measurable difference" whenever
  * the interval covers zero.
  */
@@ -116,42 +117,68 @@ export function runBacktest(players: BtPlayer[], opts: BtOptions = {}): BtResult
   }
   const controls = players.filter((x) => !x.incentive);
   // Each treated player is matched with every control in his season, on his week and window length.
-  const pairs = treated.map((t) => {
-    const cs = controls
-      .filter((c) => c.season === t.season)
-      .map((c) => controlWindow(c, t.startWeek, t.length, minBase))
-      .filter((w): w is Window => !!w)
-      .map((w) => avg(w.window) - w.baseline);
-    return { t, controlChange: cs.length ? avg(cs) : null, controlGames: cs.length * t.length, nControls: cs.length };
-  }).filter((p) => p.controlChange != null) as { t: (typeof treated)[number]; controlChange: number; controlGames: number; nControls: number }[];
-
-  const usedControls = new Set<string>();
-  for (const t of treated)
-    for (const c of controls)
-      if (c.season === t.season && controlWindow(c, t.startWeek, t.length, minBase)) usedControls.add(c.id);
+  // Each control's change is kept by control index so the bootstrap can resample controls too.
+  const pairs = treated
+    .map((t) => {
+      const changes = new Map<number, number>();
+      controls.forEach((c, ci) => {
+        if (c.season !== t.season) return;
+        const w = controlWindow(c, t.startWeek, t.length, minBase);
+        if (w) changes.set(ci, avg(w.window) - w.baseline);
+      });
+      return { t, changes };
+    })
+    .filter((p) => p.changes.size > 0);
+  const usedControls = new Set<number>();
+  for (const p of pairs) for (const ci of p.changes.keys()) usedControls.add(ci);
 
   const base = {
     treatedPlayers: pairs.length,
     controlPlayers: usedControls.size,
     treatedGames: pairs.reduce((a, p) => a + p.t.games, 0),
-    controlGames: pairs.reduce((a, p) => a + p.controlGames, 0),
+    controlGames: pairs.reduce((a, p) => a + p.changes.size * p.t.length, 0),
     naiveTreatedChange: treated.length ? round(avg(treated.map((t) => t.change))) : null,
     excludedForLookAhead,
   };
-  if (pairs.length < 5) return { ...base, effect: null, ci95: null, verdict: "insufficient_sample" };
+  if (pairs.length < 5 || usedControls.size < 2) return { ...base, effect: null, ci95: null, verdict: "insufficient_sample" };
 
-  const diffs = pairs.map((p) => p.t.change - p.controlChange);
-  const effect = avg(diffs);
+  /** Treated change minus the mean change of the (possibly resampled, with repeats) matched controls. */
+  const estimate = (treatedIdx: number[], controlIdx: number[]) => {
+    let s = 0,
+      n = 0;
+    for (const i of treatedIdx) {
+      const p = pairs[i];
+      let cs = 0,
+        cn = 0;
+      for (const ci of controlIdx) {
+        const ch = p.changes.get(ci);
+        if (ch !== undefined) {
+          cs += ch;
+          cn++;
+        }
+      }
+      if (!cn) continue;
+      s += p.t.change - cs / cn;
+      n++;
+    }
+    return n ? s / n : null;
+  };
+  const allTreated = pairs.map((_, i) => i);
+  const allControls = [...usedControls];
+  const effect = estimate(allTreated, allControls)!;
+  // Cluster bootstrap over players in both groups independently, recomputing the matched control
+  // means on each draw, so shared controls' sampling noise is in the interval (Codex review, #339).
   const r = rng(opts.seed ?? 20261203);
   const draws = opts.draws ?? 2000;
   const boots: number[] = [];
   for (let d = 0; d < draws; d++) {
-    let s = 0;
-    for (let i = 0; i < diffs.length; i++) s += diffs[Math.floor(r() * diffs.length)];
-    boots.push(s / diffs.length);
+    const ti = allTreated.map(() => allTreated[Math.floor(r() * allTreated.length)]);
+    const ci = allControls.map(() => allControls[Math.floor(r() * allControls.length)]);
+    const e = estimate(ti, ci);
+    if (e != null) boots.push(e);
   }
   boots.sort((a, b) => a - b);
-  const ci95: [number, number] = [round(boots[Math.floor(0.025 * draws)]), round(boots[Math.ceil(0.975 * draws) - 1])];
+  const ci95: [number, number] = [round(boots[Math.floor(0.025 * boots.length)]), round(boots[Math.ceil(0.975 * boots.length) - 1])];
   const verdict = ci95[0] > 0 ? "higher_near_threshold" : ci95[1] < 0 ? "lower_near_threshold" : "no_measurable_difference";
   return { ...base, effect: round(effect), ci95, verdict };
 }

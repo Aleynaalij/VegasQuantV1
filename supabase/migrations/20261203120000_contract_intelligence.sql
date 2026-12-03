@@ -29,7 +29,8 @@ create table public.contract_sources (
  check (published_at is null or published_at <= retrieved_at + interval '1 day'),
  check (retrieved_at <= created_at + interval '5 minutes')
 );
-create unique index contract_sources_url_hash on public.contract_sources (url, coalesce(content_sha256, ''));
+-- The same URL can be retrieved again later (that is how an incentive is re-verified).
+create unique index contract_sources_url_retrieval on public.contract_sources (url, retrieved_at);
 
 -- One row per real player per league, keyed by the league's own id so names never decide identity.
 create table public.contract_players (
@@ -142,10 +143,17 @@ create function private.contract_verification(p_incentive uuid) returns text lan
   when bool_or(l.stance = 'contradicts') then 'contradicted'
   when bool_or(l.stance = 'supports' and s.kind in ('team_announcement','league_publication','public_contract')) then 'primary_verified'
   when count(distinct lower(s.publisher)) filter (where l.stance = 'supports') >= 2 then 'corroborated'
-  when count(*) filter (where l.stance = 'supports') = 1 then 'single_source'
+  when count(*) filter (where l.stance = 'supports') >= 1 then 'single_source'
   else 'unverified' end
  from public.contract_incentive_sources l join public.contract_sources s on s.id = l.source_id
  where l.incentive_id = p_incentive
+$$;
+
+-- Freshness comes from the evidence: the newest retrieval among the supporting sources, never the
+-- moment a link was added, so re-linking old sources cannot refresh a stale incentive (Codex, #339).
+create function private.contract_evidence_at(p_incentive uuid) returns timestamptz language sql stable security definer set search_path = '' as $$
+ select max(s.retrieved_at) from public.contract_incentive_sources l join public.contract_sources s on s.id = l.source_id
+ where l.incentive_id = p_incentive and l.stance = 'supports'
 $$;
 
 create function private.contract_sources_changed() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -154,7 +162,7 @@ begin
  v := coalesce(private.contract_verification(target), 'unverified');
  update public.contract_incentives set verification_status = v,
   published = case when v in ('corroborated','primary_verified') then published else false end,
-  last_verified_at = case when v in ('corroborated','primary_verified') then now() else last_verified_at end
+  last_verified_at = case when v in ('corroborated','primary_verified') then private.contract_evidence_at(target) end
  where id = target;
  return null;
 end $$;
@@ -170,6 +178,14 @@ begin
   new.created_at := old.created_at;
   new.created_by := old.created_by;
   -- Verification comes from the sources trigger only (it runs with the trigger depth above 1).
+  -- The terms are what the sources verified, so they never change in place: a corrected or
+  -- amended incentive is a new record and the old one is voided (Codex, #339).
+  if (new.contract_id, new.season, new.category, new.measure, new.threshold, new.threshold_disclosed, new.payout_usd,
+      new.payout_disclosed, new.tier, new.conditions, new.team_dependent)
+     is distinct from (old.contract_id, old.season, old.category, old.measure, old.threshold, old.threshold_disclosed,
+      old.payout_usd, old.payout_disclosed, old.tier, old.conditions, old.team_dependent) then
+   raise exception 'Incentive terms are immutable: void it and record the corrected terms as a new incentive';
+  end if;
   -- Verification and its timestamp come from the sources trigger only (trigger depth above 1):
   -- re-verifying means linking a freshly retrieved source, not editing a date.
   if pg_trigger_depth() < 2 and (new.verification_status is distinct from old.verification_status
@@ -225,6 +241,18 @@ end $$;
 create trigger contract_overlap_guard before insert or update on public.contracts
  for each row execute function private.contract_overlap_guard();
 
+-- A contract that stops being active (superseded, terminated, expired) takes its incentives off
+-- publication at once (Codex, #339).
+create function private.contract_status_changed() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+ if new.status <> 'active' and old.status = 'active' then
+  update public.contract_incentives set published = false where contract_id = new.id and published;
+ end if;
+ return null;
+end $$;
+create trigger contract_status_changed after update of status on public.contracts
+ for each row execute function private.contract_status_changed();
+
 create trigger contract_revisions_immutable before update or delete on public.contract_incentive_revisions
  for each row execute function private.immutable();
 create trigger contract_progress_immutable before update or delete on public.contract_incentive_progress
@@ -271,10 +299,17 @@ create policy admin_write on public.contract_incentive_sources for insert to aut
 create policy admin_unlink on public.contract_incentive_sources for delete to authenticated using ((select private.is_admin()));
 create policy admin_write on public.contract_incentive_progress for insert to authenticated with check ((select private.is_admin()));
 
--- Members: published incentives that are still fresh, with only the rows they rest on.
+-- Members: published incentives that are still fresh, on an active contract, with only the rows they
+-- rest on. The contract check is a definer function so the two policies do not recurse.
+create function private.contract_active(p_contract uuid) returns boolean language sql stable security definer set search_path = '' as $$
+ select exists (select 1 from public.contracts where id = p_contract and status = 'active')
+$$;
+revoke all on function private.contract_active(uuid) from public, anon;
+grant execute on function private.contract_active(uuid) to authenticated;
 create policy member_read on public.contract_incentives for select to authenticated using (
  published and verification_status in ('corroborated','primary_verified') and last_verified_at > now() - interval '30 days'
- and (select private.has_membership()) and (select private.age_member_allowed()));
+ and (select private.has_membership()) and (select private.age_member_allowed())
+ and (select private.contract_active(contract_id)));
 create policy member_read on public.contract_incentive_progress for select to authenticated using (
  exists (select 1 from public.contract_incentives i where i.id = incentive_id));
 create policy member_read on public.contracts for select to authenticated using (
@@ -293,6 +328,7 @@ grant select, insert on public.contract_sources, public.contract_players, public
 grant update on public.contract_incentives to service_role;
 grant select on public.contract_incentive_revisions, public.contract_review_queue to service_role;
 
-revoke all on function private.contract_verification(uuid), private.contract_sources_changed(),
+revoke all on function private.contract_verification(uuid), private.contract_evidence_at(uuid), private.contract_sources_changed(),
+ private.contract_status_changed(),
  private.contract_incentive_guard(), private.contract_incentive_log(), private.contract_overlap_guard()
  from public, anon, authenticated;
