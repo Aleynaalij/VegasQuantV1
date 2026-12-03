@@ -160,6 +160,10 @@ $$;
 create function private.contract_sources_changed() returns trigger language plpgsql security definer set search_path = '' as $$
 declare v text; target uuid := coalesce(new.incentive_id, old.incentive_id);
 begin
+ -- Take the incentive's row lock before reading the evidence: concurrent link changes then queue up,
+ -- and each one recomputes from the links committed before it, so a stale snapshot can never
+ -- overwrite a contradiction (Codex, #339). The next statement reads with a fresh snapshot.
+ perform 1 from public.contract_incentives where id = target for update;
  v := coalesce(private.contract_verification(target), 'unverified');
  update public.contract_incentives set verification_status = v,
   published = case when v in ('corroborated','primary_verified') then published else false end,
@@ -228,6 +232,9 @@ create trigger contract_incentive_log after insert or update on public.contract_
 -- 'amended') or starts after it ends.
 create function private.contract_overlap_guard() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
+ -- Serialize contract writes per player, so two concurrent inserts cannot each miss the other's
+ -- uncommitted contract (Codex, #339). The check below then reads with a fresh snapshot.
+ perform 1 from public.contract_players where id = new.player_id for update;
  if new.status = 'active' and exists (
   select 1 from public.contracts o where o.player_id = new.player_id and o.id <> new.id
    and o.status = 'active'
