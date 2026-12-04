@@ -45,6 +45,7 @@ try {
       "synthetic design route must be enabled",
     );
     const headliner = page.locator(".h3-headliner");
+    await headliner.waitFor({ timeout: 20000 });
     const projection = page.locator('[aria-labelledby="h3-edges-title"]');
     const board = page.locator('[aria-labelledby="h3-board-title"]');
     const search = board.getByRole("searchbox", { name: "Find a team" });
