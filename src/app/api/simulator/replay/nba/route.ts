@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hooprSeason, type SeasonFile } from "@/lib/game-sim/replay-sources";
 import { parseCsv } from "@/lib/nfl-weekly-cards";
 import { replayAccess, replayHeaders } from "@/lib/replay-access-server";
 import {
@@ -20,34 +20,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const HOURS = 3 * 3600_000;
-type Season = { bytes: Buffer; hash: string; retrieved_at: string; at: number };
-const seasons = new Map<number, Promise<Season>>();
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: replayHeaders });
-
-async function download(season: number): Promise<Season> {
-  const res = await fetch(hooprPbpUrl(season), { cache: "no-store", redirect: "follow" });
-  if (!res.ok) throw new Error(`hoopR ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  return {
-    bytes,
-    hash: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-    retrieved_at: new Date().toISOString(),
-    at: Date.now(),
-  };
-}
-
-async function seasonFile(season: number) {
-  const hit = seasons.get(season);
-  if (hit) {
-    const s = await hit.catch(() => null);
-    if (s && Date.now() - s.at < HOURS) return s;
-  }
-  const p = download(season);
-  seasons.set(season, p);
-  p.catch(() => seasons.delete(season));
-  return p;
-}
 
 export async function GET(req: Request) {
   const access = await replayAccess(req);
@@ -60,9 +33,9 @@ export async function GET(req: Request) {
   const season = nbaSeason(start);
   if (!season) return reply({ error: "Bad game." }, 400);
 
-  let file: Season;
+  let file: SeasonFile;
   try {
-    file = await seasonFile(season);
+    file = await hooprSeason(season);
   } catch {
     return reply({
       status: "missing",
