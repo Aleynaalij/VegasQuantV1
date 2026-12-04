@@ -179,3 +179,7 @@ test("Prop Finder is Build a Lay: every Prop Finder link opens it, and Home has 
   // The old address still works and has the add buttons.
   assert.match(readFileSync("src/app/nba/props/page.tsx", "utf8"), /<NbaPropsBoard builder \/>/);
 });
+
+test("the board carries the slip styles, so /nba/props lays out add buttons and the dock like /parlays", () => {
+  assert.match(readFileSync("src/components/nba-props-board.tsx", "utf8"), /import "@\/app\/lay-slip\.css";/);
+});
