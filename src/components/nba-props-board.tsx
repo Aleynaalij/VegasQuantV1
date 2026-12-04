@@ -28,8 +28,10 @@ import { gameHubPath } from "@/lib/game-hub-path";
 import { loadLastOpponent } from "@/lib/nba-last-opponent";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
+// Builder rows and the slip dock: every route that renders the board in builder mode needs these.
+import "@/app/lay-slip.css";
 import { LaySlipDock, useLaySlip } from "./lay-slip";
-import type { SlipLeg } from "@/lib/lay-slip";
+import { layLineCurrent, type SlipLeg } from "@/lib/lay-slip";
 
 const STATS: { key: Market | "all"; label: string }[] = [
   { key: "all", label: "All" },
@@ -209,7 +211,8 @@ export function PropRowItem({
           aria-label={`${add.on ? "Remove" : "Add"} ${r.trend.player} ${s.over ? "over" : "under"} ${r.trend.line} ${SHORT[r.trend.market]} ${add.on ? "from" : "to"} your slip`}
           onClick={add.toggle}
           disabled={
-            !add.on && (r.stale || Date.parse(r.game.tipoff) <= Date.now())
+            !add.on &&
+            !layLineCurrent(r.trend.observedAt, r.game.tipoff, Date.now())
           }
         >
           {add.on ? "✓" : "+"}
@@ -850,6 +853,9 @@ export default function NbaPropsBoard({
           the book&rsquo;s own time. They are marked &ldquo;old line&rdquo;,
           show no projection gap and sit at the bottom of the projection ranking
           until fresh prices arrive.
+          {builder
+            ? " Lines refresh every few hours until closer to tip; you can still add them, and each one is checked against FanDuel again when you save."
+            : ""}
         </p>
       ) : null}
       {!slate ? (

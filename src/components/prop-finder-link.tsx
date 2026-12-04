@@ -13,7 +13,7 @@ export default function PropFinderLink({
   return (
     <Link
       className="pf-cta"
-      href={game ? `/nba/props?game=${encodeURIComponent(game)}` : "/nba/props"}
+      href={game ? `/parlays?game=${encodeURIComponent(game)}` : "/parlays"}
     >
       <span className="pf-cta-icon" aria-hidden="true">
         {/* A tiny hit-rate chart: three games over the line, one under. */}
