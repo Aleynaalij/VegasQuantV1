@@ -16,7 +16,7 @@ create table public.nba_games(id uuid primary key default gen_random_uuid(), awa
 create table public.nba_observations(id uuid primary key default gen_random_uuid(), game_id uuid, kind text, observed_at timestamptz, recorded_at timestamptz, payload jsonb);
 revoke all on public.nba_observations from public, anon, authenticated;
 `);
-for (const m of ["20261204040000_member_prop_lays", "20261204050000_member_prop_lays_quote_time"])
+for (const m of ["20261204040000_member_prop_lays", "20261204050000_member_prop_lays_quote_time", "20261204060000_member_prop_lays_line_window"])
   await db.exec(readFileSync(`supabase/migrations/${m}.sql`, "utf8"));
 
 const A = "00000000-0000-0000-0000-00000000000a";
@@ -98,6 +98,19 @@ await db.query(`insert into public.nba_observations(game_id,kind,observed_at,rec
 ]);
 await as(A);
 await rejects([leg({ market: "player_rebounds", line: 4.5 }), leg()], /no longer current/);
+
+// The window follows the fetch schedule: 7h when tip is over 8h away, 1h inside the last 2h.
+await db.exec(`reset role;`);
+const tonight = await game(12, "TN");
+const soon = await game(1, "SN");
+await quote(tonight, "player_points", 5 * 60, [{ name: "Over", description: "Far Guy", point: 20.5, price: -110 }, { name: "Over", description: "Other Guy", point: 9.5, price: 105 }]);
+await quote(tonight, "player_rebounds", 8 * 60, [{ name: "Over", description: "Far Guy", point: 6.5, price: -110 }]);
+await quote(soon, "player_points", 90, [{ name: "Over", description: "Near Guy", point: 11.5, price: -110 }]);
+await as(A);
+const far = (o) => leg({ game_id: tonight, player: "Far Guy", line: 20.5, ...o });
+await save("Morning", [far(), far({ player: "Other Guy", line: 9.5 })]);
+await rejects([far({ market: "player_rebounds", line: 6.5 }), far()], /no longer current/);
+await rejects([leg({ game_id: soon, player: "Near Guy", line: 11.5 }), leg()], /no longer current/);
 
 // Owners only: B sees and deletes nothing of A's; non-members and visitors cannot save.
 await as(B);

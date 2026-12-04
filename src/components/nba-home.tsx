@@ -388,7 +388,7 @@ export default function NbaHome() {
           );
         }}
       </SportSlate>
-      <Link className="sport-research-link" href="/nba/props">
+      <Link className="sport-research-link" href="/parlays">
         NBA Prop Finder · every prop tonight, ranked →
       </Link>
       <Link className="sport-research-link" href="/nba/analysis">

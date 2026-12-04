@@ -62,6 +62,21 @@ export function legPrice(l: SlipLeg) {
   return l.side === "over" ? l.over : l.under;
 }
 
+/**
+ * Whether a FanDuel line is still current enough to add to a lay. Props are fetched on a schedule
+ * that tightens toward tip (every 6h until 8h out, every 2h, then every 30 min in the last 2h), so
+ * "current" follows it: the newest quote within 7h, 3h or 1h, each one fetch gap plus an hour.
+ * create_member_prop_lay applies the same windows when the lay is saved.
+ */
+export function layLineCurrent(observedAt: string | null | undefined, tipoff: string, now: number) {
+  const t = Date.parse(observedAt || "");
+  const tip = Date.parse(tipoff);
+  if (!Number.isFinite(t) || !Number.isFinite(tip) || tip <= now || t > now + 5 * 60000) return false;
+  const ahead = tip - now;
+  const hours = ahead > 8 * 3600000 ? 7 : ahead > 2 * 3600000 ? 3 : 1;
+  return now - t <= hours * 3600000;
+}
+
 export function legClosed(l: SlipLeg, now: number) {
   const t = Date.parse(l.tipoff);
   return !Number.isFinite(t) || t <= now;

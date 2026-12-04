@@ -11,7 +11,6 @@ import {
   Radio,
   Search,
   Sparkles,
-  SquarePlus,
   Target,
   TrendingDown,
   TrendingUp,
@@ -386,7 +385,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
       {edges.state === "error" && (
         <p className="h3-quiet">
           Props didn&rsquo;t load.{" "}
-          <Link href="/nba/props">Open Prop Finder</Link>
+          <Link href="/parlays">Open Prop Finder</Link>
         </p>
       )}
       {edges.state === "ready" && !edges.member && (
@@ -405,7 +404,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
       {edges.state === "ready" && edges.member && !top.length && (
         <p className="h3-quiet">
           No props yet: lines post closer to tip.{" "}
-          <Link href="/nba/props">See every prop</Link>
+          <Link href="/parlays">See every prop</Link>
         </p>
       )}
       {top.length > 0 && (
@@ -563,8 +562,8 @@ const TOOLS: {
   icon: typeof Target;
   hot?: boolean;
 }[] = [
-  { href: "/nba/props", label: "Prop Finder", icon: Target, hot: true },
-  { href: "/parlays?build=1", label: "Build a Lay", icon: SquarePlus },
+  // Prop Finder is Build a Lay: the same ranked rows, with add-to-slip (Mike, Dec 4).
+  { href: "/parlays", label: "Prop Finder", icon: Target, hot: true },
   { href: "/nba/records", label: "Records", icon: History },
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
   { href: "/slots", label: "VQ Slots", icon: Dices },

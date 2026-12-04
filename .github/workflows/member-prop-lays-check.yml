@@ -4,6 +4,10 @@ on:
     paths:
       - 'supabase/migrations/20261204040000_member_prop_lays.sql'
       - 'supabase/migrations/20261204050000_member_prop_lays_quote_time.sql'
+      - 'supabase/migrations/20261204060000_member_prop_lays_line_window.sql'
+      - 'src/components/home3/home3.tsx'
+      - 'src/components/nba-props-board.tsx'
+      - 'src/app/nba/props/page.tsx'
       - 'src/lib/lay-slip.ts'
       - 'src/components/lay-slip.tsx'
       - 'src/components/saved-prop-lays.tsx'
