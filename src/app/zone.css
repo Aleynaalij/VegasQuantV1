@@ -668,7 +668,7 @@
   top: 68px;
 }
 html[data-theme="dark"] .feed-next {
-  background: #302b1b !important;
+  background: rgb(232 196 106 / 12%) !important;
   border-color: #756332 !important;
   color: #f5dda1 !important;
 }

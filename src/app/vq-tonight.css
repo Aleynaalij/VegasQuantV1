@@ -6,7 +6,7 @@
   padding: 18px 16px;
   border: 1px solid #b69b4e55;
   border-radius: 20px;
-  background: #0d1116;
+  background: rgb(255 255 255 / 5%);
   color: #e9e5da;
 }
 .vq-tonight-head h2 {
@@ -42,7 +42,7 @@ html body .vq-tonight a.vq-tonight-game {
   padding: 8px 12px;
   border: 1px solid #ffffff14;
   border-radius: 12px;
-  background: #141b21;
+  background: rgb(255 255 255 / 6%);
   color: #f2efe6 !important;
   text-decoration: none;
 }
@@ -98,7 +98,7 @@ html body .vq-tonight a.vq-tonight-card {
   padding: 10px 12px;
   border: 1px solid #b69b4e33;
   border-radius: 12px;
-  background: #11161c;
+  background: rgb(255 255 255 / 6%);
   color: #f4dc99 !important;
   text-decoration: none;
 }

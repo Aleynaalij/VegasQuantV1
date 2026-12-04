@@ -50,6 +50,19 @@ export default async function Home({
         nflUnavailable={Boolean(desk.unavailable)}
       />
     );
+  // The glass redesign's own preview deployment (and VQ_GLASS_HOME=1 locally) shows the same Home as
+  // production so it can be reviewed on a link. Staging, CI and every other preview keep the lobby.
+  if (
+    (process.env.VERCEL_ENV === "preview" &&
+      process.env.VERCEL_GIT_COMMIT_REF === "claude/glass-redesign") ||
+    process.env.VQ_GLASS_HOME === "1"
+  )
+    return (
+      <Home3Experience
+        nflGames={desk.games}
+        nflUnavailable={Boolean(desk.unavailable)}
+      />
+    );
   return (
     <VqLobby nflGames={desk.games} nflUnavailable={Boolean(desk.unavailable)} />
   );

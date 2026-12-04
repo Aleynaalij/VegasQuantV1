@@ -6,7 +6,7 @@
 .sport-markets-title { margin: 6px 2px 0; font: 700 .72rem/1.2 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: #e8ca7d; }
 .sport-empty { margin: 0 2px; color: #9aa59f; font-size: .85rem; }
 .sport-selections { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.sport-selections li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px; border: 1px solid #b69b4e33; border-radius: 12px; background: #141b21; }
+.sport-selections li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px; border: 1px solid #b69b4e33; border-radius: 12px; background: rgb(255 255 255 / 6%); }
 .sport-selections li > span:first-child { display: grid; gap: 2px; min-width: 0; }
 .sport-selections b { font-size: .95rem; }
 .sport-selections small { color: #b8b7aa; font-size: .78rem; }
@@ -16,7 +16,7 @@
 .sport-selections details summary { cursor: pointer; color: #e8ca7d; font-weight: 600; }
 .sport-selections details p { margin: 6px 0 0; }
 .sport-lines { display: flex; flex-wrap: wrap; gap: 8px; }
-.sport-lines span { display: grid; gap: 2px; min-width: 120px; flex: 1 1 120px; padding: 10px 12px; border: 1px solid #b69b4e33; border-radius: 12px; background: #141b21; font-size: .85rem; }
+.sport-lines span { display: grid; gap: 2px; min-width: 120px; flex: 1 1 120px; padding: 10px 12px; border: 1px solid #b69b4e33; border-radius: 12px; background: rgb(255 255 255 / 6%); font-size: .85rem; }
 .sport-lines small { color: #9aa59f; font-size: .65rem; letter-spacing: .1em; text-transform: uppercase; }
 .sport-lines b { font-variant-numeric: tabular-nums; color: #f4dc99; }
 .sport-props summary { cursor: pointer; padding: 10px 2px; color: #e8ca7d; font-weight: 600; font-size: .85rem; }
@@ -25,7 +25,7 @@
 .sport-props li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sport-props li small { color: #9aa59f; }
 .sport-open { justify-self: start; min-height: 40px; }
-.sport-research-link { display: block; margin: 14px 2px 0; padding: 14px 16px; border: 1px solid #b69b4e44; border-radius: 16px; background: #11161c; color: #e8ca7d; font-weight: 700; font-size: .9rem; text-decoration: none; }
+.sport-research-link { display: block; margin: 14px 2px 0; padding: 14px 16px; border: 1px solid #b69b4e44; border-radius: 16px; background: rgb(255 255 255 / 6%); color: #e8ca7d; font-weight: 700; font-size: .9rem; text-decoration: none; }
 .sport-market-group { display: grid; gap: 6px; }
 .sport-market-rows { list-style: none; margin: 0; padding: 0; }
 .sport-market-rows li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px solid #b69b4e22; font-size: .86rem; }
@@ -42,7 +42,7 @@
 .sport-injuries li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 2px; border-bottom: 1px solid #b69b4e22; font-size: .86rem; }
 .sport-injuries small { color: #9aa59f; }
 .sport-record { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin: 0; }
-.sport-record div { padding: 14px; border: 1px solid #b69b4e33; border-radius: 14px; background: #11161c; }
+.sport-record div { padding: 14px; border: 1px solid #b69b4e33; border-radius: 14px; background: rgb(255 255 255 / 6%); }
 .sport-record dt { color: #9aa59f; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
 .sport-record dd { margin: 4px 0 0; font: 800 1.8rem/1 var(--font-board); color: #f4dc99; }
 /* Best price across books: shown only when another book pays more for the identical line. */
@@ -52,7 +52,7 @@
 .live-now-title { margin: 0 0 8px; font: 800 .72rem/1 var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: #8ce3bd; }
 .live-now-list { display: flex; gap: 8px; margin: 0; padding: 0 0 4px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; }
 .live-now-game { flex: 0 0 148px; scroll-snap-align: start; }
-.live-now-game > a, .live-now-game > div { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #b69b4e33; border-radius: 12px; background: #141b21; color: inherit; text-decoration: none; }
+.live-now-game > a, .live-now-game > div { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #b69b4e33; border-radius: 12px; background: rgb(255 255 255 / 6%); color: inherit; text-decoration: none; }
 .live-now-game.is-in > a, .live-now-game.is-in > div { border-color: #7fd6a466; }
 .live-now-status { display: flex; align-items: center; gap: 6px; min-height: 16px; font: 600 .66rem/1.2 var(--font-body); color: #9aa59f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .live-now-dot { color: #7fd6a4; letter-spacing: .08em; }

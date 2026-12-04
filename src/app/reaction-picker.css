@@ -15,7 +15,7 @@
   padding: 10px;
   border: 1px solid var(--zf-line, #ffffff22);
   border-radius: 14px;
-  background: var(--zf-card, #11161c);
+  background: var(--zf-card, rgb(255 255 255 / 6%));
   box-shadow: 0 8px 24px #0008;
   color: var(--zf-muted, #b7c2bb);
   font-size: .8rem;

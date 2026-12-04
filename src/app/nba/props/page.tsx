@@ -8,7 +8,7 @@ export const metadata = {
 };
 export default function Page() {
   return (
-    <Shell active="game" sport="nba">
+    <Shell active="props" sport="nba">
       <Suspense fallback={null}>
         <NbaPropsBoard />
       </Suspense>

@@ -3,7 +3,7 @@
   margin: 0 auto;
   padding: 24px 20px 80px;
   color: #ecfdf5;
-  background: #071b18;
+  background: rgb(255 255 255 / 5%);
   line-height: 1.6;
   border-radius: 24px;
 }
@@ -91,7 +91,7 @@
 .gr input {
   display: block;
   width: 100%;
-  background: #071b18;
+  background: rgb(255 255 255 / 5%);
   color: #ecfdf5;
   border: 1px solid #91b3a7;
   border-radius: 10px;
@@ -122,7 +122,7 @@
 .gr-notice {
   padding: 16px;
   border-left: 4px solid #f4d88a;
-  background: #173b31;
+  background: rgb(255 255 255 / 7%);
 }
 .gr-sections {
   padding: 16px 0;
@@ -134,7 +134,7 @@
   margin: 16px auto;
   color: #f4d88a;
   padding: 16px;
-  background: #173b31;
+  background: rgb(255 255 255 / 7%);
 }
 .gr section[id] {
   scroll-margin-top: 90px;

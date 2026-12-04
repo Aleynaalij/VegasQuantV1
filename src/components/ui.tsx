@@ -17,6 +17,8 @@ import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
   BookOpen,
+  Layers,
+  Target,
   Users,
   History,
   LayoutDashboard,
@@ -184,6 +186,14 @@ export function Shell({
             Home
           </Link>
           <Link
+            aria-current={active === "props" ? "page" : undefined}
+            className={active === "props" ? "active" : ""}
+            href="/nba/props"
+          >
+            <Target size={18} />
+            Prop Finder
+          </Link>
+          <Link
             aria-current={active === "community" ? "page" : undefined}
             className={`vq-zone-nav ${active === "community" ? "active" : ""}`}
             href={community}
@@ -193,6 +203,14 @@ export function Shell({
               <i />
             </span>
             The Zone
+          </Link>
+          <Link
+            aria-current={active === "lays" ? "page" : undefined}
+            className={active === "lays" ? "active" : ""}
+            href="/parlays"
+          >
+            <Layers size={18} />
+            My Lays
           </Link>
           <AdminOnly>
             <Link
@@ -270,6 +288,7 @@ export function Shell({
                 {
                   lobby: "Home",
                   lays: "Your lays",
+                  props: "Prop Finder",
                   // A page without a sport (lays, profiles) is not any one sport's desk.
                   home: pageSport
                     ? `${SPORTS[pageSport].label} desk`
@@ -384,6 +403,14 @@ export function Shell({
             Home
           </Link>
           <Link
+            aria-current={active === "props" ? "page" : undefined}
+            className={active === "props" ? "active" : ""}
+            href="/nba/props"
+          >
+            <Target size={19} />
+            Props
+          </Link>
+          <Link
             aria-current={active === "community" ? "page" : undefined}
             className={`vq-zone-nav ${active === "community" ? "active" : ""}`}
             href={community}
@@ -393,6 +420,14 @@ export function Shell({
               <i />
             </span>
             The Zone
+          </Link>
+          <Link
+            aria-current={active === "lays" ? "page" : undefined}
+            className={active === "lays" ? "active" : ""}
+            href="/parlays"
+          >
+            <Layers size={19} />
+            Lays
           </Link>
           <AdminOnly>
             <Link

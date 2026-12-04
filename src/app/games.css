@@ -303,7 +303,7 @@ html[data-theme="dark"] .slate-windows button.selected {
 @media (hover: hover) {
   .mi-game:hover {
     border-color: #6da388;
-    background: #192e32;
+    background: rgb(255 255 255 / 7%);
     transform: translateY(-2px);
   }
 }

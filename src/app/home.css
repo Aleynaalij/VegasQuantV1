@@ -137,7 +137,7 @@
   letter-spacing: 1px;
   padding: 10px 0;
 }
-.vq-welcome { margin: auto; padding: 0; width: min(560px, calc(100% - 28px)); max-height: calc(100dvh - 32px); border: 1px solid #34423e; border-radius: 20px; background: #10181e; color: #edf1ef; box-shadow: 0 24px 100px #0009; }
+.vq-welcome { margin: auto; padding: 0; width: min(560px, calc(100% - 28px)); max-height: calc(100dvh - 32px); border: 1px solid #34423e; border-radius: 20px; background: rgb(255 255 255 / 6%); color: #edf1ef; box-shadow: 0 24px 100px #0009; }
 .vq-welcome::backdrop { background: #03080ddd; backdrop-filter: blur(5px); }
 .vq-welcome-content { padding: 28px 26px 12px; }
 .vq-welcome-eyebrow { font-size: 11px; letter-spacing: .16em; color: #75deb0; margin: 0 0 14px; }
@@ -147,7 +147,7 @@
 .vq-welcome-sections section { border-top: 1px solid #29363c; padding-top: 14px; }
 .vq-welcome h3 { font-size: 14px; margin: 0 0 5px; color: #f0f4f2; }
 .vq-welcome-sections p { font-size: 13px; color: #b1bcc4; margin: 0; }
-.vq-welcome-footer { display: block; font-size: 14px; position: sticky; bottom: 0; background: #10181e; padding: 16px 26px 20px; border-top: 1px solid #29363c; margin-top: 8px; }
+.vq-welcome-footer { display: block; font-size: 14px; position: sticky; bottom: 0; background: rgb(255 255 255 / 6%); padding: 16px 26px 20px; border-top: 1px solid #29363c; margin-top: 8px; }
 .vq-welcome-footer button { width: 100%; min-height: 48px; background: #75deb0; color: #09251b; font-weight: 650; border: 0; border-radius: 10px; }
 .vq-welcome-footer small { display: block; text-align: center; color: #95a29f; font-size: 11px; margin-top: 10px; }
 .vq-welcome-footer .vq-welcome-retry { background: transparent; color: #b1bcc4; margin-top: 8px; }
@@ -403,7 +403,7 @@
 @media (hover: hover) {
   .explore-cards a:hover {
     border-color: #6da388;
-    background: #192e32;
+    background: rgb(255 255 255 / 7%);
     transform: translateY(-2px);
   }
 }
@@ -694,7 +694,7 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 @media(prefers-reduced-motion:reduce){.vq-pod-chevron{transition:none;}}
 
 /* Matchup-first Home: keep the existing felt/gold hero; simplify surrounding content. */
-.vq-game-list{display:grid;gap:10px;scroll-margin-top:100px}.vq-game-row{border:1px solid #b69b4e44;border-radius:16px;background:#11161c;overflow:hidden}.vq-game-row>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 12px;list-style:none;cursor:pointer;min-height:66px}.vq-game-row>summary::-webkit-details-marker{display:none}.vq-game-teams{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-family:var(--font-board);font-size:1.1rem;text-transform:uppercase}.vq-game-teams small{color:#b5a26e}.vq-game-time{max-width:110px;text-align:right;font-size:.7rem;color:#ddc080}.vq-game-props{padding:0 12px 12px;border-top:1px solid #b69b4e33}.vq-inline-prop{padding:16px 0;border-bottom:1px solid #b69b4e22}.vq-inline-prop-title{display:flex;align-items:center;gap:12px}.vq-inline-prop-title h3{margin:0}.vq-inline-prop-title p{margin:4px 0}.vq-inline-prop-title small{color:#b8b7aa}.vq-inline-prop details{margin-top:10px;color:#b6bfb9;font-size:.85rem}.vq-inline-prop .player-portrait{flex:0 0 72px}.vq-slots-nav-icon{position:relative;font-size:24px;color:#edcf80;line-height:1}.vq-slots-nav-icon i{position:absolute;right:-5px;top:0;width:6px;height:6px;background:#8be8b8;border-radius:50%;box-shadow:0 0 7px #8be8b8;animation:vq-slot-beacon 2s ease-in-out infinite}@keyframes vq-slot-beacon{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.vq-slots-nav-icon i{animation:none}}
+.vq-game-list{display:grid;gap:10px;scroll-margin-top:100px}.vq-game-row{border:1px solid #b69b4e44;border-radius:16px;background:rgb(255 255 255 / 6%);overflow:hidden}.vq-game-row>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 12px;list-style:none;cursor:pointer;min-height:66px}.vq-game-row>summary::-webkit-details-marker{display:none}.vq-game-teams{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-family:var(--font-board);font-size:1.1rem;text-transform:uppercase}.vq-game-teams small{color:#b5a26e}.vq-game-time{max-width:110px;text-align:right;font-size:.7rem;color:#ddc080}.vq-game-props{padding:0 12px 12px;border-top:1px solid #b69b4e33}.vq-inline-prop{padding:16px 0;border-bottom:1px solid #b69b4e22}.vq-inline-prop-title{display:flex;align-items:center;gap:12px}.vq-inline-prop-title h3{margin:0}.vq-inline-prop-title p{margin:4px 0}.vq-inline-prop-title small{color:#b8b7aa}.vq-inline-prop details{margin-top:10px;color:#b6bfb9;font-size:.85rem}.vq-inline-prop .player-portrait{flex:0 0 72px}.vq-slots-nav-icon{position:relative;font-size:24px;color:#edcf80;line-height:1}.vq-slots-nav-icon i{position:absolute;right:-5px;top:0;width:6px;height:6px;background:#8be8b8;border-radius:50%;box-shadow:0 0 7px #8be8b8;animation:vq-slot-beacon 2s ease-in-out infinite}@keyframes vq-slot-beacon{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.vq-slots-nav-icon i{animation:none}}
 
 /* Keep the two hero destinations visible before a user discovers swiping. */
 
@@ -719,7 +719,7 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 .vq-prop-filters::-webkit-scrollbar { display: none; }
 .vq-prop-filters button { flex: 0 0 auto; min-height: 36px; padding: 6px 12px; border: 1px solid #b69b4e33; border-radius: 10px; background: transparent; color: #c9cfc8; font: 700 .75rem/1 var(--font-board); letter-spacing: .04em; }
 .vq-prop-filters button[aria-pressed="true"] { background: #1d2a22; border-color: #e8ca7d; color: #f4dc99; }
-.vq-prop-table { margin-top: 8px; overflow: hidden; background: #0d1116; }
+.vq-prop-table { margin-top: 8px; overflow: hidden; background: rgb(255 255 255 / 5%); }
 .vq-game-row .vq-game-props { padding: 0 0 12px; }
 .vq-game-props > p, .vq-prop-filters, .vq-prop-note { padding-inline: 12px; }
 /* Journey links: a game's research from its Home row, and the lay right where a prop was added. */
@@ -732,7 +732,7 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 .vq-prop + .vq-prop { border-top: 1px solid #ffffff0d; }
 .vq-prop-row { width: 100%; min-height: 72px; padding: 8px 10px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .vq-prop-row:focus-visible { outline: 2px solid #f4dc99; outline-offset: -2px; }
-.vq-prop-row[aria-expanded="true"] { background: #141b21; }
+.vq-prop-row[aria-expanded="true"] { background: rgb(255 255 255 / 6%); }
 .vq-prop-row .player-portrait { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: grid; place-items: end center; background: #1b232b; }
 .vq-prop-row .player-portrait img { width: 58px; height: auto; }
 .vq-prop-name { display: grid; min-width: 0; }
@@ -751,7 +751,7 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 .vq-prop-line { font: 800 .95rem/1.1 var(--font-board); font-variant-numeric: tabular-nums; }
 .vq-prop-line small { display: block; color: #9aa59f; font: 600 .65rem/1 var(--font-body); }
 .vq-prop-stat { font: 700 .7rem/1.15 var(--font-board); letter-spacing: .03em; color: #e3e6e0; }
-.vq-prop-detail { display: grid; gap: 10px; padding: 4px 12px 14px 58px; background: #141b21; font-size: .85rem; }
+.vq-prop-detail { display: grid; gap: 10px; padding: 4px 12px 14px 58px; background: rgb(255 255 255 / 6%); font-size: .85rem; }
 .vq-prop-detail p { margin: 0; }
 .vq-prop-detail small { color: #9aa59f; }
 .vq-prop-note { margin: 10px 2px 0; color: #8f9a94; font-size: .72rem; line-height: 1.45; }
