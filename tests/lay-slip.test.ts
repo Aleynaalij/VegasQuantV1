@@ -183,3 +183,10 @@ test("Prop Finder is Build a Lay: every Prop Finder link opens it, and Home has 
 test("the board carries the slip styles, so /nba/props lays out add buttons and the dock like /parlays", () => {
   assert.match(readFileSync("src/components/nba-props-board.tsx", "utf8"), /import "@\/app\/lay-slip\.css";/);
 });
+
+test("Records is admin-only: Home has no Records tile, and the tab bar keeps it behind AdminOnly", () => {
+  const home = readFileSync("src/components/home3/home3.tsx", "utf8");
+  assert.doesNotMatch(home, /label: "Records"|\/nba\/records/);
+  const ui = readFileSync("src/components/ui.tsx", "utf8");
+  assert.match(ui, /<AdminOnly>\s*<Link[\s\S]*?Records\s*<\/Link>\s*<\/AdminOnly>/);
+});

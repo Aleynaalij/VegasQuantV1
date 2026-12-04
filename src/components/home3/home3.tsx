@@ -6,7 +6,6 @@ import {
   Dices,
   Flame,
   Gauge,
-  History,
   Lock,
   Radio,
   Search,
@@ -564,7 +563,6 @@ const TOOLS: {
 }[] = [
   // Prop Finder is Build a Lay: the same ranked rows, with add-to-slip (Mike, Dec 4).
   { href: "/parlays", label: "Prop Finder", icon: Target, hot: true },
-  { href: "/nba/records", label: "Records", icon: History },
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
   { href: "/slots", label: "VQ Slots", icon: Dices },
 ];
