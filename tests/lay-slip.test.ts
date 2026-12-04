@@ -5,7 +5,10 @@ import {
   combinedPrice,
   flipLeg,
   legClosed,
+  defaultLayTitle,
   parseSlip,
+  saveRequest,
+  savedPrice,
   slipText,
   toggleLeg,
   SLIP_MAX,
@@ -110,4 +113,40 @@ test("one place for props: no Props tab, Home's full list opens Build a Lay", ()
   assert.doesNotMatch(nav.slice(0, nav.indexOf("</nav>")), /href="\/nba\/props"/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
   assert.match(home, /href: "\/parlays",\s*label: total/);
+});
+
+test("saving sends only what the server re-checks: never a price, never a tipped-off leg", () => {
+  const req = saveRequest(
+    [
+      leg({ key: "g1|player_points|3992|19.5" }),
+      leg({ key: "g1|player_rebounds|3992|5.5", stat: "REB", line: 5.5, side: "under" }),
+      leg({ key: "g0|player_points|1|10.5", player: "Gone", tipoff: "2026-12-04T19:00:00Z" }),
+    ],
+    NOW,
+  );
+  assert.deepEqual(req, [
+    { game_id: "g1", market: "player_points", player: "James Harden", athlete_id: "3992", line: 19.5, side: "over" },
+    { game_id: "g1", market: "player_rebounds", player: "James Harden", athlete_id: "3992", line: 5.5, side: "under" },
+  ]);
+  assert.ok(req.every((l) => !("price" in l) && !("over" in l)));
+  assert.equal(defaultLayTitle([leg(), leg({ key: "b", player: "B" })], NOW), "2-leg lay · Dec 4");
+});
+
+test("a saved lay's combined price uses its saved quotes and never guesses", () => {
+  const s = (price: number | null) => ({
+    game_id: "g", game: "A @ B", tipoff: "", player: "P", athlete_id: null,
+    market: "player_points" as const, line: 1.5, side: "over" as const, price, quoted_at: "",
+  });
+  assert.equal(savedPrice([s(100), s(100)]), 300);
+  assert.equal(savedPrice([s(100)]), null);
+  assert.equal(savedPrice([s(100), s(null)]), null);
+});
+
+test("Build a Lay keeps saved slips in My saved lays, and Home drops My Lays and Saved", () => {
+  const page = readFileSync("src/app/parlays/page.tsx", "utf8");
+  assert.match(page, /<SavedPropLays \/>/);
+  const sheet = readFileSync("src/components/lay-slip.tsx", "utf8");
+  assert.match(sheet, /rpc\("create_member_prop_lay"/);
+  const home = readFileSync("src/components/home3/home3.tsx", "utf8");
+  assert.doesNotMatch(home, /label: "My Lays"|label: "Saved"/);
 });

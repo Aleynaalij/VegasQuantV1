@@ -256,8 +256,21 @@ html[data-theme] body .shell.screen-lays main {
 }
 .lay-actions {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.lay-save {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f3dc9a, #e8c46a);
+  color: #1a1206;
+  font-size: 16px;
+  font-weight: 800;
+}
+.lay-save:disabled {
+  opacity: 0.55;
 }
 .lay-share,
 .lay-clear {
@@ -267,9 +280,9 @@ html[data-theme] body .shell.screen-lays main {
   font-weight: 800;
 }
 .lay-share {
-  border: 0;
-  background: linear-gradient(180deg, #f3dc9a, #e8c46a);
-  color: #1a1206;
+  border: 1px solid rgb(232 196 106 / 45%);
+  background: rgb(232 196 106 / 10%);
+  color: #f3dc9a;
 }
 .lay-clear {
   border: 1px solid var(--line);
@@ -307,4 +320,81 @@ html[data-theme] body .shell.screen-lays main {
   html[data-theme] body .shell.screen-lays main {
     padding-bottom: 120px !important;
   }
+}
+
+/* My saved lays: the account's own slips, newest first. */
+.lay-mine {
+  margin: 28px 0 8px;
+}
+.lay-mine-title {
+  margin: 0 0 12px;
+  font-size: 22px;
+}
+.lay-mine-empty {
+  color: var(--muted, #c4bac6);
+  font-size: 14px;
+}
+.lay-mine-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lay-mine-card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 5%);
+}
+.lay-mine-card.is-past {
+  opacity: 0.7;
+}
+.lay-mine-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lay-mine-head b {
+  font-size: 16px;
+}
+.lay-mine-head span {
+  color: #f3dc9a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lay-mine-meta {
+  margin: 4px 0 10px;
+  color: var(--muted, #c4bac6);
+  font-size: 12px;
+}
+.lay-mine-legs {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.lay-mine-legs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lay-mine-legs small {
+  color: var(--muted, #c4bac6);
+}
+.lay-mine-actions {
+  display: flex;
+  gap: 8px;
+}
+.lay-mine-actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 6%);
+  color: var(--text);
+  font-weight: 700;
 }

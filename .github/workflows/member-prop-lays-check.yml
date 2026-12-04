@@ -1,0 +1,26 @@
+name: Saved prop lays check
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204040000_member_prop_lays.sql'
+      - 'src/lib/lay-slip.ts'
+      - 'src/components/lay-slip.tsx'
+      - 'src/components/saved-prop-lays.tsx'
+      - 'tests/lay-slip.test.ts'
+      - 'tests/sql/member-prop-lays.mjs'
+      - '.github/workflows/member-prop-lays-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --import tsx --test tests/lay-slip.test.ts
+      - run: node tests/sql/member-prop-lays.mjs
