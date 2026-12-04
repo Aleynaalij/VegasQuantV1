@@ -1,6 +1,16 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import {
+  board,
+  SPEEDS,
+  seek,
+  START,
+  step,
+  toggle,
+  type Playback,
+  type Speed,
+} from "@/lib/game-sim/playback";
 import SimField from "./sim-field";
 import {
   boxScore,
@@ -15,7 +25,6 @@ import {
   type SimRun,
 } from "@/lib/game-sim/contract";
 
-const PLAY_MS = 1400;
 const ROLE_LABEL: Record<Role, string> = {
   passer: "QB",
   rusher: "Ball carrier",
@@ -23,7 +32,6 @@ const ROLE_LABEL: Record<Role, string> = {
   kicker: "Kicker",
   returner: "Returner",
 };
-const SPEEDS = [1, 2, 4] as const;
 const MODE_LABEL = {
   demo: "DEMO · synthetic game",
   historical_replay: "Historical replay",
@@ -31,6 +39,20 @@ const MODE_LABEL = {
   scenario: "Hypothetical scenario",
 } as const;
 type Tab = "box" | "ranges" | "players" | "scenarios";
+
+/** Set for a historical replay (NFL-REPLAY-01): a recorded or fixture game, not a simulation. */
+export type ReplayInfo = {
+  /** The header label, e.g. "Historical replay" or "FIXTURE · not a real game". */
+  label: string;
+  final: { home: number; away: number };
+  /** Where the plays came from; null for a fixture. */
+  source: {
+    provider: string;
+    license: string;
+    retrieved_at: string;
+    url: string;
+  } | null;
+};
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -44,57 +66,54 @@ function useReducedMotion() {
   return reduced;
 }
 
-export default function SimulatorView({ run }: { run: SimRun }) {
+export default function SimulatorView({
+  run,
+  replay,
+  initial,
+}: {
+  run: SimRun;
+  replay?: ReplayInfo;
+  /** Where playback starts (a replay link can land on a play). */
+  initial?: Playback;
+}) {
   const research = run.run_id.startsWith("research:");
   const events = run.events;
-  const reduced = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
+  const systemReduced = useReducedMotion();
+  // A replay also offers its own reduced-motion switch (plays jump instead of animating).
+  const [reduceChoice, setReduceChoice] = useState<boolean | null>(null);
+  const reduced = reduceChoice ?? systemReduced;
+  const [pb, setPb] = useState<Playback>(initial ?? START);
+  const { index, progress, playing } = pb;
+  const [speed, setSpeed] = useState<Speed>(1);
   const [tab, setTab] = useState<Tab>("box");
   const frame = useRef(0);
+  const pbRef = useRef(pb);
+  pbRef.current = pb;
 
-  // Playback: each play's ball path takes PLAY_MS / speed, then the next play starts. With reduced
-  // motion the ball jumps to the end of each play instead of travelling.
+  // Playback: each play's ball path takes PLAY_MS / speed, holds briefly, then the next play
+  // starts (lib/game-sim/playback). With reduced motion the ball jumps to the end of each play.
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
-    let p = progress;
-    let i = index;
-    const step = (now: number) => {
-      const dt = now - last;
+    let s = pbRef.current;
+    const tick = (now: number) => {
+      s = step(s, now - last, speed, events.length);
       last = now;
-      // The ball travels for the first part of each play, then holds briefly on the spot.
-      p += dt / (PLAY_MS / speed);
-      if (p >= 1.35) {
-        if (i >= events.length - 1) {
-          setProgress(1);
-          setPlaying(false);
-          return;
-        }
-        i += 1;
-        p = 0;
-        setIndex(i);
-      }
-      setProgress(reduced ? 1 : Math.min(1, p));
-      frame.current = requestAnimationFrame(step);
+      setPb(s);
+      if (s.playing) frame.current = requestAnimationFrame(tick);
     };
-    frame.current = requestAnimationFrame(step);
+    frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
-    // Restart the loop only when play state or speed changes; index/progress are read once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, speed, reduced, events.length]);
+  }, [playing, speed, events.length]);
 
-  const go = (i: number) => {
-    setPlaying(false);
-    setIndex(Math.max(0, Math.min(events.length - 1, i)));
-    setProgress(1);
-  };
-  const event = events[index];
-  const done = progress >= 1;
-  const score = done ? event.score_after : event.score_before;
-  const clock = done ? event.clock_after_s : event.clock_before_s;
+  const go = (i: number) => setPb(seek(i, events.length));
+  // With reduced motion a play is shown finished as soon as it starts.
+  const shown = board(
+    run,
+    reduced ? { ...pb, progress: Math.max(1, pb.progress) } : pb,
+  );
+  const { event, done, score, clock } = shown;
+  const final = !!replay && shown.final;
   const { home, away } = run.game.teams;
   const situation = situationText(run, event);
   const box = useMemo(() => boxScore(run), [run]);
@@ -115,7 +134,7 @@ export default function SimulatorView({ run }: { run: SimRun }) {
 
   return (
     <section className="sim" aria-label="Game simulator">
-      {run.is_demo && (
+      {run.is_demo && !replay && (
         <p className="sim-demo-banner" role="note">
           <strong>Synthetic demo game, not a prediction.</strong> Hand-written
           to test the field and controls. No simulation engine ran, so there are
@@ -124,7 +143,7 @@ export default function SimulatorView({ run }: { run: SimRun }) {
       )}
       <header className="sim-head">
         <span className={`sim-mode sim-mode-${run.mode}`}>
-          {MODE_LABEL[run.mode]}
+          {replay ? replay.label : MODE_LABEL[run.mode]}
         </span>
         <h2>
           {away.abbr} at {home.abbr}
@@ -138,19 +157,38 @@ export default function SimulatorView({ run }: { run: SimRun }) {
         <div className="sim-team">
           <span>{away.abbr}</span>
           <b>{score.away}</b>
-          {event.possession === "away" && <i aria-label="has the ball">●</i>}
+          {!final && event.possession === "away" && (
+            <i aria-label="has the ball">●</i>
+          )}
         </div>
         <div className="sim-clock">
-          <b>{periodText(event.period)}</b>
-          <span>{clockText(clock)}</span>
+          <b>{final ? "Final" : periodText(event.period)}</b>
+          <span>{final ? periodText(event.period) : clockText(clock)}</span>
         </div>
         <div className="sim-team">
           <span>{home.abbr}</span>
           <b>{score.home}</b>
-          {event.possession === "home" && <i aria-label="has the ball">●</i>}
+          {!final && event.possession === "home" && (
+            <i aria-label="has the ball">●</i>
+          )}
         </div>
         <p className="sim-situation">{situation ?? " "}</p>
       </div>
+      {replay && (
+        // The final score appears when the game ends, so following along doesn't spoil it.
+        <p className="sim-final" role="status">
+          {final ? (
+            <>
+              Final · {away.abbr} {replay.final.away}, {home.abbr}{" "}
+              {replay.final.home}
+            </>
+          ) : (
+            <button type="button" onClick={() => go(events.length - 1)}>
+              Skip to final
+            </button>
+          )}
+        </p>
+      )}
 
       {onPlay.length > 0 && (
         <ul className="sim-cards" aria-label="Players on this play">
@@ -204,16 +242,7 @@ export default function SimulatorView({ run }: { run: SimRun }) {
           type="button"
           className="sim-play"
           aria-label={playing ? "Pause" : "Play"}
-          onClick={() => {
-            if (!playing && index >= events.length - 1 && done) {
-              setIndex(0);
-              setProgress(0);
-            } else if (!playing && done) {
-              setIndex(index + 1);
-              setProgress(0);
-            }
-            setPlaying(!playing);
-          }}
+          onClick={() => setPb((s) => toggle(s, events.length))}
         >
           {playing ? <Pause size={20} /> : <Play size={20} />}
         </button>
@@ -239,6 +268,17 @@ export default function SimulatorView({ run }: { run: SimRun }) {
             </button>
           ))}
         </div>
+        {replay && (
+          <button
+            type="button"
+            className="sim-motion"
+            aria-label="Reduce motion"
+            aria-pressed={reduced}
+            onClick={() => setReduceChoice(!reduced)}
+          >
+            {reduced ? "Still" : "Motion"}
+          </button>
+        )}
       </div>
       <label className="sim-scrub">
         <span>
@@ -274,19 +314,22 @@ export default function SimulatorView({ run }: { run: SimRun }) {
             ["players", "Players"],
             ["scenarios", "Scenarios"],
           ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`sim-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls="sim-panel"
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
+        )
+          // A replay is one recorded game: there are no simulated ranges or scenarios.
+          .filter(([id]) => !replay || id === "box")
+          .map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`sim-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="sim-panel"
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
       </div>
       <div
         className="sim-panel"
@@ -297,9 +340,11 @@ export default function SimulatorView({ run }: { run: SimRun }) {
         {tab === "box" && (
           <>
             <p className="sim-fine">
-              {research
-                ? "This league baseline does not provide complete player or team credited-stat boxes. Scores are shown above; yard/turnover totals remain unavailable."
-                : "Every number below is counted from the plays in this game."}
+              {replay
+                ? "Every number below is counted from this game's plays, through the whole game."
+                : research
+                  ? "This league baseline does not provide complete player or team credited-stat boxes. Scores are shown above; yard/turnover totals remain unavailable."
+                  : "Every number below is counted from the plays in this game."}
             </p>
             <table className="sim-table">
               <thead>
@@ -431,20 +476,40 @@ export default function SimulatorView({ run }: { run: SimRun }) {
         </ol>
       </details>
 
-      <footer className="sim-meta">
-        <p>
-          <strong>How this game was chosen:</strong>{" "}
-          {run.replay.selection.description}
-        </p>
-        <p>
-          Runs {run.runs.actual.toLocaleString()} of{" "}
-          {run.runs.requested.toLocaleString()} · seed{" "}
-          {run.replay.seed ?? "none"} · model {run.model_version}
-          {run.artifact_hash && ` · ${run.artifact_hash}`}
-          {run.historical_cutoff && ` · data through ${run.historical_cutoff}`}
-        </p>
-        <p>Research only · not a pick · no EV or edge.</p>
-      </footer>
+      {replay ? (
+        <footer className="sim-meta">
+          <p>
+            <strong>Where these plays come from:</strong>{" "}
+            {run.replay.selection.description}
+          </p>
+          {replay.source && (
+            <p>
+              Source{" "}
+              <a href={replay.source.url} rel="noreferrer" target="_blank">
+                {replay.source.provider}
+              </a>{" "}
+              · {replay.source.license} · retrieved {replay.source.retrieved_at}
+            </p>
+          )}
+          <p>Replay of a finished game · not a pick · no prediction.</p>
+        </footer>
+      ) : (
+        <footer className="sim-meta">
+          <p>
+            <strong>How this game was chosen:</strong>{" "}
+            {run.replay.selection.description}
+          </p>
+          <p>
+            Runs {run.runs.actual.toLocaleString()} of{" "}
+            {run.runs.requested.toLocaleString()} · seed{" "}
+            {run.replay.seed ?? "none"} · model {run.model_version}
+            {run.artifact_hash && ` · ${run.artifact_hash}`}
+            {run.historical_cutoff &&
+              ` · data through ${run.historical_cutoff}`}
+          </p>
+          <p>Research only · not a pick · no EV or edge.</p>
+        </footer>
+      )}
     </section>
   );
 }

@@ -406,3 +406,22 @@
   font-weight: 700;
   text-decoration: underline;
 }
+
+/* Watch Replay on a finished NFL game (admin preview). */
+.gh-bar a.gh-replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 6px 0 2px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--gh-gold);
+  color: #15110a;
+  font-weight: 700;
+  text-decoration: none;
+}
+/* The dark theme colours every link gold with !important; this one sits on gold. */
+html[data-theme="dark"] body .gh-bar a.gh-replay {
+  color: #15110a !important;
+}
