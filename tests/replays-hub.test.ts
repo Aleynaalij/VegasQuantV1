@@ -68,6 +68,10 @@ test("Game Replays is for members, read-only, credited, and reachable from NFL a
   assert.match(entry, /if \(!access\) return null/);
   assert.match(source("components/desk.tsx"), /<ReplaysEntry sport="nfl" \/>/);
   assert.match(source("components/nba-home.tsx"), /<ReplaysEntry sport="nba" \/>/);
+  // Home: the replay row sits between the sport chips and the tools, for members only.
+  const home = source("components/home3/home3.tsx");
+  assert.match(home, /<SportChips \/>\s*<ReplayRail \/>\s*<ToolRail \/>/);
+  assert.match(home, /function ReplayRail\(\) \{\s*const access = useReplayAccess\(\);\s*if \(!access\) return null;/);
   // A replay opened from the list links back to it, and nowhere else new.
   assert.ok(BACK.test("/replays") && BACK.test("/replays?sport=nba"));
   assert.ok(!BACK.test("/replays?sport=nba&x=1") && !BACK.test("/replays?next=//evil.test"));
