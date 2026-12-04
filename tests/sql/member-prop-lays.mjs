@@ -11,12 +11,18 @@ create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create table private.members(user_id uuid primary key);
 create function private.has_membership() returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from private.members where user_id=auth.uid())$$;
+create function private.age_member_allowed() returns boolean language sql stable as $$select current_setting('request.fixture_age',true) is distinct from 'denied'$$;
 grant usage on schema private to authenticated, anon; grant usage on schema public to authenticated, anon;
 create table public.nba_games(id uuid primary key default gen_random_uuid(), away_team text, home_team text, away_abbreviation text, home_abbreviation text, tipoff timestamptz, tipoff_tbd boolean default false);
 create table public.nba_observations(id uuid primary key default gen_random_uuid(), game_id uuid, kind text, observed_at timestamptz, recorded_at timestamptz, payload jsonb);
 revoke all on public.nba_observations from public, anon, authenticated;
+create table public.games(id uuid primary key default gen_random_uuid(), sport text, away_team text, home_team text, kickoff timestamptz, kickoff_tbd bool);
+create table public.source_observations(id uuid primary key default gen_random_uuid(), game_id uuid, kind text, provider text, source text, observed_at timestamptz, recorded_at timestamptz, payload jsonb);
+create table public.sports_games(id uuid primary key default gen_random_uuid(), sport text, start_time timestamptz, payload jsonb);
+create table public.sports_markets(id uuid primary key default gen_random_uuid(), game_id uuid, observed_at timestamptz, expires_at timestamptz, payload jsonb);
+revoke all on public.source_observations,public.sports_markets from public,anon,authenticated;
 `);
-for (const m of ["20261204040000_member_prop_lays", "20261204050000_member_prop_lays_quote_time", "20261204060000_member_prop_lays_line_window"])
+for (const m of ["20261204040000_member_prop_lays", "20261204050000_member_prop_lays_quote_time", "20261204060000_member_prop_lays_line_window", "20261204141000_multisport_member_prop_lays"])
   await db.exec(readFileSync(`supabase/migrations/${m}.sql`, "utf8"));
 
 const A = "00000000-0000-0000-0000-00000000000a";
@@ -126,4 +132,48 @@ await assert.rejects(save("x", two));
 await as(A);
 await db.query(`delete from public.member_prop_lays where id=$1`, [id]);
 assert.equal((await db.query(`select count(*)::int n from public.member_prop_lays where id=$1`, [id])).rows[0].n, 0);
-console.log("member prop lays: ok");
+// A mixed slip saves source prices for all three sports. A spoofed client price is ignored.
+await db.exec("reset role");
+const football = (await db.query("insert into public.games(sport,away_team,home_team,kickoff,kickoff_tbd) values('nfl','Visitor','Host',now()+interval '3 hours',false) returning id")).rows[0].id;
+const hockey = (await db.query("insert into public.sports_games(sport,start_time,payload) values('nhl',now()+interval '1 hour',$1) returning id",[{
+  away:{name:"New Jersey Devils"},home:{name:"Ottawa Senators"},completed:false,start_time_tbd:false,status:"STATUS_SCHEDULED",
+}])).rows[0].id;
+const footballSnapshot = (mins, outcomes, book = "FanDuel", quote_phase) => db.query("insert into public.source_observations(game_id,kind,provider,source,observed_at,recorded_at,payload) values ($1,'odds','The Odds API props','https://example.test/source',now()-make_interval(mins=>$2),now()-make_interval(mins=>$2),$3)", [football, mins, { book, market:"player_pass_yds", outcomes, quote_phase }]);
+const hockeyQuote = (mins, expiry, direction, line, odds) => db.query("insert into public.sports_markets(game_id,observed_at,expires_at,payload) values ($1,date_trunc('minute',now())-make_interval(mins=>$2),now()+make_interval(mins=>$3),$4)", [hockey, mins, expiry, {
+  sport:"nhl",book:"FanDuel",market:"player_goals",period:"full_game",settlement:"skater_stats_excluding_shootout",
+  player:"Skater One", athlete_id:"42", direction,line,odds, source:{url:"https://example.test/hockey"},
+}]);
+const yards = (point, price) => ({description:"Passer One",name:"Over",point,price});
+await footballSnapshot(20,[yards(202.5,-140)]);
+await footballSnapshot(10,[yards(210.5,-110)]);
+await footballSnapshot(5,[yards(222.5,300)],"DraftKings");
+await footballSnapshot(4,[yards(212.5,100)],"FanDuel","in_play");
+await hockeyQuote(12, 15, "Over", 0.5, 125);
+await hockeyQuote(12, 15, "Under", 0.5, -140);
+const nfl = leg({sport:"nfl",game_id:football,market:"player_pass_yds",player:"Passer One",line:210.5});
+const nhl = leg({sport:"nhl",game_id:hockey,market:"player_goals",player:"Skater One",line:0.5});
+await as(A);
+const mix = (await save("Mixed",[leg(),nfl,nhl])).rows[0].id;
+const stored = (await db.query("select legs from public.member_prop_lays where id=$1",[mix])).rows[0].legs;
+assert.deepEqual(stored.map((l) => [l.sport,l.price]), [["nba",-128],["nfl",-110],["nhl",125]]);
+assert.equal(stored[1].athlete_id,null);
+assert.equal(stored[2].athlete_id,"42");
+await rejects([leg(),{...nfl,line:202.5}],/has moved/);
+await rejects([leg(),{...nfl,line:222.5}],/has moved/);
+await rejects([leg(),{...nfl,sport:"nhl"}],/not valid/);
+await rejects([leg(),{...nhl,market:"player_shots_on_goal"}],/not valid/);
+await rejects([nfl,nfl],/one line per player and stat/);
+await as(B);
+assert.equal((await db.query("select count(*)::int n from public.member_prop_lays where id=$1",[mix])).rows[0].n,0);
+await as(C);
+await rejects([nfl,nhl],/active membership/);
+await db.exec("reset role");
+await footballSnapshot(2,[]); // Provider withdraws every outcome: old price must not reappear.
+await hockeyQuote(1,-1,"Over",0.5,130); // A newer but expired market can't revive older prices.
+await as(A);
+await db.exec("select set_config('request.fixture_age','denied',false)");
+await rejects([nfl,nhl],/Age verification required/);
+await db.exec("select set_config('request.fixture_age','allowed',false)");
+await rejects([leg(),nfl],/has moved/);
+await rejects([leg(),nhl],/has moved/);
+console.log("NBA and cross-sport member prop lays: ok");

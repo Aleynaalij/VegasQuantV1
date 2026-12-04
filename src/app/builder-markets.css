@@ -1,0 +1,68 @@
+.builder-sports,
+.builder-book-sides,
+.builder-book-filters,
+.h3-builder-markets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.builder-sports {
+  margin-block: 0 12px;
+}
+.builder-sports button,
+.builder-book button,
+.builder-book input,
+.builder-book select {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  color: inherit;
+  background: var(--panel, #1c1520);
+  padding: 7px 12px;
+}
+.builder-sports button[aria-pressed="true"],
+.builder-book button[aria-pressed="true"] {
+  border-color: var(--gold, #edc36c);
+  color: var(--gold, #edc36c);
+}
+.builder-book button:disabled {
+  opacity: 0.6;
+}
+.builder-book {
+  padding: clamp(12px, 2.5vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.builder-book h2 {
+  margin-top: 0;
+}
+.builder-book-filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.builder-book-filters input {
+  width: 100%;
+}
+.builder-book-rows {
+  display: grid;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.builder-book-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.builder-book-rows li small {
+  display: block;
+  color: var(--muted);
+}
+.h3-builder-markets {
+  margin-bottom: 8px;
+}

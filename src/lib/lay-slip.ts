@@ -4,6 +4,23 @@
  * and anything read back from storage is validated before it is shown.
  */
 
+export const PROP_MARKETS = {
+  nba: { player_points: "PTS", player_rebounds: "REB" },
+  nhl: { player_points: "PTS", player_goals: "GOALS" },
+  nfl: {
+    player_pass_yds: "PASS YDS",
+    player_rush_yds: "RUSH YDS",
+    player_reception_yds: "REC YDS",
+  },
+} as const;
+
+export type PropSport = keyof typeof PROP_MARKETS;
+
+export function propStat(sport: PropSport, market: string): string | undefined {
+  const markets: Readonly<Record<string, string>> = PROP_MARKETS[sport];
+  return Object.hasOwn(markets, market) ? markets[market] : undefined;
+}
+
 export type SlipSide = "over" | "under";
 
 export type SlipLeg = {
@@ -11,7 +28,9 @@ export type SlipLeg = {
   key: string;
   player: string;
   athleteId: string;
-  /** "PTS" or "REB". */
+  /** Missing on existing NBA legs. */
+  sport?: PropSport;
+  expiresAt?: string;
   stat: string;
   line: number;
   side: SlipSide;
@@ -30,8 +49,8 @@ export const slipStorageKey = (owner: string) =>
   `vq-lay-slip-v1:${owner || "guest"}`;
 
 /** A leg's family: the same player and stat may appear only once on a slip. */
-const family = (l: Pick<SlipLeg, "player" | "stat">) =>
-  `${l.player.trim().toLowerCase()}|${l.stat}`;
+const family = (l: Pick<SlipLeg, "player" | "stat" | "sport">) =>
+  `${l.sport ?? "nba"}|${l.player.trim().toLowerCase()}|${l.stat}`;
 
 export function hasLeg(slip: SlipLeg[], key: string) {
   return slip.some((l) => l.key === key);
@@ -68,10 +87,20 @@ export function legPrice(l: SlipLeg) {
  * "current" follows it: the newest quote within 7h, 3h or 1h, each one fetch gap plus an hour.
  * create_member_prop_lay applies the same windows when the lay is saved.
  */
-export function layLineCurrent(observedAt: string | null | undefined, tipoff: string, now: number) {
+export function layLineCurrent(
+  observedAt: string | null | undefined,
+  tipoff: string,
+  now: number,
+) {
   const t = Date.parse(observedAt || "");
   const tip = Date.parse(tipoff);
-  if (!Number.isFinite(t) || !Number.isFinite(tip) || tip <= now || t > now + 5 * 60000) return false;
+  if (
+    !Number.isFinite(t) ||
+    !Number.isFinite(tip) ||
+    tip <= now ||
+    t > now + 5 * 60000
+  )
+    return false;
   const ahead = tip - now;
   const hours = ahead > 8 * 3600000 ? 7 : ahead > 2 * 3600000 ? 3 : 1;
   return now - t <= hours * 3600000;
@@ -79,7 +108,10 @@ export function layLineCurrent(observedAt: string | null | undefined, tipoff: st
 
 export function legClosed(l: SlipLeg, now: number) {
   const t = Date.parse(l.tipoff);
-  return !Number.isFinite(t) || t <= now;
+  const expiry = l.expiresAt === undefined ? Infinity : Date.parse(l.expiresAt);
+  return (
+    !Number.isFinite(t) || t <= now || Number.isNaN(expiry) || expiry <= now
+  );
 }
 
 const toDecimal = (american: number) =>
@@ -114,7 +146,7 @@ export function slipText(slip: SlipLeg[], now: number) {
   const open = slip.filter((l) => !legClosed(l, now));
   const lines = open.map(
     (l) =>
-      `• ${l.player} ${l.side === "over" ? "over" : "under"} ${l.line} ${l.stat} (${l.game}) ${fmtOdds(legPrice(l))}`,
+      `• ${l.player} ${l.side === "over" ? "over" : "under"} ${l.line} ${l.stat} (${l.sport ? `${l.sport.toUpperCase()} · ` : ""}${l.game}) ${fmtOdds(legPrice(l))}`,
   );
   return [
     `My lay · ${open.length} ${open.length === 1 ? "leg" : "legs"}`,
@@ -143,17 +175,28 @@ export function parseSlip(raw: string | null): SlipLeg[] {
   for (const v of data.slice(0, SLIP_MAX)) {
     if (!v || typeof v !== "object") continue;
     const l = v as Record<string, unknown>;
+    const sport = l.sport ?? "nba";
+    if (sport !== "nba" && sport !== "nhl" && sport !== "nfl") continue;
+    const market = typeof l.key === "string" ? l.key.split("|")[1] : "";
+    const expiry = l.expiresAt;
+    if (
+      sport !== "nba" &&
+      (!isStr(expiry, 40) || !Number.isFinite(Date.parse(expiry)))
+    )
+      continue;
     if (
       isStr(l.key) &&
       isStr(l.player, 80) &&
       typeof l.athleteId === "string" &&
       l.athleteId.length <= 20 &&
-      (l.stat === "PTS" || l.stat === "REB") &&
+      (sport === "nba"
+        ? l.stat === "PTS" || l.stat === "REB"
+        : typeof l.stat === "string" && propStat(sport, market) === l.stat) &&
       isNum(l.line) &&
       (l.side === "over" || l.side === "under") &&
       isPrice(l.over) &&
       isPrice(l.under) &&
-      isStr(l.game, 40) &&
+      isStr(l.game, sport === "nba" ? 40 : 110) &&
       isStr(l.tipoff, 40) &&
       isStr(l.addedAt, 40) &&
       !hasLeg(out, l.key)
@@ -162,7 +205,10 @@ export function parseSlip(raw: string | null): SlipLeg[] {
         key: l.key,
         player: l.player,
         athleteId: l.athleteId,
-        stat: l.stat,
+        ...(sport !== "nba" && typeof expiry === "string"
+          ? { sport, expiresAt: expiry }
+          : {}),
+        stat: l.stat as string,
         line: l.line,
         side: l.side,
         over: l.over as number | null,
@@ -183,7 +229,9 @@ export function saveRequest(slip: SlipLeg[], now: number) {
       const [gameId, market] = l.key.split("|");
       return {
         game_id: gameId,
-        market: market || (l.stat === "PTS" ? "player_points" : "player_rebounds"),
+        ...(l.sport && l.sport !== "nba" ? { sport: l.sport } : {}),
+        market:
+          market || (l.stat === "PTS" ? "player_points" : "player_rebounds"),
         player: l.player,
         athlete_id: l.athleteId || null,
         line: l.line,
@@ -197,7 +245,11 @@ export function defaultLayTitle(slip: SlipLeg[], now: number) {
   const open = slip.filter((l) => !legClosed(l, now));
   const first = open.map((l) => l.tipoff).sort()[0];
   const day = first
-    ? new Date(first).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })
+    ? new Date(first).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "America/New_York",
+      })
     : "";
   return `${open.length}-leg lay${day ? ` · ${day}` : ""}`;
 }
@@ -209,20 +261,28 @@ export type SavedLeg = {
   tipoff: string;
   player: string;
   athlete_id: string | null;
-  market: "player_points" | "player_rebounds";
+  sport?: PropSport;
+  market: string;
   line: number;
   side: SlipSide;
   price: number | null;
   quoted_at: string;
 };
-export type SavedLay = { id: string; title: string; legs: SavedLeg[]; first_tipoff: string; created_at: string };
+export type SavedLay = {
+  id: string;
+  title: string;
+  legs: SavedLeg[];
+  first_tipoff: string;
+  created_at: string;
+};
 
 /** Combined price of a saved lay at the prices quoted when it was saved; null if any is missing. */
 export function savedPrice(legs: SavedLeg[]): number | null {
   if (legs.length < 2) return null;
   let d = 1;
   for (const l of legs) {
-    if (l.price == null || !Number.isFinite(l.price) || l.price === 0) return null;
+    if (l.price == null || !Number.isFinite(l.price) || l.price === 0)
+      return null;
     d *= toDecimal(l.price);
   }
   return toAmerican(d);

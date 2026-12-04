@@ -102,10 +102,14 @@ test("stored slips are validated before they are shown", () => {
 
 test("Build a Lay page uses the Prop Finder rows and keeps the saved lays below", () => {
   const page = readFileSync("src/app/parlays/page.tsx", "utf8");
-  assert.match(page, /<NbaPropsBoard builder \/>/);
+  assert.match(page, /<BuildALayBoard \/>/);
   assert.match(page, /<ParlayWorkshop mode="parlays" \/>/);
   const board = readFileSync("src/components/nba-props-board.tsx", "utf8");
-  assert.match(board, /\{builder \? <LaySlipDock slip=\{slip\} \/> : null\}/);
+  assert.match(board, /\{builder && showDock \? <LaySlipDock slip=\{slip\} \/> : null\}/);
+  const multipage = readFileSync("src/components/build-a-lay-board.tsx", "utf8");
+  assert.match(multipage, /<NbaPropsBoardView builder slip=\{slip\} \/>/);
+  assert.match(multipage, /<BookLines key=\{sport\} sport=\{sport\} slip=\{slip\} \/>/);
+  assert.equal(multipage.match(/<LaySlipDock slip=\{slip\} \/>/g)?.length, 1);
 });
 
 test("one place for props: no Props tab, Home's full list opens Build a Lay", () => {
@@ -113,7 +117,9 @@ test("one place for props: no Props tab, Home's full list opens Build a Lay", ()
   const nav = ui.slice(ui.indexOf('className="mobile-nav"'));
   assert.doesNotMatch(nav.slice(0, nav.indexOf("</nav>")), /href="\/nba\/props"/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
-  assert.match(home, /href: "\/parlays",\s*label: total/);
+  assert.match(home, /href: "\/parlays",\s*label: bookCount/);
+  assert.match(home, /href="\/parlays\?sport=nhl"/);
+  assert.match(home, /href="\/parlays\?sport=nfl"/);
 });
 
 test("saving sends only what the server re-checks: never a price, never a tipped-off leg", () => {

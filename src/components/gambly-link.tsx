@@ -12,8 +12,10 @@ export default function GamblyLink({
   kalshiLegKeys,
   kalshiTexts,
   beforeOpen,
+  allowTransfer,
   disabled = false,
   portalDialog = false,
+  showKalshi = true,
 }: {
   url: string;
   selection?: string;
@@ -24,8 +26,11 @@ export default function GamblyLink({
   /** Typed legs to match on Kalshi when there are no published leg keys. */
   kalshiTexts?: string[];
   beforeOpen?: () => Promise<boolean>;
+  /** Synchronous check inside the copy and outbound-click user gestures. */
+  allowTransfer?: () => boolean;
   disabled?: boolean;
   portalDialog?: boolean;
+  showKalshi?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -36,6 +41,10 @@ export default function GamblyLink({
   const copying = Boolean(selection || image);
   async function copy() {
     if (!copying || busy) return;
+    if (allowTransfer?.() === false) {
+      dialog.current?.close();
+      return;
+    }
     setBusy(true);
     setCopyError(false);
     try {
@@ -140,7 +149,10 @@ export default function GamblyLink({
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => dialog.current?.close()}
+          onClick={(event) => {
+            if (allowTransfer?.() === false) event.preventDefault();
+            dialog.current?.close();
+          }}
         >
           {copyError
             ? `I copied the ${selection ? "text" : "screenshot"} · Open Gambly ↗`
@@ -157,21 +169,31 @@ export default function GamblyLink({
   return (
     <>
       <div className="ticket-destinations">
-      <button
-        className="btn"
-        disabled={disabled}
-        onClick={async () => {
-          if (beforeOpen && !(await beforeOpen())) return;
-          setConfirmed(false);
-          setCopyError(false);
-          setCopied(false);
-          dialog.current?.showModal();
-        }}
-      >
-        {label ||
-          (selection ? "Copy pick & open Gambly ↗" : "Open in Gambly ↗")}
-      </button>
-      <KalshiLink legKeys={kalshiLegKeys} texts={kalshiTexts} copyText={selection} label="Kalshi ↗" disabled={disabled} beforeOpen={beforeOpen} portalDialog={portalDialog} />
+        <button
+          className="btn"
+          disabled={disabled}
+          onClick={async () => {
+            if (beforeOpen && !(await beforeOpen())) return;
+            setConfirmed(false);
+            setCopyError(false);
+            setCopied(false);
+            dialog.current?.showModal();
+          }}
+        >
+          {label ||
+            (selection ? "Copy pick & open Gambly ↗" : "Open in Gambly ↗")}
+        </button>
+        {showKalshi && (
+          <KalshiLink
+            legKeys={kalshiLegKeys}
+            texts={kalshiTexts}
+            copyText={selection}
+            label="Kalshi ↗"
+            disabled={disabled}
+            beforeOpen={beforeOpen}
+            portalDialog={portalDialog}
+          />
+        )}
       </div>
       {portalDialog && typeof document !== "undefined"
         ? createPortal(modal, document.body)

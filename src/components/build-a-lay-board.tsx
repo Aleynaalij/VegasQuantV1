@@ -1,0 +1,286 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { onUserChange } from "@/lib/auth-user";
+import {
+  fmtOdds,
+  hasLeg,
+  legClosed,
+  PROP_MARKETS,
+  type PropSport,
+  type SlipLeg,
+} from "@/lib/lay-slip";
+import {
+  nflBuilderMarkets,
+  nhlBuilderMarkets,
+  type NflBuilderObservation,
+} from "@/lib/builder-markets";
+import { supabase } from "@/lib/supabase";
+import type { SlotGame } from "@/lib/slot-markets";
+import type { SportPage } from "@/lib/sport-contract";
+import { LaySlipDock, useLaySlip, type LaySlipApi } from "./lay-slip";
+import { NbaPropsBoardView } from "./nba-props-board";
+import "@/app/builder-markets.css";
+
+type BookSport = Exclude<PropSport, "nba">;
+type State =
+  | { kind: "loading" | "locked" | "error" }
+  | { kind: "ready"; legs: SlipLeg[] };
+
+async function loadBookMarkets(sport: BookSport): Promise<State> {
+  const access = await supabase.rpc("membership_status");
+  if (access.error) throw access.error;
+  if (access.data?.allowed !== true) return { kind: "locked" };
+  if (sport === "nhl") {
+    const r = await supabase.rpc("sports_home", { p_sport: "nhl", p_days: 7 });
+    if (r.error || r.data?.version !== 1 || r.data.sport !== "nhl")
+      throw new Error("NHL lines unavailable");
+    if (r.data.access !== true) return { kind: "locked" };
+    return {
+      kind: "ready",
+      legs: nhlBuilderMarkets(r.data as SportPage, Date.now()),
+    };
+  }
+  const now = Date.now();
+  const s = await supabase
+    .from("games")
+    .select("id,away_team,home_team,kickoff")
+    .eq("sport", "nfl")
+    .eq("kickoff_tbd", false)
+    .gt("kickoff", new Date(now).toISOString())
+    .lte("kickoff", new Date(now + 7 * 86400_000).toISOString())
+    .order("kickoff")
+    .limit(32);
+  if (s.error) throw s.error;
+  const games = (s.data ?? []) as SlotGame[];
+  if (!games.length) return { kind: "ready", legs: [] };
+  const q = await supabase
+    .from("source_observations")
+    .select("id,game_id,provider,source,observed_at,recorded_at,payload")
+    .in(
+      "game_id",
+      games.map((g) => g.id),
+    )
+    .eq("kind", "odds")
+    .eq("provider", "The Odds API props")
+    .eq("payload->>book", "FanDuel")
+    .in("payload->>market", Object.keys(PROP_MARKETS.nfl))
+    .gte("recorded_at", new Date(now - 4 * 3600_000).toISOString())
+    .order("recorded_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(600);
+  if (q.error) throw q.error;
+  return {
+    kind: "ready",
+    legs: nflBuilderMarkets(
+      games,
+      (q.data ?? []) as NflBuilderObservation[],
+      Date.now(),
+    ),
+  };
+}
+
+function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [now, setNow] = useState(Date.now);
+  const [search, setSearch] = useState("");
+  const [market, setMarket] = useState("all");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true,
+      request = 0;
+    const load = () => {
+      const id = ++request;
+      setNow(Date.now());
+      void loadBookMarkets(sport).then(
+        (data) => {
+          if (active && id === request) {
+            setNow(Date.now());
+            setState(data);
+          }
+        },
+        () => {
+          if (active && id === request) setState({ kind: "error" });
+        },
+      );
+    };
+    load();
+    const stop = onUserChange(() => {
+      setState({ kind: "loading" });
+      load();
+    });
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 60_000);
+    const resume = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      active = false;
+      stop();
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [sport, retry]);
+
+  const current =
+    state.kind === "ready" ? state.legs.filter((l) => !legClosed(l, now)) : [];
+  const shown = current.filter(
+    (l) =>
+      (market === "all" || l.stat === market) &&
+      `${l.player} ${l.game}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  return (
+    <section
+      className="builder-book"
+      aria-label={`${sport.toUpperCase()} player lines`}
+    >
+      <h2>{sport.toUpperCase()} player lines</h2>
+      <p>FanDuel lines. No Vegas Quant projection for these markets.</p>
+      {state.kind === "loading" && <p role="status">Checking current lines…</p>}
+      {state.kind === "locked" && (
+        <p>
+          <Link href="/membership">Sign in with active membership</Link> to see
+          these lines.
+        </p>
+      )}
+      {state.kind === "error" && (
+        <p role="alert">
+          Couldn&rsquo;t load lines.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setState({ kind: "loading" });
+              setRetry((r) => r + 1);
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      )}
+      {state.kind === "ready" && !current.length && (
+        <p role="status">
+          No current {sport.toUpperCase()} player lines are available. Check
+          back closer to game time.
+        </p>
+      )}
+      {current.length > 0 && (
+        <>
+          <div className="builder-book-filters">
+            <label>
+              Find a player or game
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <label>
+              Market
+              <select
+                value={market}
+                onChange={(e) => setMarket(e.target.value)}
+              >
+                <option value="all">All markets</option>
+                {Object.values(PROP_MARKETS[sport]).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {shown.length === 0 ? (
+            <p role="status">No lines match these filters.</p>
+          ) : (
+            <ul className="builder-book-rows">
+              {shown.map((l) => {
+                const selected = slip.legs.find((leg) => leg.key === l.key);
+                return (
+                  <li key={l.key}>
+                    <span>
+                      <b>{l.player}</b>
+                      <small>
+                        {l.game} · {l.line} {l.stat}
+                      </small>
+                    </span>
+                    <div className="builder-book-sides">
+                      {(["over", "under"] as const).map((side) => (
+                        <button
+                          type="button"
+                          key={side}
+                          disabled={
+                            !hasLeg(slip.legs, l.key) && slip.legs.length >= 12
+                          }
+                          aria-pressed={selected?.side === side}
+                          aria-label={`${l.player} ${side} ${l.line} ${l.stat}, ${fmtOdds(l[side])}`}
+                          onClick={() => {
+                            if (legClosed(l, Date.now())) {
+                              setNow(Date.now());
+                              return;
+                            }
+                            const currentLeg = slip.legs.find(
+                              (leg) => leg.key === l.key,
+                            );
+                            if (currentLeg && currentLeg.side !== side)
+                              slip.flip(l.key);
+                            else
+                              slip.toggle({
+                                ...l,
+                                side,
+                                addedAt: new Date().toISOString(),
+                              });
+                          }}
+                        >
+                          {side === "over" ? "Over" : "Under"}{" "}
+                          {fmtOdds(l[side])}
+                        </button>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function sportParam(value: string | null): PropSport {
+  return value === "nfl" || value === "nhl" ? value : "nba";
+}
+
+export default function BuildALayBoard() {
+  const params = useSearchParams();
+  const linkSport = sportParam(params.get("sport"));
+  const [sport, setSport] = useState<PropSport>(linkSport);
+  useEffect(() => setSport(linkSport), [linkSport]);
+  const slip = useLaySlip();
+  return (
+    <>
+      <div className="builder-sports" role="group" aria-label="Choose a sport">
+        {(["nba", "nhl", "nfl"] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={sport === s}
+            onClick={() => setSport(s)}
+          >
+            {s.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      {sport === "nba" ? (
+        <NbaPropsBoardView builder slip={slip} />
+      ) : (
+        <BookLines key={sport} sport={sport} slip={slip} />
+      )}
+      <LaySlipDock slip={slip} />
+    </>
+  );
+}
