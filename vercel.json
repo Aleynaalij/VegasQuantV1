@@ -12,7 +12,8 @@
       "codex/atlas-authenticated-experience": false,
       "codex/atlas-feature-preservation": false,
       "codex/atlas-consumer-contracts": false,
-      "codex/atlas-production-owner-preview": false
+      "codex/atlas-production-owner-preview": false,
+      "elo/multisport-release-candidate": false
     }
   },
   "headers": [
