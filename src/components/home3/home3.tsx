@@ -28,6 +28,7 @@ import {
   leanSide,
   greeting,
   selectHeadliner,
+  playerLineSnapshots,
   heat,
   hotStreaks,
   odds,
@@ -356,9 +357,28 @@ function SectionHead({
   );
 }
 
+function lineSeen(observed: number) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(observed);
+}
+
 function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
-  const top = useMemo(() => topGaps(edges.rows, now), [edges.rows, now]);
-  const total = edges.rows.length;
+  const top = useMemo(
+    () => (edges.member ? topGaps(edges.rows, now) : []),
+    [edges.member, edges.rows, now],
+  );
+  const snapshots = useMemo(
+    () =>
+      edges.member && !top.length ? playerLineSnapshots(edges.rows, now) : [],
+    [edges.member, edges.rows, now, top.length],
+  );
+  const bookCount = edges.member ? edges.rows.length : 0;
   return (
     <section className="h3-section" aria-labelledby="h3-edges-title">
       <SectionHead
@@ -372,7 +392,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
         }
         link={{
           href: "/parlays",
-          label: total ? `All ${total}` : "Prop Finder",
+          label: bookCount ? `${bookCount} book lines` : "Prop Finder",
         }}
       />
       {edges.state === "loading" && (
@@ -384,8 +404,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
       )}
       {edges.state === "error" && (
         <p className="h3-quiet">
-          Props didn&rsquo;t load.{" "}
-          <Link href="/parlays">Open Prop Finder</Link>
+          Props didn&rsquo;t load. <Link href="/parlays">Open Prop Finder</Link>
         </p>
       )}
       {edges.state === "ready" && !edges.member && (
@@ -401,14 +420,52 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
           <ArrowUpRight size={16} />
         </Link>
       )}
-      {edges.state === "ready" && edges.member && !top.length && (
-        <p className="h3-quiet">
-          No props yet: lines post closer to tip.{" "}
-          <Link href="/parlays">See every prop</Link>
-        </p>
+      {edges.state === "ready" &&
+        edges.member &&
+        !top.length &&
+        !snapshots.length && (
+          <p className="h3-quiet">
+            No players with a usable line snapshot right now.{" "}
+            <Link href="/parlays">See every prop</Link>
+          </p>
+        )}
+      {snapshots.length > 0 && (
+        <>
+          <p className="h3-quiet">
+            No current projections to show. Here are the last recorded FanDuel
+            lines.
+          </p>
+          <div
+            className="h3-rail g-rail"
+            aria-label="Last recorded player lines"
+          >
+            {snapshots.map(({ row, observed }) => (
+              <Link
+                key={row.key}
+                className="h3-edge h3-snapshot"
+                href={`/parlays?q=${encodeURIComponent(row.trend.player)}`}
+              >
+                <div className="h3-edge-top">
+                  <Face id={row.player.athlete_id} name={row.trend.player} />
+                </div>
+                <div className="h3-edge-head">
+                  <b>{row.trend.player}</b>
+                  <small>{opponentLine(row)}</small>
+                </div>
+                <div className="h3-pick">
+                  <b>{row.trend.line}</b>
+                  <span>{SHORT[row.trend.market]}</span>
+                </div>
+                <small className="h3-snapshot-source">
+                  FanDuel · recorded {lineSeen(observed)}
+                </small>
+              </Link>
+            ))}
+          </div>
+        </>
       )}
       {top.length > 0 && (
-        <div className="h3-rail g-rail" aria-label="Swipe for more props">
+        <div className="h3-rail g-rail" aria-label="Projected props">
           {top.map((r, i) => (
             <EdgeCard key={r.key} r={r} rank={i + 1} />
           ))}
@@ -435,23 +492,29 @@ function Headliner({
     [edges.member, edges.rows, rows, now],
   );
   const prop = choice.kind === "prop" ? choice : null;
+  const snapshot = choice.kind === "snapshot" ? choice : null;
+  const player = prop?.row ?? snapshot?.row;
   const game = choice.kind === "game" ? choice.matchup : null;
   const side = prop && leanSide(prop.row);
-  const href = prop
-    ? `/parlays?q=${encodeURIComponent(prop.row.trend.player)}`
+  const href = player
+    ? `/parlays?q=${encodeURIComponent(player.trend.player)}`
     : (game?.href ?? zoneHref);
-  const action = game ? "Open Game Hub" : "Explore The Zone";
+  const action = snapshot
+    ? "Open Prop Finder"
+    : game
+      ? "Open Game Hub"
+      : "Explore The Zone";
   return (
     <Link className="h3-headliner" href={href} data-headliner={choice.kind}>
       <span className="h3-hl-glow" aria-hidden="true" />
       <span className="h3-eyebrow">
         <Sparkles size={13} aria-hidden="true" /> Tonight&rsquo;s headliner
       </span>
-      {prop ? (
+      {player ? (
         <Face
-          key={prop.row.player.athlete_id}
-          id={prop.row.player.athlete_id}
-          name={prop.row.trend.player}
+          key={player.player.athlete_id}
+          id={player.player.athlete_id}
+          name={player.trend.player}
           size="hero"
         />
       ) : (
@@ -470,6 +533,18 @@ function Headliner({
             </b>
             <p>
               {prop.story.form} {prop.story.case}
+            </p>
+          </>
+        ) : snapshot ? (
+          <>
+            <small>{opponentLine(snapshot.row)} · Last recorded line</small>
+            <b>
+              <span>{snapshot.row.trend.player}</span> {snapshot.row.trend.line}{" "}
+              {SHORT[snapshot.row.trend.market]}
+            </b>
+            <p>
+              FanDuel · recorded {lineSeen(snapshot.observed)}. No current
+              projection.
             </p>
           </>
         ) : game ? (
@@ -811,8 +886,8 @@ export type Home3ViewProps = {
 
 /**
  * Home, display only, top to bottom: greeting, sports, tools, live and next games, tonight's
- * headliner, the prop deck, streaks, The Dealer, and the full board. Everything that used to sit in
- * a side rail is a swipe row, so the page reads as one column you scroll and flick through.
+ * headliner, props, streaks, The Dealer, and the full board. On desktop the game board sits
+ * alongside the main research column; phones retain their one-column reading order.
  */
 export function Home3View({
   now,
@@ -858,26 +933,37 @@ export function Home3View({
         <SportChips />
         <ToolRail />
         <Ticker rows={rows} />
-        <Headliner edges={edges} rows={rows} now={clock} zoneHref={zoneHref} />
-        <EdgeRail edges={edges} now={clock} />
-        <StreakRail rows={edges.rows} now={clock} />
-        <section
-          className="h3-section h3-dealer"
-          aria-labelledby="h3-dealer-title"
-        >
-          <SectionHead
-            id="h3-dealer-title"
-            eyebrow="Published research"
-            title={
-              <>
-                <span>From</span> The Dealer
-              </>
-            }
-            link={{ href: zoneHref, label: "The Zone" }}
-          />
-          {dealer}
-        </section>
-        <Board rows={rows} loading={loading} failed={failed} />
+        <div className="h3-workspace">
+          <div className="h3-workspace-main">
+            <Headliner
+              edges={edges}
+              rows={rows}
+              now={clock}
+              zoneHref={zoneHref}
+            />
+            <EdgeRail edges={edges} now={clock} />
+            <StreakRail rows={edges.rows} now={clock} />
+            <section
+              className="h3-section h3-dealer"
+              aria-labelledby="h3-dealer-title"
+            >
+              <SectionHead
+                id="h3-dealer-title"
+                eyebrow="Published research"
+                title={
+                  <>
+                    <span>From</span> The Dealer
+                  </>
+                }
+                link={{ href: zoneHref, label: "The Zone" }}
+              />
+              {dealer}
+            </section>
+          </div>
+          <div className="h3-workspace-board">
+            <Board rows={rows} loading={loading} failed={failed} />
+          </div>
+        </div>
         <footer className="h3-foot">
           Research, not guarantees. Projections come from each player&rsquo;s
           game log on fresh lines only; they are not win chances or edges.

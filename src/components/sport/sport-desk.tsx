@@ -9,6 +9,7 @@ import { SPORTS } from "@/lib/sports";
 import SportBrief from "./sport-brief";
 import SportSlate from "./sport-slate";
 import SportMarkets from "./sport-markets";
+import CollegeMarketWatch from "./college-market-watch";
 import LiveNow from "./live-now";
 import NhlGameReport from "./nhl-game-report";
 import { FrankAnniversaryFireworks } from "../frank-anniversary";
@@ -97,6 +98,9 @@ export default function SportDesk({ sport }: { sport: NewSport }) {
             : ""}
           Market lean comes from sportsbook prices, not a model edge.
         </p>
+      ) : null}
+      {sport === "ncaab" && page ? (
+        <CollegeMarketWatch page={page} now={now} />
       ) : null}
       <SportSlate
         games={games}
