@@ -280,7 +280,7 @@ function EdgeCard({ r, rank }: { r: PropRow; rank: number }) {
   return (
     <Link
       className={`h3-edge heat-${h}`}
-      href={`/nba/props?q=${encodeURIComponent(r.trend.player)}`}
+      href={`/parlays?q=${encodeURIComponent(r.trend.player)}`}
     >
       <div className="h3-edge-top">
         <span className="h3-rank">#{rank}</span>
@@ -374,7 +374,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
           </>
         }
         link={{
-          href: "/nba/props",
+          href: "/parlays",
           label: total ? `All ${total}` : "Prop Finder",
         }}
       />
@@ -430,7 +430,7 @@ function Headliner({ edges, now }: { edges: Edges; now: number }) {
   return (
     <Link
       className="h3-headliner"
-      href={`/nba/props?q=${encodeURIComponent(r.trend.player)}`}
+      href={`/parlays?q=${encodeURIComponent(r.trend.player)}`}
     >
       <span className="h3-hl-glow" aria-hidden="true" />
       <span className="h3-eyebrow">
@@ -482,7 +482,7 @@ function StreakRail({ rows, now }: { rows: PropRow[]; now: number }) {
           return (
             <Link
               key={r.key}
-              href={`/nba/props?q=${encodeURIComponent(r.trend.player)}`}
+              href={`/parlays?q=${encodeURIComponent(r.trend.player)}`}
               className={over ? "over" : "under"}
             >
               <Face id={r.player.athlete_id} name={r.trend.player} />

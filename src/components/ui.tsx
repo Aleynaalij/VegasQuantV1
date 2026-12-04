@@ -18,7 +18,6 @@ import {
   ArrowUpRight,
   BookOpen,
   Layers,
-  Target,
   Users,
   History,
   LayoutDashboard,
@@ -293,14 +292,6 @@ export function Shell({
             Home
           </Link>
           <Link
-            aria-current={active === "props" ? "page" : undefined}
-            className={active === "props" ? "active" : ""}
-            href="/nba/props"
-          >
-            <Target size={19} />
-            Props
-          </Link>
-          <Link
             aria-current={active === "community" ? "page" : undefined}
             className={`vq-zone-nav ${active === "community" ? "active" : ""}`}
             href={community}
@@ -312,8 +303,10 @@ export function Shell({
             The Zone
           </Link>
           <Link
-            aria-current={active === "lays" ? "page" : undefined}
-            className={active === "lays" ? "active" : ""}
+            aria-current={
+              active === "lays" || active === "props" ? "page" : undefined
+            }
+            className={active === "lays" || active === "props" ? "active" : ""}
             href="/parlays"
           >
             <Layers size={19} />
