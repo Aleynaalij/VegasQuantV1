@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { soccerTotalQuotes } from "../../../src/lib/soccer-research.ts";
+import { prepareSoccerPilotBatches } from "../../../src/lib/soccer-research.ts";
 
 const reply = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -52,20 +52,16 @@ Deno.serve(async (request) => {
     if (books.length !== 1 || !Array.isArray(books[0].markets))
       return reply({ error: "FanDuel market snapshot unavailable" }, 502);
 
+    const snapshot = prepareSoccerPilotBatches(books[0], Date.now());
+    if (!snapshot.ok) {
+      console.warn(JSON.stringify({ event: "soccer_pilot_rejected", ...snapshot }));
+      return reply({ error: "Soccer quote time or market unverified", ...snapshot }, 502);
+    }
+
     let inserted = 0;
-    for (const [vendor, market] of [["totals", "match_goals"], ["alternate_totals_corners", "match_corners"]]) {
-      const matching = books[0].markets.filter((item: { key: string }) => item.key === vendor);
-      if (matching.length > 1) return reply({ error: "Ambiguous FanDuel market snapshot" }, 502);
-      const item = matching[0];
-      const observed = Date.parse(item?.last_update ?? books[0].last_update);
-      if (!Number.isFinite(observed) || observed > Date.now() || observed < Date.now() - 3 * 3600000 ||
-          (item && !Array.isArray(item.outcomes)))
-        return reply({ error: "Soccer quote time or market unverified" }, 502);
-      const quotes = soccerTotalQuotes(vendor, item?.outcomes ?? []).map(line => ({
-        line: line.line, over_price: line.over, under_price: line.under,
-      }));
+    for (const { market, observedAt, quotes } of snapshot.batches) {
       const saved = await db.rpc("ingest_soccer_quotes", {
-        p_match: game.id, p_market: market, p_observed: new Date(observed).toISOString(),
+        p_match: game.id, p_market: market, p_observed: observedAt,
         p_source: source, p_quotes: quotes,
       });
       if (saved.error) return reply({ error: "Soccer quote storage rejected the batch" }, 503);

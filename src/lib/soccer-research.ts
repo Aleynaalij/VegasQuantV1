@@ -72,3 +72,49 @@ export function soccerRecentForm(results: MatchResult[], before: string) {
     over25: totals.filter(goals => goals >= 3).length / sampleSize,
   };
 }
+
+const pilotMarkets = [
+  ["totals", "match_goals"],
+  ["alternate_totals_corners", "match_corners"],
+] as const;
+
+type PilotMarket = (typeof pilotMarkets)[number][1];
+type PilotBatch = {
+  market: PilotMarket;
+  observedAt: string;
+  quotes: { line: number; over_price: number; under_price: number }[];
+};
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+/** Validate both markets before storing either. Absent markets require a dated book snapshot. */
+export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets: unknown[] }, now: number) {
+  const batches: PilotBatch[] = [];
+  for (const [vendor, market] of pilotMarkets) {
+    const matches = book.markets.map(record).filter(item => item.key === vendor);
+    if (matches.length > 1) return { ok: false, market, reason: "duplicate_market" } as const;
+    const item = matches[0];
+    const timestamp = item?.last_update ?? book.last_update;
+    const observed = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
+    if (!Number.isFinite(observed)) return { ok: false, market, reason: "timestamp_unverified" } as const;
+    if (observed > now) return { ok: false, market, reason: "timestamp_in_future" } as const;
+    if (observed < now - 3 * 3600000) return { ok: false, market, reason: "timestamp_stale" } as const;
+    if (item && !Array.isArray(item.outcomes)) return { ok: false, market, reason: "invalid_outcomes" } as const;
+    const outcomes = (item?.outcomes as unknown[] | undefined ?? []).map(record).flatMap(outcome =>
+      typeof outcome.name === "string" && typeof outcome.price === "number" &&
+      typeof outcome.point === "number" &&
+      (outcome.description === undefined || typeof outcome.description === "string")
+        ? [{ name: outcome.name, price: outcome.price, point: outcome.point, description: outcome.description }]
+        : [],
+    );
+    if (item && outcomes.length !== (item.outcomes as unknown[]).length)
+      return { ok: false, market, reason: "invalid_outcomes" } as const;
+    const quotes = soccerTotalQuotes(vendor, outcomes).map(line => ({
+      line: line.line, over_price: line.over, under_price: line.under,
+    }));
+    batches.push({ market, observedAt: new Date(observed).toISOString(), quotes });
+  }
+  return { ok: true, batches } as const;
+}
