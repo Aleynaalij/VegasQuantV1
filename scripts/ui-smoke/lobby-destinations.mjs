@@ -585,8 +585,9 @@ try {
       .scrollIntoViewIfNeeded();
     const tray = await workshop.locator(".workshop-save-tray").boundingBox();
     const nav = page.locator(".mobile-nav");
-    if (await nav.isVisible()) {
-      const box = await nav.boundingBox();
+    const box = (await nav.isVisible()) ? await nav.boundingBox() : null;
+    // Only a bar docked at the bottom can sit under the tray; wide screens dock it in the top bar.
+    if (box && box.y > page.viewportSize().height / 2) {
       assert.ok(
         tray.y + tray.height <= box.y,
         "save tray must clear mobile navigation",
