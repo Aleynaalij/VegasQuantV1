@@ -376,6 +376,21 @@ html[data-theme] body:has(.home3)::before {
   -webkit-background-clip: text;
   background-clip: text;
 }
+.h3-hl-art {
+  position: absolute;
+  top: 48px;
+  right: 24px;
+  color: var(--muted);
+  opacity: 0.45;
+}
+.h3-hl-art > svg {
+  width: clamp(88px, 28vw, 146px);
+  height: clamp(88px, 28vw, 146px);
+}
+.h3-hl-action {
+  flex: 1;
+  font-weight: 700;
+}
 .h3-hl-body {
   position: relative;
   z-index: 1;

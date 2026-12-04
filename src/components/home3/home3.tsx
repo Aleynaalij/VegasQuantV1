@@ -27,7 +27,7 @@ import {
   board,
   leanSide,
   greeting,
-  headline,
+  selectHeadliner,
   heat,
   hotStreaks,
   odds,
@@ -174,10 +174,11 @@ function useEdges() {
     let fetchedAt = Date.now();
     const tick = () => {
       if (document.visibilityState !== "visible") return;
+      rebuild();
       if (Date.now() - fetchedAt >= 15 * 60000) {
         fetchedAt = Date.now();
         void load(true);
-      } else rebuild();
+      }
     };
     const timer = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
@@ -417,38 +418,91 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
   );
 }
 
-/** Tonight's biggest gap as the page's one hero card: a big face, the pick and the case in a sentence. */
-function Headliner({ edges, now }: { edges: Edges; now: number }) {
-  const r = useMemo(() => topGaps(edges.rows, now, 1)[0], [edges.rows, now]);
-  const story = r ? headline(r) : null;
-  if (!r || !story) return null;
-  const s = leanSide(r);
+/** Keep one hero slot and let its content change as the available research changes. */
+function Headliner({
+  edges,
+  rows,
+  now,
+  zoneHref,
+}: {
+  edges: Edges;
+  rows: BoardRow[];
+  now: number;
+  zoneHref: string;
+}) {
+  const choice = useMemo(
+    () => selectHeadliner(edges.member ? edges.rows : [], rows, now),
+    [edges.member, edges.rows, rows, now],
+  );
+  const prop = choice.kind === "prop" ? choice : null;
+  const game = choice.kind === "game" ? choice.matchup : null;
+  const side = prop && leanSide(prop.row);
+  const href = prop
+    ? `/parlays?q=${encodeURIComponent(prop.row.trend.player)}`
+    : (game?.href ?? zoneHref);
+  const action = game ? "Open Game Hub" : "Explore The Zone";
   return (
-    <Link
-      className="h3-headliner"
-      href={`/parlays?q=${encodeURIComponent(r.trend.player)}`}
-    >
+    <Link className="h3-headliner" href={href} data-headliner={choice.kind}>
       <span className="h3-hl-glow" aria-hidden="true" />
       <span className="h3-eyebrow">
-        <Sparkles size={13} /> Tonight&rsquo;s headliner
+        <Sparkles size={13} aria-hidden="true" /> Tonight&rsquo;s headliner
       </span>
-      <Face id={r.player.athlete_id} name={r.trend.player} size="hero" />
+      {prop ? (
+        <Face
+          key={prop.row.player.athlete_id}
+          id={prop.row.player.athlete_id}
+          name={prop.row.trend.player}
+          size="hero"
+        />
+      ) : (
+        <span className="h3-hl-art" aria-hidden="true">
+          {game ? <SportIcon sport={game.sport} /> : <Sparkles />}
+        </span>
+      )}
       <div className="h3-hl-body">
-        <small>{opponentLine(r)}</small>
-        <b>
-          <span>{r.trend.player}</span> {s.over ? "Over" : "Under"}{" "}
-          {r.trend.line} {SHORT[r.trend.market]}
-        </b>
-        <p>
-          {story.form} {story.case}
-        </p>
+        {prop && side ? (
+          <>
+            <small>{opponentLine(prop.row)}</small>
+            <b>
+              <span>{prop.row.trend.player}</span>{" "}
+              {side.over ? "Over" : "Under"} {prop.row.trend.line}{" "}
+              {SHORT[prop.row.trend.market]}
+            </b>
+            <p>
+              {prop.story.form} {prop.story.case}
+            </p>
+          </>
+        ) : game ? (
+          <>
+            <small>
+              {SPORTS[game.sport].label} ·{" "}
+              {game.phase === "live" ? "Live now" : startLabel(game)}
+            </small>
+            <b>
+              {game.away} at {game.home}
+            </b>
+            <p>See matchup details and available research.</p>
+          </>
+        ) : (
+          <>
+            <small>Vegas Quant research</small>
+            <b>From The Dealer</b>
+            <p>Catch up on the latest published research in The Zone.</p>
+          </>
+        )}
       </div>
       <div className="h3-hl-foot">
-        <span className="h3-hl-gap">
-          {story.gap}
-          <small>{s.over ? "over the line" : "under the line"}</small>
-        </span>
-        <Strip r={r} over={s.over} />
+        {prop && side ? (
+          <>
+            <span className="h3-hl-gap">
+              {prop.story.gap}
+              <small>{side.over ? "over the line" : "under the line"}</small>
+            </span>
+            <Strip r={prop.row} over={side.over} />
+          </>
+        ) : (
+          <span className="h3-hl-action">{action}</span>
+        )}
         <span className="h3-hl-go" aria-hidden="true">
           <ArrowUpRight size={18} />
         </span>
@@ -804,7 +858,7 @@ export function Home3View({
         <SportChips />
         <ToolRail />
         <Ticker rows={rows} />
-        <Headliner edges={edges} now={clock} />
+        <Headliner edges={edges} rows={rows} now={clock} zoneHref={zoneHref} />
         <EdgeRail edges={edges} now={clock} />
         <StreakRail rows={edges.rows} now={clock} />
         <section
