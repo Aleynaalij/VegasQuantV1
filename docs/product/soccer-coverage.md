@@ -53,3 +53,13 @@ revalidation. The current saved-lay RPC is NBA-specific. Do not attach soccer
 quotes to the existing save/export flow until the server validates competition,
 period, settlement, exact line, quote freshness and member access. Home
 Projection vs. the Line still needs a validated projection source and integration.
+
+## Storage migration
+
+`20261204170000_soccer_source_tables.sql` seeds 15 competitions and adds
+provider-scoped teams, players and matches, regulation match and player results,
+and append-only paired bookmaker quotes. Results can drive form and top-scorer
+calculations. A photo requires an HTTPS rights reference and attribution. The
+reader must still verify the source grants display rights. Soccer reads require
+membership and the age gate; ingest uses the existing service role. This
+migration creates storage only. It does not fetch data or enable soccer lay saves.
