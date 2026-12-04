@@ -362,7 +362,7 @@ html[data-theme] body .shell .mobile-nav a {
     padding: 6px !important;
     border-radius: 28px !important;
     border: 1px solid var(--line-strong) !important;
-    background: rgb(22 15 28 / 62%) !important;
+    background: rgb(22 15 28 / 80%) !important;
     -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
     backdrop-filter: blur(26px) saturate(170%) !important;
     box-shadow:
@@ -374,7 +374,7 @@ html[data-theme] body .shell .mobile-nav a {
     border-radius: 22px !important;
     background: transparent !important;
     box-shadow: none !important;
-    color: var(--faint) !important;
+    color: #d9d0db !important;
     font-size: 11px !important;
     font-weight: 700 !important;
     transition:
