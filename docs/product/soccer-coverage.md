@@ -63,3 +63,22 @@ calculations. A photo requires an HTTPS rights reference and attribution. The
 reader must still verify the source grants display rights. Soccer reads require
 membership and the age gate; ingest uses the existing service role. This
 migration creates storage only. It does not fetch data or enable soccer lay saves.
+
+## Live quote pilot and saved-lay validation
+
+The opt-in `soccer-sync` worker uses the existing feed authorization and Odds
+API key. It makes one request per invocation for one explicitly configured
+`SOCCER_ODDS_PILOT_MATCH_ID` when `SOCCER_ODDS_ENABLED=true`. Leave disabled until
+a reviewer verifies the match mapping, FanDuel regulation settlement and budget.
+No schedule is included. Pilot markets are match goals and corners. Cards,
+player shots and the results/headshot feed need separate source verification.
+
+The service-only ingest RPC records the latest market batch atomically. A newer
+empty batch withdraws old lines, and retries cannot overwrite a newer batch.
+The soccer-only saved-lay RPC accepts quote IDs and sides. It rebuilds stored
+legs from current FanDuel prices, requires membership and age eligibility, and
+rejects withdrawn lines or started fixtures. The existing NBA RPC is unchanged.
+The review panel does not yet call this RPC.
+
+Run the in-memory PostgreSQL integration test with
+`node supabase/tests/soccer-ingest-and-lays.mjs`.

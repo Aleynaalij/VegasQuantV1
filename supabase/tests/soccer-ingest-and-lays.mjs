@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+const db = new PGlite();
+try {
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role bypassrls;
+    create schema private; create schema auth;
+    grant usage on schema private to authenticated;
+    create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
+    create function private.has_membership() returns boolean language sql as $$select true$$;
+    create function private.age_member_allowed() returns boolean language sql as
+      $$select current_setting('test.age_allowed',true) = 'yes'$$;
+    create table public.member_prop_lays(id uuid default gen_random_uuid(),user_id uuid,title text,
+      leg_keys text[],legs jsonb,first_tipoff timestamptz,unique(user_id,leg_keys));
+  `);
+  for (const filename of ["20261204170000_soccer_source_tables.sql", "20261204171000_soccer_quote_ingest_and_lays.sql"])
+    await db.exec(await readFile(new URL(`../migrations/${filename}`, import.meta.url), "utf8"));
+
+  const teams = (await db.query(`insert into soccer_teams(provider,provider_team_id,name)
+    values ('the-odds-api','h','Home'),('the-odds-api','a','Away') returning id`)).rows;
+  const match = (await db.query(`insert into soccer_matches(competition_key,season,provider,provider_match_id,
+     home_team_id,away_team_id,kickoff,status,source_url,retrieved_at)
+     values ('soccer_epl','2026','the-odds-api','pilot',$1,$2,now()+interval '1 hour','scheduled','https://example.com',now())
+     returning id`, teams.map(team => team.id))).rows[0].id;
+  const source = "https://api.the-odds-api.com/v4/sports/soccer_epl/events/pilot/odds";
+  const batch = (market, age, quotes) => db.query(`select ingest_soccer_quotes($1,$2,now()-$3::interval,$4,$5)`,
+    [match, market, age, source, JSON.stringify(quotes)]);
+  await db.exec("set role authenticated");
+  await assert.rejects(batch("match_goals", "5 minutes", []), /permission denied/);
+  await db.exec("set role service_role");
+  const line = { line: 2.5, over_price: -110, under_price: -110 };
+  await batch("match_goals", "5 minutes", [line]);
+  await batch("match_corners", "5 minutes", [{ ...line, line: 9.5 }]);
+  await assert.rejects(batch("match_cards", "5 minutes", [line]), /check constraint/);
+  const legs = (await db.query("select id as quote_id,'over' as side, 9999 as price from soccer_quotes")).rows;
+  const save = () => db.query("select create_member_soccer_lay('Pilot',$1)", [JSON.stringify(legs)]);
+  await db.exec("set role authenticated");
+  await assert.rejects(save(), /age-eligible/);
+  await db.exec("set test.age_allowed='yes'");
+  const saved = await save();
+  assert.equal(typeof saved.rows[0].create_member_soccer_lay, "string");
+  await db.exec("reset role");
+  const stored = (await db.query("select legs from member_prop_lays")).rows[0].legs;
+  assert.deepEqual(stored.map(leg => leg.price), [-110, -110]);
+  await batch("match_goals", "1 minute", []);
+  await db.exec("set role authenticated");
+  await assert.rejects(save(), /no longer current/);
+  console.log("Soccer storage, access, quote pricing and withdrawn-line checks passed");
+} finally {
+  await db.close();
+}
