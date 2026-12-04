@@ -15,7 +15,7 @@ try {
     create table public.member_prop_lays(id uuid default gen_random_uuid(),user_id uuid,title text,
       leg_keys text[],legs jsonb,first_tipoff timestamptz,unique(user_id,leg_keys));
   `);
-  for (const filename of ["20261204170000_soccer_source_tables.sql", "20261204171000_soccer_quote_ingest_and_lays.sql"])
+  for (const filename of ["20261204170000_soccer_source_tables.sql", "20261204171000_soccer_quote_ingest_and_lays.sql", "20261204172000_soccer_lay_board.sql"])
     await db.exec(await readFile(new URL(`../migrations/${filename}`, import.meta.url), "utf8"));
 
   const teams = (await db.query(`insert into soccer_teams(provider,provider_team_id,name)
@@ -38,7 +38,9 @@ try {
   const save = () => db.query("select create_member_soccer_lay('Pilot',$1)", [JSON.stringify(legs)]);
   await db.exec("set role authenticated");
   await assert.rejects(save(), /age-eligible/);
+  assert.equal((await db.query("select * from current_soccer_lay_quotes()")).rows.length, 0);
   await db.exec("set test.age_allowed='yes'");
+  assert.equal((await db.query("select * from current_soccer_lay_quotes()")).rows.length, 2);
   const saved = await save();
   assert.equal(typeof saved.rows[0].create_member_soccer_lay, "string");
   await db.exec("reset role");
@@ -47,6 +49,7 @@ try {
   await batch("match_goals", "1 minute", []);
   await db.exec("set role authenticated");
   await assert.rejects(save(), /no longer current/);
+  assert.equal((await db.query("select * from current_soccer_lay_quotes()")).rows.length, 1);
   console.log("Soccer storage, access, quote pricing and withdrawn-line checks passed");
 } finally {
   await db.close();

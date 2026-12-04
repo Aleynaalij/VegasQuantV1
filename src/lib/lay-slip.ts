@@ -194,7 +194,7 @@ export type SavedLeg = {
   tipoff: string;
   player: string;
   athlete_id: string | null;
-  market: "player_points" | "player_rebounds";
+  market: "player_points" | "player_rebounds" | "match_goals" | "match_corners" | "match_cards" | "player_shots_on_target";
   line: number;
   side: SlipSide;
   price: number | null;

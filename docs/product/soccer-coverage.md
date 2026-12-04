@@ -78,7 +78,7 @@ empty batch withdraws old lines, and retries cannot overwrite a newer batch.
 The soccer-only saved-lay RPC accepts quote IDs and sides. It rebuilds stored
 legs from current FanDuel prices, requires membership and age eligibility, and
 rejects withdrawn lines or started fixtures. The existing NBA RPC is unchanged.
-The review panel does not yet call this RPC.
+The isolated soccer lay board reads current quotes and calls this RPC. Saved lays display soccer labels alongside the existing NBA labels.
 
 Run the in-memory PostgreSQL integration test with
 `node supabase/tests/soccer-ingest-and-lays.mjs`.

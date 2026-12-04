@@ -4,6 +4,7 @@ import ParlayWorkshop from "@/components/parlay-workshop";
 import NbaPropsBoard from "@/components/nba-props-board";
 import SavedPropLays from "@/components/saved-prop-lays";
 import SoccerResearchPanel from "@/components/soccer-research-panel";
+import SoccerLayBoard from "@/components/soccer-lay-board";
 import "@/app/lay-slip.css";
 export const metadata = { title: "Build a lay | Vegas Quant" };
 export default function Page() {
@@ -19,6 +20,7 @@ export default function Page() {
       {/* Slips saved from the builder above, kept on the account. */}
       <SavedPropLays />
       <SoccerResearchPanel />
+      {process.env.VERCEL_ENV !== "production" && process.env.SOCCER_REVIEW === "1" && <SoccerLayBoard />}
       {/* The weekly NFL leg library keeps its existing save flow below. */}
       <section className="lay-saved" aria-labelledby="lay-saved-title">
         <h2 id="lay-saved-title" className="lay-saved-title">

@@ -11,7 +11,7 @@ import {
   type SavedLay,
 } from "@/lib/lay-slip";
 
-const STAT = { player_points: "PTS", player_rebounds: "REB" } as const;
+const STAT = { player_points: "PTS", player_rebounds: "REB", match_goals: "goals", match_corners: "corners", match_cards: "cards", player_shots_on_target: "shots on target" } as const;
 
 type State =
   | { kind: "loading" }
