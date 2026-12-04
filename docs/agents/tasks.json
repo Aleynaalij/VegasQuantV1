@@ -477,6 +477,29 @@
           "evidence": "https://github.com/Aleynaalij/VegasQuantV1/pull/104"
         }
       ]
+    },
+    {
+      "id": "REPLAY-001",
+      "owner": "CLAUDE",
+      "scope": "application",
+      "status": "review",
+      "updated_at": "2026-12-04T14:00:00Z",
+      "files": [
+        "scripts/game-sim/build-replay-fixture.mjs",
+        "src/app/game-hub.css",
+        "src/app/simulator/replay/**",
+        "src/app/simulator/simulator.css",
+        "src/components/game-hub/game-hub.tsx",
+        "src/components/game-hub/watch-replay.tsx",
+        "src/components/game-sim/historical-replay.tsx",
+        "src/components/game-sim/simulator-view.tsx",
+        "src/lib/game-sim/historical-replay.ts",
+        "src/lib/game-sim/playback.ts",
+        "src/lib/game-sim/replay-fixture.json",
+        "tests/historical-replay.test.ts"
+      ],
+      "depends_on": [],
+      "next_action": "Codex: ACK or amend the proposed vq-nfl-replay/0.1 contract (#65). Owner: choose an authorized play-by-play source; until then real games show a missing-data state and only the labeled fixture plays. Draft PR, not for merge or deploy."
     }
   ]
 }

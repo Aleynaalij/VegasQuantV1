@@ -1,0 +1,4583 @@
+{
+ "schema_version": "vq-nfl-replay/0.1",
+ "kind": "fixture",
+ "game": {
+  "game_id": "fixture-fxo-at-fxf",
+  "kickoff": "2026-01-01T18:00:00Z",
+  "teams": {
+   "home": {
+    "id": "fxf",
+    "abbr": "FXF",
+    "name": "Fixture Foxes"
+   },
+   "away": {
+    "id": "fxo",
+    "abbr": "FXO",
+    "name": "Fixture Owls"
+   }
+  },
+  "final": {
+   "home": 24,
+   "away": 20
+  }
+ },
+ "source": null,
+ "events": [
+  {
+   "sequence": 0,
+   "period": 1,
+   "clock_before_s": 900,
+   "clock_after_s": 891,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 65,
+   "ball_end_x": 25,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 1,
+   "period": 1,
+   "clock_before_s": 891,
+   "clock_after_s": 824,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 25,
+   "ball_end_x": 29,
+   "play_type": "run",
+   "yards": 4,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 2,
+   "period": 1,
+   "clock_before_s": 824,
+   "clock_after_s": 764,
+   "possession": "home",
+   "down": 2,
+   "distance": 6,
+   "yardline_100": 71,
+   "ball_start_x": 29,
+   "ball_end_x": 38,
+   "play_type": "pass_complete",
+   "yards": 9,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 3,
+   "period": 1,
+   "clock_before_s": 764,
+   "clock_after_s": 701,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 62,
+   "ball_start_x": 38,
+   "ball_end_x": 41,
+   "play_type": "run",
+   "yards": 3,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 4,
+   "period": 1,
+   "clock_before_s": 701,
+   "clock_after_s": 690,
+   "possession": "home",
+   "down": 2,
+   "distance": 7,
+   "yardline_100": 59,
+   "ball_start_x": 41,
+   "ball_end_x": 41,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 5,
+   "period": 1,
+   "clock_before_s": 690,
+   "clock_after_s": 632,
+   "possession": "home",
+   "down": 3,
+   "distance": 7,
+   "yardline_100": 59,
+   "ball_start_x": 41,
+   "ball_end_x": 53,
+   "play_type": "pass_complete",
+   "yards": 12,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 6,
+   "period": 1,
+   "clock_before_s": 632,
+   "clock_after_s": 570,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 47,
+   "ball_start_x": 53,
+   "ball_end_x": 55,
+   "play_type": "run",
+   "yards": 2,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 7,
+   "period": 1,
+   "clock_before_s": 570,
+   "clock_after_s": 503,
+   "possession": "home",
+   "down": 2,
+   "distance": 8,
+   "yardline_100": 45,
+   "ball_start_x": 55,
+   "ball_end_x": 48,
+   "play_type": "sack",
+   "yards": -7,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 8,
+   "period": 1,
+   "clock_before_s": 503,
+   "clock_after_s": 492,
+   "possession": "home",
+   "down": 3,
+   "distance": 15,
+   "yardline_100": 52,
+   "ball_start_x": 48,
+   "ball_end_x": 48,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 9,
+   "period": 1,
+   "clock_before_s": 492,
+   "clock_after_s": 478,
+   "possession": "home",
+   "down": 4,
+   "distance": 15,
+   "yardline_100": 52,
+   "ball_start_x": 48,
+   "ball_end_x": 92,
+   "play_type": "punt",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-p",
+     "name": "Fixture P Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 10,
+   "period": 1,
+   "clock_before_s": 478,
+   "clock_after_s": 413,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 92,
+   "ball_start_x": 92,
+   "ball_end_x": 87,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 11,
+   "period": 1,
+   "clock_before_s": 413,
+   "clock_after_s": 357,
+   "possession": "away",
+   "down": 2,
+   "distance": 5,
+   "yardline_100": 87,
+   "ball_start_x": 87,
+   "ball_end_x": 73,
+   "play_type": "pass_complete",
+   "yards": 14,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 12,
+   "period": 1,
+   "clock_before_s": 357,
+   "clock_after_s": 294,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 73,
+   "ball_start_x": 73,
+   "ball_end_x": 67,
+   "play_type": "run",
+   "yards": 6,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 13,
+   "period": 1,
+   "clock_before_s": 294,
+   "clock_after_s": 232,
+   "possession": "away",
+   "down": 2,
+   "distance": 4,
+   "yardline_100": 67,
+   "ball_start_x": 67,
+   "ball_end_x": 62,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 14,
+   "period": 1,
+   "clock_before_s": 232,
+   "clock_after_s": 179,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 62,
+   "ball_start_x": 62,
+   "ball_end_x": 40,
+   "play_type": "pass_complete",
+   "yards": 22,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 15,
+   "period": 1,
+   "clock_before_s": 179,
+   "clock_after_s": 119,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 40,
+   "ball_start_x": 40,
+   "ball_end_x": 37,
+   "play_type": "run",
+   "yards": 3,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 16,
+   "period": 1,
+   "clock_before_s": 119,
+   "clock_after_s": 66,
+   "possession": "away",
+   "down": 2,
+   "distance": 7,
+   "yardline_100": 37,
+   "ball_start_x": 37,
+   "ball_end_x": 28,
+   "play_type": "pass_complete",
+   "yards": 9,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 17,
+   "period": 1,
+   "clock_before_s": 66,
+   "clock_after_s": 0,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 28,
+   "ball_start_x": 28,
+   "ball_end_x": 24,
+   "play_type": "run",
+   "yards": 4,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 18,
+   "period": 1,
+   "clock_before_s": 0,
+   "clock_after_s": 0,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": null,
+   "ball_end_x": null,
+   "play_type": "end_period",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 19,
+   "period": 2,
+   "clock_before_s": 900,
+   "clock_after_s": 871,
+   "possession": "away",
+   "down": 2,
+   "distance": 6,
+   "yardline_100": 24,
+   "ball_start_x": 24,
+   "ball_end_x": 22,
+   "play_type": "run",
+   "yards": 2,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 20,
+   "period": 2,
+   "clock_before_s": 871,
+   "clock_after_s": 844,
+   "possession": "away",
+   "down": 3,
+   "distance": 4,
+   "yardline_100": 22,
+   "ball_start_x": 22,
+   "ball_end_x": 11,
+   "play_type": "pass_complete",
+   "yards": 11,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 0
+   }
+  },
+  {
+   "sequence": 21,
+   "period": 2,
+   "clock_before_s": 844,
+   "clock_after_s": 838,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 11,
+   "ball_start_x": 11,
+   "ball_end_x": 0,
+   "play_type": "pass_complete",
+   "yards": 11,
+   "first_down": false,
+   "touchdown": true,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 0
+   },
+   "score_after": {
+    "home": 0,
+    "away": 6
+   }
+  },
+  {
+   "sequence": 22,
+   "period": 2,
+   "clock_before_s": 838,
+   "clock_after_s": 838,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 15,
+   "ball_end_x": 0,
+   "play_type": "extra_point",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 6
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 23,
+   "period": 2,
+   "clock_before_s": 838,
+   "clock_after_s": 833,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 65,
+   "ball_end_x": 25,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 24,
+   "period": 2,
+   "clock_before_s": 833,
+   "clock_after_s": 803,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 25,
+   "ball_end_x": 41,
+   "play_type": "pass_complete",
+   "yards": 16,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 25,
+   "period": 2,
+   "clock_before_s": 803,
+   "clock_after_s": 768,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 59,
+   "ball_start_x": 41,
+   "ball_end_x": 48,
+   "play_type": "run",
+   "yards": 7,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 26,
+   "period": 2,
+   "clock_before_s": 768,
+   "clock_after_s": 734,
+   "possession": "home",
+   "down": 2,
+   "distance": 3,
+   "yardline_100": 52,
+   "ball_start_x": 48,
+   "ball_end_x": 52,
+   "play_type": "run",
+   "yards": 4,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 27,
+   "period": 2,
+   "clock_before_s": 734,
+   "clock_after_s": 706,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 48,
+   "ball_start_x": 52,
+   "ball_end_x": 73,
+   "play_type": "pass_complete",
+   "yards": 21,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 28,
+   "period": 2,
+   "clock_before_s": 706,
+   "clock_after_s": 701,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 27,
+   "ball_start_x": 73,
+   "ball_end_x": 73,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 29,
+   "period": 2,
+   "clock_before_s": 701,
+   "clock_after_s": 668,
+   "possession": "home",
+   "down": 2,
+   "distance": 10,
+   "yardline_100": 27,
+   "ball_start_x": 73,
+   "ball_end_x": 79,
+   "play_type": "run",
+   "yards": 6,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 30,
+   "period": 2,
+   "clock_before_s": 668,
+   "clock_after_s": 641,
+   "possession": "home",
+   "down": 3,
+   "distance": 4,
+   "yardline_100": 21,
+   "ball_start_x": 79,
+   "ball_end_x": 88,
+   "play_type": "pass_complete",
+   "yards": 9,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 0,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 31,
+   "period": 2,
+   "clock_before_s": 641,
+   "clock_after_s": 636,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 12,
+   "ball_start_x": 88,
+   "ball_end_x": 100,
+   "play_type": "field_goal",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 0,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 32,
+   "period": 2,
+   "clock_before_s": 636,
+   "clock_after_s": 631,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 35,
+   "ball_end_x": 75,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 33,
+   "period": 2,
+   "clock_before_s": 631,
+   "clock_after_s": 598,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 75,
+   "ball_end_x": 72,
+   "play_type": "run",
+   "yards": 3,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 34,
+   "period": 2,
+   "clock_before_s": 598,
+   "clock_after_s": 568,
+   "possession": "away",
+   "down": 2,
+   "distance": 7,
+   "yardline_100": 72,
+   "ball_start_x": 72,
+   "ball_end_x": 64,
+   "play_type": "pass_complete",
+   "yards": 8,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 35,
+   "period": 2,
+   "clock_before_s": 568,
+   "clock_after_s": 542,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 64,
+   "ball_start_x": 64,
+   "ball_end_x": 49,
+   "play_type": "pass_complete",
+   "yards": 15,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 36,
+   "period": 2,
+   "clock_before_s": 542,
+   "clock_after_s": 510,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 49,
+   "ball_start_x": 49,
+   "ball_end_x": 48,
+   "play_type": "run",
+   "yards": 1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 37,
+   "period": 2,
+   "clock_before_s": 510,
+   "clock_after_s": 504,
+   "possession": "away",
+   "down": 2,
+   "distance": 9,
+   "yardline_100": 48,
+   "ball_start_x": 48,
+   "ball_end_x": 36,
+   "play_type": "interception",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": true,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 38,
+   "period": 2,
+   "clock_before_s": 504,
+   "clock_after_s": 475,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 64,
+   "ball_start_x": 36,
+   "ball_end_x": 42,
+   "play_type": "run",
+   "yards": 6,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 39,
+   "period": 2,
+   "clock_before_s": 475,
+   "clock_after_s": 451,
+   "possession": "home",
+   "down": 2,
+   "distance": 4,
+   "yardline_100": 58,
+   "ball_start_x": 42,
+   "ball_end_x": 60,
+   "play_type": "pass_complete",
+   "yards": 18,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 40,
+   "period": 2,
+   "clock_before_s": 451,
+   "clock_after_s": 430,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 40,
+   "ball_start_x": 60,
+   "ball_end_x": 73,
+   "play_type": "pass_complete",
+   "yards": 13,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 3,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 41,
+   "period": 2,
+   "clock_before_s": 430,
+   "clock_after_s": 424,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 27,
+   "ball_start_x": 73,
+   "ball_end_x": 100,
+   "play_type": "pass_complete",
+   "yards": 27,
+   "first_down": false,
+   "touchdown": true,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 3,
+    "away": 7
+   },
+   "score_after": {
+    "home": 9,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 42,
+   "period": 2,
+   "clock_before_s": 424,
+   "clock_after_s": 424,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 85,
+   "ball_end_x": 100,
+   "play_type": "extra_point",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 9,
+    "away": 7
+   },
+   "score_after": {
+    "home": 10,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 43,
+   "period": 2,
+   "clock_before_s": 424,
+   "clock_after_s": 419,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 35,
+   "ball_end_x": 75,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 7
+   },
+   "score_after": {
+    "home": 10,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 44,
+   "period": 2,
+   "clock_before_s": 419,
+   "clock_after_s": 400,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 75,
+   "ball_end_x": 63,
+   "play_type": "pass_complete",
+   "yards": 12,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 7
+   },
+   "score_after": {
+    "home": 10,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 45,
+   "period": 2,
+   "clock_before_s": 400,
+   "clock_after_s": 384,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 63,
+   "ball_start_x": 63,
+   "ball_end_x": 46,
+   "play_type": "pass_complete",
+   "yards": 17,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 7
+   },
+   "score_after": {
+    "home": 10,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 46,
+   "period": 2,
+   "clock_before_s": 384,
+   "clock_after_s": 380,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 46,
+   "ball_start_x": 46,
+   "ball_end_x": 46,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 7
+   },
+   "score_after": {
+    "home": 10,
+    "away": 7
+   }
+  },
+  {
+   "sequence": 47,
+   "period": 2,
+   "clock_before_s": 380,
+   "clock_after_s": 376,
+   "possession": "away",
+   "down": 2,
+   "distance": 10,
+   "yardline_100": 46,
+   "ball_start_x": 46,
+   "ball_end_x": 0,
+   "play_type": "field_goal",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 7
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 48,
+   "period": 2,
+   "clock_before_s": 376,
+   "clock_after_s": 371,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 65,
+   "ball_end_x": 25,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 49,
+   "period": 2,
+   "clock_before_s": 371,
+   "clock_after_s": 0,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 25,
+   "ball_end_x": 24,
+   "play_type": "kneel",
+   "yards": -1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 50,
+   "period": 2,
+   "clock_before_s": 0,
+   "clock_after_s": 0,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": null,
+   "ball_end_x": null,
+   "play_type": "end_period",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 51,
+   "period": 3,
+   "clock_before_s": 900,
+   "clock_after_s": 893,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 35,
+   "ball_end_x": 75,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 52,
+   "period": 3,
+   "clock_before_s": 893,
+   "clock_after_s": 836,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 75,
+   "ball_end_x": 70,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 53,
+   "period": 3,
+   "clock_before_s": 836,
+   "clock_after_s": 782,
+   "possession": "away",
+   "down": 2,
+   "distance": 5,
+   "yardline_100": 70,
+   "ball_start_x": 70,
+   "ball_end_x": 66,
+   "play_type": "run",
+   "yards": 4,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 54,
+   "period": 3,
+   "clock_before_s": 782,
+   "clock_after_s": 734,
+   "possession": "away",
+   "down": 3,
+   "distance": 1,
+   "yardline_100": 66,
+   "ball_start_x": 66,
+   "ball_end_x": 56,
+   "play_type": "pass_complete",
+   "yards": 10,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 55,
+   "period": 3,
+   "clock_before_s": 734,
+   "clock_after_s": 725,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 56,
+   "ball_start_x": 56,
+   "ball_end_x": 56,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 56,
+   "period": 3,
+   "clock_before_s": 725,
+   "clock_after_s": 680,
+   "possession": "away",
+   "down": 2,
+   "distance": 10,
+   "yardline_100": 56,
+   "ball_start_x": 56,
+   "ball_end_x": 32,
+   "play_type": "pass_complete",
+   "yards": 24,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 57,
+   "period": 3,
+   "clock_before_s": 680,
+   "clock_after_s": 628,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 32,
+   "ball_start_x": 32,
+   "ball_end_x": 24,
+   "play_type": "run",
+   "yards": 8,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 58,
+   "period": 3,
+   "clock_before_s": 628,
+   "clock_after_s": 577,
+   "possession": "away",
+   "down": 2,
+   "distance": 2,
+   "yardline_100": 24,
+   "ball_start_x": 24,
+   "ball_end_x": 21,
+   "play_type": "run",
+   "yards": 3,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 10
+   }
+  },
+  {
+   "sequence": 59,
+   "period": 3,
+   "clock_before_s": 577,
+   "clock_after_s": 535,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 21,
+   "ball_start_x": 21,
+   "ball_end_x": 0,
+   "play_type": "pass_complete",
+   "yards": 21,
+   "first_down": false,
+   "touchdown": true,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 10
+   },
+   "score_after": {
+    "home": 10,
+    "away": 16
+   }
+  },
+  {
+   "sequence": 60,
+   "period": 3,
+   "clock_before_s": 535,
+   "clock_after_s": 535,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 15,
+   "ball_end_x": 0,
+   "play_type": "extra_point",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 16
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 61,
+   "period": 3,
+   "clock_before_s": 535,
+   "clock_after_s": 528,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 65,
+   "ball_end_x": 25,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 62,
+   "period": 3,
+   "clock_before_s": 528,
+   "clock_after_s": 474,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 25,
+   "ball_end_x": 26,
+   "play_type": "run",
+   "yards": 1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 63,
+   "period": 3,
+   "clock_before_s": 474,
+   "clock_after_s": 467,
+   "possession": "home",
+   "down": 2,
+   "distance": 9,
+   "yardline_100": 74,
+   "ball_start_x": 26,
+   "ball_end_x": 26,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 64,
+   "period": 3,
+   "clock_before_s": 467,
+   "clock_after_s": 422,
+   "possession": "home",
+   "down": 3,
+   "distance": 9,
+   "yardline_100": 74,
+   "ball_start_x": 26,
+   "ball_end_x": 32,
+   "play_type": "pass_complete",
+   "yards": 6,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 65,
+   "period": 3,
+   "clock_before_s": 422,
+   "clock_after_s": 410,
+   "possession": "home",
+   "down": 4,
+   "distance": 3,
+   "yardline_100": 68,
+   "ball_start_x": 32,
+   "ball_end_x": 78,
+   "play_type": "punt",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-p",
+     "name": "Fixture P Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 66,
+   "period": 3,
+   "clock_before_s": 410,
+   "clock_after_s": 356,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 78,
+   "ball_start_x": 78,
+   "ball_end_x": 69,
+   "play_type": "run",
+   "yards": 9,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 67,
+   "period": 3,
+   "clock_before_s": 356,
+   "clock_after_s": 304,
+   "possession": "away",
+   "down": 2,
+   "distance": 1,
+   "yardline_100": 69,
+   "ball_start_x": 69,
+   "ball_end_x": 67,
+   "play_type": "run",
+   "yards": 2,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 68,
+   "period": 3,
+   "clock_before_s": 304,
+   "clock_after_s": 258,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 67,
+   "ball_start_x": 67,
+   "ball_end_x": 54,
+   "play_type": "pass_complete",
+   "yards": 13,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 69,
+   "period": 3,
+   "clock_before_s": 258,
+   "clock_after_s": 201,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 54,
+   "ball_start_x": 54,
+   "ball_end_x": 60,
+   "play_type": "sack",
+   "yards": -6,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 70,
+   "period": 3,
+   "clock_before_s": 201,
+   "clock_after_s": 156,
+   "possession": "away",
+   "down": 2,
+   "distance": 16,
+   "yardline_100": 60,
+   "ball_start_x": 60,
+   "ball_end_x": 49,
+   "play_type": "pass_complete",
+   "yards": 11,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 71,
+   "period": 3,
+   "clock_before_s": 156,
+   "clock_after_s": 113,
+   "possession": "away",
+   "down": 3,
+   "distance": 5,
+   "yardline_100": 49,
+   "ball_start_x": 49,
+   "ball_end_x": 42,
+   "play_type": "pass_complete",
+   "yards": 7,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 17
+   }
+  },
+  {
+   "sequence": 72,
+   "period": 3,
+   "clock_before_s": 113,
+   "clock_after_s": 106,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 42,
+   "ball_start_x": 42,
+   "ball_end_x": 0,
+   "play_type": "field_goal",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 17
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 73,
+   "period": 3,
+   "clock_before_s": 106,
+   "clock_after_s": 99,
+   "possession": "away",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 65,
+   "ball_end_x": 25,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-k",
+     "name": "Fixture K Owl",
+     "team": "away"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 74,
+   "period": 3,
+   "clock_before_s": 99,
+   "clock_after_s": 48,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 25,
+   "ball_end_x": 29,
+   "play_type": "run",
+   "yards": 4,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 75,
+   "period": 3,
+   "clock_before_s": 48,
+   "clock_after_s": 0,
+   "possession": "home",
+   "down": 2,
+   "distance": 6,
+   "yardline_100": 71,
+   "ball_start_x": 29,
+   "ball_end_x": 36,
+   "play_type": "pass_complete",
+   "yards": 7,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 76,
+   "period": 3,
+   "clock_before_s": 0,
+   "clock_after_s": 0,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": null,
+   "ball_end_x": null,
+   "play_type": "end_period",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 77,
+   "period": 4,
+   "clock_before_s": 900,
+   "clock_after_s": 868,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 64,
+   "ball_start_x": 36,
+   "ball_end_x": 39,
+   "play_type": "run",
+   "yards": 3,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 78,
+   "period": 4,
+   "clock_before_s": 868,
+   "clock_after_s": 841,
+   "possession": "home",
+   "down": 2,
+   "distance": 7,
+   "yardline_100": 61,
+   "ball_start_x": 39,
+   "ball_end_x": 58,
+   "play_type": "pass_complete",
+   "yards": 19,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 79,
+   "period": 4,
+   "clock_before_s": 841,
+   "clock_after_s": 807,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 42,
+   "ball_start_x": 58,
+   "ball_end_x": 63,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 80,
+   "period": 4,
+   "clock_before_s": 807,
+   "clock_after_s": 781,
+   "possession": "home",
+   "down": 2,
+   "distance": 5,
+   "yardline_100": 37,
+   "ball_start_x": 63,
+   "ball_end_x": 91,
+   "play_type": "pass_complete",
+   "yards": 28,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 81,
+   "period": 4,
+   "clock_before_s": 781,
+   "clock_after_s": 748,
+   "possession": "home",
+   "down": 1,
+   "distance": 9,
+   "yardline_100": 9,
+   "ball_start_x": 91,
+   "ball_end_x": 93,
+   "play_type": "run",
+   "yards": 2,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 10,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 82,
+   "period": 4,
+   "clock_before_s": 748,
+   "clock_after_s": 724,
+   "possession": "home",
+   "down": 2,
+   "distance": 7,
+   "yardline_100": 7,
+   "ball_start_x": 93,
+   "ball_end_x": 100,
+   "play_type": "pass_complete",
+   "yards": 7,
+   "first_down": false,
+   "touchdown": true,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 10,
+    "away": 20
+   },
+   "score_after": {
+    "home": 16,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 83,
+   "period": 4,
+   "clock_before_s": 724,
+   "clock_after_s": 724,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 85,
+   "ball_end_x": 100,
+   "play_type": "extra_point",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 16,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 84,
+   "period": 4,
+   "clock_before_s": 724,
+   "clock_after_s": 719,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 35,
+   "ball_end_x": 75,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 85,
+   "period": 4,
+   "clock_before_s": 719,
+   "clock_after_s": 690,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 75,
+   "ball_end_x": 67,
+   "play_type": "pass_complete",
+   "yards": 8,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 86,
+   "period": 4,
+   "clock_before_s": 690,
+   "clock_after_s": 657,
+   "possession": "away",
+   "down": 2,
+   "distance": 2,
+   "yardline_100": 67,
+   "ball_start_x": 67,
+   "ball_end_x": 66,
+   "play_type": "run",
+   "yards": 1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxo-rb",
+     "name": "Fixture RB Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 87,
+   "period": 4,
+   "clock_before_s": 657,
+   "clock_after_s": 651,
+   "possession": "away",
+   "down": 3,
+   "distance": 1,
+   "yardline_100": 66,
+   "ball_start_x": 66,
+   "ball_end_x": 66,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 88,
+   "period": 4,
+   "clock_before_s": 651,
+   "clock_after_s": 643,
+   "possession": "away",
+   "down": 4,
+   "distance": 1,
+   "yardline_100": 66,
+   "ball_start_x": 66,
+   "ball_end_x": 25,
+   "play_type": "punt",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxo-p",
+     "name": "Fixture P Owl",
+     "team": "away"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 89,
+   "period": 4,
+   "clock_before_s": 643,
+   "clock_after_s": 606,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 25,
+   "ball_end_x": 31,
+   "play_type": "run",
+   "yards": 6,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 90,
+   "period": 4,
+   "clock_before_s": 606,
+   "clock_after_s": 570,
+   "possession": "home",
+   "down": 2,
+   "distance": 4,
+   "yardline_100": 69,
+   "ball_start_x": 31,
+   "ball_end_x": 36,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 91,
+   "period": 4,
+   "clock_before_s": 570,
+   "clock_after_s": 539,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 64,
+   "ball_start_x": 36,
+   "ball_end_x": 48,
+   "play_type": "pass_complete",
+   "yards": 12,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 92,
+   "period": 4,
+   "clock_before_s": 539,
+   "clock_after_s": 501,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 52,
+   "ball_start_x": 48,
+   "ball_end_x": 52,
+   "play_type": "run",
+   "yards": 4,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 93,
+   "period": 4,
+   "clock_before_s": 501,
+   "clock_after_s": 464,
+   "possession": "home",
+   "down": 2,
+   "distance": 6,
+   "yardline_100": 48,
+   "ball_start_x": 52,
+   "ball_end_x": 55,
+   "play_type": "run",
+   "yards": 3,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 94,
+   "period": 4,
+   "clock_before_s": 464,
+   "clock_after_s": 458,
+   "possession": "home",
+   "down": 3,
+   "distance": 3,
+   "yardline_100": 45,
+   "ball_start_x": 55,
+   "ball_end_x": 55,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 95,
+   "period": 4,
+   "clock_before_s": 458,
+   "clock_after_s": 426,
+   "possession": "home",
+   "down": 4,
+   "distance": 3,
+   "yardline_100": 45,
+   "ball_start_x": 55,
+   "ball_end_x": 64,
+   "play_type": "pass_complete",
+   "yards": 9,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-te",
+     "name": "Fixture TE Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 96,
+   "period": 4,
+   "clock_before_s": 426,
+   "clock_after_s": 388,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 36,
+   "ball_start_x": 64,
+   "ball_end_x": 66,
+   "play_type": "run",
+   "yards": 2,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 97,
+   "period": 4,
+   "clock_before_s": 388,
+   "clock_after_s": 349,
+   "possession": "home",
+   "down": 2,
+   "distance": 8,
+   "yardline_100": 34,
+   "ball_start_x": 66,
+   "ball_end_x": 74,
+   "play_type": "run",
+   "yards": 8,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 17,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 98,
+   "period": 4,
+   "clock_before_s": 349,
+   "clock_after_s": 343,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 26,
+   "ball_start_x": 74,
+   "ball_end_x": 100,
+   "play_type": "pass_complete",
+   "yards": 26,
+   "first_down": false,
+   "touchdown": true,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxf-wr",
+     "name": "Fixture WR Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 17,
+    "away": 20
+   },
+   "score_after": {
+    "home": 23,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 99,
+   "period": 4,
+   "clock_before_s": 343,
+   "clock_after_s": 343,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 85,
+   "ball_end_x": 100,
+   "play_type": "extra_point",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": true,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 23,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 100,
+   "period": 4,
+   "clock_before_s": 343,
+   "clock_after_s": 338,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": 35,
+   "ball_end_x": 75,
+   "play_type": "kickoff",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "kicker",
+     "player_id": "fixture-fxf-k",
+     "name": "Fixture K Fox",
+     "team": "home"
+    },
+    {
+     "role": "returner",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 101,
+   "period": 4,
+   "clock_before_s": 338,
+   "clock_after_s": 323,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 75,
+   "ball_start_x": 75,
+   "ball_end_x": 61,
+   "play_type": "pass_complete",
+   "yards": 14,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 102,
+   "period": 4,
+   "clock_before_s": 323,
+   "clock_after_s": 318,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 61,
+   "ball_start_x": 61,
+   "ball_end_x": 61,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 103,
+   "period": 4,
+   "clock_before_s": 318,
+   "clock_after_s": 304,
+   "possession": "away",
+   "down": 2,
+   "distance": 10,
+   "yardline_100": 61,
+   "ball_start_x": 61,
+   "ball_end_x": 50,
+   "play_type": "pass_complete",
+   "yards": 11,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 104,
+   "period": 4,
+   "clock_before_s": 304,
+   "clock_after_s": 292,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 50,
+   "ball_start_x": 50,
+   "ball_end_x": 41,
+   "play_type": "pass_complete",
+   "yards": 9,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 105,
+   "period": 4,
+   "clock_before_s": 292,
+   "clock_after_s": 287,
+   "possession": "away",
+   "down": 2,
+   "distance": 1,
+   "yardline_100": 41,
+   "ball_start_x": 41,
+   "ball_end_x": 41,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 106,
+   "period": 4,
+   "clock_before_s": 287,
+   "clock_after_s": 275,
+   "possession": "away",
+   "down": 3,
+   "distance": 1,
+   "yardline_100": 41,
+   "ball_start_x": 41,
+   "ball_end_x": 35,
+   "play_type": "pass_complete",
+   "yards": 6,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-te",
+     "name": "Fixture TE Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 107,
+   "period": 4,
+   "clock_before_s": 275,
+   "clock_after_s": 270,
+   "possession": "away",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 35,
+   "ball_start_x": 35,
+   "ball_end_x": 35,
+   "play_type": "pass_incomplete",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 108,
+   "period": 4,
+   "clock_before_s": 270,
+   "clock_after_s": 264,
+   "possession": "away",
+   "down": 2,
+   "distance": 10,
+   "yardline_100": 35,
+   "ball_start_x": 35,
+   "ball_end_x": 23,
+   "play_type": "interception",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": true,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxo-qb",
+     "name": "Fixture QB Owl",
+     "team": "away"
+    },
+    {
+     "role": "target",
+     "player_id": "fixture-fxo-wr",
+     "name": "Fixture WR Owl",
+     "team": "away"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 109,
+   "period": 4,
+   "clock_before_s": 264,
+   "clock_after_s": 225,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 77,
+   "ball_start_x": 23,
+   "ball_end_x": 28,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 110,
+   "period": 4,
+   "clock_before_s": 225,
+   "clock_after_s": 186,
+   "possession": "home",
+   "down": 2,
+   "distance": 5,
+   "yardline_100": 72,
+   "ball_start_x": 28,
+   "ball_end_x": 33,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 111,
+   "period": 4,
+   "clock_before_s": 186,
+   "clock_after_s": 147,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 67,
+   "ball_start_x": 33,
+   "ball_end_x": 38,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 112,
+   "period": 4,
+   "clock_before_s": 147,
+   "clock_after_s": 108,
+   "possession": "home",
+   "down": 2,
+   "distance": 5,
+   "yardline_100": 62,
+   "ball_start_x": 38,
+   "ball_end_x": 43,
+   "play_type": "run",
+   "yards": 5,
+   "first_down": true,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "rusher",
+     "player_id": "fixture-fxf-rb",
+     "name": "Fixture RB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 113,
+   "period": 4,
+   "clock_before_s": 108,
+   "clock_after_s": 66,
+   "possession": "home",
+   "down": 1,
+   "distance": 10,
+   "yardline_100": 57,
+   "ball_start_x": 43,
+   "ball_end_x": 42,
+   "play_type": "kneel",
+   "yards": -1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 114,
+   "period": 4,
+   "clock_before_s": 66,
+   "clock_after_s": 24,
+   "possession": "home",
+   "down": 2,
+   "distance": 11,
+   "yardline_100": 58,
+   "ball_start_x": 42,
+   "ball_end_x": 41,
+   "play_type": "kneel",
+   "yards": -1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 115,
+   "period": 4,
+   "clock_before_s": 24,
+   "clock_after_s": 0,
+   "possession": "home",
+   "down": 3,
+   "distance": 12,
+   "yardline_100": 59,
+   "ball_start_x": 41,
+   "ball_end_x": 40,
+   "play_type": "kneel",
+   "yards": -1,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [
+    {
+     "role": "passer",
+     "player_id": "fixture-fxf-qb",
+     "name": "Fixture QB Fox",
+     "team": "home"
+    }
+   ],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  },
+  {
+   "sequence": 116,
+   "period": 4,
+   "clock_before_s": 0,
+   "clock_after_s": 0,
+   "possession": "home",
+   "down": null,
+   "distance": null,
+   "yardline_100": null,
+   "ball_start_x": null,
+   "ball_end_x": null,
+   "play_type": "end_period",
+   "yards": 0,
+   "first_down": false,
+   "touchdown": false,
+   "turnover": false,
+   "safety": false,
+   "made": null,
+   "penalty_on": null,
+   "participants": [],
+   "score_before": {
+    "home": 24,
+    "away": 20
+   },
+   "score_after": {
+    "home": 24,
+    "away": 20
+   }
+  }
+ ]
+}
