@@ -1,0 +1,105 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  combinedPrice,
+  flipLeg,
+  legClosed,
+  parseSlip,
+  slipText,
+  toggleLeg,
+  SLIP_MAX,
+  type SlipLeg,
+} from "../src/lib/lay-slip";
+
+const NOW = Date.parse("2026-12-04T20:00:00Z");
+const leg = (o: Partial<SlipLeg> = {}): SlipLeg => ({
+  key: "1|player_points|g1",
+  player: "James Harden",
+  athleteId: "3992",
+  stat: "PTS",
+  line: 19.5,
+  side: "over",
+  over: -113,
+  under: -107,
+  game: "CLE @ CHI",
+  tipoff: "2026-12-05T01:00:00Z",
+  addedAt: "2026-12-04T19:00:00Z",
+  ...o,
+});
+
+test("tapping a leg adds it, tapping again removes it", () => {
+  const one = toggleLeg([], leg());
+  assert.equal(one.length, 1);
+  assert.deepEqual(toggleLeg(one, leg()), []);
+});
+
+test("one target per player and stat: a new line replaces the old one", () => {
+  const s = toggleLeg(toggleLeg([], leg()), leg({ key: "alt", line: 22.5 }));
+  assert.deepEqual(
+    s.map((l) => l.key),
+    ["alt"],
+  );
+  const both = toggleLeg(s, leg({ key: "reb", stat: "REB", line: 5.5 }));
+  assert.equal(both.length, 2);
+});
+
+test("the slip stops at its cap", () => {
+  let s: SlipLeg[] = [];
+  for (let i = 0; i < SLIP_MAX + 3; i++)
+    s = toggleLeg(s, leg({ key: `k${i}`, player: `P${i}` }));
+  assert.equal(s.length, SLIP_MAX);
+});
+
+test("flipping switches the side and the price used", () => {
+  const s = flipLeg([leg()], leg().key);
+  assert.equal(s[0].side, "under");
+});
+
+test("combined price multiplies quoted prices and never guesses", () => {
+  const a = leg({ key: "a", player: "A", over: 100 });
+  const b = leg({ key: "b", player: "B", over: 100 });
+  assert.equal(combinedPrice([a, b], NOW), 300);
+  assert.equal(combinedPrice([a], NOW), null, "one open leg");
+  assert.equal(
+    combinedPrice([a, leg({ key: "c", player: "C", over: null })], NOW),
+    null,
+    "a leg without a price",
+  );
+  const tipped = leg({ key: "d", player: "D", tipoff: "2026-12-04T19:00:00Z" });
+  assert.ok(legClosed(tipped, NOW));
+  assert.equal(combinedPrice([a, tipped], NOW), null, "tipped legs drop out");
+});
+
+test("shared text lists open legs and the research disclaimer", () => {
+  const t = slipText(
+    [leg(), leg({ key: "x", player: "Old", tipoff: "2026-12-01T00:00:00Z" })],
+    NOW,
+  );
+  assert.match(t, /James Harden over 19\.5 PTS \(CLE @ CHI\) -113/);
+  assert.doesNotMatch(t, /Old/);
+  assert.match(t, /not a wager confirmation/);
+});
+
+test("stored slips are validated before they are shown", () => {
+  assert.deepEqual(parseSlip(null), []);
+  assert.deepEqual(parseSlip("{not json"), []);
+  assert.deepEqual(parseSlip('{"a":1}'), []);
+  const good = leg();
+  const raw = JSON.stringify([
+    good,
+    good,
+    { ...good, key: "bad", stat: "AST" },
+    { ...good, key: "bad2", line: "19.5" },
+    { ...good, key: "bad3", player: "<script>".repeat(30) },
+  ]);
+  assert.deepEqual(parseSlip(raw), [good]);
+});
+
+test("Build a Lay page uses the Prop Finder rows and keeps the saved lays below", () => {
+  const page = readFileSync("src/app/parlays/page.tsx", "utf8");
+  assert.match(page, /<NbaPropsBoard builder \/>/);
+  assert.match(page, /<ParlayWorkshop mode="parlays" \/>/);
+  const board = readFileSync("src/components/nba-props-board.tsx", "utf8");
+  assert.match(board, /\{builder \? <LaySlipDock slip=\{slip\} \/> : null\}/);
+});

@@ -1,0 +1,224 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { viewerAuth } from "@/lib/viewer-auth";
+import { onUserChange } from "@/lib/auth-user";
+import {
+  combinedPrice,
+  flipLeg,
+  fmtOdds,
+  legClosed,
+  legPrice,
+  parseSlip,
+  removeLeg,
+  slipStorageKey,
+  slipText,
+  toggleLeg,
+  type SlipLeg,
+} from "@/lib/lay-slip";
+
+/**
+ * The slip lives on this device, per account (a different sign-in gets its own slip). Storage can
+ * be unavailable (private mode): the slip still works for the visit.
+ */
+export function useLaySlip() {
+  const [owner, setOwner] = useState<string | null>(null);
+  const [legs, setLegs] = useState<SlipLeg[]>([]);
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    const read = (id: string) => {
+      let raw: string | null = null;
+      try {
+        raw = localStorage.getItem(slipStorageKey(id));
+      } catch {
+        /* storage blocked */
+      }
+      setLegs(parseSlip(raw));
+      setOwner(id);
+      loaded.current = true;
+    };
+    void viewerAuth
+      .getSession()
+      .then((r) => read(r.data.session?.user.id ?? ""));
+    return onUserChange((id) => read(id ?? ""));
+  }, []);
+
+  useEffect(() => {
+    if (!loaded.current || owner === null) return;
+    try {
+      localStorage.setItem(slipStorageKey(owner), JSON.stringify(legs));
+    } catch {
+      /* storage blocked */
+    }
+  }, [legs, owner]);
+
+  const toggle = useCallback(
+    (leg: SlipLeg) => setLegs((s) => toggleLeg(s, leg)),
+    [],
+  );
+  const remove = useCallback(
+    (key: string) => setLegs((s) => removeLeg(s, key)),
+    [],
+  );
+  const flip = useCallback(
+    (key: string) => setLegs((s) => flipLeg(s, key)),
+    [],
+  );
+  const clear = useCallback(() => setLegs([]), []);
+  return { legs, toggle, remove, flip, clear };
+}
+
+export type LaySlipApi = ReturnType<typeof useLaySlip>;
+
+/** The floating slip above the tab bar; tap to open the full slip sheet. */
+export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [note, setNote] = useState("");
+  const sheet = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    const d = sheet.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  useEffect(() => {
+    if (!slip.legs.length) setOpen(false);
+  }, [slip.legs.length]);
+
+  const openLegs = slip.legs.filter((l) => !legClosed(l, now));
+  const closed = slip.legs.length - openLegs.length;
+  const price = combinedPrice(slip.legs, now);
+
+  async function share() {
+    const text = slipText(slip.legs, now);
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setNote("Copied to your clipboard.");
+    } catch {
+      setNote("Could not share from this browser.");
+    }
+  }
+
+  if (!slip.legs.length) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="lay-dock"
+        onClick={() => {
+          setNote("");
+          setOpen(true);
+        }}
+        aria-haspopup="dialog"
+      >
+        <span className="lay-dock-count">{openLegs.length}</span>
+        <span className="lay-dock-text">
+          <b>
+            {openLegs.length} {openLegs.length === 1 ? "leg" : "legs"} on your
+            slip
+          </b>
+          <small>
+            {price == null
+              ? openLegs.length < 2
+                ? "Add one more leg to combine"
+                : "Combined price unavailable"
+              : `Combined at quoted prices ${fmtOdds(price)}`}
+          </small>
+        </span>
+        <span className="lay-dock-go">View slip</span>
+      </button>
+      <dialog
+        ref={sheet}
+        className="lay-sheet"
+        aria-label="Your slip"
+        onClose={() => setOpen(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
+      >
+        <div className="lay-sheet-body">
+          <span className="lay-sheet-grip" aria-hidden="true" />
+          <header className="lay-sheet-head">
+            <h2>Your slip</h2>
+            <button
+              type="button"
+              className="lay-sheet-close"
+              onClick={() => setOpen(false)}
+            >
+              Done
+            </button>
+          </header>
+          <ul className="lay-legs">
+            {slip.legs.map((l) => {
+              const isClosed = legClosed(l, now);
+              return (
+                <li key={l.key} className={isClosed ? "is-closed" : ""}>
+                  <span className="lay-leg-who">
+                    <b>{l.player}</b>
+                    <small>
+                      {l.game}
+                      {isClosed ? " · tipped off, not counted" : ""}
+                    </small>
+                  </span>
+                  <button
+                    type="button"
+                    className={`lay-side ${l.side === "over" ? "is-over" : "is-under"}`}
+                    onClick={() => slip.flip(l.key)}
+                    aria-label={`${l.side === "over" ? "Over" : "Under"} ${l.line} ${l.stat}. Switch to ${l.side === "over" ? "under" : "over"}`}
+                    disabled={isClosed}
+                  >
+                    {l.side === "over" ? "O" : "U"} {l.line} {l.stat}
+                  </button>
+                  <span className="lay-leg-price">{fmtOdds(legPrice(l))}</span>
+                  <button
+                    type="button"
+                    className="lay-leg-remove"
+                    onClick={() => slip.remove(l.key)}
+                    aria-label={`Remove ${l.player} from your slip`}
+                  >
+                    ×
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="lay-total">
+            <span>
+              {openLegs.length} open {openLegs.length === 1 ? "leg" : "legs"}
+              {closed ? ` · ${closed} tipped off` : ""}
+            </span>
+            <b>{price == null ? "—" : fmtOdds(price)}</b>
+          </div>
+          <p className="lay-fine">
+            Combined from each leg&rsquo;s quoted FanDuel price; books price
+            same-game legs differently, so treat it as a reference. Tap O/U to
+            switch sides. Your slip is saved on this device. Research, not a
+            wager confirmation or a guarantee. 21+.
+          </p>
+          <div className="lay-actions">
+            <button type="button" className="lay-share" onClick={share}>
+              Share slip
+            </button>
+            <button type="button" className="lay-clear" onClick={slip.clear}>
+              Clear slip
+            </button>
+          </div>
+          {note ? (
+            <p className="lay-note" role="status">
+              {note}
+            </p>
+          ) : null}
+        </div>
+      </dialog>
+    </>
+  );
+}

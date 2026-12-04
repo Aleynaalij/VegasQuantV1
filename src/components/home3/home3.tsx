@@ -220,7 +220,15 @@ function useName() {
   return name;
 }
 
-function Face({ id, name }: { id: string; name: string }) {
+function Face({
+  id,
+  name,
+  size = "sm",
+}: {
+  id: string;
+  name: string;
+  size?: "sm" | "hero";
+}) {
   const [failed, setFailed] = useState(false);
   const initials = name
     .split(/\s+/)
@@ -229,16 +237,16 @@ function Face({ id, name }: { id: string; name: string }) {
     .map((p) => p[0])
     .join("");
   return (
-    <span className="h3-face" aria-hidden="true">
+    <span className={`h3-face h3-face-${size}`} aria-hidden="true">
       {failed ? (
         <span>{initials}</span>
       ) : (
         <img
           src={`https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`}
           alt=""
-          width={64}
-          height={47}
-          loading="lazy"
+          width={size === "hero" ? 350 : 96}
+          height={size === "hero" ? 254 : 70}
+          loading={size === "hero" ? "eager" : "lazy"}
           decoding="async"
           onError={() => setFailed(true)}
         />
@@ -265,6 +273,7 @@ function opponentLine(r: PropRow) {
   return `${team} ${r.home ? "vs" : "@"} ${r.opponent} · ${time(r.game.tipoff)}`;
 }
 
+/** One prop in the swipe deck: face on top, the pick, our projection against the line, recent form. */
 function EdgeCard({ r, rank }: { r: PropRow; rank: number }) {
   const s = leanSide(r);
   const h = heat(s.gap, r.trend.line);
@@ -273,13 +282,19 @@ function EdgeCard({ r, rank }: { r: PropRow; rank: number }) {
       className={`h3-edge heat-${h}`}
       href={`/nba/props?q=${encodeURIComponent(r.trend.player)}`}
     >
-      <span className="h3-rank">#{rank}</span>
-      <div className="h3-edge-head">
+      <div className="h3-edge-top">
+        <span className="h3-rank">#{rank}</span>
         <Face id={r.player.athlete_id} name={r.trend.player} />
-        <span>
-          <b>{r.trend.player}</b>
-          <small>{opponentLine(r)}</small>
-        </span>
+        {s.gap != null && (
+          <span className="h3-chance">
+            {s.gap}
+            <small>{s.over ? "over" : "under"}</small>
+          </span>
+        )}
+      </div>
+      <div className="h3-edge-head">
+        <b>{r.trend.player}</b>
+        <small>{opponentLine(r)}</small>
       </div>
       <div className="h3-pick">
         <span className={s.over ? "h3-o" : "h3-u"}>
@@ -290,18 +305,6 @@ function EdgeCard({ r, rank }: { r: PropRow; rank: number }) {
         <span>{SHORT[r.trend.market]}</span>
         <em>{odds(s.price)}</em>
       </div>
-      <div className="h3-edge-nums">
-        {s.projection != null && (
-          <span className="h3-edge-pill">
-            {s.projection} <small>proj.</small>
-          </span>
-        )}
-        {s.gap != null && (
-          <span className="h3-chance">
-            {s.gap} <small>{s.over ? "over" : "under"} the line</small>
-          </span>
-        )}
-      </div>
       <div className="h3-form">
         <Strip r={r} over={s.over} />
         {s.hits != null && (
@@ -310,12 +313,49 @@ function EdgeCard({ r, rank }: { r: PropRow; rank: number }) {
           </small>
         )}
       </div>
-      {s.best && (
-        <div className="h3-best">
-          Best price · {s.best.book} {odds(s.best.price)}
-        </div>
-      )}
+      <div className="h3-edge-foot">
+        {s.projection != null && (
+          <span>
+            Proj. <b>{s.projection}</b>
+          </span>
+        )}
+        {s.best && (
+          <span>
+            {s.best.book} <b>{odds(s.best.price)}</b>
+          </span>
+        )}
+      </div>
     </Link>
+  );
+}
+
+function SectionHead({
+  id,
+  eyebrow,
+  icon,
+  title,
+  link,
+}: {
+  id: string;
+  eyebrow: string;
+  icon?: ReactNode;
+  title: ReactNode;
+  link?: { href: string; label: string };
+}) {
+  return (
+    <div className="h3-heading">
+      <div>
+        <span className="h3-eyebrow">
+          {icon} {eyebrow}
+        </span>
+        <h2 id={id}>{title}</h2>
+      </div>
+      {link && (
+        <Link href={link.href}>
+          {link.label} <ArrowUpRight size={15} />
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -324,20 +364,22 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
   const total = edges.rows.length;
   return (
     <section className="h3-section" aria-labelledby="h3-edges-title">
-      <div className="h3-heading">
-        <div>
-          <span className="h3-eyebrow">
-            <Sparkles size={13} /> NBA · tonight
-          </span>
-          <h2 id="h3-edges-title">Projection vs the line</h2>
-        </div>
-        <Link href="/nba/props">
-          {total ? `All ${total} props` : "Prop Finder"}{" "}
-          <ArrowUpRight size={15} />
-        </Link>
-      </div>
+      <SectionHead
+        id="h3-edges-title"
+        icon={<Sparkles size={13} />}
+        eyebrow="NBA · tonight"
+        title={
+          <>
+            <span>Projection</span> vs the line
+          </>
+        }
+        link={{
+          href: "/nba/props",
+          label: total ? `All ${total}` : "Prop Finder",
+        }}
+      />
       {edges.state === "loading" && (
-        <div className="h3-rail" aria-busy="true">
+        <div className="h3-rail g-rail" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h3-edge h3-skeleton" />
           ))}
@@ -369,7 +411,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
         </p>
       )}
       {top.length > 0 && (
-        <div className="h3-rail">
+        <div className="h3-rail g-rail" aria-label="Swipe for more props">
           {top.map((r, i) => (
             <EdgeCard key={r.key} r={r} rank={i + 1} />
           ))}
@@ -379,6 +421,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
   );
 }
 
+/** Tonight's biggest gap as the page's one hero card: a big face, the pick and the case in a sentence. */
 function Headliner({ edges, now }: { edges: Edges; now: number }) {
   const r = useMemo(() => topGaps(edges.rows, now, 1)[0], [edges.rows, now]);
   const story = r ? headline(r) : null;
@@ -389,25 +432,31 @@ function Headliner({ edges, now }: { edges: Edges; now: number }) {
       className="h3-headliner"
       href={`/nba/props?q=${encodeURIComponent(r.trend.player)}`}
     >
+      <span className="h3-hl-glow" aria-hidden="true" />
       <span className="h3-eyebrow">
         <Sparkles size={13} /> Tonight&rsquo;s headliner
       </span>
+      <Face id={r.player.athlete_id} name={r.trend.player} size="hero" />
       <div className="h3-hl-body">
-        <Face id={r.player.athlete_id} name={r.trend.player} />
-        <div>
-          <b>
-            {r.trend.player} {s.over ? "over" : "under"} {r.trend.line}{" "}
-            {SHORT[r.trend.market]}
-          </b>
-          <small>{opponentLine(r)}</small>
-        </div>
-        <span className="h3-edge-pill">
-          {story.gap} <small>{s.over ? "over" : "under"}</small>
+        <small>{opponentLine(r)}</small>
+        <b>
+          <span>{r.trend.player}</span> {s.over ? "Over" : "Under"}{" "}
+          {r.trend.line} {SHORT[r.trend.market]}
+        </b>
+        <p>
+          {story.form} {story.case}
+        </p>
+      </div>
+      <div className="h3-hl-foot">
+        <span className="h3-hl-gap">
+          {story.gap}
+          <small>{s.over ? "over the line" : "under the line"}</small>
+        </span>
+        <Strip r={r} over={s.over} />
+        <span className="h3-hl-go" aria-hidden="true">
+          <ArrowUpRight size={18} />
         </span>
       </div>
-      <p>
-        {story.form} {story.case}
-      </p>
     </Link>
   );
 }
@@ -417,15 +466,17 @@ function StreakRail({ rows, now }: { rows: PropRow[]; now: number }) {
   if (!hot.length) return null;
   return (
     <section className="h3-section" aria-labelledby="h3-fire-title">
-      <div className="h3-heading">
-        <div>
-          <span className="h3-eyebrow">
-            <Flame size={13} /> Active streaks
-          </span>
-          <h2 id="h3-fire-title">On fire</h2>
-        </div>
-      </div>
-      <div className="h3-fire">
+      <SectionHead
+        id="h3-fire-title"
+        icon={<Flame size={13} />}
+        eyebrow="Active streaks"
+        title={
+          <>
+            <span>On</span> fire
+          </>
+        }
+      />
+      <div className="h3-fire g-rail">
         {hot.map((r) => {
           const over = r.streak > 0;
           return (
@@ -434,16 +485,17 @@ function StreakRail({ rows, now }: { rows: PropRow[]; now: number }) {
               href={`/nba/props?q=${encodeURIComponent(r.trend.player)}`}
               className={over ? "over" : "under"}
             >
-              <span className="h3-flame" aria-hidden="true">
-                <Flame size={16} />
-                {Math.abs(r.streak)}
-              </span>
+              <Face id={r.player.athlete_id} name={r.trend.player} />
               <span>
                 <b>{r.trend.player}</b>
                 <small>
                   {Math.abs(r.streak)} straight {over ? "overs" : "unders"} ·{" "}
                   {SHORT[r.trend.market]} {r.trend.line}
                 </small>
+              </span>
+              <span className="h3-flame" aria-hidden="true">
+                <Flame size={14} />
+                {Math.abs(r.streak)}
               </span>
             </Link>
           );
@@ -458,45 +510,55 @@ function score(g: BoardRow, side: "away" | "home") {
   return g.phase === "upcoming" || g.phase === "off" || s == null ? null : s;
 }
 
+/** Live and next games as a swipe row of glass cards. */
 function Ticker({ rows }: { rows: BoardRow[] }) {
   const items = tickerItems(rows);
   if (!items.length) return null;
   return (
-    <nav className="h3-ticker" aria-label="Live and next games">
-      {items.map((g) => (
-        <Link
-          key={`${g.sport}:${g.id}`}
-          href={g.href}
-          className={g.phase === "live" ? "live" : ""}
-        >
-          <span className="h3-tick-top">
-            <span>{SPORTS[g.sport].label}</span>
-            {g.phase === "live" ? (
-              <span className="h3-live">
-                <i aria-hidden="true" /> {g.live?.detail || "Live"}
+    <nav className="h3-ticker g-rail" aria-label="Live and next games">
+      {items.map((g) => {
+        const a = score(g, "away"),
+          h = score(g, "home");
+        return (
+          <Link
+            key={`${g.sport}:${g.id}`}
+            href={g.href}
+            className={g.phase === "live" ? "live" : ""}
+            data-sport={g.sport}
+          >
+            <span className="h3-tick-top">
+              <span className="h3-tick-sport">
+                <SportIcon sport={g.sport} />
+                {SPORTS[g.sport].label}
               </span>
-            ) : (
-              <span>{startLabel(g)}</span>
-            )}
-          </span>
-          <span className="h3-tick-team">
-            <b>{g.live?.away.abbreviation || g.away}</b>
-            <em>{score(g, "away") ?? ""}</em>
-          </span>
-          <span className="h3-tick-team">
-            <b>{g.live?.home.abbreviation || g.home}</b>
-            <em>{score(g, "home") ?? ""}</em>
-          </span>
-        </Link>
-      ))}
+              {g.phase === "live" ? (
+                <span className="h3-live">
+                  <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                </span>
+              ) : (
+                <span>{startLabel(g)}</span>
+              )}
+            </span>
+            <span
+              className={`h3-tick-team ${a != null && h != null && a > h ? "lead" : ""}`}
+            >
+              <b>{g.live?.away.abbreviation || g.away}</b>
+              <em>{a ?? ""}</em>
+            </span>
+            <span
+              className={`h3-tick-team ${a != null && h != null && h > a ? "lead" : ""}`}
+            >
+              <b>{g.live?.home.abbreviation || g.home}</b>
+              <em>{h ?? ""}</em>
+            </span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }
 
-/**
- * The left rail, top to bottom: the sports first, then the tools (Mike's call: no tab row at the
- * bottom of Home). The Zone is not here: it has its own tab in the bottom bar.
- */
+/** The tools that used to live in a side rail: one swipe row of glass tiles. */
 const TOOLS: {
   href: string;
   label: string;
@@ -506,18 +568,23 @@ const TOOLS: {
   { href: "/nba/props", label: "Prop Finder", icon: Target, hot: true },
   { href: "/parlays", label: "My Lays", icon: Layers },
   { href: "/parlays?build=1", label: "Build a Lay", icon: SquarePlus },
-  { href: "/saved", label: "Saved picks", icon: Bookmark },
+  { href: "/saved", label: "Saved", icon: Bookmark },
   { href: "/nba/records", label: "Records", icon: History },
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
   { href: "/slots", label: "VQ Slots", icon: Dices },
 ];
 
-function ToolRail() {
+function SportChips() {
   return (
-    <nav className="h3-tools" aria-label="Sports and tools">
+    <nav className="h3-sports g-rail" aria-label="Sports">
       {liveSports().map((s) => {
         const link = (
-          <Link key={s} href={SPORTS[s].home} className="h3-sport" data-sport={s}>
+          <Link
+            key={s}
+            href={SPORTS[s].home}
+            className="h3-sport"
+            data-sport={s}
+          >
             <SportIcon sport={s} />
             <span>{SPORTS[s].label}</span>
           </Link>
@@ -525,10 +592,18 @@ function ToolRail() {
         // Frank's surprise is NHL itself: its link waits for his invitation, as the sport chips do.
         return s === "nhl" ? <NhlChipHold key={s}>{link}</NhlChipHold> : link;
       })}
-      <hr aria-hidden="true" />
+    </nav>
+  );
+}
+
+function ToolRail() {
+  return (
+    <nav className="h3-tools g-rail" aria-label="Tools">
       {TOOLS.map(({ href, label, icon: Icon, hot }) => (
         <Link key={href} href={href} className={hot ? "hot" : ""}>
-          <Icon size={19} aria-hidden="true" />
+          <span className="h3-tool-icon">
+            <Icon size={20} aria-hidden="true" />
+          </span>
           <span>{label}</span>
         </Link>
       ))}
@@ -559,15 +634,21 @@ function Board({
   const collapsed = boardPreview(shown, false);
   return (
     <section className="h3-section" aria-labelledby="h3-board-title">
-      <div className="h3-heading">
-        <div>
-          <span className="h3-eyebrow">
-            <Radio size={13} /> Every game · Eastern time
-          </span>
-          <h2 id="h3-board-title">Tonight&rsquo;s board</h2>
-        </div>
-      </div>
-      <div className="h3-chips" role="group" aria-label="Filter by sport">
+      <SectionHead
+        id="h3-board-title"
+        icon={<Radio size={13} />}
+        eyebrow="Every game · Eastern time"
+        title={
+          <>
+            <span>Tonight&rsquo;s</span> board
+          </>
+        }
+      />
+      <div
+        className="h3-chips g-rail"
+        role="group"
+        aria-label="Filter by sport"
+      >
         <button
           aria-pressed={sport === "all"}
           onClick={() => {
@@ -617,19 +698,8 @@ function Board({
           return (
             <li key={`${g.sport}:${g.id}`}>
               <Link href={g.href} className={`h3-game ${g.phase}`}>
-                <span className="h3-when">
-                  {g.phase === "live" ? (
-                    <span className="h3-live">
-                      <i aria-hidden="true" /> {g.live?.detail || "Live"}
-                    </span>
-                  ) : g.phase === "final" ? (
-                    "Final"
-                  ) : g.phase === "off" ? (
-                    <span className="h3-off">{statusLabel(g.status)}</span>
-                  ) : (
-                    startLabel(g)
-                  )}
-                  <small>{SPORTS[g.sport].label}</small>
+                <span className="h3-game-sport" aria-hidden="true">
+                  <SportIcon sport={g.sport} />
                 </span>
                 <span className="h3-teams">
                   <span
@@ -645,7 +715,20 @@ function Board({
                     {h != null && <b>{h}</b>}
                   </span>
                 </span>
-                <ArrowUpRight size={15} aria-hidden="true" />
+                <span className="h3-when">
+                  {g.phase === "live" ? (
+                    <span className="h3-live">
+                      <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                    </span>
+                  ) : g.phase === "final" ? (
+                    "Final"
+                  ) : g.phase === "off" ? (
+                    <span className="h3-off">{statusLabel(g.status)}</span>
+                  ) : (
+                    startLabel(g)
+                  )}
+                  <small>{SPORTS[g.sport].label}</small>
+                </span>
               </Link>
             </li>
           );
@@ -679,7 +762,11 @@ export type Home3ViewProps = {
   dealer: ReactNode;
 };
 
-/** The arena Home, display only: greeting, live ticker, edges, streaks, The Dealer, board, tools. */
+/**
+ * Home, display only, top to bottom: greeting, sports, tools, live and next games, tonight's
+ * headliner, the prop deck, streaks, The Dealer, and the full board. Everything that used to sit in
+ * a side rail is a swipe row, so the page reads as one column you scroll and flick through.
+ */
 export function Home3View({
   now,
   dayLabel,
@@ -696,12 +783,18 @@ export function Home3View({
   const t = tally(rows);
   return (
     <div className="h3-layout">
-      <ToolRail />
       <div className="home3">
         <header className="h3-hello">
           <h1>
-            {greeting(now)}
-            {name ? `, ${name}` : ""}.
+            <span>{greeting(now)}</span>
+            {name ? (
+              <>
+                {", "}
+                <b>{name}</b>
+              </>
+            ) : (
+              ""
+            )}
           </h1>
           <p>
             {dayLabel} · {t.games} {t.games === 1 ? "game" : "games"} tonight
@@ -715,6 +808,8 @@ export function Home3View({
             )}
           </p>
         </header>
+        <SportChips />
+        <ToolRail />
         <Ticker rows={rows} />
         <Headliner edges={edges} now={clock} />
         <EdgeRail edges={edges} now={clock} />
@@ -723,15 +818,16 @@ export function Home3View({
           className="h3-section h3-dealer"
           aria-labelledby="h3-dealer-title"
         >
-          <div className="h3-heading">
-            <div>
-              <span className="h3-eyebrow">Published research</span>
-              <h2 id="h3-dealer-title">From The Dealer</h2>
-            </div>
-            <Link href={zoneHref}>
-              The Zone <ArrowUpRight size={15} />
-            </Link>
-          </div>
+          <SectionHead
+            id="h3-dealer-title"
+            eyebrow="Published research"
+            title={
+              <>
+                <span>From</span> The Dealer
+              </>
+            }
+            link={{ href: zoneHref, label: "The Zone" }}
+          />
           {dealer}
         </section>
         <Board rows={rows} loading={loading} failed={failed} />

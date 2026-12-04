@@ -248,10 +248,13 @@ try {
         return { top: r.top, bottom: r.bottom, height: r.height };
       };
       const nav = document.querySelector(".mobile-nav");
-      const navTop =
+      // Only a bar docked at the bottom can cover the fold; on wide screens it sits in the top bar.
+      const navBox =
         nav && getComputedStyle(nav).display !== "none"
-          ? nav.getBoundingClientRect().top
-          : innerHeight;
+          ? nav.getBoundingClientRect()
+          : null;
+      const navTop =
+        navBox && navBox.top > innerHeight / 2 ? navBox.top : innerHeight;
       return {
         width: innerWidth,
         height: innerHeight,

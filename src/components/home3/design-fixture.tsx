@@ -1,0 +1,154 @@
+"use client";
+import { useMemo } from "react";
+import { Shell } from "@/components/ui";
+import { Home3View, type Edges } from "./home3";
+import { board, type BoardRow } from "@/lib/home3";
+import type { PropRow } from "@/lib/nba-props";
+import type { TonightGame } from "@/lib/vq-tonight";
+import type { LiveGame } from "@/lib/live-scores";
+
+// Synthetic fixtures for design review (/design-preview/home). Not real projections.
+const NOW = Date.now();
+const tip = (h: number) => new Date(NOW + h * 3600000).toISOString();
+function prop(
+  id: string,
+  player: string,
+  team: string,
+  opp: string,
+  line: number,
+  gap: number,
+  hits: number,
+  streak = 0,
+  market: "player_points" | "player_rebounds" = "player_points",
+): PropRow {
+  const games = Array.from({ length: 10 }, (_, i) => ({ over: i < hits }));
+  return {
+    key: `${id}|${market}`,
+    stale: false,
+    projGap: gap,
+    fair: 50,
+    streak,
+    estimate: { projection: Math.round((line + gap) * 10) / 10 } as never,
+    trend: { player, line, market, over: -112, under: -108 } as never,
+    player: { athlete_id: id, team } as never,
+    home: true,
+    opponent: opp,
+    defense: "",
+    minutes: 33,
+    matchup: null,
+    move: null,
+    splits: [],
+    lateNews: [],
+    availability: null,
+    game: {
+      id: `g-${id}`,
+      tipoff: tip(1.5),
+      home_abbreviation: team,
+      away_abbreviation: opp,
+      away_team: "",
+      home_team: "",
+    },
+    games: games as never,
+    l5: null,
+    l10: { hits, n: 10, pct: hits * 10 },
+    season: null,
+    bestOver: { book: "FanDuel", price: -105 } as never,
+    bestUnder: null,
+    books: [],
+  } as PropRow;
+}
+export const ROWS: PropRow[] = [
+  prop("4066261", "Bam Adebayo", "MIA", "WSH", 18.5, 2.6, 6, 3),
+  prop("3934672", "Jalen Brunson", "NYK", "BOS", 26.5, 3.1, 7, 4),
+  prop("4594268", "Anthony Edwards", "MIN", "DAL", 27.5, 2.2, 6),
+  prop(
+    "3112335",
+    "Nikola Jokic",
+    "DEN",
+    "PHX",
+    12.5,
+    1.8,
+    7,
+    5,
+    "player_rebounds",
+  ),
+  prop("4065648", "Jayson Tatum", "BOS", "NYK", 26.5, -2.4, 3, -3),
+  prop("4396993", "Tyrese Haliburton", "IND", "CHI", 19.5, 1.4, 5),
+];
+const game = (
+  sport: TonightGame["sport"],
+  id: string,
+  away: string,
+  home: string,
+  h: number,
+): TonightGame => ({
+  sport,
+  id,
+  away,
+  home,
+  start: tip(h),
+  tbd: false,
+  status: null,
+  href: `/${sport}`,
+});
+const SCHEDULE: TonightGame[] = [
+  game("nba", "1", "Wizards", "Heat", 1.5),
+  game("nba", "2", "Celtics", "Knicks", 2),
+  game("nba", "3", "Mavericks", "Timberwolves", 2.5),
+  game("nhl", "4", "Bruins", "Rangers", -1),
+  game("ncaab", "5", "Princeton", "Vermont", -0.5),
+  game("nfl", "6", "Seahawks", "Broncos", 24),
+  game("nba", "7", "Suns", "Nuggets", 3),
+  game("ncaab", "8", "W Illinois", "Indiana", 1),
+];
+const team = (name: string, abbreviation: string, score: number) => ({
+  name,
+  abbreviation,
+  score,
+});
+const LIVE = {
+  nhl: [
+    {
+      id: "4",
+      start: tip(-1),
+      state: "in",
+      detail: "2nd 8:41",
+      away: team("Bruins", "BOS", 2),
+      home: team("Rangers", "NYR", 1),
+    },
+  ],
+  ncaab: [
+    {
+      id: "5",
+      start: tip(-0.5),
+      state: "in",
+      detail: "1st 6:12",
+      away: team("Princeton", "PRIN", 18),
+      home: team("Vermont", "UVM", 21),
+    },
+  ],
+} as unknown as Partial<Record<string, LiveGame[]>>;
+
+export default function DesignHome() {
+  const rows: BoardRow[] = useMemo(() => board(SCHEDULE, LIVE as never), []);
+  const edges: Edges = { state: "ready", member: true, rows: ROWS, now: NOW };
+  return (
+    <Shell active="lobby">
+      <Home3View
+        now={NOW}
+        dayLabel="Thu, Dec 3"
+        name="MikeQ"
+        rows={rows}
+        edges={edges}
+        loading={[]}
+        failed={[]}
+        zoneHref="/community"
+        dealer={
+          <p className="h3-quiet">
+            The Dealer&rsquo;s latest research appears here.
+          </p>
+        }
+      />
+    </Shell>
+  );
+}

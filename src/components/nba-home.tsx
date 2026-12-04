@@ -394,6 +394,9 @@ export default function NbaHome() {
       <Link className="sport-research-link" href="/nba/analysis">
         NBA research · season trends, injuries and lines →
       </Link>
+      <Link className="sport-research-link" href="/nba/rules">
+        NBA rulebook · minutes, role and opportunity before selections →
+      </Link>
     </div>
   );
 }

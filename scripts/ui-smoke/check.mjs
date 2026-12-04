@@ -157,7 +157,7 @@ for (const [list, auth, isAdmin] of [
       if (state.fatal) failures.push(`${label}: shows the full-page error`);
       // The Records tab is in the menu for the admin only.
       const recordsTabs = await page
-        .locator(`${width < 760 ? ".mobile-nav" : ".sidebar"} a[href="/history"]`)
+        .locator(`.mobile-nav a[href="/history"]`)
         .count();
       if (recordsTabs !== (isAdmin ? 1 : 0))
         failures.push(`${label}: ${recordsTabs} Records tab(s) in the menu`);

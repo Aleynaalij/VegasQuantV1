@@ -30,7 +30,7 @@ html[data-theme] body:has(.zone2-experience) {
   color: var(--zone2-muted);
 }
 .zone2-discovery {
-  background: #11161f;
+  background: rgb(255 255 255 / 6%);
   border: 1px solid #ffffff17;
   border-radius: 16px;
   padding: 14px 16px;
@@ -101,7 +101,7 @@ html[data-theme] body .zone-feed.zone2-experience .zone-post:not(.zone-lay),
 .zone2-experience .zone-post {
   border-radius: 16px;
   border: 1px solid #ffffff17;
-  background: #11161f;
+  background: rgb(255 255 255 / 6%);
   box-shadow: none;
 }
 .zone2-experience .zone-post-title {

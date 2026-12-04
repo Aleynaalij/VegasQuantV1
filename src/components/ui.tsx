@@ -17,6 +17,8 @@ import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
   BookOpen,
+  Layers,
+  Target,
   Users,
   History,
   LayoutDashboard,
@@ -163,100 +165,6 @@ export function Shell({
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <aside className="sidebar">
-        <Link className="brand" href="/">
-          <span className="logo">
-            <BrandMark />
-          </span>
-          <span>
-            VEGAS <b>QUANT</b>
-            <small>SPORTS INTELLIGENCE</small>
-          </span>
-        </Link>
-        <span className="nav-label">YOUR RESEARCH DESK</span>
-        <nav aria-label="Main navigation">
-          <Link
-            aria-current={lobby ? "page" : undefined}
-            className={lobby ? "active" : ""}
-            href="/"
-          >
-            <LayoutDashboard size={18} />
-            Home
-          </Link>
-          <Link
-            aria-current={active === "community" ? "page" : undefined}
-            className={`vq-zone-nav ${active === "community" ? "active" : ""}`}
-            href={community}
-          >
-            <span className="vq-zone-nav-icon" aria-hidden="true">
-              <Users size={19} />
-              <i />
-            </span>
-            The Zone
-          </Link>
-          <AdminOnly>
-            <Link
-              className={
-                ["history", "performance"].includes(active) ? "active" : ""
-              }
-              aria-current={
-                ["history", "performance"].includes(active) ? "page" : undefined
-              }
-              href={records}
-            >
-              <History size={18} />
-              Records
-            </Link>
-          </AdminOnly>
-          <Link
-            className={active === "account" ? "active" : ""}
-            aria-current={active === "account" ? "page" : undefined}
-            href="/membership"
-          >
-            <LockKeyhole size={18} />
-            Account
-          </Link>
-        </nav>
-        {pageSport && !(pageSport === "nba" && active === "home") && (
-          <div className="sidebar-rule">
-            <ShieldCheck size={23} />
-            <h3>
-              {sport === "nba" ? "Build the foundation." : "Know your number."}
-            </h3>
-            <p>
-              {sport === "nba" ? (
-                <>
-                  Minutes, role and opportunity before selections.
-                  <br />
-                  <Link href="/nba/rules">Read the rulebook →</Link>
-                </>
-              ) : (
-                <>
-                  A clear case. A verified price.
-                  <br />A pass is a valid decision.
-                </>
-              )}
-            </p>
-            {sport === "nfl" ? (
-              <div>
-                <span>MINIMUM EDGE</span>
-                <strong>
-                  3.0<small>%</small>
-                </strong>
-              </div>
-            ) : null}
-          </div>
-        )}
-        <div className="sidebar-bottom">
-          <span className="avatar">
-            <BrandMark />
-          </span>
-          <span>
-            Vegas Quant Ultra<small>Analyst of record</small>
-          </span>
-          <i />
-        </div>
-      </aside>
       <div className="main-wrap">
         <header className="topbar">
           <Link href="/" className="mobile-brand">
@@ -270,6 +178,7 @@ export function Shell({
                 {
                   lobby: "Home",
                   lays: "Your lays",
+                  props: "Prop Finder",
                   // A page without a sport (lays, profiles) is not any one sport's desk.
                   home: pageSport
                     ? `${SPORTS[pageSport].label} desk`
@@ -384,6 +293,14 @@ export function Shell({
             Home
           </Link>
           <Link
+            aria-current={active === "props" ? "page" : undefined}
+            className={active === "props" ? "active" : ""}
+            href="/nba/props"
+          >
+            <Target size={19} />
+            Props
+          </Link>
+          <Link
             aria-current={active === "community" ? "page" : undefined}
             className={`vq-zone-nav ${active === "community" ? "active" : ""}`}
             href={community}
@@ -393,6 +310,14 @@ export function Shell({
               <i />
             </span>
             The Zone
+          </Link>
+          <Link
+            aria-current={active === "lays" ? "page" : undefined}
+            className={active === "lays" ? "active" : ""}
+            href="/parlays"
+          >
+            <Layers size={19} />
+            Lays
           </Link>
           <AdminOnly>
             <Link

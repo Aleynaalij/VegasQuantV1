@@ -190,8 +190,9 @@ for (const width of [390, 1280]) {
     "save stays in viewport at bottom of library",
   );
   const nav = page.locator(".mobile-nav");
-  if (await nav.isVisible()) {
-    const n = await nav.boundingBox();
+  const n = (await nav.isVisible()) ? await nav.boundingBox() : null;
+  // Only a bar docked at the bottom can sit under the save tray; wide screens dock it in the top bar.
+  if (n && n.y > 450) {
     assert.ok(
       box.y + box.height <= n.y,
       "save does not cover mobile navigation",
