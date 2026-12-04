@@ -56,7 +56,7 @@ export default function HistoricalReplay({
       </div>
       {back ? (
         <p className="replay-back">
-          <Link href={back}>← Back to the game</Link>
+          <Link href={back}>{back.startsWith("/replays") ? "← All replays" : "← Back to the game"}</Link>
         </p>
       ) : null}
       {gameId === FIXTURE_ID ? (

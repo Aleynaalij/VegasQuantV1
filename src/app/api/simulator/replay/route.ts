@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
 import { replayAccess, replayHeaders } from "@/lib/replay-access-server";
 import { NFL_ABBR, parseCsv } from "@/lib/nfl-weekly-cards";
+import { nflverseSeason, nflverseText, type SeasonFile } from "@/lib/game-sim/replay-sources";
 import { parseReplay } from "@/lib/game-sim/historical-replay";
 import {
   convertNflverse,
@@ -25,9 +24,6 @@ export const maxDuration = 60;
 
 const TEAM = /^[A-Za-z0-9 .'-]{2,40}$/;
 const HOURS = 6 * 3600_000;
-// The compressed file (~20 MB) is kept, not the ~100 MB of text; each lookup unzips it.
-type Season = { bytes: Buffer; hash: string; retrieved_at: string; at: number };
-const seasons = new Map<number, Promise<Season>>();
 const rosters = new Map<number, { rows: PbpRow[]; at: number }>();
 
 /** The season roster for jersey numbers. Optional: without it the replay still plays, unnumbered. */
@@ -48,30 +44,6 @@ async function rosterRows(season: number) {
 const reply = (body: object, status = 200) =>
   Response.json(body, { status, headers: replayHeaders });
 
-async function download(season: number): Promise<Season> {
-  const res = await fetch(nflversePbpUrl(season), { cache: "no-store", redirect: "follow" });
-  if (!res.ok) throw new Error(`nflverse ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  return {
-    bytes,
-    hash: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
-    retrieved_at: new Date().toISOString(),
-    at: Date.now(),
-  };
-}
-
-async function seasonFile(season: number) {
-  const hit = seasons.get(season);
-  if (hit) {
-    const s = await hit.catch(() => null);
-    if (s && Date.now() - s.at < HOURS) return s;
-  }
-  const p = download(season);
-  seasons.set(season, p);
-  p.catch(() => seasons.delete(season));
-  return p;
-}
-
 export async function GET(req: Request) {
   const access = await replayAccess(req);
   if (!access.ok) return reply({ error: access.error }, access.status);
@@ -85,14 +57,14 @@ export async function GET(req: Request) {
   const key = nflverseKey(NFL_ABBR, { away, home, start });
   if (!key) return reply({ status: "missing", reasons: ["This game's teams or date aren't recognized as an NFL game."] });
 
-  let file: Season;
+  let file: SeasonFile;
   try {
-    file = await seasonFile(key.season);
+    file = await nflverseSeason(key.season);
   } catch {
     return reply({ status: "missing", reasons: ["The nflverse play-by-play file couldn't be downloaded right now. Try again shortly."] });
   }
   const lines = gameLines(
-    gunzipSync(file.bytes, { maxOutputLength: 400_000_000 }).toString("utf8"),
+    nflverseText(file),
     key,
   );
   if (!lines)

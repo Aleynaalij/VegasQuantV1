@@ -1,4 +1,5 @@
 "use client";
+import ReplaysEntry from "@/components/game-sim/replays-entry";
 import { isCurrentHomeWeek } from "@/lib/home-week";
 import ShadowScorecard from "./shadow-scorecard";
 import Link from "next/link";
@@ -408,6 +409,7 @@ export default function DeskApp({
                 }))}
               />
             </SectionBoundary>
+            <ReplaysEntry sport="nfl" />
             <SectionBoundary name="Game props">
               <HomeGameList games={d.games} />
             </SectionBoundary>
