@@ -113,7 +113,7 @@ test("one place for props: no Props tab, Home's full list opens Build a Lay", ()
   const nav = ui.slice(ui.indexOf('className="mobile-nav"'));
   assert.doesNotMatch(nav.slice(0, nav.indexOf("</nav>")), /href="\/nba\/props"/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
-  assert.match(home, /href: "\/parlays",\s*label: total/);
+  assert.match(home, /href: "\/parlays",\s*label: bookCount \? `\$\{bookCount\} book lines` : "Prop Finder"/);
 });
 
 test("saving sends only what the server re-checks: never a price, never a tipped-off leg", () => {
