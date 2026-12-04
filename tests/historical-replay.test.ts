@@ -118,12 +118,11 @@ test("scrubbing jumps to any play, shown finished and paused, and clamps out-of-
   assert.deepEqual(board(run, seek(0, n)).score, run.events[0].score_after);
 });
 
-test("a real game has no replay until a licensed source is connected, and says exactly why", () => {
+test("a link that doesn't name the game says so instead of guessing", () => {
   const r = replayFor("0d4b6a1e-0000-4000-8000-000000000000");
   assert.equal(r.status, "missing");
   assert.deepEqual((r as { reasons: readonly string[] }).reasons, MISSING_SOURCE);
-  assert.match(MISSING_SOURCE.join(" "), /Sportradar .* trial-only/);
-  assert.match(MISSING_SOURCE.join(" "), /GSIS/);
+  assert.match(MISSING_SOURCE.join(" "), /Open Watch Replay from a finished NFL game/);
 });
 
 test("the contract refuses unlabeled fixtures, sourceless replays and partial games", () => {
@@ -208,12 +207,13 @@ test("the replay screen labels the fixture, shows the final score, and has every
 
 test("Watch Replay: admin-only, NFL finals only, and the replay page keeps the simulator gate", () => {
   const hub = source("components/game-hub/game-hub.tsx");
-  assert.match(hub, /<WatchReplay /);
+  assert.match(hub, /<WatchReplay\s/);
   const watch = source("components/game-hub/watch-replay.tsx");
   assert.match(watch, /useIsAdmin\(\)/);
   assert.match(watch, /sport !== "nfl"/);
   assert.match(watch, /state !== "post"/);
   assert.match(watch, /\/simulator\/replay\//);
+  assert.match(watch, /new URLSearchParams\(game\)/);
   const page = source("components/game-sim/historical-replay.tsx");
   assert.match(page, /useIsAdmin\(\)/);
   assert.match(page, /isn.t open to members yet/);

@@ -115,7 +115,8 @@ export default function SimulatorView({
   const { event, done, score, clock } = shown;
   const final = !!replay && shown.final;
   const { home, away } = run.game.teams;
-  const situation = situationText(run, event);
+  // A finished game has no down and distance.
+  const situation = final ? null : situationText(run, event);
   const box = useMemo(() => boxScore(run), [run]);
   // Stats as of the play on screen: the current play counts once its animation finishes.
   const statsNow = useMemo(
@@ -483,13 +484,21 @@ export default function SimulatorView({
             {run.replay.selection.description}
           </p>
           {replay.source && (
-            <p>
-              Source{" "}
-              <a href={replay.source.url} rel="noreferrer" target="_blank">
-                {replay.source.provider}
-              </a>{" "}
-              · {replay.source.license} · retrieved {replay.source.retrieved_at}
-            </p>
+            <>
+              {/* The license requires this credit wherever the plays are shown. */}
+              <p className="sim-credit">
+                Play-by-play data:{" "}
+                <a href={replay.source.url} rel="noreferrer" target="_blank">
+                  {replay.source.provider}
+                </a>{" "}
+                ({replay.source.license}) · retrieved{" "}
+                {replay.source.retrieved_at.slice(0, 10)}
+              </p>
+              <p>
+                Play descriptions are written from the data, not copied. Not
+                affiliated with or endorsed by the NFL or nflverse.
+              </p>
+            </>
           )}
           <p>Replay of a finished game · not a pick · no prediction.</p>
         </footer>

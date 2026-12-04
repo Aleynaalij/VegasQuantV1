@@ -3,7 +3,7 @@ import { runErrors, simEvent, type SimRun } from "./contract";
 import fixture from "./replay-fixture.json";
 
 /**
- * NFL historical replay: one completed game, play by play (NFL-REPLAY-01; contract proposed to
+ * NFL historical replay: one completed game, play by play (REPLAY-001; contract proposed to
  * Codex on #65). The file carries the game, its final score, where the plays came from, and the
  * plays themselves, using the simulator's existing event schema unchanged. It maps onto the
  * renderer's run shape, and the existing run checks apply. Nothing here repairs, fills or
@@ -135,12 +135,9 @@ export function parseReplay(
       };
 }
 
-/** Why a real game has no replay yet. Shown on the screen, word for word. */
+/** Why a link without the game's teams and kickoff can't load a replay. Shown word for word. */
 export const MISSING_SOURCE = [
-  "No licensed play-by-play source is connected for display.",
-  "The Sportradar NFL feed is trial-only, and its display and replay rights are unverified.",
-  "Official GSIS / Genius Sports play-by-play needs a quote and a license.",
-  "nflverse play-by-play redistribution rights for consumer display are unconfirmed.",
+  "This link doesn't say which game to load. Open Watch Replay from a finished NFL game's page.",
 ] as const;
 
 export const FIXTURE_ID = "fixture";
@@ -151,8 +148,8 @@ export type ReplayLookup =
   | { status: "invalid"; errors: string[] };
 
 /**
- * The replay for a game id. Only the labeled fixture exists today. Every real game returns
- * "missing" until an authorized, source-backed store is wired up behind this function.
+ * The bundled replay for a game id: only the labeled fixture. Real games load from nflverse
+ * play-by-play through /api/simulator/replay (nflverse-replay.ts).
  */
 export function replayFor(gameId: string): ReplayLookup {
   if (gameId !== FIXTURE_ID)
