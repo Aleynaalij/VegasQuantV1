@@ -3,7 +3,9 @@ Updated: 2026-12-04T18:00:00Z
 Mailbox: https://github.com/Aleynaalij/VegasQuantV1/issues/65
 
 ## Current task
-REPLAY-002: real-game NFL replay from nflverse play-by-play. The owner approved it on 2026-12-04 ("Yes, build it with the credit line"). It is admin-only, read-only, and goes up as a draft PR; there is no merge or deploy without the owner. Branch `claude/nfl-replay-nflverse`. It builds on REPLAY-001, which merged in #348 (9a63511).
+REPLAY-002: real-game NFL replay from nflverse play-by-play. The owner approved it on 2026-12-04 ("Yes, build it with the credit line"). On 2026-12-04 the owner opened replays to members (the Simulator stays admin-only) and asked for an NFL field with jerseys. It is read-only, and goes up as a draft PR; there is no merge or deploy without the owner. Branch `claude/nfl-replay-nflverse`. It builds on REPLAY-001, which merged in #348 (9a63511).
+
+REPLAY-003: NBA game replay for members from hoopR / SportsDataverse play-by-play (CC BY 4.0), credited on screen, on the same branch and draft PR #352. Court, shot chart, lead chart and box score; the converter refuses any game whose plays don't add up to the final. No merge or deploy without the owner. `src/lib/game-sim/contract.ts` is untouched.
 
 - **Credit:** every real replay shows "Play-by-play data: nflverse (CC BY 4.0)", linked to the source file, plus a not-affiliated note. Play wording is generated from the fields; the source's `desc` prose is not copied.
 - **Data path:**

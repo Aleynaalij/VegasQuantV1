@@ -5,6 +5,13 @@ import {
   type SimEvent,
   type SimRun,
 } from "@/lib/game-sim/contract";
+import type { Kit } from "@/lib/team-colors";
+
+export type Roster = Record<string, { number: number | null; espn_id: string | null }>;
+
+/** A jersey outline in field units, centered on the player's spot. */
+const JERSEY =
+  "M-2.1,-2.7 L-0.9,-3.1 Q0,-2.3 0.9,-3.1 L2.1,-2.7 L3.3,-1.3 L2.3,-0.3 L2,-0.7 L2,3 L-2,3 L-2,-0.7 L-2.3,-0.3 L-3.3,-1.3 Z";
 
 // A 2D field drawn in yards: 10-yard end zones either side of 100 yards, 53.3 yards wide. The home
 // goal line is on the left, matching the contract's home-relative ball_*_x. Only the ball, the
@@ -18,11 +25,16 @@ export default function SimField({
   run,
   event,
   progress,
+  kits,
+  roster,
 }: {
   run: SimRun;
   event: SimEvent | undefined;
   /** 0 → 1 through the current play's ball path. */
   progress: number;
+  /** Team colors: players wear jerseys in these, with their real numbers from the roster. */
+  kits?: { home: Kit; away: Kit };
+  roster?: Roster;
 }) {
   const { home, away } = run.game.teams;
   const start = event?.ball_start_x ?? null;
@@ -53,7 +65,7 @@ export default function SimField({
   const scored = event?.touchdown && t >= 1;
   const chips =
     event && x != null && start != null
-      ? playerSpots(event, start, end ?? start, x, dir)
+      ? playerSpots(event, start, end ?? start, x, dir, t)
       : [];
   return (
     <svg
@@ -67,12 +79,18 @@ export default function SimField({
       }
     >
       <rect className="sim-turf" x="0" y="0" width={W} height={H} />
+      {kits &&
+        // Mowing stripes, five yards each.
+        Array.from({ length: 10 }, (_, i) => (
+          <rect key={i} className="sim-stripe" x={fx(i * 10)} y="0" width="5" height={H} />
+        ))}
       <rect
         className={`sim-endzone${event?.possession === "away" && scored ? " lit" : ""}`}
         x="0"
         y="0"
         width="10"
         height={H}
+        style={kits ? { fill: kits.home.fill } : undefined}
       />
       <rect
         className={`sim-endzone${event?.possession === "home" && scored ? " lit" : ""}`}
@@ -80,12 +98,14 @@ export default function SimField({
         y="0"
         width="10"
         height={H}
+        style={kits ? { fill: kits.away.fill } : undefined}
       />
       <text
         className="sim-endzone-label"
         x="5"
         y={H / 2}
         transform={`rotate(-90 5 ${H / 2})`}
+        style={kits ? { fill: kits.home.trim } : undefined}
       >
         {home.abbr}
       </text>
@@ -94,6 +114,7 @@ export default function SimField({
         x="115"
         y={H / 2}
         transform={`rotate(90 115 ${H / 2})`}
+        style={kits ? { fill: kits.away.trim } : undefined}
       >
         {away.abbr}
       </text>
@@ -134,21 +155,41 @@ export default function SimField({
         />
       )}
       {/* A second participant sits on the far side of the ball's line so labels never collide. */}
-      {chips.map((c, i) => (
-        <g
-          key={`${c.role}-${c.player_id}`}
-          className={`sim-chip sim-chip-${c.team}`}
-          transform={`translate(${fx(c.x)} ${i ? H / 2 - 10 : H / 2 + 5})`}
-        >
-          <circle r="2.6" />
-          <text className="sim-chip-ini" y="0.1">
-            {initials(c.name)}
-          </text>
-          <text className="sim-chip-name" y="4.6">
-            {shortName(c.name)}
-          </text>
-        </g>
-      ))}
+      {chips.map((c, i) => {
+        const y = i ? H / 2 - 10 : H / 2 + 5;
+        const k = kits?.[c.team];
+        const number = roster?.[c.player_id]?.number;
+        return k ? (
+          <g
+            key={`${c.role}-${c.player_id}`}
+            className="sim-jersey"
+            transform={`translate(${fx(c.x)} ${y})`}
+          >
+            <ellipse className="sim-jersey-shadow" cx="0" cy="3.4" rx="2.6" ry="0.7" />
+            <path d={JERSEY} style={{ fill: k.fill, stroke: k.trim }} />
+            <text className="sim-jersey-number" y="1.5" style={{ fill: k.text }}>
+              {number ?? initials(c.name)}
+            </text>
+            <text className="sim-chip-name" y="5.6">
+              {shortName(c.name)}
+            </text>
+          </g>
+        ) : (
+          <g
+            key={`${c.role}-${c.player_id}`}
+            className={`sim-chip sim-chip-${c.team}`}
+            transform={`translate(${fx(c.x)} ${y})`}
+          >
+            <circle r="2.6" />
+            <text className="sim-chip-ini" y="0.1">
+              {initials(c.name)}
+            </text>
+            <text className="sim-chip-name" y="4.6">
+              {shortName(c.name)}
+            </text>
+          </g>
+        );
+      })}
       {x != null && (
         <g
           className="sim-ball"
@@ -171,14 +212,19 @@ export default function SimField({
   );
 }
 
-/** Where each named participant stands, using only spots the play provides. */
+/**
+ * Where each named participant stands, using only spots the play provides. During the play the
+ * passer drops back from the line and the target runs from the line to the catch point.
+ */
 function playerSpots(
   e: SimEvent,
   start: number,
   end: number,
   ball: number,
   dir: number,
+  t = 1,
 ) {
+  const ease = (v: number) => 1 - (1 - Math.min(1, Math.max(0, v))) ** 2;
   const who = (role: Role) => e.participants.find((p) => p.role === role);
   const at = (role: Role, x: number) => {
     const p = who(role);
@@ -194,10 +240,13 @@ function playerSpots(
       return at("passer", ball);
     case "pass_complete":
     case "pass_incomplete":
-      // The passer sets up a few yards behind the line; the target waits at the catch point.
-      return [...at("passer", start - dir * 4), ...at("target", end)];
+      // The passer drops a few yards behind the line; the target runs from the line to the catch.
+      return [
+        ...at("passer", start - dir * 4 * ease(t * 2)),
+        ...at("target", start + (end - start) * ease(t)),
+      ];
     case "interception":
-      return at("passer", start - dir * 4);
+      return at("passer", start - dir * 4 * ease(t * 2));
     case "kickoff":
     case "punt":
       return [...at("kicker", start), ...at("returner", end)];

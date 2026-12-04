@@ -13,6 +13,7 @@ import {
   NFLVERSE,
   nflverseKey,
   nflversePbpUrl,
+  rosterFor,
   type ConvertInput,
   type PbpRow,
 } from "../src/lib/game-sim/nflverse-replay";
@@ -158,17 +159,42 @@ test("the replay screen credits nflverse (CC BY 4.0) with a link", async () => {
   assert.equal(NFLVERSE.license, "CC BY 4.0");
 });
 
-test("the replay route is admin-only, read-only and never stores anything", () => {
+test("the NFL replay route is for members, read-only and never stores anything", () => {
   const route = source("app/api/simulator/replay/route.ts");
-  assert.match(route, /requestUser\(req\)/);
-  assert.match(route, /rpc\("is_admin"\)/);
-  assert.match(route, /admin\.data !== true/);
-  assert.match(route, /"Cache-Control": "private, no-store"/);
+  assert.match(route, /replayAccess\(req\)/);
+  assert.match(route, /"Cache-Control": "private, no-store"|replayHeaders/);
   assert.doesNotMatch(route, /\.(insert|upsert)\(|db\.from\(|\.storage\b|supabase/);
   // The route checks the file it returns.
   assert.match(route, /parseReplay\(converted\.file\)/);
   const screen = source("components/game-sim/historical-replay.tsx");
   assert.match(screen, /\/api\/simulator\/replay/);
   assert.match(screen, /Authorization: `Bearer \$\{token\}`/);
-  assert.match(screen, /useIsAdmin\(\)/);
+  assert.match(screen, /useReplayAccess\(\)/);
+  assert.match(screen, /Game replays are for members/);
+});
+
+test("players on the field wear their team colors and real jersey numbers", async () => {
+  const roster = rosterFor(
+    [{ gsis_id: rows.find((r) => r.passer_player_id)!.passer_player_id, jersey_number: "4", espn_id: "2577417" }],
+    converted().file.events,
+  );
+  const id = Object.keys(roster)[0];
+  assert.deepEqual(roster[id], { number: 4, espn_id: "2577417" });
+  const SimulatorView = (await import("../src/components/game-sim/simulator-view")).default;
+  const file = { ...converted().file, roster };
+  const r = parseReplay(file);
+  assert.ok(r.ok);
+  const at = r.replay.run.events.findIndex((e) => e.participants.some((p) => p.player_id === id));
+  const html = renderToStaticMarkup(
+    createElement(SimulatorView, {
+      run: r.replay.run,
+      replay: { label: "Historical replay", final: r.replay.final, source: r.replay.source, roster: r.replay.roster },
+      initial: seek(at, r.replay.run.events.length),
+    }),
+  );
+  assert.match(html, /class="sim-jersey"/);
+  assert.match(html, /class="sim-jersey-number"[^>]*>4</);
+  // DAL's end zone and kit are DAL blue.
+  assert.match(html, /fill:#003594/i);
+  assert.match(html, /headshots\/nfl\/players\/full\/2577417\.png/);
 });

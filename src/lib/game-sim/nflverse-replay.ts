@@ -329,3 +329,21 @@ export function gameLines(csv: string, key: { date: string; away: string; home: 
   }
   return out.length > 1 ? out.join("\n") : null;
 }
+
+export const nflverseRosterUrl = (season: number) =>
+  `https://github.com/nflverse/nflverse-data/releases/download/rosters/roster_${season}.csv`;
+
+/** Jersey numbers and ESPN ids from the nflverse season roster, for the players in the plays only. */
+export function rosterFor(rows: PbpRow[], events: SimEvent[]) {
+  const ids = new Set(events.flatMap((e) => e.participants.map((p) => p.player_id)));
+  const out: Record<string, { number: number | null; espn_id: string | null }> = {};
+  for (const r of rows) {
+    if (!ids.has(r.gsis_id)) continue;
+    const n = Number(r.jersey_number);
+    out[r.gsis_id] = {
+      number: r.jersey_number !== "" && Number.isInteger(n) && n >= 0 && n <= 99 ? n : null,
+      espn_id: /^\d{1,12}$/.test(r.espn_id ?? "") ? r.espn_id : null,
+    };
+  }
+  return out;
+}

@@ -45,6 +45,16 @@ export const replayFile = z.object({
     })
     .nullable(),
   events: z.array(simEvent),
+  /** Jersey numbers (and ESPN ids, for headshots) of the players in the plays, by player id. */
+  roster: z
+    .record(
+      z.string(),
+      z.object({
+        number: z.number().int().min(0).max(99).nullable(),
+        espn_id: z.string().regex(/^\d{1,12}$/).nullable(),
+      }),
+    )
+    .optional(),
 });
 export type ReplayFile = z.infer<typeof replayFile>;
 
@@ -53,6 +63,7 @@ export type Replay = {
   run: SimRun;
   final: ReplayFile["game"]["final"];
   source: ReplayFile["source"];
+  roster: NonNullable<ReplayFile["roster"]>;
 };
 
 /** A replay the screen can show, or the reasons it can't. */
@@ -131,7 +142,13 @@ export function parseReplay(
     ? { ok: false, errors }
     : {
         ok: true,
-        replay: { kind: f.kind, run, final: f.game.final, source: f.source },
+        replay: {
+          kind: f.kind,
+          run,
+          final: f.game.final,
+          source: f.source,
+          roster: f.roster ?? {},
+        },
       };
 }
 

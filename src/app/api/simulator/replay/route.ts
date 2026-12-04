@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { requestUser } from "@/lib/billing-server";
+import { replayAccess, replayHeaders } from "@/lib/replay-access-server";
 import { NFL_ABBR, parseCsv } from "@/lib/nfl-weekly-cards";
 import { parseReplay } from "@/lib/game-sim/historical-replay";
 import {
@@ -8,12 +8,14 @@ import {
   gameLines,
   nflverseKey,
   nflversePbpUrl,
+  nflverseRosterUrl,
+  rosterFor,
   type PbpRow,
 } from "@/lib/game-sim/nflverse-replay";
 
 /**
- * One finished NFL game's replay from nflverse play-by-play (REPLAY-001). Admin-only while the
- * replay is an internal preview. Read-only: it downloads the public season file, keeps it in
+ * One finished NFL game's replay from nflverse play-by-play (REPLAY-002), for members (owner,
+ * 2026-12-04), credited on screen. Read-only: it downloads the public season file, keeps it in
  * memory for a few hours, and stores nothing. A game that isn't in the file yet, or whose plays
  * don't add up to the source's final score, returns "missing" or "invalid" — never a guess.
  */
@@ -26,12 +28,25 @@ const HOURS = 6 * 3600_000;
 // The compressed file (~20 MB) is kept, not the ~100 MB of text; each lookup unzips it.
 type Season = { bytes: Buffer; hash: string; retrieved_at: string; at: number };
 const seasons = new Map<number, Promise<Season>>();
+const rosters = new Map<number, { rows: PbpRow[]; at: number }>();
+
+/** The season roster for jersey numbers. Optional: without it the replay still plays, unnumbered. */
+async function rosterRows(season: number) {
+  const hit = rosters.get(season);
+  if (hit && Date.now() - hit.at < HOURS) return hit.rows;
+  try {
+    const res = await fetch(nflverseRosterUrl(season), { cache: "no-store", redirect: "follow" });
+    if (!res.ok) return [];
+    const rows = parseCsv(await res.text()) as unknown as PbpRow[];
+    rosters.set(season, { rows, at: Date.now() });
+    return rows;
+  } catch {
+    return [];
+  }
+}
 
 const reply = (body: object, status = 200) =>
-  Response.json(body, {
-    status,
-    headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
-  });
+  Response.json(body, { status, headers: replayHeaders });
 
 async function download(season: number): Promise<Season> {
   const res = await fetch(nflversePbpUrl(season), { cache: "no-store", redirect: "follow" });
@@ -58,11 +73,8 @@ async function seasonFile(season: number) {
 }
 
 export async function GET(req: Request) {
-  const auth = await requestUser(req);
-  if (!auth) return reply({ error: "Sign in required." }, 401);
-  const admin = await auth.db.rpc("is_admin");
-  if (admin.error || admin.data !== true)
-    return reply({ error: "Admin access required." }, 403);
+  const access = await replayAccess(req);
+  if (!access.ok) return reply({ error: access.error }, access.status);
 
   const q = new URL(req.url).searchParams;
   const away = q.get("away") ?? "";
@@ -101,6 +113,7 @@ export async function GET(req: Request) {
     source: { url: nflversePbpUrl(key.season), retrieved_at: file.retrieved_at, content_hash: file.hash },
   });
   if (!converted.ok) return reply({ status: "invalid", errors: converted.errors });
+  converted.file.roster = rosterFor(await rosterRows(key.season), converted.file.events);
   const checked = parseReplay(converted.file);
   if (!checked.ok) return reply({ status: "invalid", errors: checked.errors });
   return reply({ status: "ready", file: converted.file });

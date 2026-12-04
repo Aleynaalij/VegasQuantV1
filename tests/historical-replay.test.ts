@@ -205,18 +205,18 @@ test("the replay screen labels the fixture, shows the final score, and has every
   assert.doesNotMatch(plain, /Reduce motion/);
 });
 
-test("Watch Replay: admin-only, NFL finals only, and the replay page keeps the simulator gate", () => {
+test("Watch Replay: members only, finals only; the simulator itself stays admin-only", () => {
   const hub = source("components/game-hub/game-hub.tsx");
   assert.match(hub, /<WatchReplay\s/);
   const watch = source("components/game-hub/watch-replay.tsx");
-  assert.match(watch, /useIsAdmin\(\)/);
-  assert.match(watch, /sport !== "nfl"/);
+  assert.match(watch, /useReplayAccess\(\)/);
+  assert.match(watch, /sport === "nfl"/);
   assert.match(watch, /state !== "post"/);
   assert.match(watch, /\/simulator\/replay\//);
-  assert.match(watch, /new URLSearchParams\(game\)/);
+  assert.match(watch, /new URLSearchParams\(q\)/);
   const page = source("components/game-sim/historical-replay.tsx");
-  assert.match(page, /useIsAdmin\(\)/);
-  assert.match(page, /isn.t open to members yet/);
+  assert.match(page, /useReplayAccess\(\)/);
+  assert.match(page, /Game replays are for members/);
   assert.match(source("components/game-sim/simulator-preview.tsx"), /useIsAdmin\(\)/);
   assert.match(source("app/simulator/replay/[gameId]/page.tsx"), /index: false/);
 });

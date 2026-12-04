@@ -2,9 +2,10 @@ import "../../simulator.css";
 import type { Metadata } from "next";
 import { Shell } from "@/components/ui";
 import HistoricalReplay from "@/components/game-sim/historical-replay";
+import { BACK } from "@/lib/replay-links";
 
 export const metadata: Metadata = {
-  title: "Game replay · internal preview",
+  title: "Game replay",
   robots: { index: false, follow: false },
 };
 
@@ -34,7 +35,7 @@ export default async function ReplayPage({
         gameId={gameId}
         game={game}
         play={play && /^\d{1,4}$/.test(play) ? Number(play) - 1 : null}
-        back={from && /^\/matchups\/[a-z0-9-]{1,80}$/.test(from) ? from : null}
+        back={from && BACK.test(from) ? from : null}
       />
     </Shell>
   );

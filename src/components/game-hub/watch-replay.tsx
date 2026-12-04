@@ -2,15 +2,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PlayCircle } from "lucide-react";
-import { useIsAdmin } from "@/lib/use-admin";
+import { useReplayAccess } from "@/lib/use-replay-access";
+import { BACK } from "@/lib/replay-links";
 import type { LiveSport } from "@/lib/live-scores";
 import type { LiveSummary } from "@/lib/live-game";
 
 /**
- * Watch Replay on a finished NFL game's hub (REPLAY-001). Admin-only while the replay is an
- * internal preview, like the simulator it reuses. The replay page loads the game's nflverse
+ * Watch Replay on a finished NFL or NBA game's hub (REPLAY-002/003), for members (owner,
+ * 2026-12-04: "make it for the users"). Non-members don't see the button. The replay page loads the game's nflverse
  * play-by-play, and says plainly when it isn't published yet.
  */
+
+type HubGame = { away: string; home: string; start: string; providerId?: string | null };
+
 export default function WatchReplay({
   sport,
   gameId,
@@ -19,32 +23,26 @@ export default function WatchReplay({
 }: {
   sport: LiveSport;
   gameId: string;
-  /** Teams and kickoff pick the game in nflverse's play-by-play. */
-  game: { away: string; home: string; start: string };
+  /** Teams and kickoff pick an NFL game in nflverse; an NBA game is found by its ESPN id. */
+  game: HubGame;
   state: LiveSummary["state"] | undefined;
 }) {
-  // The admin check runs only for a finished NFL game.
-  if (sport !== "nfl" || state !== "post") return null;
-  return <AdminReplayLink gameId={gameId} game={game} />;
+  // The access check runs only for a finished NFL or NBA game.
+  if (state !== "post") return null;
+  if (sport === "nfl") return <ReplayLink href={`/simulator/replay/${encodeURIComponent(gameId)}`} q={{ away: game.away, home: game.home, start: game.start }} />;
+  if (sport === "nba" && game.providerId && /^\d{6,12}$/.test(game.providerId))
+    return <ReplayLink href={`/simulator/replay/nba/${game.providerId}`} q={{ start: game.start }} />;
+  return null;
 }
 
-function AdminReplayLink({
-  gameId,
-  game,
-}: {
-  gameId: string;
-  game: { away: string; home: string; start: string };
-}) {
-  const admin = useIsAdmin();
+function ReplayLink({ href, q }: { href: string; q: Record<string, string> }) {
+  const access = useReplayAccess();
   const from = usePathname() ?? "";
-  if (!admin) return null;
-  const q = new URLSearchParams(game);
-  if (/^\/matchups\/[a-z0-9-]{1,80}$/.test(from)) q.set("from", from);
+  if (!access) return null;
+  const params = new URLSearchParams(q);
+  if (BACK.test(from)) params.set("from", from);
   return (
-    <Link
-      className="gh-replay"
-      href={`/simulator/replay/${encodeURIComponent(gameId)}?${q}`}
-    >
+    <Link className="gh-replay" href={`${href}?${params}`}>
       <PlayCircle size={18} aria-hidden="true" /> Watch Replay
     </Link>
   );

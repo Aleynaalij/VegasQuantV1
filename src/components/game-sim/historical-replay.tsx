@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useIsAdmin } from "@/lib/use-admin";
+import { useReplayAccess } from "@/lib/use-replay-access";
 import { supabase } from "@/lib/supabase";
 import {
   FIXTURE_ID,
@@ -17,8 +17,8 @@ type HubGame = { away: string; home: string; start: string };
 
 /**
  * Watch Replay (REPLAY-001): one completed game, play by play, on the simulator's field and
- * controls. Admin-only like the simulator. A real game loads from nflverse play-by-play through
- * the admin-only replay route, and the screen credits nflverse (CC BY 4.0). If the game isn't
+ * controls, for members (owner, 2026-12-04). A real game loads from nflverse play-by-play through
+ * the member replay route, and the screen credits nflverse (CC BY 4.0). If the game isn't
  * published yet or its plays fail the checks, the screen says so; nothing is filled in. The
  * fixture (fictional teams) stays available and is labeled as one everywhere.
  */
@@ -36,19 +36,20 @@ export default function HistoricalReplay({
   /** The game hub to return to. */
   back: string | null;
 }) {
-  const admin = useIsAdmin();
-  if (admin === null) return <p role="status">Checking access…</p>;
-  if (!admin)
+  const access = useReplayAccess();
+  if (access === null) return <p role="status">Checking access…</p>;
+  if (!access)
     return (
       <p className="notice">
-        The game replay is an internal preview and isn’t open to members yet.
+        Game replays are for members.{" "}
+        <Link href="/membership">See membership</Link>
       </p>
     );
   return (
     <section className="replay" aria-label="Game replay">
       <div className="heading">
         <div>
-          <span className="eyebrow">INTERNAL PREVIEW</span>
+          <span className="eyebrow">MEMBERS</span>
           <h1>Game replay</h1>
           <p>Follow a finished game play by play.</p>
         </div>
@@ -149,6 +150,7 @@ function ReplayBody({ found, play }: { found: ReplayLookup; play: number | null 
           label: replay.kind === "fixture" ? "FIXTURE · not a real game" : "Historical replay",
           final: replay.final,
           source: replay.source,
+          roster: replay.roster,
         }}
         initial={play == null ? undefined : seek(play, replay.run.events.length)}
       />
