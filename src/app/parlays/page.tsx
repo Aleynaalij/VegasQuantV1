@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Shell } from "@/components/ui";
 import ParlayWorkshop from "@/components/parlay-workshop";
-import NbaPropsBoard from "@/components/nba-props-board";
+import BuildALayBoard from "@/components/build-a-lay-board";
 import SavedPropLays from "@/components/saved-prop-lays";
 import "@/app/lay-slip.css";
 export const metadata = { title: "Build a lay | Vegas Quant" };
@@ -12,7 +12,7 @@ export default function Page() {
       {/* Tonight's Prop Finder rows with an add control; the slip floats above the tab bar. */}
       <section className="lay-builder" aria-label="Build from tonight's props">
         <Suspense fallback={null}>
-          <NbaPropsBoard builder />
+          <BuildALayBoard />
         </Suspense>
       </section>
       {/* Slips saved from the builder above, kept on the account. */}

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { viewerAuth } from "@/lib/viewer-auth";
 import { onUserChange } from "@/lib/auth-user";
 import { supabase } from "@/lib/supabase";
+import { gamblySlipSelection } from "@/lib/lay-gambly";
+import GamblyLink from "./gambly-link";
 import {
   SAVED_LAYS_EVENT,
   combinedPrice,
@@ -97,7 +99,27 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
 
   const openLegs = slip.legs.filter((l) => !legClosed(l, now));
   const closed = slip.legs.length - openLegs.length;
+  const started = slip.legs.filter(
+    (leg) => Date.parse(leg.tipoff) <= now,
+  ).length;
+  const unavailable = closed - started;
   const price = combinedPrice(slip.legs, now);
+  const gamblySelection = gamblySlipSelection(slip.legs, now);
+
+  function allowGamblyTransfer() {
+    const currentTime = Date.now();
+    if (
+      gamblySelection &&
+      gamblySlipSelection(slip.legs, currentTime) === gamblySelection
+    ) {
+      return true;
+    }
+    setNow(currentTime);
+    setNote(
+      "A selection is no longer available. Review the remaining legs before opening Gambly.",
+    );
+    return false;
+  }
 
   async function share() {
     const text = slipText(slip.legs, now);
@@ -173,7 +195,9 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
         ref={sheet}
         className="lay-sheet"
         aria-label="Your slip"
-        onClose={() => setOpen(false)}
+        onClose={(e) => {
+          if (e.target === e.currentTarget) setOpen(false);
+        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(false);
         }}
@@ -199,7 +223,11 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
                     <b>{l.player}</b>
                     <small>
                       {l.game}
-                      {isClosed ? " · tipped off, not counted" : ""}
+                      {isClosed
+                        ? Date.parse(l.tipoff) <= now
+                          ? " · game started, not counted"
+                          : " · quote unavailable, not counted"
+                        : ""}
                     </small>
                   </span>
                   <button
@@ -227,15 +255,17 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
           <div className="lay-total">
             <span>
               {openLegs.length} open {openLegs.length === 1 ? "leg" : "legs"}
-              {closed ? ` · ${closed} tipped off` : ""}
+              {started ? ` · ${started} started` : ""}
+              {unavailable ? ` · ${unavailable} unavailable` : ""}
             </span>
             <b>{price == null ? "—" : fmtOdds(price)}</b>
           </div>
           <p className="lay-fine">
             Combined from each leg&rsquo;s quoted FanDuel price; books price
             same-game legs differently, so treat it as a reference. Tap O/U to
-            switch sides. Save lay keeps it in My saved lays on your account. Research, not a
-            wager confirmation or a guarantee. 21+.
+            switch sides. Save lay keeps it in My saved lays. To use Gambly,
+            copy your recorded selections and paste them there. This does not
+            verify current lines or prices; review any changes before using them. Research, not a wager confirmation or a guarantee. 21+.
           </p>
           <div className="lay-actions">
             <button
@@ -246,6 +276,19 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
             >
               {saving ? "Saving…" : "Save lay"}
             </button>
+            <div className="lay-gambly">
+              <GamblyLink
+                key={gamblySelection ?? "unavailable"}
+                url="https://gambly.com/"
+                label="Open in Gambly ↗"
+                selection={gamblySelection ?? undefined}
+                beforeOpen={async () => allowGamblyTransfer()}
+                allowTransfer={allowGamblyTransfer}
+                disabled={!gamblySelection}
+                portalDialog
+                showKalshi={false}
+              />
+            </div>
             <button type="button" className="lay-share" onClick={share}>
               Share slip
             </button>
@@ -253,6 +296,12 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
               Clear slip
             </button>
           </div>
+          {!gamblySelection && slip.legs.length >= 2 ? (
+            <p className="lay-note" role="status">
+              Gambly needs the whole slip. Refresh or remove selections that
+              have expired or need a newer quote.
+            </p>
+          ) : null}
           {note ? (
             <p className="lay-note" role="status">
               {note}
