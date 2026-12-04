@@ -175,6 +175,11 @@ html[data-theme] body:has(.home3)::before {
   color: #1a1206;
 }
 
+/* Game Replays sit between the sports and the tools. */
+.h3-replays a {
+  border-color: rgb(232 196 106 / 28%);
+}
+
 /* ---------- Section headings ---------- */
 .h3-section {
   display: grid;

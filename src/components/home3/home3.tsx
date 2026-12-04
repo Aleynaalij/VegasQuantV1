@@ -7,6 +7,7 @@ import {
   Flame,
   Gauge,
   Lock,
+  PlayCircle,
   Radio,
   Search,
   Sparkles,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import type { Game } from "@/lib/domain";
 import { supabase } from "@/lib/supabase";
+import { useReplayAccess } from "@/lib/use-replay-access";
 import { SPORTS, liveSports, type Sport } from "@/lib/sports";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
@@ -718,6 +720,24 @@ function SportChips() {
   );
 }
 
+/** Game Replays, one tap from Home (owner, Dec 4: between the sports and the tools). Members only. */
+function ReplayRail() {
+  const access = useReplayAccess();
+  if (!access) return null;
+  return (
+    <nav className="h3-tools h3-replays g-rail" aria-label="Game replays">
+      {(["nfl", "nba"] as const).map((s) => (
+        <Link key={s} href={`/replays?sport=${s}`}>
+          <span className="h3-tool-icon">
+            <PlayCircle size={20} aria-hidden="true" />
+          </span>
+          <span>{SPORTS[s].label} replays</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function ToolRail() {
   return (
     <nav className="h3-tools g-rail" aria-label="Tools">
@@ -931,6 +951,7 @@ export function Home3View({
           </p>
         </header>
         <SportChips />
+        <ReplayRail />
         <ToolRail />
         <Ticker rows={rows} />
         <div className="h3-workspace">
