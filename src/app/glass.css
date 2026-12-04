@@ -301,13 +301,62 @@ html[data-theme] body .sports-rail > a[aria-current="page"] {
   box-shadow: 0 8px 24px rgb(0 0 0 / 30%) !important;
 }
 
-/* Phone tab bar: a floating glass pill above the home indicator. The page keeps room for it. */
-@media (max-width: 1099px) {
+/* One navigation everywhere: no left panel. The floating glass tab bar sits above the home
+   indicator on phones and centered at the bottom on desktop; anything tied to a page (rulebook,
+   records, tools) lives inside that page. The page keeps room for the bar. */
+html[data-theme] body .shell .sidebar {
+  display: none !important;
+}
+html[data-theme] body .shell .main-wrap {
+  margin-left: 0 !important;
+  width: 100% !important;
+}
+html[data-theme] body .shell .mobile-brand {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--text);
+}
+html[data-theme] body .shell .mobile-brand :is(svg, .vq-mark) {
+  width: 34px !important;
+  height: 26px !important;
+  flex: none;
+}
+html[data-theme] body .shell .mobile-nav {
+  display: flex !important;
+  position: fixed !important;
+  z-index: 40 !important;
+  justify-content: space-around;
+  height: auto !important;
+}
+html[data-theme] body .shell .mobile-nav a {
+  display: flex !important;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0 !important;
+}
+@media (max-width: 759px) {
   html[data-theme] body .shell .mobile-nav {
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(10px + env(safe-area-inset-bottom)) !important;
     width: auto !important;
+  }
+}
+@media (min-width: 760px) {
+  html[data-theme] body .shell .mobile-nav {
+    left: 50% !important;
+    right: auto !important;
+    width: min(560px, calc(100% - 48px)) !important;
+    transform: translateX(-50%);
+  }
+}
+@media (min-width: 0px) {
+  html[data-theme] body .shell .mobile-nav {
+    bottom: calc(10px + env(safe-area-inset-bottom)) !important;
     min-height: 64px !important;
     padding: 6px !important;
     border-radius: 28px !important;

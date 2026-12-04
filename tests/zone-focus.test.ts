@@ -10,14 +10,15 @@ test("neither nav links to VQ Slots any more; /slots stays reachable by direct l
   assert.match(readFileSync("src/app/slots/page.tsx", "utf8"), /<VqSlots \/>/);
 });
 
-test("The Zone tab glows in both the sidebar and the phone nav", () => {
+test("The Zone tab glows in the one tab bar (no separate desktop sidebar)", () => {
   assert.equal(
     ui.match(
       /className=\{`vq-zone-nav \$\{active === "community" \? "active" : ""\}`\}/g,
     )?.length,
-    2,
+    1,
   );
-  assert.equal(ui.match(/className="vq-zone-nav-icon"/g)?.length, 2);
+  assert.equal(ui.match(/className="vq-zone-nav-icon"/g)?.length, 1);
+  assert.doesNotMatch(ui, /className="sidebar"/);
   assert.match(ui, /import "@\/app\/zone-focus\.css";/);
 });
 

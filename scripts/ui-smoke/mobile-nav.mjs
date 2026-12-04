@@ -132,11 +132,11 @@ for (const signedIn of [false, true])
     await ctx.close();
   }
 
-// Tab and back navigation through the phone nav and the desktop sidebar. The required tabs are a fixed
+// Tab and back navigation through the floating tab bar, on a phone and on desktop (there is no sidebar). The required tabs are a fixed
 // contract: each must be present and visible, and must navigate when tapped. A missing tab fails; it is
 // never replaced by loading the route directly.
 const REQUIRED_TABS = [["/community", "The Zone"], ["/membership", "Account"], ["/", "Home"]];
-for (const [width, height, sel] of [[390, 844, ".mobile-nav"], [1280, 900, ".sidebar"]]) {
+for (const [width, height, sel] of [[390, 844, ".mobile-nav"], [1280, 900, ".mobile-nav"]]) {
   const label = `navigation @${width}`;
   const before = failures.length;
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
