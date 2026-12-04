@@ -1,0 +1,161 @@
+/**
+ * The Build a Lay slip: legs a member picks from the Prop Finder, kept on their device.
+ * Pure helpers so the rules are testable: one leg per player and stat, legs close at tip-off,
+ * and anything read back from storage is validated before it is shown.
+ */
+
+export type SlipSide = "over" | "under";
+
+export type SlipLeg = {
+  /** The Prop Finder row key (player · market · game). */
+  key: string;
+  player: string;
+  athleteId: string;
+  /** "PTS" or "REB". */
+  stat: string;
+  line: number;
+  side: SlipSide;
+  /** American odds for each side when the row was added; null when the book had none. */
+  over: number | null;
+  under: number | null;
+  /** "WSH @ MIA". */
+  game: string;
+  tipoff: string;
+  addedAt: string;
+};
+
+export const SLIP_MAX = 12;
+
+export const slipStorageKey = (owner: string) =>
+  `vq-lay-slip-v1:${owner || "guest"}`;
+
+/** A leg's family: the same player and stat may appear only once on a slip. */
+const family = (l: Pick<SlipLeg, "player" | "stat">) =>
+  `${l.player.trim().toLowerCase()}|${l.stat}`;
+
+export function hasLeg(slip: SlipLeg[], key: string) {
+  return slip.some((l) => l.key === key);
+}
+
+/**
+ * Add a leg, or remove it if it is already on the slip. A different line for the same player and
+ * stat replaces the earlier one rather than stacking two targets.
+ */
+export function toggleLeg(slip: SlipLeg[], leg: SlipLeg): SlipLeg[] {
+  if (hasLeg(slip, leg.key)) return slip.filter((l) => l.key !== leg.key);
+  const rest = slip.filter((l) => family(l) !== family(leg));
+  if (rest.length >= SLIP_MAX) return slip;
+  return [...rest, leg];
+}
+
+export function removeLeg(slip: SlipLeg[], key: string) {
+  return slip.filter((l) => l.key !== key);
+}
+
+export function flipLeg(slip: SlipLeg[], key: string): SlipLeg[] {
+  return slip.map((l) =>
+    l.key === key ? { ...l, side: l.side === "over" ? "under" : "over" } : l,
+  );
+}
+
+export function legPrice(l: SlipLeg) {
+  return l.side === "over" ? l.over : l.under;
+}
+
+export function legClosed(l: SlipLeg, now: number) {
+  const t = Date.parse(l.tipoff);
+  return !Number.isFinite(t) || t <= now;
+}
+
+const toDecimal = (american: number) =>
+  american > 0 ? 1 + american / 100 : 1 + 100 / Math.abs(american);
+const toAmerican = (decimal: number) =>
+  decimal >= 2
+    ? Math.round((decimal - 1) * 100)
+    : Math.round(-100 / (decimal - 1));
+
+/**
+ * The combined price of the open legs, as a plain multiplication of each leg's quoted price.
+ * Null when fewer than two legs are open or any open leg has no price: a combined number is
+ * never guessed. Books price correlated legs differently, so this is a reference, not a quote.
+ */
+export function combinedPrice(slip: SlipLeg[], now: number): number | null {
+  const open = slip.filter((l) => !legClosed(l, now));
+  if (open.length < 2) return null;
+  let d = 1;
+  for (const l of open) {
+    const p = legPrice(l);
+    if (p == null || !Number.isFinite(p) || p === 0) return null;
+    d *= toDecimal(p);
+  }
+  return toAmerican(d);
+}
+
+export const fmtOdds = (p: number | null) =>
+  p == null ? "—" : p > 0 ? `+${p}` : String(p);
+
+/** Plain text for copying or sharing the slip. */
+export function slipText(slip: SlipLeg[], now: number) {
+  const open = slip.filter((l) => !legClosed(l, now));
+  const lines = open.map(
+    (l) =>
+      `• ${l.player} ${l.side === "over" ? "over" : "under"} ${l.line} ${l.stat} (${l.game}) ${fmtOdds(legPrice(l))}`,
+  );
+  return [
+    `My lay · ${open.length} ${open.length === 1 ? "leg" : "legs"}`,
+    ...lines,
+    "Built on Vegas Quant. Research, not a wager confirmation. 21+.",
+  ].join("\n");
+}
+
+const isNum = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+const isPrice = (v: unknown) => v === null || isNum(v);
+const isStr = (v: unknown, max = 200): v is string =>
+  typeof v === "string" && v.length > 0 && v.length <= max;
+
+/** Read a stored slip, keeping only well-formed legs. */
+export function parseSlip(raw: string | null): SlipLeg[] {
+  if (!raw) return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  const out: SlipLeg[] = [];
+  for (const v of data.slice(0, SLIP_MAX)) {
+    if (!v || typeof v !== "object") continue;
+    const l = v as Record<string, unknown>;
+    if (
+      isStr(l.key) &&
+      isStr(l.player, 80) &&
+      typeof l.athleteId === "string" &&
+      l.athleteId.length <= 20 &&
+      (l.stat === "PTS" || l.stat === "REB") &&
+      isNum(l.line) &&
+      (l.side === "over" || l.side === "under") &&
+      isPrice(l.over) &&
+      isPrice(l.under) &&
+      isStr(l.game, 40) &&
+      isStr(l.tipoff, 40) &&
+      isStr(l.addedAt, 40) &&
+      !hasLeg(out, l.key)
+    )
+      out.push({
+        key: l.key,
+        player: l.player,
+        athleteId: l.athleteId,
+        stat: l.stat,
+        line: l.line,
+        side: l.side,
+        over: l.over as number | null,
+        under: l.under as number | null,
+        game: l.game,
+        tipoff: l.tipoff,
+        addedAt: l.addedAt,
+      });
+  }
+  return out;
+}

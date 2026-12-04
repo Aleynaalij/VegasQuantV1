@@ -539,3 +539,8 @@ html[data-theme="dark"] body .account-wayfinding a {
     rgb(255 255 255 / 3%)
   ) !important;
 }
+
+/* Bars pinned to the bottom sit above the floating tab bar at every width. */
+html[data-theme] body .workshop-save-tray {
+  bottom: calc(86px + env(safe-area-inset-bottom)) !important;
+}

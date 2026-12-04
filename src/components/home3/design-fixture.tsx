@@ -57,7 +57,7 @@ function prop(
     books: [],
   } as PropRow;
 }
-const ROWS: PropRow[] = [
+export const ROWS: PropRow[] = [
   prop("4066261", "Bam Adebayo", "MIA", "WSH", 18.5, 2.6, 6, 3),
   prop("3934672", "Jalen Brunson", "NYK", "BOS", 26.5, 3.1, 7, 4),
   prop("4594268", "Anthony Edwards", "MIN", "DAL", 27.5, 2.2, 6),

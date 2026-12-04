@@ -1,0 +1,302 @@
+/* Build a Lay: Prop Finder rows with an add control, a floating slip and its sheet. */
+.lay-title {
+  margin-bottom: 4px;
+}
+.lay-builder .pf-head h2.pf-title {
+  margin: 2px 0 4px;
+  font-size: 1.35rem;
+}
+.lay-saved {
+  margin-top: 36px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.lay-saved-title {
+  margin: 0 0 12px;
+  font-size: 1.2rem;
+}
+
+/* Row + add control side by side; the add control is its own button (never nested in the row). */
+.pf-list > li.pf-addable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pf-list > li.pf-addable > .pf-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pf-add {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgb(232 196 106 / 45%);
+  background: rgb(232 196 106 / 12%);
+  color: var(--gold, #e8c46a);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.3s var(--ease-spring, ease);
+}
+html[data-theme="dark"] body main button.pf-add[aria-pressed="false"] {
+  background: rgb(232 196 106 / 12%) !important;
+  border-color: rgb(232 196 106 / 45%) !important;
+  color: var(--gold, #e8c46a) !important;
+}
+html[data-theme="dark"] body main button.pf-add[aria-pressed="true"] {
+  background: linear-gradient(180deg, #f3dc9a, #e8c46a) !important;
+  border-color: #f3dc9a !important;
+  color: #1a1206 !important;
+}
+.pf-add:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* The floating slip, sitting just above the floating tab bar. */
+.lay-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  z-index: 39;
+  width: min(560px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 10px;
+  border-radius: 22px;
+  border: 1px solid rgb(232 196 106 / 40%);
+  background: rgb(30 20 26 / 72%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  animation: lay-dock-in 0.35s var(--ease-out, ease) both;
+}
+.lay-dock-count {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #f3dc9a, #e8c46a);
+  color: #1a1206;
+  font-weight: 800;
+}
+.lay-dock-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+}
+.lay-dock-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lay-dock-go {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--text);
+  color: #120c17;
+  font-weight: 800;
+  font-size: 13px;
+}
+/* Room for the slip above the tab bar. */
+html[data-theme] body .shell.screen-lays main {
+  padding-bottom: calc(176px + env(safe-area-inset-bottom)) !important;
+}
+@keyframes lay-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* The slip sheet slides up from the bottom. */
+.lay-sheet {
+  margin: auto auto 0;
+  width: min(600px, 100%);
+  max-width: 100%;
+  max-height: 88dvh;
+  padding: 0;
+  border: 1px solid var(--line-strong, rgb(255 255 255 / 18%));
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  background: #17111d;
+  color: var(--text);
+  overflow: auto;
+}
+.lay-sheet[open] {
+  animation: lay-sheet-up 0.32s var(--ease-out, ease) both;
+}
+.lay-sheet::backdrop {
+  background: rgb(5 3 8 / 60%);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.lay-sheet-body {
+  padding: 10px 18px calc(22px + env(safe-area-inset-bottom));
+}
+.lay-sheet-grip {
+  display: block;
+  width: 42px;
+  height: 5px;
+  margin: 0 auto 10px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 22%);
+}
+.lay-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lay-sheet-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.lay-sheet-close {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 7%);
+  color: var(--text);
+  font-weight: 700;
+}
+.lay-legs {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.lay-legs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 6px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 5%);
+}
+.lay-legs li.is-closed {
+  opacity: 0.5;
+}
+.lay-leg-who {
+  display: grid;
+  min-width: 0;
+}
+.lay-leg-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lay-leg-who small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lay-side {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lay-leg-price {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lay-leg-remove {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 22px;
+}
+.lay-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 14px;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.lay-total b {
+  color: var(--gold, #e8c46a);
+  font-size: 1.4rem;
+}
+.lay-fine,
+.lay-note {
+  color: var(--faint, #978d9b);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.lay-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+.lay-share,
+.lay-clear {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+.lay-share {
+  border: 0;
+  background: linear-gradient(180deg, #f3dc9a, #e8c46a);
+  color: #1a1206;
+}
+.lay-clear {
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text);
+}
+@keyframes lay-sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lay-dock,
+  .lay-sheet[open] {
+    animation: none;
+  }
+}
+/* The NFL builder's own save tray takes the spot while it is open. */
+.shell:has(.workshop-save-tray) .lay-dock {
+  display: none;
+}
+.lay-side.is-over {
+  border-color: rgb(30 216 131 / 45%);
+  color: #8ff0c2;
+}
+.lay-side.is-under {
+  border-color: rgb(240 110 110 / 45%);
+  color: #ffb3b3;
+}

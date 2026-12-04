@@ -28,6 +28,8 @@ import { gameHubPath } from "@/lib/game-hub-path";
 import { loadLastOpponent } from "@/lib/nba-last-opponent";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
+import { LaySlipDock, useLaySlip } from "./lay-slip";
+import type { SlipLeg } from "@/lib/lay-slip";
 
 const STATS: { key: Market | "all"; label: string }[] = [
   { key: "all", label: "All" },
@@ -100,7 +102,35 @@ function Strip({ r, over }: { r: PropRow; over: boolean }) {
   );
 }
 
-export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
+/** The slip leg for a row: the side the numbers lean to, with both quoted prices. */
+export function slipLeg(r: PropRow): SlipLeg {
+  const s = side(r);
+  const g = r.game;
+  return {
+    key: r.key,
+    player: r.trend.player,
+    athleteId: r.player.athlete_id,
+    stat: SHORT[r.trend.market],
+    line: r.trend.line,
+    side: s.over ? "over" : "under",
+    over: r.trend.over ?? null,
+    under: r.trend.under ?? null,
+    game: `${abbr(g.away_abbreviation, g.away_team)} @ ${abbr(g.home_abbreviation, g.home_team)}`,
+    tipoff: g.tipoff,
+    addedAt: new Date().toISOString(),
+  };
+}
+
+export function PropRowItem({
+  r,
+  onOpen,
+  add,
+}: {
+  r: PropRow;
+  onOpen: () => void;
+  /** Build a Lay: a separate add/remove control beside the row. */
+  add?: { on: boolean; toggle: () => void };
+}) {
   const s = side(r);
   const team = abbr(
     r.home ? r.game.home_abbreviation : r.game.away_abbreviation,
@@ -108,7 +138,7 @@ export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
   );
   const tone = TONE[heat(s.gap, r.trend.line)];
   return (
-    <li>
+    <li className={add ? "pf-addable" : undefined}>
       <button type="button" className="pf-row" onClick={onOpen}>
         <Headshot id={r.player.athlete_id} name={r.trend.player} />
         <span className="pf-who">
@@ -171,6 +201,20 @@ export function PropRowItem({ r, onOpen }: { r: PropRow; onOpen: () => void }) {
           <small>{s.hits == null ? "" : `${s.hits}/${s.n}`}</small>
         </span>
       </button>
+      {add ? (
+        <button
+          type="button"
+          className={`pf-add${add.on ? " is-on" : ""}`}
+          aria-pressed={add.on}
+          aria-label={`${add.on ? "Remove" : "Add"} ${r.trend.player} ${s.over ? "over" : "under"} ${r.trend.line} ${SHORT[r.trend.market]} ${add.on ? "from" : "to"} your slip`}
+          onClick={add.toggle}
+          disabled={
+            !add.on && (r.stale || Date.parse(r.game.tipoff) <= Date.now())
+          }
+        >
+          {add.on ? "✓" : "+"}
+        </button>
+      ) : null}
     </li>
   );
 }
@@ -542,7 +586,13 @@ function BookRow({ b, r }: { b: PropRow["books"][number]; r: PropRow }) {
  * NBA Prop Finder: every FanDuel points and rebounds line on tonight's slate in one ranked list.
  * Search a player, pick a stat, sort and game; tap a row for the full card. Research, not picks.
  */
-export default function NbaPropsBoard() {
+export default function NbaPropsBoard({
+  builder = false,
+}: {
+  /** Build a Lay: rows get an add control and the slip floats above the tab bar. */
+  builder?: boolean;
+} = {}) {
+  const slip = useLaySlip();
   const params = useSearchParams();
   const [slate, setSlate] = useState<Slate | null>(null);
   const [teaser, setTeaser] = useState<Teaser | null>(null);
@@ -705,11 +755,18 @@ export default function NbaPropsBoard() {
   return (
     <div className="pf">
       <header className="pf-head">
-        <p className="pf-kicker">NBA · Prop Finder</p>
-        <h1>Tonight&rsquo;s props, ranked</h1>
+        <p className="pf-kicker">
+          {builder ? "Build a lay · NBA props" : "NBA · Prop Finder"}
+        </p>
+        {builder ? (
+          <h2 className="pf-title">Pick your legs</h2>
+        ) : (
+          <h1>Tonight&rsquo;s props, ranked</h1>
+        )}
         <p className="pf-note">
-          Every FanDuel points and rebounds line, scored against each
-          player&rsquo;s game log. Tap a player for the full breakdown.
+          {builder
+            ? "Tap + to add a prop to your slip, tap a player for the full breakdown."
+            : "Every FanDuel points and rebounds line, scored against each player\u2019s game log. Tap a player for the full breakdown."}
           {slate?.propsAt ? ` Lines as of ${time(slate.propsAt)} ET.` : ""}
         </p>
       </header>
@@ -819,7 +876,19 @@ export default function NbaPropsBoard() {
           {shown.length ? (
             <ul className="pf-list">
               {shown.map((r) => (
-                <PropRowItem key={r.key} r={r} onOpen={() => setOpen(r.key)} />
+                <PropRowItem
+                  key={r.key}
+                  r={r}
+                  onOpen={() => setOpen(r.key)}
+                  add={
+                    builder
+                      ? {
+                          on: slip.legs.some((l) => l.key === r.key),
+                          toggle: () => slip.toggle(slipLeg(r)),
+                        }
+                      : undefined
+                  }
+                />
               ))}
             </ul>
           ) : (
@@ -842,6 +911,7 @@ export default function NbaPropsBoard() {
       {active && slate ? (
         <PropSheet r={active} slate={slate} onClose={closeSheet} />
       ) : null}
+      {builder ? <LaySlipDock slip={slip} /> : null}
     </div>
   );
 }
