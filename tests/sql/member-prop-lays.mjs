@@ -253,18 +253,24 @@ await rejects([leg(),nfl],/session has ended/);
 await db.exec("reset role; update private.age_policy set enforced=true");
 console.log("Member Save session gate: verified, mismatched, underage, non-member, expired and revoked cases passed (synthetic claims).");
 
-// Rehearse restoring the reviewed NBA function without deleting saved records.
-// Pair the rollback with the previous app, which never submits cross-sport legs.
+// Rehearse restoring NBA-only writes without deleting saved records or losing the session gate.
 await db.exec("reset role");
 await db.query("insert into auth.sessions values($1,$2,now()+interval '20 minutes')",[sa,A]);
-await db.exec(readFileSync("supabase/migrations/20261204060000_member_prop_lays_line_window.sql","utf8"));
+await db.exec(readFileSync("supabase/rollback/20261204141000_multisport_member_prop_lays_writer.sql","utf8"));
 await session(A,sa);
 const nbaAfterRollback = (await save("NBA after rollback",two)).rows[0].id;
 assert.ok(nbaAfterRollback);
 const priorMixed = (await db.query("select legs from public.member_prop_lays where id=$1",[gated])).rows[0]?.legs;
 assert.deepEqual(priorMixed?.map((l)=>l.sport),["nba","nfl"]);
 await rejects([leg(),nfl],/not valid/);
-await db.exec("reset role");
+// An expired session and an age-denied member may not write after rollback either.
+await db.exec(`reset role; update private.age_policy set enforced=false; update auth.sessions set not_after=now()-interval '1 second' where id='${sa}'`);
+await session(A,sa);
+await rejects(two,/session has ended/);
+await db.exec(`reset role; update private.age_policy set enforced=true; update auth.sessions set not_after=now()+interval '20 minutes' where id='${sa}'; update private.age_checks set state='underage' where user_id='${A}'`);
+await session(A,sa);
+await rejects(two,/active membership|Age verification required/);
+await db.exec(`reset role; update private.age_checks set state='verified' where user_id='${A}'`);
 const candidateSql=readFileSync("supabase/migrations/20261204141000_multisport_member_prop_lays.sql","utf8");
 await db.exec(candidateSql.slice(candidateSql.indexOf("create or replace function private.create_member_prop_lay(")));
 await session(A,sa);
