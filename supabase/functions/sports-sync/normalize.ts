@@ -19,6 +19,7 @@ export const allowedMarkets = {
     "totals",
     "player_points",
     "player_goals",
+    "player_shots_on_goal",
     "player_goal_scorer_anytime",
   ],
   ncaab: ["h2h", "spreads"],
@@ -155,6 +156,12 @@ export const BOOK_NAMES = {
 export type BookKey = keyof typeof BOOK_NAMES;
 /** One request covers all six books: up to ten bookmakers cost the same as one region. */
 export const BOOKMAKERS = Object.keys(BOOK_NAMES).join(",");
+const SOG = "player_shots_on_goal";
+export function nhlPropRequest(sogEnabled: boolean) {
+  const markets = allowedMarkets.nhl.filter(m => m.startsWith("player_") && (m !== SOG || sogEnabled));
+  // The Odds API counts each group of up to ten named books as one region.
+  return { markets, cost: markets.length * Math.ceil(BOOKMAKERS.split(",").length / 10) };
+}
 export function normalizeMarkets(
   events: unknown,
   sport: NewSport,
@@ -178,7 +185,9 @@ export function normalizeMarkets(
       for (const m of array(b.markets)) {
         if (!(allowedMarkets[sport] as readonly string[]).includes(m.key))
           continue;
-        const at = iso(m.last_update || b.last_update);
+        const sog = m.key === SOG;
+        if (sog && bookKey !== "fanduel") continue;
+        const at = iso(sog ? m.last_update : m.last_update || b.last_update);
         if (!at || Date.parse(at) > now || now - Date.parse(at) > 30 * 60000)
           continue;
         // A three-way market is not the requested overtime-inclusive NHL moneyline.
@@ -251,8 +260,10 @@ export function normalizeMarkets(
               Math.min(Date.parse(g.start_time), Date.parse(at) + 30 * 60000),
             ).toISOString(),
             settlement,
-            settlement_note: isPlayer
-              ? "Player must appear on ice; overtime counts, shootout goals excluded. Points = goals + assists."
+            settlement_note: sog
+              ? "Official shots on goal; player must take the ice. Overtime counts; shootout attempts do not."
+              : isPlayer
+                ? "Player must appear on ice; overtime counts, shootout goals excluded. Points = goals + assists."
               : sport === "nhl"
                 ? "Full game including overtime and shootout; final official score."
                 : "Full game including overtime; exact spread ties push.",
@@ -310,7 +321,7 @@ export function bookSnapshots(
   const out = new Map<string, BookSnapshot>();
   const at = new Date(now).toISOString();
   const markets = requested.filter((m) =>
-    (allowedMarkets[sport] as readonly string[]).includes(m),
+    m !== SOG && (allowedMarkets[sport] as readonly string[]).includes(m),
   );
   for (const e of array(Array.isArray(events) ? events : [events])) {
     if (e.sport_key !== oddsKeys[sport]) continue;

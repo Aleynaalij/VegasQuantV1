@@ -77,4 +77,66 @@ for(let i=0;i<50;i++)assert.equal((await db.query("select public.sports_reserve_
 assert.equal((await db.query("select public.sports_reserve_credits('nhl',1) b")).rows[0].b,false);
 await db.query("select public.sports_feed_checkpoint('ncaab','{\"credits_remaining\":999}'::jsonb)");
 assert.equal((await db.query("select public.sports_reserve_credits('ncaab',2) b")).rows[0].b,false);
-console.log('PASS sports backend: source hashes, sport boundaries, dedupe, role gates, immutability, confirmation, correction and grading');await db.close();
+console.log('PASS sports backend: source hashes, sport boundaries, dedupe, role gates, immutability, confirmation, correction and grading');
+
+// Upgrade the exact deployed writers with a synthetic current FanDuel SOG snapshot.
+await db.exec(`
+alter table auth.users add column deleted_at timestamptz, add column banned_until timestamptz, add column is_anonymous boolean default false;
+create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);
+create function auth.jwt() returns jsonb language sql as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
+`);
+for (const version of [
+ '20261103122858_sports_incomplete_final_pending',
+ '20261204040000_member_prop_lays',
+ '20261204050000_member_prop_lays_quote_time',
+ '20261204060000_member_prop_lays_line_window',
+ '20261204141000_multisport_member_prop_lays',
+ '20261204230401_nhl_shots_on_goal',
+]) await db.exec(readFileSync(`supabase/migrations/${version}.sql`,'utf8'));
+const shotGame={...game,provider_id:'124',slug:'synthetic-sog'};
+await rpc('ingest_sports',{sport:'nhl',source,games:[shotGame]});
+const shotId=(await db.query("select id from public.sports_games where provider_id='124'")).rows[0].id;
+const shot={...m, game_id:shotId, market:'player_shots_on_goal', selection:'Fixture skater', player:'Fixture skater',athlete_id:'1',side:null, direction:'Over',line:2.5,settlement:'skater_stats_excluding_shootout'};
+const goal={...shot,market:'player_goals',line:0.5};
+const ingestQuotes=(markets)=>rpc('ingest_sports',{sport:'nhl',source,markets});
+await assert.rejects(ingestQuotes([{...shot,book:'DraftKings'}]),/Invalid/);
+await assert.rejects(ingestQuotes([{...shot,direction:'Yes'}]),/Invalid/);
+assert.equal((await ingestQuotes([shot,goal])).markets_inserted,2);
+const who='00000000-0000-4000-8000-000000000099', sid='00000000-0000-4000-8000-000000000098';
+await db.query("insert into auth.sessions values($1,$2,now()+interval '2 minutes')",[sid,who]);
+async function asShot(){
+ await db.exec('reset role');
+ await db.query("select set_config('app.uid',$1,false),set_config('request.jwt.claims',$2,false)",[who,JSON.stringify({session_id:sid})]);
+ await db.exec("set app.member='yes';set app.age='yes';set role authenticated");
+}
+const selected={sport:'nhl',game_id:shotId,market:shot.market,player:shot.player,side:'over',line:shot.line};
+const both=[selected,{...selected,market:goal.market,line:goal.line}];
+const saveShot=()=>db.query("select public.create_member_prop_lay('SOG fixture',$1::jsonb) id",[JSON.stringify(both)]);
+await asShot();
+await assert.rejects(saveShot(),/Both current shots-on-goal prices/);
+await db.exec('reset role');
+assert.equal((await ingestQuotes([{...shot,direction:'Under',odds:-102}])).markets_inserted,1);
+await asShot();
+const saved=(await saveShot()).rows[0].id;
+const slip=(await db.query("select legs from public.member_prop_lays where id=$1",[saved])).rows[0].legs;
+assert.equal(slip[0].market,'player_shots_on_goal');
+assert.equal(slip[0].price,-110);
+await db.exec('reset role');
+await ingestQuotes([{...shot,odds:120}]); // two competing Over prices from one provider timestamp
+await asShot();
+await assert.rejects(saveShot(),/Both current shots-on-goal prices/);
+await db.exec('reset role');
+const reserve=async (sport,cost)=>(await db.query('select public.sports_reserve_credits($1,$2) b',[sport,cost])).rows[0].b;
+await db.exec("update private.sports_feed_settings set daily_reserved=146 where sport='nhl'");
+assert.equal(await reserve('nhl',4),true);
+assert.equal(await reserve('nhl',1),false);
+assert.equal(await reserve('ncaab',4),false);
+assert.equal(await reserve('nhl',5),false);
+const qm=(await db.query("select id from public.sports_markets where payload->>'market'='player_shots_on_goal' limit 1")).rows[0].id;
+assert.equal(await rpc('sports_grade_market',qm),'PENDING');
+await db.exec(readFileSync('supabase/rollback/20261204230401_nhl_shots_on_goal.sql','utf8'));
+await asShot();
+await assert.rejects(saveShot(),/not valid/);
+assert.equal((await db.query('select count(*)::int n from public.member_prop_lays where id=$1',[saved])).rows[0].n,1);
+console.log('PASS NHL SOG: exact paired ingest and Save, duplicates denied, limits maintained, rollback preserves history.');
+await db.close();
