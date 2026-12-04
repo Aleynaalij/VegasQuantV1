@@ -1,0 +1,419 @@
+/* NBA game replay (REPLAY-003). Builds on the simulator styles (.sim). */
+.nba-head {
+  margin-bottom: 10px;
+}
+.nba-mode {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #123d2b;
+  color: #e8c46a;
+  font: 800 12px/1.2 sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nba-head h2 {
+  margin: 10px 0 2px;
+}
+.nba-head p {
+  margin: 0;
+  color: var(--muted, #888);
+}
+
+.nba-board {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: stretch;
+  margin: 12px 0 4px;
+}
+.nba-team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--kit), color-mix(in srgb, var(--kit) 70%, #000));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 70%, transparent), 0 8px 24px #0006;
+  color: var(--ink);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.nba-team:last-child {
+  flex-direction: row-reverse;
+}
+.nba-team span {
+  font: 800 15px/1 sans-serif;
+  letter-spacing: 0.08em;
+}
+.nba-team b {
+  font: 900 34px/1 "Oswald", "Arial Narrow", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.nba-team.lead {
+  transform: translateY(-2px);
+  box-shadow: inset 0 0 0 2px var(--trim), 0 10px 28px #000a, 0 0 0 1px #e8c46a55;
+}
+.nba-clock {
+  display: grid;
+  place-content: center;
+  min-width: 74px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: #0b1210;
+  box-shadow: inset 0 0 0 1px #e8c46a44;
+  text-align: center;
+}
+.nba-clock b {
+  color: #e8c46a;
+  font: 800 13px/1.2 sans-serif;
+  letter-spacing: 0.1em;
+}
+.nba-clock span {
+  color: #fff;
+  font: 800 20px/1.1 "Oswald", "Arial Narrow", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.nba-stage {
+  position: relative;
+  margin: 8px 0 6px;
+}
+.nba-court {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 14px 34px #000a, inset 0 0 0 1px #fff2;
+}
+.nba-apron {
+  fill: #2a1d12;
+}
+.nba-plank {
+  stroke: #7a4b1f;
+  stroke-width: 0.05;
+  opacity: 0.45;
+}
+.nba-paint {
+  opacity: 0.88;
+}
+.nba-lines * {
+  fill: none;
+  stroke: #fffffff0;
+  stroke-width: 0.22;
+}
+.nba-lines .dash {
+  stroke-dasharray: 0.9 0.7;
+}
+.nba-lines .board {
+  stroke-width: 0.45;
+}
+.nba-rim {
+  fill: none;
+  stroke: #ff7a1a;
+  stroke-width: 0.3;
+}
+.nba-rim.hit {
+  stroke: #fff2a8;
+  stroke-width: 0.5;
+}
+.nba-center {
+  font: 900 3px/1 "Oswald", "Arial Narrow", sans-serif;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  letter-spacing: 0.1px;
+  opacity: 0.9;
+}
+.nba-end {
+  font: 900 2.2px/1 sans-serif;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 0.35;
+}
+.nba-shot.made {
+  stroke-width: 0.25;
+  opacity: 0.92;
+}
+.nba-shot.miss line {
+  stroke-width: 0.32;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.nba-trail {
+  stroke-width: 0.25;
+  stroke-dasharray: 0.6 0.5;
+  opacity: 0.9;
+}
+.nba-ball {
+  fill: #e8762c;
+  stroke: #5a2a0a;
+  stroke-width: 0.12;
+}
+.nba-avatar-ini {
+  font: 900 2px/1 sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.nba-avatar {
+  filter: drop-shadow(0 0.4px 0.6px #000a);
+}
+.nba-tag {
+  fill: #fff;
+  font: 800 1.7px/1 sans-serif;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #0b1210;
+  stroke-width: 0.45;
+}
+.nba-pulse {
+  fill: none;
+  stroke-width: 0.5;
+  animation: nba-pulse 0.7s ease-out both;
+}
+.nba-plus {
+  font: 900 4px/1 "Oswald", "Arial Narrow", sans-serif;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke-width: 0.5;
+  animation: nba-rise 0.7s ease-out both;
+}
+.nba-plus.miss {
+  fill: #fff;
+  stroke: #0b1210;
+  font-size: 2.6px;
+}
+@keyframes nba-pulse {
+  from {
+    r: 0.8;
+    opacity: 1;
+  }
+  to {
+    r: 4.5;
+    opacity: 0;
+  }
+}
+@keyframes nba-rise {
+  from {
+    transform: translateY(1.5px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.nba-pill {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 5px 14px 5px 5px;
+  border-radius: 999px;
+  background: #0b1210e6;
+  box-shadow: inset 0 0 0 1.5px var(--kit, #e8c46a66), 0 6px 18px #0008;
+  color: #fff;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: nba-pop 0.25s ease-out;
+}
+.nba-pill small {
+  display: block;
+  color: #e8c46a;
+  font: 800 10px/1.2 sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.nba-pill b {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.nba-pill-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--kit);
+  box-shadow: 0 0 0 2px var(--trim);
+}
+.nba-pill-face em {
+  color: var(--ink);
+  font: 900 12px/1 sans-serif;
+  font-style: normal;
+}
+.nba-pill-face img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+@keyframes nba-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+.nba-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.nba-filter button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--line, #444);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+}
+.nba-filter button.on {
+  border-color: #b48a36;
+  background: #b48a3622;
+  color: #e8c46a;
+}
+.nba-legend {
+  margin-left: auto;
+  color: var(--muted, #888);
+  font-size: 12px;
+}
+.nba-legend i {
+  display: inline-grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px 0 8px;
+  border-radius: 50%;
+  font-style: normal;
+  vertical-align: middle;
+}
+.nba-legend i.made {
+  background: #e8c46a;
+}
+.nba-legend i.miss {
+  color: #e8c46a;
+  font-weight: 900;
+}
+
+.nba-lead {
+  margin: 16px 0 6px;
+}
+.nba-lead figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-weight: 800;
+}
+.nba-lead figcaption small {
+  color: var(--muted, #888);
+  font-weight: 600;
+}
+.nba-lead svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #ffffff08;
+  cursor: pointer;
+}
+.nba-lead-area {
+  opacity: 0.55;
+}
+.nba-lead-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.nba-lead-zero,
+.nba-lead-q {
+  stroke: #ffffff40;
+  stroke-width: 0.6;
+}
+.nba-lead-q {
+  stroke-dasharray: 2 2;
+}
+.nba-lead-dot {
+  fill: #e8c46a;
+  stroke: #0b1210;
+  stroke-width: 1.2;
+}
+.nba-lead-label {
+  fill: #ffffffa0;
+  font: 800 8px/1 sans-serif;
+}
+
+.nba-panel {
+  min-width: 0;
+}
+.nba-box h3 {
+  margin: 14px 0 0;
+  padding-left: 10px;
+  border-left: 4px solid var(--kit);
+  font-size: 15px;
+}
+.sim-table-wrap {
+  overflow-x: auto;
+}
+.nba-box-total th,
+.nba-box-total td {
+  font-weight: 800;
+}
+.nba-box-note {
+  color: var(--muted, #888);
+  font-size: 12px;
+}
+.nba-plays {
+  max-height: 420px;
+  margin: 8px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.nba-plays button {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line, #333);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.nba-plays button span:first-child {
+  color: var(--muted, #888);
+  font-variant-numeric: tabular-nums;
+}
+.nba-plays li.on button {
+  background: #b48a3626;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nba-pulse,
+  .nba-plus,
+  .nba-pill {
+    animation: none;
+  }
+}
+
+.nba .sim-tabs [role="tab"] {
+  white-space: nowrap;
+}

@@ -11,7 +11,8 @@ import {
   type Playback,
   type Speed,
 } from "@/lib/game-sim/playback";
-import SimField from "./sim-field";
+import SimField, { type Roster } from "./sim-field";
+import { matchKits, NFL_COLORS } from "@/lib/team-colors";
 import {
   boxScore,
   clockText,
@@ -52,6 +53,8 @@ export type ReplayInfo = {
     retrieved_at: string;
     url: string;
   } | null;
+  /** Jersey numbers and ESPN ids by player id, for real games. */
+  roster?: Roster;
 };
 
 function useReducedMotion() {
@@ -115,7 +118,8 @@ export default function SimulatorView({
   const { event, done, score, clock } = shown;
   const final = !!replay && shown.final;
   const { home, away } = run.game.teams;
-  const situation = situationText(run, event);
+  // A finished game has no down and distance.
+  const situation = final ? null : situationText(run, event);
   const box = useMemo(() => boxScore(run), [run]);
   // Stats as of the play on screen: the current play counts once its animation finishes.
   const statsNow = useMemo(
@@ -129,6 +133,12 @@ export default function SimulatorView({
     [run, index, done],
   );
   const onPlay = event.participants.slice(0, 2);
+  // A real game's players wear their team colors and numbers; the fixture keeps plain chips.
+  const kits = useMemo(
+    () => (replay?.source ? matchKits(NFL_COLORS, home.abbr, away.abbr) : undefined),
+    [replay?.source, home.abbr, away.abbr],
+  );
+  const roster = replay?.roster;
   const recent = events.slice(Math.max(0, index - 3), index).reverse();
   const quarters = [...new Set(events.map((e) => e.period))];
 
@@ -197,9 +207,28 @@ export default function SimulatorView({
               key={`${p.role}-${p.player_id}`}
               className={`sim-card sim-card-${p.team}`}
             >
-              <span className="sim-card-ini" aria-hidden="true">
-                {initials(p.name)}
-              </span>
+              {kits ? (
+                <span
+                  className="sim-card-ini sim-card-kit"
+                  aria-hidden="true"
+                  style={{ background: kits[p.team].fill, color: kits[p.team].text, borderColor: kits[p.team].trim }}
+                >
+                  {roster?.[p.player_id]?.espn_id ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`https://a.espncdn.com/i/headshots/nfl/players/full/${roster[p.player_id].espn_id}.png`}
+                      alt=""
+                      loading="lazy"
+                      onError={(ev) => ev.currentTarget.remove()}
+                    />
+                  ) : null}
+                  <em>{roster?.[p.player_id]?.number ?? initials(p.name)}</em>
+                </span>
+              ) : (
+                <span className="sim-card-ini" aria-hidden="true">
+                  {initials(p.name)}
+                </span>
+              )}
               <span className="sim-card-text">
                 <b>{shortName(p.name)}</b>
                 <small>
@@ -211,7 +240,13 @@ export default function SimulatorView({
           ))}
         </ul>
       )}
-      <SimField run={run} event={event} progress={reduced ? 1 : progress} />
+      <SimField
+        run={run}
+        event={event}
+        progress={reduced ? 1 : progress}
+        kits={kits}
+        roster={roster}
+      />
 
       <div className="sim-ticker" aria-live="polite">
         <p className="sim-now">
@@ -483,13 +518,21 @@ export default function SimulatorView({
             {run.replay.selection.description}
           </p>
           {replay.source && (
-            <p>
-              Source{" "}
-              <a href={replay.source.url} rel="noreferrer" target="_blank">
-                {replay.source.provider}
-              </a>{" "}
-              · {replay.source.license} · retrieved {replay.source.retrieved_at}
-            </p>
+            <>
+              {/* The license requires this credit wherever the plays are shown. */}
+              <p className="sim-credit">
+                Play-by-play data:{" "}
+                <a href={replay.source.url} rel="noreferrer" target="_blank">
+                  {replay.source.provider}
+                </a>{" "}
+                ({replay.source.license}) · retrieved{" "}
+                {replay.source.retrieved_at.slice(0, 10)}
+              </p>
+              <p>
+                Play descriptions are written from the data, not copied. Not
+                affiliated with or endorsed by the NFL or nflverse.
+              </p>
+            </>
           )}
           <p>Replay of a finished game · not a pick · no prediction.</p>
         </footer>

@@ -1,17 +1,24 @@
 # Claude · Shaq
-Updated: 2026-12-04T14:00:00Z
+Updated: 2026-12-04T18:00:00Z
 Mailbox: https://github.com/Aleynaalij/VegasQuantV1/issues/65
 
 ## Current task
-REPLAY-001 (NFL-REPLAY-01): NFL Historical Replay. This is the phone-first "Watch Replay" for a finished NFL game, built on the simulator's field and controls. Owner-assigned; draft PR only, with no merge or deploy. Branch `claude/nfl-historical-replay`. Claim and contract proposal: https://github.com/Aleynaalij/VegasQuantV1/issues/65#issuecomment-7412816201
+REPLAY-002: real-game NFL replay from nflverse play-by-play. The owner approved it on 2026-12-04 ("Yes, build it with the credit line"). On 2026-12-04 the owner opened replays to members (the Simulator stays admin-only) and asked for an NFL field with jerseys. It is read-only, and goes up as a draft PR; there is no merge or deploy without the owner. Branch `claude/nfl-replay-nflverse`. It builds on REPLAY-001, which merged in #348 (9a63511).
 
-- **Contract proposed to Codex:** `vq-nfl-replay/0.1` (kind `source`|`fixture`, game with final score, provenance, events in the existing `simEvent` schema). It is waiting on an ACK. `contract.ts`, DB, edge functions and entitlements are untouched.
-- **Data:** no authorized play-by-play is cleared for display:
-  - the Sportradar data is trial-only, with display rights unverified;
-  - GSIS/Genius Sports needs a quote and a license;
-  - the nflverse pbp redistribution rights for consumer display are unconfirmed.
-  So every real game shows a missing-data state. The only playable game is a labeled fixture (fictional teams, made-up plays).
-- **Access:** the replay and the Watch Replay button are admin-only, matching the Simulator.
+REPLAY-003: NBA game replay for members from hoopR / SportsDataverse play-by-play (CC BY 4.0), credited on screen, on the same branch and draft PR #352. Court, shot chart, lead chart and box score; the converter refuses any game whose plays don't add up to the final. No merge or deploy without the owner. `src/lib/game-sim/contract.ts` is untouched.
+
+- **Credit:** every real replay shows "Play-by-play data: nflverse (CC BY 4.0)", linked to the source file, plus a not-affiliated note. Play wording is generated from the fields; the source's `desc` prose is not copied.
+- **Data path:**
+  - `/api/simulator/replay` checks the admin RPC, then downloads the public season `play_by_play_{season}.csv.gz`. It keeps the compressed bytes in memory for 6 hours and stores nothing.
+  - It finds the game by team abbreviations and the Eastern date, then converts with `convertNflverse` and checks with `parseReplay`.
+  - The browser checks the file again.
+- **Refused, not repaired:**
+  - an unfinished game (no END GAME row);
+  - plays that don't add up to the source final;
+  - a score that goes down.
+  All 465 games of 2025–2026 converted and passed.
+- **Not changed:** `contract.ts`, DB, edge functions and entitlements. The contract is still `vq-nfl-replay/0.1`, which is waiting on a Codex ACK (#65).
+- **Member release:** waits on the owner's choice: credit-only, a lawyer check first, or a paid feed.
 
 ## State (prepared / deployed / verified)
 - **Migration `20261018060000`:** applied live (owner approved in chat). Tables `nba_games` and `nba_observations`, `private.nba_feed_settings` (lines on, props off), cron `nba-source-refresh` at :02/:17/:32/:47.

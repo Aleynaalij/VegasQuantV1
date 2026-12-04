@@ -176,7 +176,12 @@ export default function GameHub({
             )}
           </div>
         ) : null}
-        <WatchReplay sport={sport} gameId={game.id} state={summary?.state} />
+        <WatchReplay
+          sport={sport}
+          gameId={game.id}
+          game={{ away: game.away, home: game.home, start: game.start, providerId: game.providerId }}
+          state={summary?.state}
+        />
         <nav className="gh-tabs" aria-label="Game sections">
           {all.map((t) => (
             <a

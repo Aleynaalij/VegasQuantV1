@@ -483,7 +483,7 @@
       "owner": "CLAUDE",
       "scope": "application",
       "status": "review",
-      "updated_at": "2026-12-04T14:00:00Z",
+      "updated_at": "2026-12-04T18:00:00Z",
       "files": [
         "scripts/game-sim/build-replay-fixture.mjs",
         "src/app/game-hub.css",
@@ -499,7 +499,52 @@
         "tests/historical-replay.test.ts"
       ],
       "depends_on": [],
-      "next_action": "Codex: ACK or amend the proposed vq-nfl-replay/0.1 contract (#65). Owner: choose an authorized play-by-play source; until then real games show a missing-data state and only the labeled fixture plays. Draft PR, not for merge or deploy."
+      "next_action": "Merged to main in #348 on the owner's \"Merge it\" (9a63511); the ledger stays at review until Codex acknowledges. Codex: ACK or amend vq-nfl-replay/0.1 (#65). Real-game data continues in REPLAY-002."
+    },
+    {
+      "id": "REPLAY-002",
+      "owner": "CLAUDE",
+      "scope": "application",
+      "status": "review",
+      "updated_at": "2026-12-04T21:00:00Z",
+      "files": [
+        "src/lib/game-sim/nflverse-replay.ts",
+        "src/app/api/simulator/replay/**",
+        "tests/nflverse-replay.test.ts",
+        "tests/nflverse-2026_12_PHI_DAL.csv",
+        "src/app/simulator/replay/**",
+        "src/components/game-hub/game-hub.tsx",
+        "src/components/game-hub/watch-replay.tsx",
+        "src/components/game-sim/historical-replay.tsx",
+        "src/components/game-sim/simulator-view.tsx",
+        "src/lib/game-sim/historical-replay.ts",
+        "tests/historical-replay.test.ts",
+        "src/components/game-sim/sim-field.tsx",
+        "src/app/simulator/simulator.css",
+        "src/lib/team-colors.ts",
+        "src/lib/use-replay-access.ts",
+        "src/lib/replay-access-server.ts",
+        "src/lib/replay-links.ts"
+      ],
+      "depends_on": [],
+      "next_action": "Owner (2026-12-04): replays for members, NFL field with jerseys (real numbers from the nflverse roster, only players named in each play). Credited \"Play-by-play data: nflverse (CC BY 4.0)\". Simulator stays admin-only. In draft PR #352; no merge or deploy without the owner. contract.ts untouched."
+    },
+    {
+      "id": "REPLAY-003",
+      "owner": "CLAUDE",
+      "scope": "application",
+      "status": "review",
+      "updated_at": "2026-12-04T21:00:00Z",
+      "files": [
+        "src/lib/game-sim/nba-replay.ts",
+        "src/components/game-sim/nba-replay-view.tsx",
+        "src/components/game-sim/nba-replay-screen.tsx",
+        "src/app/simulator/nba-replay.css",
+        "tests/nba-replay.test.ts",
+        "tests/hoopr-nba-401910068.csv"
+      ],
+      "depends_on": [],
+      "next_action": "Owner (2026-12-04): NBA game replay for members from hoopR / SportsDataverse play-by-play (CC BY 4.0), credited on screen. Court with shot chart, lead chart and box score; box points checked to equal the final. Route and page live under REPLAY-002's replay paths. In draft PR #352; no merge or deploy without the owner. contract.ts untouched."
     }
   ]
 }
