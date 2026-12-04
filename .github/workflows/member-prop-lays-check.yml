@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261204040000_member_prop_lays.sql'
+      - 'supabase/migrations/20261204050000_member_prop_lays_quote_time.sql'
       - 'src/lib/lay-slip.ts'
       - 'src/components/lay-slip.tsx'
       - 'src/components/saved-prop-lays.tsx'

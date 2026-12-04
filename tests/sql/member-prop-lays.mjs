@@ -13,10 +13,11 @@ create table private.members(user_id uuid primary key);
 create function private.has_membership() returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from private.members where user_id=auth.uid())$$;
 grant usage on schema private to authenticated, anon; grant usage on schema public to authenticated, anon;
 create table public.nba_games(id uuid primary key default gen_random_uuid(), away_team text, home_team text, away_abbreviation text, home_abbreviation text, tipoff timestamptz, tipoff_tbd boolean default false);
-create table public.nba_observations(id uuid primary key default gen_random_uuid(), game_id uuid, kind text, recorded_at timestamptz, payload jsonb);
+create table public.nba_observations(id uuid primary key default gen_random_uuid(), game_id uuid, kind text, observed_at timestamptz, recorded_at timestamptz, payload jsonb);
 revoke all on public.nba_observations from public, anon, authenticated;
 `);
-await db.exec(readFileSync("supabase/migrations/20261204040000_member_prop_lays.sql", "utf8"));
+for (const m of ["20261204040000_member_prop_lays", "20261204050000_member_prop_lays_quote_time"])
+  await db.exec(readFileSync(`supabase/migrations/${m}.sql`, "utf8"));
 
 const A = "00000000-0000-0000-0000-00000000000a";
 const B = "00000000-0000-0000-0000-00000000000b";
@@ -31,7 +32,7 @@ const later = await game(3, "LA");
 const started = await game(-0.5, "ST");
 const quote = (g, market, minsAgo, outcomes) =>
   db.query(
-    `insert into public.nba_observations(game_id,kind,recorded_at,payload) values($1,'prop',now()-make_interval(mins=>$2),$3)`,
+    `insert into public.nba_observations(game_id,kind,observed_at,recorded_at,payload) values($1,'prop',now()-make_interval(mins=>$2),now()-make_interval(mins=>$2),$3)`,
     [g, minsAgo, { book: "FanDuel", market, outcomes }],
   );
 // An older quote with a different line, then the current one.
@@ -64,6 +65,7 @@ assert.equal(row.legs.length, 2);
 assert.equal(row.legs[0].price, -128, "price comes from FanDuel's current quote, not the client");
 assert.equal(row.legs[0].game, "LAA @ LAH");
 assert.equal(row.legs[1].athlete_id, "3449");
+assert.ok(Math.abs(Date.parse(row.legs[0].quoted_at) - (Date.now() - 10 * 60e3)) < 60e3, "quoted_at is FanDuel's time");
 
 // Saving the same legs again keeps one row and takes the new name.
 assert.equal((await save("Renamed", [...two].reverse())).rows[0].id, id);
@@ -85,7 +87,15 @@ const badAthlete = (await save("Odd id", [leg({ athlete_id: "<img>" }), leg({ pl
 assert.equal((await db.query(`select legs->0->>'athlete_id' a from public.member_prop_lays where id=$1`, [badAthlete])).rows[0].a, null);
 
 // A stale quote (no FanDuel snapshot in the last 3 hours) is refused.
-await db.exec(`reset role; update public.nba_observations set recorded_at=now()-interval '4 hours' where payload->>'market'='player_rebounds';`);
+await db.exec(`reset role; update public.nba_observations set observed_at=now()-interval '4 hours' where payload->>'market'='player_rebounds';`);
+await as(A);
+await rejects([leg({ market: "player_rebounds", line: 4.5 }), leg()], /no longer current/);
+
+// A quote ingested just now but stamped 5 hours old by FanDuel is not current either.
+await db.exec(`reset role;`);
+await db.query(`insert into public.nba_observations(game_id,kind,observed_at,recorded_at,payload) values($1,'prop',now()-interval '5 hours',now(),$2)`, [
+  later, { book: "FanDuel", market: "player_rebounds", outcomes: [{ name: "Over", description: "Jrue Holiday", point: 4.5, price: -105 }] },
+]);
 await as(A);
 await rejects([leg({ market: "player_rebounds", line: 4.5 }), leg()], /no longer current/);
 

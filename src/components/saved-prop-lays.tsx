@@ -36,7 +36,7 @@ export default function SavedPropLays() {
       .from("member_prop_lays")
       .select("id,title,legs,first_tipoff,created_at")
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(200);
     if (!current()) return;
     setNow(Date.now());
     setState(
