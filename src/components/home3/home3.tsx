@@ -3,12 +3,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  Bookmark,
   Dices,
   Flame,
   Gauge,
   History,
-  Layers,
   Lock,
   Radio,
   Search,
@@ -566,9 +564,7 @@ const TOOLS: {
   hot?: boolean;
 }[] = [
   { href: "/nba/props", label: "Prop Finder", icon: Target, hot: true },
-  { href: "/parlays", label: "My Lays", icon: Layers },
   { href: "/parlays?build=1", label: "Build a Lay", icon: SquarePlus },
-  { href: "/saved", label: "Saved", icon: Bookmark },
   { href: "/nba/records", label: "Records", icon: History },
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
   { href: "/slots", label: "VQ Slots", icon: Dices },

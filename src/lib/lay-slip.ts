@@ -159,3 +159,58 @@ export function parseSlip(raw: string | null): SlipLeg[] {
   }
   return out;
 }
+
+/** What the server needs to rebuild each open leg from FanDuel's current quote. Prices are never sent. */
+export function saveRequest(slip: SlipLeg[], now: number) {
+  return slip
+    .filter((l) => !legClosed(l, now))
+    .map((l) => {
+      const [gameId, market] = l.key.split("|");
+      return {
+        game_id: gameId,
+        market: market || (l.stat === "PTS" ? "player_points" : "player_rebounds"),
+        player: l.player,
+        athlete_id: l.athleteId || null,
+        line: l.line,
+        side: l.side,
+      };
+    });
+}
+
+/** A default name for a saved lay: its size and the first game's Eastern date. */
+export function defaultLayTitle(slip: SlipLeg[], now: number) {
+  const open = slip.filter((l) => !legClosed(l, now));
+  const first = open.map((l) => l.tipoff).sort()[0];
+  const day = first
+    ? new Date(first).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })
+    : "";
+  return `${open.length}-leg lay${day ? ` · ${day}` : ""}`;
+}
+
+/** A saved lay as stored on the account (server-built snapshot). */
+export type SavedLeg = {
+  game_id: string;
+  game: string;
+  tipoff: string;
+  player: string;
+  athlete_id: string | null;
+  market: "player_points" | "player_rebounds";
+  line: number;
+  side: SlipSide;
+  price: number | null;
+  quoted_at: string;
+};
+export type SavedLay = { id: string; title: string; legs: SavedLeg[]; first_tipoff: string; created_at: string };
+
+/** Combined price of a saved lay at the prices quoted when it was saved; null if any is missing. */
+export function savedPrice(legs: SavedLeg[]): number | null {
+  if (legs.length < 2) return null;
+  let d = 1;
+  for (const l of legs) {
+    if (l.price == null || !Number.isFinite(l.price) || l.price === 0) return null;
+    d *= toDecimal(l.price);
+  }
+  return toAmerican(d);
+}
+
+export const SAVED_LAYS_EVENT = "vq-prop-lays-changed";

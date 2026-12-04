@@ -2,14 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { viewerAuth } from "@/lib/viewer-auth";
 import { onUserChange } from "@/lib/auth-user";
+import { supabase } from "@/lib/supabase";
 import {
+  SAVED_LAYS_EVENT,
   combinedPrice,
+  defaultLayTitle,
   flipLeg,
   fmtOdds,
   legClosed,
   legPrice,
   parseSlip,
   removeLeg,
+  saveRequest,
   slipStorageKey,
   slipText,
   toggleLeg,
@@ -75,6 +79,7 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60000);
@@ -105,6 +110,34 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
       setNote("Copied to your clipboard.");
     } catch {
       setNote("Could not share from this browser.");
+    }
+  }
+
+  // Saved on the account: the server rebuilds every leg from FanDuel's current quote.
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setNote("");
+    try {
+      const r = await supabase.rpc("create_member_prop_lay", {
+        p_title: defaultLayTitle(slip.legs, now),
+        p_legs: saveRequest(slip.legs, now),
+      });
+      if (r.error) {
+        setNote(
+          /active membership|sign in/i.test(r.error.message)
+            ? "Sign in with an active membership to save lays."
+            : r.error.message.replace(/^.*?:\s*/, "") ||
+                "Could not save. Try again.",
+        );
+        return;
+      }
+      setNote("Saved to My saved lays.");
+      window.dispatchEvent(new Event(SAVED_LAYS_EVENT));
+    } catch {
+      setNote("Could not save. Check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -201,10 +234,18 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
           <p className="lay-fine">
             Combined from each leg&rsquo;s quoted FanDuel price; books price
             same-game legs differently, so treat it as a reference. Tap O/U to
-            switch sides. Your slip is saved on this device. Research, not a
+            switch sides. Save lay keeps it in My saved lays on your account. Research, not a
             wager confirmation or a guarantee. 21+.
           </p>
           <div className="lay-actions">
+            <button
+              type="button"
+              className="lay-save"
+              onClick={save}
+              disabled={saving || openLegs.length < 2}
+            >
+              {saving ? "Saving…" : "Save lay"}
+            </button>
             <button type="button" className="lay-share" onClick={share}>
               Share slip
             </button>
