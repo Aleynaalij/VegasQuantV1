@@ -264,7 +264,10 @@ try {
     const group = p.getByRole("group", { name: "Choose a sport" });
     await group.getByRole("button", { name: "NHL", exact: true }).click();
     if (sogSmoke)
-      await p.getByLabel("Market", { exact: true }).selectOption("SOG");
+      await p
+        .getByRole("region", { name: "NHL player lines" })
+        .locator("select")
+        .selectOption("SOG");
     await p.getByRole("button", { name: /Fixture Skater under/ }).click();
     await p.getByRole("button", { name: /2 legs on your slip/ }).click();
     const slip = p.getByRole("dialog", { name: "Your slip" });
