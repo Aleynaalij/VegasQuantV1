@@ -300,3 +300,11 @@ html[data-theme] body .shell.screen-lays main {
   border-color: rgb(240 110 110 / 45%);
   color: #ffb3b3;
 }
+@media (min-width: 1100px) {
+  .lay-dock {
+    bottom: 20px;
+  }
+  html[data-theme] body .shell.screen-lays main {
+    padding-bottom: 120px !important;
+  }
+}
