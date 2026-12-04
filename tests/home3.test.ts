@@ -9,6 +9,7 @@ import {
   heat,
   hotStreaks,
   selectHeadliner,
+  playerLineSnapshots,
   tally,
   tickerItems,
   topGaps,
@@ -308,4 +309,40 @@ test("Headliner can feature a live game and skips postponed games", () => {
     ),
     { kind: "research" },
   );
+});
+
+test("last recorded lines keep only dated upcoming markets and the newest per portrait", () => {
+  const dated = (
+    id: string,
+    hours: number,
+    market: "player_points" | "player_rebounds" = "player_points",
+    tipIn = 1,
+  ) => {
+    const r = row({ id, gap: null, market, stale: true, tipIn });
+    return { ...r, trend: { ...r.trend, observedAt: tip(hours) } };
+  };
+  const recent = dated("a", -2, "player_rebounds");
+  const older = dated("a", -4);
+  const other = dated("b", -3);
+  const invalid = [
+    row({ id: "unknown", gap: 2, stale: true }),
+    dated("expired", -25),
+    dated("future", 0.1),
+    dated("live", -2, "player_points", 0),
+    {
+      ...dated("invalid", -2),
+      game: { ...dated("invalid", -2).game, tipoff: "invalid" },
+    },
+  ];
+  assert.deepEqual(
+    playerLineSnapshots([older, other, ...invalid, recent], NOW).map(
+      ({ row }) => row.key,
+    ),
+    [recent.key, other.key],
+  );
+  const hero = selectHeadliner([older, recent], [], NOW);
+  assert.equal(hero.kind === "snapshot" && hero.row.key, recent.key);
+  const fresh = row({ id: "fresh", gap: 7 });
+  const selected = selectHeadliner([recent, fresh], [], NOW);
+  assert.equal(selected.kind === "prop" && selected.row.key, fresh.key);
 });

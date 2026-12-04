@@ -1,0 +1,119 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { collegeMarketWatch } from "@/lib/college-market-watch";
+import type { SportPage } from "@/lib/sport-contract";
+import "./college-market-watch.css";
+
+const eastern = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+
+export default function CollegeMarketWatch({
+  page,
+  now,
+}: {
+  page: SportPage;
+  now: number;
+}) {
+  const games = useMemo(() => collegeMarketWatch(page, now), [page, now]);
+  const [expanded, setExpanded] = useState(false);
+  if (page.sport !== "ncaab" || !page.access) return null;
+  return (
+    <section className="college-watch" aria-labelledby="college-watch-title">
+      <header>
+        <h2 id="college-watch-title">Men’s college basketball market watch</h2>
+        <p>
+          FanDuel moneylines and spreads for upcoming games. These are
+          sportsbook prices, not Vegas Quant picks or projections.
+        </p>
+      </header>
+      {!games.length ? (
+        <p role="status">
+          No usable pregame quotes right now. Upcoming matchups are still listed
+          below.
+        </p>
+      ) : (
+        <ul className="college-watch-games">
+          {games
+            .slice(0, expanded ? games.length : 6)
+            .map(({ game, moneyline, spread }) => (
+              <li key={game.id}>
+                <Link
+                  className="college-watch-link"
+                  href={`/ncaab/games/${encodeURIComponent(game.slug)}`}
+                  prefetch={false}
+                >
+                  <b>
+                    {game.away.short_name || game.away.name} at{" "}
+                    {game.home.short_name || game.home.name}
+                  </b>
+                  <span>
+                    {eastern.format(new Date(game.start_time))} ET · Game Hub
+                  </span>
+                </Link>
+                <dl>
+                  {(["Moneyline", "Spread"] as const).map((label) => {
+                    const pair = label === "Moneyline" ? moneyline : spread;
+                    return (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        {pair ? (
+                          <dd>
+                            <span>
+                              {game.away.abbreviation ||
+                                game.away.short_name ||
+                                game.away.name}{" "}
+                              {label === "Spread" && pair.away.line !== null
+                                ? `${signed(pair.away.line)} (${signed(pair.away.odds)})`
+                                : signed(pair.away.odds)}
+                            </span>
+                            <span>
+                              {game.home.abbreviation ||
+                                game.home.short_name ||
+                                game.home.name}{" "}
+                              {label === "Spread" && pair.home.line !== null
+                                ? `${signed(pair.home.line)} (${signed(pair.home.odds)})`
+                                : signed(pair.home.odds)}
+                            </span>
+                            <small>
+                              {pair.current
+                                ? "Quoted"
+                                : "Older snapshot · refresh needed"}{" "}
+                              <time dateTime={pair.observedAt}>
+                                {eastern.format(new Date(pair.observedAt))} ET
+                              </time>
+                            </small>
+                          </dd>
+                        ) : (
+                          <dd>Unavailable</dd>
+                        )}
+                      </div>
+                    );
+                  })}
+                </dl>
+              </li>
+            ))}
+        </ul>
+      )}
+      {games.length > 6 && (
+        <button
+          type="button"
+          className="vq-btn ghost"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded
+            ? "Show fewer games"
+            : `Show all ${games.length} quoted games`}
+        </button>
+      )}
+    </section>
+  );
+}

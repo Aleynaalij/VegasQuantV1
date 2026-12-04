@@ -30,7 +30,7 @@ import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
 // Builder rows and the slip dock: every route that renders the board in builder mode needs these.
 import "@/app/lay-slip.css";
-import { LaySlipDock, useLaySlip } from "./lay-slip";
+import { LaySlipDock, useLaySlip, type LaySlipApi } from "./lay-slip";
 import { layLineCurrent, type SlipLeg } from "@/lib/lay-slip";
 
 const STATS: { key: Market | "all"; label: string }[] = [
@@ -589,13 +589,20 @@ function BookRow({ b, r }: { b: PropRow["books"][number]; r: PropRow }) {
  * NBA Prop Finder: every FanDuel points and rebounds line on tonight's slate in one ranked list.
  * Search a player, pick a stat, sort and game; tap a row for the full card. Research, not picks.
  */
-export default function NbaPropsBoard({
-  builder = false,
-}: {
-  /** Build a Lay: rows get an add control and the slip floats above the tab bar. */
-  builder?: boolean;
-} = {}) {
+export default function NbaPropsBoard({ builder = false }: { builder?: boolean }) {
   const slip = useLaySlip();
+  return <NbaPropsBoardView builder={builder} slip={slip} showDock />;
+}
+
+export function NbaPropsBoardView({
+  builder = false,
+  slip,
+  showDock = false,
+}: {
+  builder?: boolean;
+  slip: LaySlipApi;
+  showDock?: boolean;
+}) {
   const params = useSearchParams();
   const [slate, setSlate] = useState<Slate | null>(null);
   const [teaser, setTeaser] = useState<Teaser | null>(null);
@@ -917,7 +924,7 @@ export default function NbaPropsBoard({
       {active && slate ? (
         <PropSheet r={active} slate={slate} onClose={closeSheet} />
       ) : null}
-      {builder ? <LaySlipDock slip={slip} /> : null}
+      {builder && showDock ? <LaySlipDock slip={slip} /> : null}
     </div>
   );
 }

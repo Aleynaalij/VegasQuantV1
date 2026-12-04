@@ -272,6 +272,13 @@ html[data-theme] body .shell.screen-lays main {
 .lay-save:disabled {
   opacity: 0.55;
 }
+.lay-gambly {
+  grid-column: 1 / -1;
+}
+.lay-gambly .ticket-destinations > .btn {
+  width: 100%;
+  min-height: 48px;
+}
 .lay-share,
 .lay-clear {
   min-height: 48px;
