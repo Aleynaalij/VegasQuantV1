@@ -14,7 +14,8 @@ export type SportFinal = {
 };
 /** No name guessing, DNP-as-zero, provisional final or conflicting evidence. */
 export function gradeSportMarket(m: SportMarket, r: SportFinal): Grade {
-  if (r.status !== "FINAL") return "PENDING";
+  if (r.status !== "FINAL" || m.market === "player_shots_on_goal")
+    return "PENDING";
   if (
     !Number.isInteger(r.away_score) ||
     !Number.isInteger(r.home_score) ||

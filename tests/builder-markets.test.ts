@@ -158,10 +158,51 @@ test("NHL requires membership, matched fresh two-sided props, and a supported ma
   );
   const unsupported = hockey.markets.map((m) => ({
     ...m,
-    market: "player_shots_on_goal",
+    market: "player_shots_on_goal_alternate",
   })) as unknown as SportPage["markets"];
   assert.deepEqual(
     nhlBuilderMarkets({ ...hockey, markets: unsupported }, now),
+    [],
+  );
+});
+
+test("shots on goal requires a fresh unambiguous FanDuel pair", () => {
+  const m = hockey.markets.map((row) => ({
+    ...row,
+    market: "player_shots_on_goal" as const,
+    line: 2.5,
+  }));
+  const [shot] = nhlBuilderMarkets({ ...hockey, markets: m }, now);
+  assert.equal(shot.stat, "SOG");
+  assert.equal(shot.line, 2.5);
+  assert.equal(parseSlip(JSON.stringify([shot]))[0].stat, "SOG");
+  assert.equal(saveRequest([shot], now)[0].market, "player_shots_on_goal");
+  assert.deepEqual(
+    nhlBuilderMarkets(
+      { ...hockey, markets: [...m, { ...m[0], id: "duplicate", odds: -130 }] },
+      now,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    nhlBuilderMarkets(
+      { ...hockey, markets: [m[0], { ...m[1], line: 3.5 }] },
+      now,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    nhlBuilderMarkets(
+      {
+        ...hockey,
+        markets: [...m, { ...m[0], id: "newest", observed_at: time(-2) }],
+      },
+      now,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    nhlBuilderMarkets({ ...hockey, markets: m }, now + 10 * 60000),
     [],
   );
 });

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
 import { DAILY_CAP, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
 import {
-  allowedMarkets,
+  nhlPropRequest,
   dates,
   gameForEvent,
   normalizeMarkets,
@@ -62,12 +62,14 @@ async function books(
     errors.push("books: " + msg(e).slice(0, 100));
   }
 }
-async function read(url: string) {
+async function read(url: string, providerKey?: string) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(15000),
+    redirect: providerKey ? "error" : "follow",
     headers: {
       "User-Agent": "VegasQuant/1.0 (sports research; vegasquant.app)",
       Accept: "application/json",
+      ...(providerKey ? { "x-api-key": providerKey } : {}),
     },
   });
   if (!res.ok) throw Error(`Source HTTP ${res.status}`);
@@ -360,7 +362,7 @@ Deno.serve(async (req: Request) => {
           games,
           r.source,
           Date.now(),
-        );
+        ).filter((row) => row.market !== "player_shots_on_goal");
         await rpc("ingest_sports", {
           p: {
             sport,
@@ -404,20 +406,20 @@ Deno.serve(async (req: Request) => {
             continue;
           if (checked++ >= settings.max_prop_events) break;
           try {
-            const markets = (allowedMarkets.nhl as readonly string[])
-              .filter((x) => x.startsWith("player_"))
-              .join(",");
+            const request = nhlPropRequest(Deno.env.get("NHL_SOG_ENABLED") === "true");
+            const markets = request.markets.join(",");
             if (
               (await rpc("sports_reserve_credits", {
                 p_sport: sport,
-                p_cost: 3,
+                p_cost: request.cost,
               })) !== true
             ) {
               errors.push("Daily prop credit cap or reserve reached");
               break;
             }
             const r = await read(
-              `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=${BOOKMAKERS}&markets=${markets}&oddsFormat=american`,
+              `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events/${e.id}/odds?bookmakers=${BOOKMAKERS}&markets=${markets}&oddsFormat=american`,
+              key,
             );
             await rpc("ingest_sports", {
               p: {
@@ -429,7 +431,7 @@ Deno.serve(async (req: Request) => {
                   games,
                   r.source,
                   Date.now(),
-                ),
+                ).filter((row) => (request.markets as readonly string[]).includes(row.market)),
                 details: { prop_event: e.id, credits_remaining: r.remaining },
               },
             });

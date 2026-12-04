@@ -18,6 +18,8 @@ const date = (m) => new Date(Date.now() + 60_000 * m).toISOString();
 const captured = date(-5),
   tipoff = date(80),
   expiry = date(20);
+const sogSmoke = process.env.NHL_SOG_SMOKE === "1";
+const hockeyMarket = sogSmoke ? "player_shots_on_goal" : "player_goals";
 const source = { url: "https://fixture.example/book" };
 const game = {
   id: nflId,
@@ -73,11 +75,11 @@ const hockey = (withLines) => ({
         game_id: nhlId,
         sport: "nhl",
         book: "FanDuel",
-        market: "player_goals",
+        market: hockeyMarket,
         period: "full_game",
         player: "Fixture Skater",
         athlete_id: null,
-        line: 0.5,
+        line: sogSmoke ? 2.5 : 0.5,
         odds: -110,
         direction,
         observed_at: captured,
@@ -117,11 +119,32 @@ revoke all on public.source_observations,public.sports_markets from public,anon,
     "20261204141000_multisport_member_prop_lays",
   ])
     await db.exec(readFileSync(`supabase/migrations/${m}.sql`, "utf8"));
+  // The standalone sports SQL integration tests compile and exercise the entire migration.
+  // This browser fixture already models the shared save schema, so load its reviewed writer.
+  if (sogSmoke) {
+    const sql = readFileSync(
+      "supabase/migrations/20261204230401_nhl_shots_on_goal.sql",
+      "utf8",
+    );
+    await db.exec(
+      sql.slice(
+        sql.indexOf(
+          "create or replace function private.create_member_prop_lay(",
+        ),
+        sql.indexOf("-- No SOG result backing"),
+      ),
+    );
+  }
 
   await db.query("insert into auth.users(id) values ($1)", [uid]);
-  const sid="10000000-0000-0000-0000-000000000901";
-  await db.query("insert into auth.sessions values ($1,$2,now()+interval '15 minutes')",[sid,uid]);
-  await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:sid})]);
+  const sid = "10000000-0000-0000-0000-000000000901";
+  await db.query(
+    "insert into auth.sessions values ($1,$2,now()+interval '15 minutes')",
+    [sid, uid],
+  );
+  await db.query("select set_config('request.jwt.claims',$1,false)", [
+    JSON.stringify({ session_id: sid }),
+  ]);
   await db.query("insert into private.members values ($1)", [uid]);
   await db.query(
     "insert into public.games(id,sport,away_team,home_team,kickoff,kickoff_tbd) values($1,'nfl',$2,$3,$4,false)",
@@ -240,6 +263,11 @@ try {
     await p.getByRole("button", { name: /Fixture Quarterback over/ }).click();
     const group = p.getByRole("group", { name: "Choose a sport" });
     await group.getByRole("button", { name: "NHL", exact: true }).click();
+    if (sogSmoke)
+      await p
+        .getByRole("region", { name: "NHL player lines" })
+        .locator("select")
+        .selectOption("SOG");
     await p.getByRole("button", { name: /Fixture Skater under/ }).click();
     await p.getByRole("button", { name: /2 legs on your slip/ }).click();
     const slip = p.getByRole("dialog", { name: "Your slip" });
@@ -249,7 +277,7 @@ try {
       saved.p_legs.map(({ sport, market, side }) => [sport, market, side]),
       [
         ["nfl", "player_pass_yds", "over"],
-        ["nhl", "player_goals", "under"],
+        ["nhl", hockeyMarket, "under"],
       ],
     );
     assert.ok(saved.p_legs.every((l) => !("price" in l)));
@@ -279,7 +307,12 @@ try {
     const clip = await p.evaluate(() => navigator.clipboard.readText());
     assert.equal(clip.split("\n").length, 2);
     assert.match(clip, /NFL: Fixture Quarterback over 210.5 passing yards/);
-    assert.match(clip, /NHL: Fixture Skater under 0.5 goals/);
+    assert.match(
+      clip,
+      sogSmoke
+        ? /NHL: Fixture Skater under 2.5 shots on goal/
+        : /NHL: Fixture Skater under 0.5 goals/,
+    );
     assert.doesNotMatch(clip, /-110|-105|https?:/);
     await exportDialog
       .getByRole("button", { name: "Cancel", exact: true })
