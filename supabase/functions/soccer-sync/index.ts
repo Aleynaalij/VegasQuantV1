@@ -58,6 +58,12 @@ Deno.serve(async (request) => {
       return reply({ error: "Soccer quote time or market unverified", ...snapshot }, 502);
     }
 
+    // Counts only (no prices, players, URL or key): enough to tell an absent market from
+    // one whose outcomes were all left out, and why.
+    const diagnostics = snapshot.batches.map(({ market, quotes, diagnostics }) =>
+      ({ market, eligible: quotes.length, ...diagnostics }));
+    console.log(JSON.stringify({ event: "soccer_pilot_batches", diagnostics }));
+
     let inserted = 0;
     for (const { market, observedAt, quotes } of snapshot.batches) {
       const saved = await db.rpc("ingest_soccer_quotes", {
@@ -67,7 +73,7 @@ Deno.serve(async (request) => {
       if (saved.error) return reply({ error: "Soccer quote storage rejected the batch" }, 503);
       inserted += Number(saved.data);
     }
-    return reply({ inserted });
+    return reply({ inserted, diagnostics });
   } catch {
     return reply({ error: "Soccer sync unavailable" }, 503);
   }

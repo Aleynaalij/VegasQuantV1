@@ -14,27 +14,57 @@ type Outcome = {
   price: number;
 };
 
-export function soccerTotalQuotes(market: string, outcomes: Outcome[], cardUnit?: "count" | "booking_points") {
-  if (!Object.hasOwn(soccerTotalMarkets, market)) return [];
-  if (market === "alternate_totals_cards" && cardUnit !== "count") return [];
+/** Why outcomes were left out of a market's quotes. Counts only: no prices, names or players. */
+export type SoccerQuoteDiagnostics = {
+  outcomes: number;
+  over: number;
+  under: number;
+  /** Distinct (player, line) pairs seen among usable Over/Under outcomes. */
+  lines: number;
+  /** Lines with exactly one Over and one Under: the quotes kept. */
+  paired: number;
+  /** Lines with an Over or an Under but not exactly one of each. */
+  unpaired: number;
+  rejected: { name: number; point: number; price: number; player: number };
+};
+
+function totalQuotes(market: string, outcomes: Outcome[], cardUnit?: "count" | "booking_points") {
+  const diagnostics: SoccerQuoteDiagnostics = {
+    outcomes: outcomes.length, over: 0, under: 0, lines: 0, paired: 0, unpaired: 0,
+    rejected: { name: 0, point: 0, price: 0, player: 0 },
+  };
+  if (!Object.hasOwn(soccerTotalMarkets, market)) return { quotes: [], diagnostics };
+  if (market === "alternate_totals_cards" && cardUnit !== "count") return { quotes: [], diagnostics };
   const key = market as keyof typeof soccerTotalMarkets;
   const lines = new Map<string, { player: string | null; line: number; over: number[]; under: number[] }>();
   for (const { name, description, point, price } of outcomes) {
-    if (name !== "Over" && name !== "Under") continue;
-    if (point === undefined || !Number.isFinite(point) || point <= 0 ||
-        !Number.isInteger(point * 2) || !Number.isSafeInteger(price) || Math.abs(price) < 100) continue;
+    if (name !== "Over" && name !== "Under") { diagnostics.rejected.name++; continue; }
+    if (point === undefined || !Number.isFinite(point) || point <= 0 || !Number.isInteger(point * 2)) {
+      diagnostics.rejected.point++;
+      continue;
+    }
+    if (!Number.isSafeInteger(price) || Math.abs(price) < 100) { diagnostics.rejected.price++; continue; }
     const player = description?.trim() || null;
-    if ((key === "player_shots_on_target") !== Boolean(player)) continue;
+    if ((key === "player_shots_on_target") !== Boolean(player)) { diagnostics.rejected.player++; continue; }
+    diagnostics[name === "Over" ? "over" : "under"]++;
     const identity = JSON.stringify([player, point]);
     const row = lines.get(identity) ?? { player, line: point, over: [], under: [] };
     row[name === "Over" ? "over" : "under"].push(price);
     lines.set(identity, row);
   }
-  return [...lines.values()].flatMap(({ player, line, over, under }) =>
+  const quotes = [...lines.values()].flatMap(({ player, line, over, under }) =>
     over.length === 1 && under.length === 1
       ? [{ market: key, label: soccerTotalMarkets[key], player, line, over: over[0], under: under[0] }]
       : [],
   );
+  diagnostics.lines = lines.size;
+  diagnostics.paired = quotes.length;
+  diagnostics.unpaired = lines.size - quotes.length;
+  return { quotes, diagnostics };
+}
+
+export function soccerTotalQuotes(market: string, outcomes: Outcome[], cardUnit?: "count" | "booking_points") {
+  return totalQuotes(market, outcomes, cardUnit).quotes;
 }
 
 /** Input contains final regulation scores only. Pass null when regulation is unverified. */
@@ -83,6 +113,8 @@ type PilotBatch = {
   market: PilotMarket;
   observedAt: string;
   quotes: { line: number; over_price: number; under_price: number }[];
+  /** Sanitized: whether the vendor sent the market, which timestamp dated it, and outcome counts. */
+  diagnostics: SoccerQuoteDiagnostics & { present: boolean; timestamp: "market" | "book" };
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -97,6 +129,7 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
     if (matches.length > 1) return { ok: false, market, reason: "duplicate_market" } as const;
     const item = matches[0];
     const timestamp = item?.last_update ?? book.last_update;
+    const dated = item?.last_update !== undefined ? "market" : "book";
     const observed = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
     if (!Number.isFinite(observed)) return { ok: false, market, reason: "timestamp_unverified" } as const;
     if (observed > now) return { ok: false, market, reason: "timestamp_in_future" } as const;
@@ -111,10 +144,14 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
     );
     if (item && outcomes.length !== (item.outcomes as unknown[]).length)
       return { ok: false, market, reason: "invalid_outcomes" } as const;
-    const quotes = soccerTotalQuotes(vendor, outcomes).map(line => ({
+    const checked = totalQuotes(vendor, outcomes);
+    const quotes = checked.quotes.map(line => ({
       line: line.line, over_price: line.over, under_price: line.under,
     }));
-    batches.push({ market, observedAt: new Date(observed).toISOString(), quotes });
+    batches.push({
+      market, observedAt: new Date(observed).toISOString(), quotes,
+      diagnostics: { present: Boolean(item), timestamp: dated, ...checked.diagnostics },
+    });
   }
   return { ok: true, batches } as const;
 }
