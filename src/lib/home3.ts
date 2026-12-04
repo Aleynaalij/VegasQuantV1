@@ -159,6 +159,27 @@ export function board(
     );
 }
 
+/** Pick the next truthful Home hero without removing the slot between data refreshes. */
+export function selectHeadliner(
+  props: PropRow[],
+  games: BoardRow[],
+  now: number,
+) {
+  for (const row of topGaps(props, now, props.length)) {
+    const story = headline(row);
+    if (story) return { kind: "prop", row, story } as const;
+  }
+  const matchup =
+    games.find((game) => game.phase === "live") ??
+    games.find(
+      (game) =>
+        game.phase === "upcoming" && (game.tbd || Date.parse(game.start) > now),
+    );
+  return matchup
+    ? ({ kind: "game", matchup } as const)
+    : ({ kind: "research" } as const);
+}
+
 /**
  * The board's collapsed view: the first `min` games, widened so every live game always shows (they
  * sort first). Expanded, everything.

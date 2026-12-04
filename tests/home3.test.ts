@@ -8,6 +8,7 @@ import {
   headline,
   heat,
   hotStreaks,
+  selectHeadliner,
   tally,
   tickerItems,
   topGaps,
@@ -266,4 +267,45 @@ test("board preview: first five games, widened so every live game shows; expande
   assert.equal(boardPreview(rows(7, 30), false).length, 7);
   assert.equal(boardPreview(rows(0, 3), false).length, 3);
   assert.equal(boardPreview(rows(2, 30), true).length, 30);
+});
+
+test("Headliner swaps expired props for a fresh prop, then a Game Hub, never an empty slot", () => {
+  const matchup = game("nhl", "Stars", "Golden Knights", 1);
+  const games = board([matchup], {});
+  const first = row({ id: "first", gap: 6 });
+  const next = row({ id: "next", gap: 2 });
+  const selected = selectHeadliner([first, next], games, NOW);
+  assert.equal(selected.kind === "prop" && selected.row.key, first.key);
+  const swapped = selectHeadliner(
+    [{ ...first, stale: true }, next],
+    games,
+    NOW,
+  );
+  assert.equal(swapped.kind === "prop" && swapped.row.key, next.key);
+  assert.deepEqual(selectHeadliner([{ ...next, stale: true }], games, NOW), {
+    kind: "game",
+    matchup: games[0],
+  });
+  assert.deepEqual(selectHeadliner([next], games, NOW + 3600000), {
+    kind: "research",
+  });
+});
+
+test("Headliner can feature a live game and skips postponed games", () => {
+  const games = board(
+    [
+      game("nba", "A", "B", 1, "STATUS_POSTPONED"),
+      game("nhl", "Stars", "Golden Knights", -1),
+    ],
+    { nhl: [live("Dallas Stars", "Vegas Golden Knights", -1, "in")] },
+  );
+  assert.equal(selectHeadliner([], games, NOW).kind, "game");
+  assert.deepEqual(
+    selectHeadliner(
+      [],
+      games.filter((g) => g.phase === "off"),
+      NOW,
+    ),
+    { kind: "research" },
+  );
 });
