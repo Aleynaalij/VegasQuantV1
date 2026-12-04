@@ -444,3 +444,46 @@
   /* On narrow phones a long line wraps rather than hiding stats. */
   overflow-wrap: anywhere;
 }
+
+/* Historical replay (NFL-REPLAY-01). */
+.sim-final {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 8px 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sim-final button,
+.sim-controls > .sim-motion {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #ccc);
+  background: var(--panel, #fff);
+  color: var(--text, #111);
+  font: inherit;
+  font-weight: 600;
+}
+.sim-controls > .sim-motion {
+  width: auto;
+}
+.sim-controls > .sim-motion[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.replay-back {
+  margin: 0 0 10px;
+}
+.replay-missing ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.replay-missing li {
+  margin: 4px 0;
+}
+.replay-missing a {
+  text-decoration: underline;
+  font-weight: 700;
+}

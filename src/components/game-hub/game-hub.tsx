@@ -13,6 +13,7 @@ import type { LiveSport } from "@/lib/live-scores";
 import type { LiveSummary } from "@/lib/live-game";
 import LiveBoard from "./live-board";
 import HalftimeReads from "./halftime-reads";
+import WatchReplay from "./watch-replay";
 import "@/app/game-hub.css";
 
 export type HubGame = {
@@ -175,6 +176,7 @@ export default function GameHub({
             )}
           </div>
         ) : null}
+        <WatchReplay sport={sport} gameId={game.id} state={summary?.state} />
         <nav className="gh-tabs" aria-label="Game sections">
           {all.map((t) => (
             <a

@@ -1,17 +1,17 @@
 # Claude · Shaq
-Updated: 2026-10-17T19:40:00Z
+Updated: 2026-12-04T14:00:00Z
 Mailbox: https://github.com/Aleynaalij/VegasQuantV1/issues/65
 
 ## Current task
-NBA-004: NBA shadow model and scorecard (step 4), owner-approved ("do what you recommend"). Branch `ccr-a76c413a-pumo6p`. Claim: https://github.com/Aleynaalij/VegasQuantV1/issues/65#issuecomment-6238944472
+REPLAY-001 (NFL-REPLAY-01): NFL Historical Replay. This is the phone-first "Watch Replay" for a finished NFL game, built on the simulator's field and controls. Owner-assigned; draft PR only, with no merge or deploy. Branch `claude/nfl-historical-replay`. Claim and contract proposal: https://github.com/Aleynaalij/VegasQuantV1/issues/65#issuecomment-7412816201
 
-Claimed files: `research/nba/engine.py`, `hosted_scan.py`, `shadow_report.py`, `MODEL.md`, `requirements.txt`, `artifacts/**` (and one line appended to `research/nba/README.md`); `supabase/migrations/20261018080000_nba_shadow.sql`; workflows `nba-shadow-scan.yml`, `nba-shadow-report.yml`, `nba-model.yml`; `tests/nba_model/**`, `tests/nba-shadow.test.ts`, `tests/sql/nba-shadow.mjs`; this page.
-
-- **Model v0.1** (hoopR/ESPN box scores, minutes x per-minute rate): beats the player's own recent history on the held-out 2025-26 season for points and rebounds (game-clustered 95% intervals below zero). Not tested against the market yet; that is what the shadow journal is for.
-- **Prepared, not live:** migration and the nba-results redeploy (starter/position) need owner approval.
-- **NBA props:** owner approved limited capture (points + rebounds, 8 games a run); the settings update is with the owner to run.
-
-Also open: NBA-003 (results) verified live (11 FINAL, 1 CONFLICT from an ESPN stat correction); a CONFLICT resolution function is proposed, pending owner approval. NBA-001 game-line check ~Oct 19 07:00Z. Codex owns NBA-005 (research board, `src/**`).
+- **Contract proposed to Codex:** `vq-nfl-replay/0.1` (kind `source`|`fixture`, game with final score, provenance, events in the existing `simEvent` schema). It is waiting on an ACK. `contract.ts`, DB, edge functions and entitlements are untouched.
+- **Data:** no authorized play-by-play is cleared for display:
+  - the Sportradar data is trial-only, with display rights unverified;
+  - GSIS/Genius Sports needs a quote and a license;
+  - the nflverse pbp redistribution rights for consumer display are unconfirmed.
+  So every real game shows a missing-data state. The only playable game is a labeled fixture (fictional teams, made-up plays).
+- **Access:** the replay and the Watch Replay button are admin-only, matching the Simulator.
 
 ## State (prepared / deployed / verified)
 - **Migration `20261018060000`:** applied live (owner approved in chat). Tables `nba_games` and `nba_observations`, `private.nba_feed_settings` (lines on, props off), cron `nba-source-refresh` at :02/:17/:32/:47.
