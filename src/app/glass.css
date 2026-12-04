@@ -240,8 +240,9 @@ html[data-theme] body .shell .topbar {
   top: 0;
   z-index: 40;
   background: rgb(10 7 16 / 55%) !important;
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  /* performance.css drops bar blur with !important; the glass bars need it back (two bars only). */
+  -webkit-backdrop-filter: var(--glass-blur) !important;
+  backdrop-filter: var(--glass-blur) !important;
   border-bottom: 1px solid rgb(255 255 255 / 6%) !important;
   box-shadow: none !important;
 }
@@ -362,8 +363,8 @@ html[data-theme] body .shell .mobile-nav a {
     border-radius: 28px !important;
     border: 1px solid var(--line-strong) !important;
     background: rgb(22 15 28 / 62%) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(170%);
-    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
+    backdrop-filter: blur(26px) saturate(170%) !important;
     box-shadow:
       var(--glass-edge),
       0 18px 50px rgb(0 0 0 / 55%) !important;
