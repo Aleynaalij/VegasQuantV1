@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { prepareSoccerPilotBatches, soccerOutcomeShapes, soccerPilotBooks, soccerRecentForm, soccerTotalQuotes } from "../src/lib/soccer-research";
+import { prepareSoccerPilotBatches, soccerOutcomeShapes, soccerPilotBooks, soccerPilotVendorMarkets, soccerRecentForm, soccerTotalQuotes } from "../src/lib/soccer-research";
 
 test("keeps only exact paired shots-on-target quotes", () => {
   const over = { name: "Over", description: "Player A", point: 1.5, price: 105 };
@@ -46,15 +46,15 @@ test("preflights both FanDuel markets and identifies the failing market without 
     { name: "Under", point: 2.5, price: -110 },
   ] };
   const missingTimestamp = { key: "alternate_totals_corners", outcomes: [] };
-  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, missingTimestamp] }, now),
+  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, missingTimestamp] }, now, now - 1000),
     { ok: false, market: "match_corners", reason: "timestamp_unverified" });
-  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, { ...missingTimestamp, last_update: "2026-12-04T12:00:00Z" }] }, now),
+  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, { ...missingTimestamp, last_update: "2026-12-04T12:00:00Z" }] }, now, now - 1000),
     { ok: false, market: "match_corners", reason: "timestamp_stale" });
-  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, { ...missingTimestamp, last_update: time, outcomes: [null] }] }, now),
+  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, { ...missingTimestamp, last_update: time, outcomes: [null] }] }, now, now - 1000),
     { ok: false, market: "match_corners", reason: "invalid_outcomes" });
-  const absentCorners = prepareSoccerPilotBatches({ last_update: time, markets: [goals] }, now);
+  const absentCorners = prepareSoccerPilotBatches({ last_update: time, markets: [goals] }, now, now - 1000);
   assert.equal(absentCorners.ok, true);
-  if (absentCorners.ok) assert.deepEqual(absentCorners.batches.map(batch => batch.quotes.length), [1, 0, 0]);
+  if (absentCorners.ok) assert.deepEqual(absentCorners.batches.map(batch => batch.quotes.length), [1, 0]);
 });
 
 test("pilot diagnostics tell an absent corners market from one whose outcomes were all left out", () => {
@@ -66,7 +66,7 @@ test("pilot diagnostics tell an absent corners market from one whose outcomes we
   ] };
   const corners = (outcomes: object[]) => ({ key: "alternate_totals_corners", last_update: time, outcomes });
   const run = (markets: object[]) => {
-    const r = prepareSoccerPilotBatches({ last_update: time, markets }, now);
+    const r = prepareSoccerPilotBatches({ last_update: time, markets }, now, now - 1000);
     assert.equal(r.ok, true);
     return r.ok ? r.batches : [];
   };
@@ -121,7 +121,7 @@ test("pilot diagnostics show what separates duplicate corner outcomes, without v
     { name: "Under", point: 9.5, price: -120 }, { name: "Under", point: 9.5, price: -120 },
     { name: "Over", point: 10.5, price: 150 }, { name: "Under", point: 10.5, price: -190 },
   ] };
-  const r = prepareSoccerPilotBatches({ last_update: time, markets: [goals, corners] }, now);
+  const r = prepareSoccerPilotBatches({ last_update: time, markets: [goals, corners] }, now, now - 1000);
   assert.equal(r.ok, true);
   if (!r.ok) return;
   const d = r.batches[1].diagnostics;
@@ -140,35 +140,8 @@ test("pilot diagnostics show what separates duplicate corner outcomes, without v
   assert.equal(capped.other, 4);
 });
 
-test("pilot cards are stored as a card count only when every line passes the card-count check", () => {
+test("the pilot does not collect cards: a line's size cannot establish its settlement unit", () => {
   const time = "2026-12-05T12:40:00Z";
-  const now = Date.parse(time) + 30_000;
-  const goals = { key: "totals", last_update: time, outcomes: [
-    { name: "Over", point: 2.5, price: -110 }, { name: "Under", point: 2.5, price: -110 },
-  ] };
-  const cards = (outcomes: object[]) => ({ key: "alternate_totals_cards", last_update: time, outcomes });
-  const run = (outcomes: object[]) => {
-    const r = prepareSoccerPilotBatches({ last_update: time, markets: [goals, cards(outcomes)] }, now);
-    assert.equal(r.ok, true);
-    return r.ok ? r.batches.find(batch => batch.market === "match_cards") : undefined;
-  };
-  const counted = run([{ name: "Over", point: 4.5, price: -105 }, { name: "Under", point: 4.5, price: -115 }]);
-  assert.equal(counted?.market, "match_cards");
-  assert.deepEqual(counted?.quotes, [{ line: 4.5, over_price: -105, under_price: -115, card_unit: "count" }]);
-  assert.equal(counted?.diagnostics.cardUnit, "count");
-  // A booking-points-sized line anywhere in the market means the unit is unverified: nothing is kept.
-  const points = run([
-    { name: "Over", point: 4.5, price: -105 }, { name: "Under", point: 4.5, price: -115 },
-    { name: "Over", point: 35.5, price: -110 }, { name: "Under", point: 35.5, price: -110 },
-  ]);
-  assert.deepEqual([points?.quotes.length, points?.diagnostics.cardUnit, points?.diagnostics.outcomes], [0, "unverified", 4]);
-  // Goals quotes never carry a card unit.
-  const r = prepareSoccerPilotBatches({ last_update: time, markets: [goals] }, now);
-  if (r.ok) assert.deepEqual(r.batches[0].quotes, [{ line: 2.5, over_price: -110, under_price: -110 }]);
-});
-
-test("an absent market with no dated book snapshot is skipped, not stored and not blocking", () => {
-  const time = "2026-12-05T12:50:00Z";
   const now = Date.parse(time) + 30_000;
   const goals = { key: "totals", last_update: time, outcomes: [
     { name: "Over", point: 2.5, price: -110 }, { name: "Under", point: 2.5, price: -110 },
@@ -176,24 +149,55 @@ test("an absent market with no dated book snapshot is skipped, not stored and no
   const cards = { key: "alternate_totals_cards", last_update: time, outcomes: [
     { name: "Over", point: 4.5, price: -105 }, { name: "Under", point: 4.5, price: -115 },
   ] };
-  const r = prepareSoccerPilotBatches({ markets: [goals, cards] }, now);
+  const r = prepareSoccerPilotBatches({ last_update: time, markets: [goals, cards] }, now, now - 1000);
   assert.equal(r.ok, true);
   if (!r.ok) return;
-  assert.deepEqual(r.batches.map(batch => [batch.market, batch.quotes.length]), [["match_goals", 1], ["match_cards", 1]]);
-  assert.deepEqual(r.skipped, ["match_corners"]);
+  assert.deepEqual(r.batches.map(batch => batch.market), ["match_goals", "match_corners"]);
+  assert.ok(r.batches.every(batch => batch.quotes.every(quote => !("card_unit" in quote))));
+  const lib = readFileSync(new URL("../src/lib/soccer-research.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(lib, /cardCountMaxLine|point <= 15/);
+  // Card quotes still need an explicit card-count settlement to be read at all.
+  assert.deepEqual(soccerTotalQuotes("alternate_totals_cards", [
+    { name: "Over", point: 4.5, price: -105 }, { name: "Under", point: 4.5, price: -115 },
+  ]), []);
+});
+
+test("an absent, undated market withdraws its old lines as of the request time and blocks nothing", () => {
+  const time = "2026-12-05T12:50:00Z";
+  const now = Date.parse(time) + 30_000;
+  const requestedAt = now - 2_000;
+  const goals = { key: "totals", last_update: time, outcomes: [
+    { name: "Over", point: 2.5, price: -110 }, { name: "Under", point: 2.5, price: -110 },
+  ] };
+  const r = prepareSoccerPilotBatches({ markets: [goals] }, now, requestedAt);
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  assert.deepEqual(r.batches.map(batch => [batch.market, batch.quotes.length, batch.diagnostics.timestamp]),
+    [["match_goals", 1, "market"], ["match_corners", 0, "request"]]);
+  assert.equal(r.batches[1].observedAt, new Date(requestedAt).toISOString());
+  assert.equal(r.batches[1].diagnostics.present, false);
+  // A dated book snapshot dates the absence instead of the request time.
+  const dated = prepareSoccerPilotBatches({ last_update: time, markets: [goals] }, now, requestedAt);
+  if (dated.ok) assert.deepEqual([dated.batches[1].observedAt, dated.batches[1].diagnostics.timestamp],
+    [new Date(time).toISOString(), "book"]);
   // A present market still needs its own fresh timestamp.
-  const undated = prepareSoccerPilotBatches({ markets: [goals, { ...cards, last_update: undefined }] }, now);
-  assert.deepEqual(undated, { ok: false, market: "match_cards", reason: "timestamp_unverified" });
+  const corners = { key: "alternate_totals_corners", outcomes: [] };
+  assert.deepEqual(prepareSoccerPilotBatches({ markets: [goals, corners] }, now, requestedAt),
+    { ok: false, market: "match_corners", reason: "timestamp_unverified" });
   assert.deepEqual(soccerPilotBooks, { fanduel: "FanDuel", draftkings: "DraftKings" });
 });
 
 test("the collector logs and returns counts only, never prices, players, the source URL or the key", () => {
   const fn = readFileSync(new URL("../supabase/functions/soccer-sync/index.ts", import.meta.url), "utf8");
-  const log = fn.match(/console\.log\(JSON\.stringify\(\{ event: "soccer_pilot_batches", book: bookName, diagnostics, skipped \}\)\)/);
+  const log = fn.match(/console\.log\(JSON\.stringify\(\{ event: "soccer_pilot_batches", book: bookName, diagnostics \}\)\)/);
   assert.ok(log, "batch diagnostics are logged");
   assert.match(fn, /\(\{ market, quotes, diagnostics \}\) =>\s*\(\{ market, eligible: quotes\.length, \.\.\.diagnostics \}\)/);
-  assert.match(fn, /reply\(\{ book: bookName, inserted, diagnostics, skipped \}\)/);
-  assert.match(fn, /markets: "totals,alternate_totals_corners,alternate_totals_cards"/);
+  assert.match(fn, /reply\(\{ book: bookName, inserted, diagnostics \}\)/);
+  assert.match(fn, /markets: soccerPilotVendorMarkets/);
+  assert.equal(soccerPilotVendorMarkets, "totals,alternate_totals_corners");
+  // An absent market is dated by a time taken before the vendor request.
+  assert.ok(fn.indexOf("const requestedAt = Date.now()") < fn.indexOf("await fetch(url"));
+  assert.match(fn, /prepareSoccerPilotBatches\(books\[0\], Date\.now\(\), requestedAt\)/);
   // The book comes only from the fixed pilot list, and is stored under its own name.
   assert.match(fn, /requested === "draftkings" \? "draftkings" : "fanduel"/);
   assert.match(fn, /p_book: bookName/);

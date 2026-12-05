@@ -15,7 +15,7 @@ try {
     create table public.member_prop_lays(id uuid default gen_random_uuid(),user_id uuid,title text,
       leg_keys text[],legs jsonb,first_tipoff timestamptz,unique(user_id,leg_keys));
   `);
-  for (const filename of ["20261204170000_soccer_source_tables.sql", "20261204171000_soccer_quote_ingest_and_lays.sql", "20261204172000_soccer_lay_board.sql", "20261205120000_soccer_quote_books.sql"])
+  for (const filename of ["20261204170000_soccer_source_tables.sql", "20261204171000_soccer_quote_ingest_and_lays.sql", "20261204172000_soccer_lay_board.sql", "20261205120000_soccer_quote_books.sql", "20261205140000_soccer_lay_book_identity.sql"])
     await db.exec(await readFile(new URL(`../migrations/${filename}`, import.meta.url), "utf8"));
 
   const teams = (await db.query(`insert into soccer_teams(provider,provider_team_id,name)
@@ -58,22 +58,35 @@ try {
   await assert.rejects(book("match_cards", "Bet365", [{ ...line, line: 4.5, card_unit: "count" }]), /Invalid soccer quote batch/);
   await book("match_cards", "DraftKings", [{ ...line, line: 4.5, card_unit: "count" }]);
   await book("match_goals", "DraftKings", [{ ...line, line: 2.5, over_price: 105, under_price: -125 }]);
+  await book("match_corners", "DraftKings", [{ ...line, line: 9.5, over_price: -120, under_price: 100 }]);
+  await batch("match_goals", "30 seconds", [{ ...line, line: 2.5, over_price: -115, under_price: -105 }]);
   await db.exec("reset role");
   assert.deepEqual((await db.query("select book,market from private.soccer_quote_batches order by book,market")).rows
     .map(row => `${row.book}:${row.market}`),
-    ["DraftKings:match_cards", "DraftKings:match_goals", "FanDuel:match_corners", "FanDuel:match_goals"]);
+    ["DraftKings:match_cards", "DraftKings:match_corners", "DraftKings:match_goals", "FanDuel:match_corners", "FanDuel:match_goals"]);
+
+  // Card lines are stored but never shown or saveable: their settlement unit is unverified.
+  const cardQuote = (await db.query("select id from soccer_quotes where market='match_cards'")).rows[0].id;
   await db.exec("set role authenticated");
   const board = (await db.query("select quote_id,book,market,over_price from current_soccer_lay_quotes()")).rows;
   assert.deepEqual(board.map(row => `${row.book}:${row.market}`).sort(),
-    ["DraftKings:match_cards", "DraftKings:match_goals", "FanDuel:match_corners"]);
-  const dk = board.filter(row => row.book === "DraftKings");
-  const dkSaved = await db.query("select create_member_soccer_lay('DK pilot',$1)",
-    [JSON.stringify(dk.map(row => ({ quote_id: row.quote_id, side: "over" })))]);
+    ["DraftKings:match_corners", "DraftKings:match_goals", "FanDuel:match_corners", "FanDuel:match_goals"]);
+  const pick = name => board.filter(row => row.book === name).map(row => ({ quote_id: row.quote_id, side: "over" }));
+  await assert.rejects(db.query("select create_member_soccer_lay('Cards',$1)",
+    [JSON.stringify([pick("DraftKings")[0], { quote_id: cardQuote, side: "under" }])]), /settlement unit is verified/);
+
+  // The same selections from two books are two lays: neither overwrites the other's book or price.
+  const saveBook = async name => (await db.query("select create_member_soccer_lay($1,$2)",
+    [`${name} pilot`, JSON.stringify(pick(name))])).rows[0].create_member_soccer_lay;
+  const fdId = await saveBook("FanDuel");
+  const dkId = await saveBook("DraftKings");
+  assert.notEqual(fdId, dkId);
+  assert.equal(await saveBook("FanDuel"), fdId, "re-saving from the same book updates that lay");
   await db.exec("reset role");
-  const dkLegs = (await db.query("select legs from member_prop_lays where id=$1",
-    [dkSaved.rows[0].create_member_soccer_lay])).rows[0].legs;
-  assert.deepEqual(dkLegs.map(leg => [leg.book, leg.market, leg.price]).sort(),
-    [["DraftKings", "match_cards", -110], ["DraftKings", "match_goals", 105]]);
+  const legsOf = async id => (await db.query("select legs from member_prop_lays where id=$1", [id])).rows[0].legs
+    .map(leg => [leg.book, leg.market, leg.price]).sort();
+  assert.deepEqual(await legsOf(fdId), [["FanDuel", "match_corners", -110], ["FanDuel", "match_goals", -115]]);
+  assert.deepEqual(await legsOf(dkId), [["DraftKings", "match_corners", -120], ["DraftKings", "match_goals", 105]]);
   console.log("Soccer storage, access, quote pricing and withdrawn-line checks passed");
 } finally {
   await db.close();

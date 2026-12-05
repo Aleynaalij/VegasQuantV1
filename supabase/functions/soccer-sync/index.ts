@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { prepareSoccerPilotBatches, soccerPilotBooks, type SoccerPilotBook } from "../../../src/lib/soccer-research.ts";
+import { prepareSoccerPilotBatches, soccerPilotBooks, soccerPilotVendorMarkets, type SoccerPilotBook } from "../../../src/lib/soccer-research.ts";
 
 const reply = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -43,8 +43,9 @@ Deno.serve(async (request) => {
     const url = new URL(source);
     url.search = new URLSearchParams({
       apiKey: key, bookmakers: vendorBook, oddsFormat: "american",
-      markets: "totals,alternate_totals_corners,alternate_totals_cards",
+      markets: soccerPilotVendorMarkets,
     }).toString();
+    const requestedAt = Date.now();
     const response = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "error" });
     if (!response.ok) return reply({ error: "Soccer odds provider unavailable" }, 502);
     const event = await response.json();
@@ -57,7 +58,7 @@ Deno.serve(async (request) => {
     if (books.length !== 1 || !Array.isArray(books[0].markets))
       return reply({ error: `${bookName} market snapshot unavailable` }, 502);
 
-    const snapshot = prepareSoccerPilotBatches(books[0], Date.now());
+    const snapshot = prepareSoccerPilotBatches(books[0], Date.now(), requestedAt);
     if (!snapshot.ok) {
       console.warn(JSON.stringify({ event: "soccer_pilot_rejected", ...snapshot }));
       return reply({ error: "Soccer quote time or market unverified", ...snapshot }, 502);
@@ -67,8 +68,7 @@ Deno.serve(async (request) => {
     // one whose outcomes were all left out, and why.
     const diagnostics = snapshot.batches.map(({ market, quotes, diagnostics }) =>
       ({ market, eligible: quotes.length, ...diagnostics }));
-    const { skipped } = snapshot;
-    console.log(JSON.stringify({ event: "soccer_pilot_batches", book: bookName, diagnostics, skipped }));
+    console.log(JSON.stringify({ event: "soccer_pilot_batches", book: bookName, diagnostics }));
 
     let inserted = 0;
     for (const { market, observedAt, quotes } of snapshot.batches) {
@@ -79,7 +79,7 @@ Deno.serve(async (request) => {
       if (saved.error) return reply({ error: "Soccer quote storage rejected the batch" }, 503);
       inserted += Number(saved.data);
     }
-    return reply({ book: bookName, inserted, diagnostics, skipped });
+    return reply({ book: bookName, inserted, diagnostics });
   } catch {
     return reply({ error: "Soccer sync unavailable" }, 503);
   }

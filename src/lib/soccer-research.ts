@@ -129,39 +129,35 @@ export function soccerRecentForm(results: MatchResult[], before: string) {
 }
 
 /**
- * Goals plus a second family. On Dec 5 FanDuel's alternate corners carried two unlabelled Overs and
- * Unders on 12 of 13 lines (exact pairing refuses them) and its cards market was unavailable, so the
- * pilot can also read DraftKings. Each quote keeps the book it came from.
+ * Goals and corners. On Dec 5 FanDuel's alternate corners carried two unlabelled Overs and Unders on
+ * 12 of 13 lines (exact pairing refuses them), so the pilot can also read DraftKings. Each quote keeps
+ * the book it came from. Cards are not collected: no source states whether a line settles on a card
+ * count or on booking points, and a line's size cannot establish it.
  */
 const pilotMarkets = [
   ["totals", "match_goals"],
   ["alternate_totals_corners", "match_corners"],
-  ["alternate_totals_cards", "match_cards"],
 ] as const;
+
+/** Vendor market keys the pilot requests, in request order. */
+export const soccerPilotVendorMarkets = pilotMarkets.map(([vendor]) => vendor).join(",");
 
 /** Pilot sportsbooks: vendor key → stored book name. FanDuel is the default. */
 export const soccerPilotBooks = { fanduel: "FanDuel", draftkings: "DraftKings" } as const;
 export type SoccerPilotBook = keyof typeof soccerPilotBooks;
 
-/**
- * Pilot-only card-unit check. The vendor does not label the unit, so a card-count line is accepted
- * only when every line is at most 15: booking-point lines (10 per yellow, 25 per red) run far higher.
- * This is an inference, not source verification; release still needs the unit confirmed.
- */
-const cardCountMaxLine = 15;
-
 type PilotMarket = (typeof pilotMarkets)[number][1];
 type PilotBatch = {
   market: PilotMarket;
   observedAt: string;
-  quotes: { line: number; over_price: number; under_price: number; card_unit?: "count" }[];
+  quotes: { line: number; over_price: number; under_price: number }[];
   /** Sanitized: whether the vendor sent the market, which timestamp dated it, and outcome counts. */
   diagnostics: SoccerQuoteDiagnostics & {
-    present: boolean; timestamp: "market" | "book";
+    present: boolean;
+    /** "request": the market was absent and undated, so the response itself (sent after the request) dates its absence. */
+    timestamp: "market" | "book" | "request";
     /** Field names of the market object and its outcomes: what could tell duplicate outcomes apart. */
     marketFields: string[]; outcomeShapes: Record<string, number>;
-    /** Cards only: "count" when every line passed the card-count check, else "unverified" (nothing kept). */
-    cardUnit?: "count" | "unverified";
   };
 };
 
@@ -171,23 +167,22 @@ function record(value: unknown): Record<string, unknown> {
 
 /**
  * Validate every market before storing any. A present market must be dated and fresh. An absent
- * market is stored as an empty batch (withdrawing old lines) only when the book snapshot is dated;
- * with no dated snapshot it is skipped, never stored and never allowed to block the others.
+ * market is always stored as an empty batch, which withdraws its previous lines: dated by the book
+ * snapshot when the vendor gives one, otherwise by `requestedAt` (taken before the vendor request,
+ * so the response that lacked the market cannot be older than it).
  */
-export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets: unknown[] }, now: number) {
+export function prepareSoccerPilotBatches(
+  book: { last_update?: unknown; markets: unknown[] }, now: number, requestedAt: number,
+) {
   const batches: PilotBatch[] = [];
-  const skipped: PilotMarket[] = [];
   for (const [vendor, market] of pilotMarkets) {
     const matches = book.markets.map(record).filter(item => item.key === vendor);
     if (matches.length > 1) return { ok: false, market, reason: "duplicate_market" } as const;
     const item = matches[0];
-    if (!item && (typeof book.last_update !== "string" || !Number.isFinite(Date.parse(book.last_update)))) {
-      skipped.push(market);
-      continue;
-    }
-    const timestamp = item?.last_update ?? book.last_update;
-    const dated = item?.last_update !== undefined ? "market" : "book";
-    const observed = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
+    const bookDated = typeof book.last_update === "string" && Number.isFinite(Date.parse(book.last_update));
+    const dated = item?.last_update !== undefined ? "market" : item || bookDated ? "book" : "request";
+    const observed = dated === "request" ? requestedAt
+      : (timestamp => typeof timestamp === "string" ? Date.parse(timestamp) : NaN)(item?.last_update ?? book.last_update);
     if (!Number.isFinite(observed)) return { ok: false, market, reason: "timestamp_unverified" } as const;
     if (observed > now) return { ok: false, market, reason: "timestamp_in_future" } as const;
     if (observed < now - 3 * 3600000) return { ok: false, market, reason: "timestamp_stale" } as const;
@@ -201,22 +196,16 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
     );
     if (item && outcomes.length !== (item.outcomes as unknown[]).length)
       return { ok: false, market, reason: "invalid_outcomes" } as const;
-    const cards = vendor === "alternate_totals_cards";
-    const counted = cards && outcomes.every(({ point }) => point <= cardCountMaxLine);
-    const checked = totalQuotes(vendor, outcomes, counted ? "count" : undefined);
-    const quotes = checked.quotes.map(line => ({
-      line: line.line, over_price: line.over, under_price: line.under,
-      ...(cards ? { card_unit: "count" as const } : {}),
-    }));
+    const checked = totalQuotes(vendor, outcomes);
     batches.push({
-      market, observedAt: new Date(observed).toISOString(), quotes,
+      market, observedAt: new Date(observed).toISOString(),
+      quotes: checked.quotes.map(line => ({ line: line.line, over_price: line.over, under_price: line.under })),
       diagnostics: {
         present: Boolean(item), timestamp: dated, ...checked.diagnostics,
         marketFields: item ? Object.keys(item).sort().map(key => fieldName.test(key) ? key : "?").slice(0, 16) : [],
         outcomeShapes: soccerOutcomeShapes((item?.outcomes as unknown[] | undefined) ?? []),
-        ...(cards ? { cardUnit: counted ? "count" as const : "unverified" as const } : {}),
       },
     });
   }
-  return { ok: true, batches, skipped } as const;
+  return { ok: true, batches } as const;
 }
