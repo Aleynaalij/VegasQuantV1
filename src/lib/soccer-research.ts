@@ -129,13 +129,19 @@ export function soccerRecentForm(results: MatchResult[], before: string) {
 }
 
 /**
- * Corners left the pilot on Dec 5: FanDuel's alternate corners carried two unlabelled Overs and
- * Unders on 12 of 13 lines, so exact pairing could not tell which belonged together.
+ * Goals plus a second family. On Dec 5 FanDuel's alternate corners carried two unlabelled Overs and
+ * Unders on 12 of 13 lines (exact pairing refuses them) and its cards market was unavailable, so the
+ * pilot can also read DraftKings. Each quote keeps the book it came from.
  */
 const pilotMarkets = [
   ["totals", "match_goals"],
+  ["alternate_totals_corners", "match_corners"],
   ["alternate_totals_cards", "match_cards"],
 ] as const;
+
+/** Pilot sportsbooks: vendor key → stored book name. FanDuel is the default. */
+export const soccerPilotBooks = { fanduel: "FanDuel", draftkings: "DraftKings" } as const;
+export type SoccerPilotBook = keyof typeof soccerPilotBooks;
 
 /**
  * Pilot-only card-unit check. The vendor does not label the unit, so a card-count line is accepted
@@ -163,13 +169,22 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" ? value as Record<string, unknown> : {};
 }
 
-/** Validate both markets before storing either. Absent markets require a dated book snapshot. */
+/**
+ * Validate every market before storing any. A present market must be dated and fresh. An absent
+ * market is stored as an empty batch (withdrawing old lines) only when the book snapshot is dated;
+ * with no dated snapshot it is skipped, never stored and never allowed to block the others.
+ */
 export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets: unknown[] }, now: number) {
   const batches: PilotBatch[] = [];
+  const skipped: PilotMarket[] = [];
   for (const [vendor, market] of pilotMarkets) {
     const matches = book.markets.map(record).filter(item => item.key === vendor);
     if (matches.length > 1) return { ok: false, market, reason: "duplicate_market" } as const;
     const item = matches[0];
+    if (!item && (typeof book.last_update !== "string" || !Number.isFinite(Date.parse(book.last_update)))) {
+      skipped.push(market);
+      continue;
+    }
     const timestamp = item?.last_update ?? book.last_update;
     const dated = item?.last_update !== undefined ? "market" : "book";
     const observed = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
@@ -203,5 +218,5 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
       },
     });
   }
-  return { ok: true, batches } as const;
+  return { ok: true, batches, skipped } as const;
 }
