@@ -70,8 +70,12 @@ The opt-in `soccer-sync` worker uses the existing feed authorization and Odds
 API key. It makes one request per invocation for one explicitly configured
 `SOCCER_ODDS_PILOT_MATCH_ID` when `SOCCER_ODDS_ENABLED=true`. Leave disabled until
 a reviewer verifies the match mapping, FanDuel regulation settlement and budget.
-No schedule is included. Pilot markets are match goals and corners. Cards,
-player shots and the results/headshot feed need separate source verification.
+No schedule is included. Pilot markets are match goals and total cards. Corners
+left the pilot on Dec 5: FanDuel's alternate corners carried two unlabelled Overs
+and Unders per line, so exact pairing could not match them. Cards are stored as a
+card count only when every line is 15 or under; that is a pilot inference, and the
+card unit still needs source verification before release, as do player shots and
+the results/headshot feed.
 
 The service-only ingest RPC records the latest market batch atomically. A newer
 empty batch withdraws old lines, and retries cannot overwrite a newer batch.

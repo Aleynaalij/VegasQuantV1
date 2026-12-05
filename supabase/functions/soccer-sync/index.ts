@@ -38,7 +38,7 @@ Deno.serve(async (request) => {
     const url = new URL(source);
     url.search = new URLSearchParams({
       apiKey: key, bookmakers: "fanduel", oddsFormat: "american",
-      markets: "totals,alternate_totals_corners",
+      markets: "totals,alternate_totals_cards",
     }).toString();
     const response = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "error" });
     if (!response.ok) return reply({ error: "Soccer odds provider unavailable" }, 502);

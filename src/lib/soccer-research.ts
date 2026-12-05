@@ -128,21 +128,34 @@ export function soccerRecentForm(results: MatchResult[], before: string) {
   };
 }
 
+/**
+ * Corners left the pilot on Dec 5: FanDuel's alternate corners carried two unlabelled Overs and
+ * Unders on 12 of 13 lines, so exact pairing could not tell which belonged together.
+ */
 const pilotMarkets = [
   ["totals", "match_goals"],
-  ["alternate_totals_corners", "match_corners"],
+  ["alternate_totals_cards", "match_cards"],
 ] as const;
+
+/**
+ * Pilot-only card-unit check. The vendor does not label the unit, so a card-count line is accepted
+ * only when every line is at most 15: booking-point lines (10 per yellow, 25 per red) run far higher.
+ * This is an inference, not source verification; release still needs the unit confirmed.
+ */
+const cardCountMaxLine = 15;
 
 type PilotMarket = (typeof pilotMarkets)[number][1];
 type PilotBatch = {
   market: PilotMarket;
   observedAt: string;
-  quotes: { line: number; over_price: number; under_price: number }[];
+  quotes: { line: number; over_price: number; under_price: number; card_unit?: "count" }[];
   /** Sanitized: whether the vendor sent the market, which timestamp dated it, and outcome counts. */
   diagnostics: SoccerQuoteDiagnostics & {
     present: boolean; timestamp: "market" | "book";
     /** Field names of the market object and its outcomes: what could tell duplicate outcomes apart. */
     marketFields: string[]; outcomeShapes: Record<string, number>;
+    /** Cards only: "count" when every line passed the card-count check, else "unverified" (nothing kept). */
+    cardUnit?: "count" | "unverified";
   };
 };
 
@@ -173,9 +186,12 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
     );
     if (item && outcomes.length !== (item.outcomes as unknown[]).length)
       return { ok: false, market, reason: "invalid_outcomes" } as const;
-    const checked = totalQuotes(vendor, outcomes);
+    const cards = vendor === "alternate_totals_cards";
+    const counted = cards && outcomes.every(({ point }) => point <= cardCountMaxLine);
+    const checked = totalQuotes(vendor, outcomes, counted ? "count" : undefined);
     const quotes = checked.quotes.map(line => ({
       line: line.line, over_price: line.over, under_price: line.under,
+      ...(cards ? { card_unit: "count" as const } : {}),
     }));
     batches.push({
       market, observedAt: new Date(observed).toISOString(), quotes,
@@ -183,6 +199,7 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
         present: Boolean(item), timestamp: dated, ...checked.diagnostics,
         marketFields: item ? Object.keys(item).sort().map(key => fieldName.test(key) ? key : "?").slice(0, 16) : [],
         outcomeShapes: soccerOutcomeShapes((item?.outcomes as unknown[] | undefined) ?? []),
+        ...(cards ? { cardUnit: counted ? "count" as const : "unverified" as const } : {}),
       },
     });
   }
