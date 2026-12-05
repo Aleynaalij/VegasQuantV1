@@ -194,3 +194,12 @@ test("Records is admin-only: Home has no Records tile, and the tab bar keeps it 
   const ui = readFileSync("src/components/ui.tsx", "utf8");
   assert.match(ui, /<AdminOnly>\s*<Link[\s\S]*?Records\s*<\/Link>\s*<\/AdminOnly>/);
 });
+
+test("saved soccer prices only combine within one verified sportsbook", () => {
+  const leg = { game_id: "g", game: "Away @ Home", tipoff: "", player: "Match",
+    athlete_id: null, sport: "soccer", market: "match_corners", line: 9.5,
+    side: "over", price: 100, quoted_at: "", book: "DraftKings" } as const;
+  assert.equal(savedPrice([leg, { ...leg, market: "match_goals" }]), 300);
+  assert.equal(savedPrice([leg, { ...leg, book: "FanDuel" }]), null);
+  assert.equal(savedPrice([leg, { ...leg, book: undefined }]), null);
+});
