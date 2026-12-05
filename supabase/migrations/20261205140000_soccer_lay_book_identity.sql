@@ -3,8 +3,22 @@
 --    count or on booking points. A later migration may lift this only with that evidence.
 -- 2. A saved leg's identity includes its sportsbook, so the same selection saved from FanDuel and
 --    from DraftKings are two lays; one never overwrites the other's snapshot and price.
---    One line per match, player and market per lay is unchanged.
+--    One line per match, player and market per lay is unchanged. Soccer lays saved before this
+--    migration are re-keyed from the book in their own leg snapshots, so re-saving them still
+--    refreshes the same lay. Idempotent: new-format keys rebuild to themselves.
 begin;
+
+update public.member_prop_lays m set leg_keys=k.keys
+from (
+  select l.id, array_agg(concat_ws('|','soccer',leg->>'game_id',leg->>'market',
+           coalesce(leg->>'athlete_id','match'),leg->>'book',trim_scale((leg->>'line')::numeric),leg->>'side')
+         order by concat_ws('|','soccer',leg->>'game_id',leg->>'market',
+           coalesce(leg->>'athlete_id','match'),leg->>'book',trim_scale((leg->>'line')::numeric),leg->>'side')) keys
+  from public.member_prop_lays l cross join lateral jsonb_array_elements(l.legs) leg
+  where l.legs->0->>'sport'='soccer'
+  group by l.id
+) k
+where m.id=k.id and m.leg_keys is distinct from k.keys;
 
 create or replace function private.create_member_soccer_lay(p_title text,p_legs jsonb) returns uuid
 language plpgsql security definer set search_path='' as $$
