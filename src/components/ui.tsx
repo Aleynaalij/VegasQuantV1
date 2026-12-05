@@ -196,6 +196,7 @@ export function Shell({
                   error: "Something went wrong",
                   missing: "Not found",
                   rules: "Rulebook",
+                  replays: "Game replays",
                 } as Record<string, string>
               )[active] || "Workspace"}
             </b>

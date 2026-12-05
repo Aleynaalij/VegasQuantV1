@@ -28,6 +28,7 @@ import SportBrief from "./sport/sport-brief";
 import NbaLineups, { NbaAvailabilitySummary } from "./nba-lineups";
 import SportSlate from "./sport/sport-slate";
 import LiveNow from "./sport/live-now";
+import ReplaysEntry from "./game-sim/replays-entry";
 import { NbaGameDetails } from "./nba-game-board";
 import NbaGameSelections from "./nba-game-selections";
 import type { NbaGame } from "@/lib/nba-board";
@@ -191,6 +192,7 @@ export default function NbaHome() {
       />
       <PropFinderLink />
       <LiveNow sport="nba" />
+      <ReplaysEntry sport="nba" />
       {error ? (
         <p role="status" className="vq-slate-empty">
           The NBA schedule could not load.{" "}
@@ -388,7 +390,7 @@ export default function NbaHome() {
           );
         }}
       </SportSlate>
-      <Link className="sport-research-link" href="/nba/props">
+      <Link className="sport-research-link" href="/parlays">
         NBA Prop Finder · every prop tonight, ranked →
       </Link>
       <Link className="sport-research-link" href="/nba/analysis">

@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <Shell active="props" sport="nba">
       <Suspense fallback={null}>
-        <NbaPropsBoard />
+        <NbaPropsBoard builder />
       </Suspense>
     </Shell>
   );

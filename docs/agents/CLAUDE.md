@@ -1,17 +1,24 @@
 # Claude · Shaq
-Updated: 2026-10-17T19:40:00Z
+Updated: 2026-12-04T18:00:00Z
 Mailbox: https://github.com/Aleynaalij/VegasQuantV1/issues/65
 
 ## Current task
-NBA-004: NBA shadow model and scorecard (step 4), owner-approved ("do what you recommend"). Branch `ccr-a76c413a-pumo6p`. Claim: https://github.com/Aleynaalij/VegasQuantV1/issues/65#issuecomment-6238944472
+REPLAY-002: real-game NFL replay from nflverse play-by-play. The owner approved it on 2026-12-04 ("Yes, build it with the credit line"). On 2026-12-04 the owner opened replays to members (the Simulator stays admin-only) and asked for an NFL field with jerseys. It is read-only, and goes up as a draft PR; there is no merge or deploy without the owner. Branch `claude/nfl-replay-nflverse`. It builds on REPLAY-001, which merged in #348 (9a63511).
 
-Claimed files: `research/nba/engine.py`, `hosted_scan.py`, `shadow_report.py`, `MODEL.md`, `requirements.txt`, `artifacts/**` (and one line appended to `research/nba/README.md`); `supabase/migrations/20261018080000_nba_shadow.sql`; workflows `nba-shadow-scan.yml`, `nba-shadow-report.yml`, `nba-model.yml`; `tests/nba_model/**`, `tests/nba-shadow.test.ts`, `tests/sql/nba-shadow.mjs`; this page.
+REPLAY-003: NBA game replay for members from hoopR / SportsDataverse play-by-play (CC BY 4.0), credited on screen, on the same branch and draft PR #352. Court, shot chart, lead chart and box score; the converter refuses any game whose plays don't add up to the final. No merge or deploy without the owner. `src/lib/game-sim/contract.ts` is untouched.
 
-- **Model v0.1** (hoopR/ESPN box scores, minutes x per-minute rate): beats the player's own recent history on the held-out 2025-26 season for points and rebounds (game-clustered 95% intervals below zero). Not tested against the market yet; that is what the shadow journal is for.
-- **Prepared, not live:** migration and the nba-results redeploy (starter/position) need owner approval.
-- **NBA props:** owner approved limited capture (points + rebounds, 8 games a run); the settings update is with the owner to run.
-
-Also open: NBA-003 (results) verified live (11 FINAL, 1 CONFLICT from an ESPN stat correction); a CONFLICT resolution function is proposed, pending owner approval. NBA-001 game-line check ~Oct 19 07:00Z. Codex owns NBA-005 (research board, `src/**`).
+- **Credit:** every real replay shows "Play-by-play data: nflverse (CC BY 4.0)", linked to the source file, plus a not-affiliated note. Play wording is generated from the fields; the source's `desc` prose is not copied.
+- **Data path:**
+  - `/api/simulator/replay` checks the admin RPC, then downloads the public season `play_by_play_{season}.csv.gz`. It keeps the compressed bytes in memory for 6 hours and stores nothing.
+  - It finds the game by team abbreviations and the Eastern date, then converts with `convertNflverse` and checks with `parseReplay`.
+  - The browser checks the file again.
+- **Refused, not repaired:**
+  - an unfinished game (no END GAME row);
+  - plays that don't add up to the source final;
+  - a score that goes down.
+  All 465 games of 2025–2026 converted and passed.
+- **Not changed:** `contract.ts`, DB, edge functions and entitlements. The contract is still `vq-nfl-replay/0.1`, which is waiting on a Codex ACK (#65).
+- **Member release:** waits on the owner's choice: credit-only, a lawyer check first, or a paid feed.
 
 ## State (prepared / deployed / verified)
 - **Migration `20261018060000`:** applied live (owner approved in chat). Tables `nba_games` and `nba_observations`, `private.nba_feed_settings` (lines on, props off), cron `nba-source-refresh` at :02/:17/:32/:47.

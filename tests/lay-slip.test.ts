@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  layLineCurrent,
   combinedPrice,
   flipLeg,
   legClosed,
@@ -101,10 +102,14 @@ test("stored slips are validated before they are shown", () => {
 
 test("Build a Lay page uses the Prop Finder rows and keeps the saved lays below", () => {
   const page = readFileSync("src/app/parlays/page.tsx", "utf8");
-  assert.match(page, /<NbaPropsBoard builder \/>/);
+  assert.match(page, /<BuildALayBoard \/>/);
   assert.match(page, /<ParlayWorkshop mode="parlays" \/>/);
   const board = readFileSync("src/components/nba-props-board.tsx", "utf8");
-  assert.match(board, /\{builder \? <LaySlipDock slip=\{slip\} \/> : null\}/);
+  assert.match(board, /\{builder && showDock \? <LaySlipDock slip=\{slip\} \/> : null\}/);
+  const multipage = readFileSync("src/components/build-a-lay-board.tsx", "utf8");
+  assert.match(multipage, /<NbaPropsBoardView builder slip=\{slip\} \/>/);
+  assert.match(multipage, /<BookLines key=\{sport\} sport=\{sport\} slip=\{slip\} \/>/);
+  assert.equal(multipage.match(/<LaySlipDock slip=\{slip\} \/>/g)?.length, 1);
 });
 
 test("one place for props: no Props tab, Home's full list opens Build a Lay", () => {
@@ -112,7 +117,7 @@ test("one place for props: no Props tab, Home's full list opens Build a Lay", ()
   const nav = ui.slice(ui.indexOf('className="mobile-nav"'));
   assert.doesNotMatch(nav.slice(0, nav.indexOf("</nav>")), /href="\/nba\/props"/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
-  assert.match(home, /href: "\/parlays",\s*label: total/);
+  assert.match(home, /href: "\/parlays",\s*label: bookCount \? `\$\{bookCount\} book lines` : "Prop Finder"/);
 });
 
 test("saving sends only what the server re-checks: never a price, never a tipped-off leg", () => {
@@ -149,4 +154,43 @@ test("Build a Lay keeps saved slips in My saved lays, and Home drops My Lays and
   assert.match(sheet, /rpc\("create_member_prop_lay"/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
   assert.doesNotMatch(home, /label: "My Lays"|label: "Saved"/);
+});
+
+test("a line can be added while it is the current fetch: 7h, 3h or 1h by time to tip", () => {
+  const now = Date.parse("2026-12-04T11:00:00Z");
+  const ago = (h: number) => new Date(now - h * 3600000).toISOString();
+  const tip = (h: number) => new Date(now + h * 3600000).toISOString();
+  // Tonight's 7 PM game at 6 AM: lines fetched at 1:16 AM are still the current fetch.
+  assert.equal(layLineCurrent(ago(4.75), tip(13), now), true);
+  assert.equal(layLineCurrent(ago(7.5), tip(13), now), false);
+  assert.equal(layLineCurrent(ago(2.5), tip(5), now), true);
+  assert.equal(layLineCurrent(ago(3.5), tip(5), now), false);
+  assert.equal(layLineCurrent(ago(0.5), tip(1), now), true);
+  assert.equal(layLineCurrent(ago(1.5), tip(1), now), false);
+  assert.equal(layLineCurrent(ago(0.1), tip(-0.1), now), false, "tipped off");
+  assert.equal(layLineCurrent(null, tip(5), now), false);
+  assert.equal(layLineCurrent(new Date(now + 3600000).toISOString(), tip(5), now), false, "future quote");
+  const board = readFileSync("src/components/nba-props-board.tsx", "utf8");
+  assert.match(board, /!layLineCurrent\(r\.trend\.observedAt, r\.game\.tipoff, Date\.now\(\)\)/);
+});
+
+test("Prop Finder is Build a Lay: every Prop Finder link opens it, and Home has no separate Build a Lay", () => {
+  const home = readFileSync("src/components/home3/home3.tsx", "utf8");
+  assert.match(home, /\{ href: "\/parlays", label: "Prop Finder"/);
+  assert.doesNotMatch(home, /label: "Build a Lay"|href="\/nba\/props"|href: "\/nba\/props"/);
+  assert.doesNotMatch(readFileSync("src/components/prop-finder-link.tsx", "utf8"), /\/nba\/props/);
+  assert.doesNotMatch(readFileSync("src/components/nba-home.tsx", "utf8"), /href="\/nba\/props"/);
+  // The old address still works and has the add buttons.
+  assert.match(readFileSync("src/app/nba/props/page.tsx", "utf8"), /<NbaPropsBoard builder \/>/);
+});
+
+test("the board carries the slip styles, so /nba/props lays out add buttons and the dock like /parlays", () => {
+  assert.match(readFileSync("src/components/nba-props-board.tsx", "utf8"), /import "@\/app\/lay-slip\.css";/);
+});
+
+test("Records is admin-only: Home has no Records tile, and the tab bar keeps it behind AdminOnly", () => {
+  const home = readFileSync("src/components/home3/home3.tsx", "utf8");
+  assert.doesNotMatch(home, /label: "Records"|\/nba\/records/);
+  const ui = readFileSync("src/components/ui.tsx", "utf8");
+  assert.match(ui, /<AdminOnly>\s*<Link[\s\S]*?Records\s*<\/Link>\s*<\/AdminOnly>/);
 });

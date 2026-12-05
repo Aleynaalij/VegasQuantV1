@@ -8,10 +8,20 @@ import {
   SAVED_LAYS_EVENT,
   fmtOdds,
   savedPrice,
+  propStat,
   type SavedLay,
 } from "@/lib/lay-slip";
 
-const STAT = { player_points: "PTS", player_rebounds: "REB", match_goals: "goals", match_corners: "corners", match_cards: "cards", player_shots_on_target: "shots on target" } as const;
+const SOCCER_STATS: Record<string, string> = {
+  match_goals: "goals",
+  match_corners: "corners",
+  match_cards: "cards",
+  player_shots_on_target: "shots on target",
+};
+const statLabel = (leg: SavedLay["legs"][number]) =>
+  leg.sport === "soccer"
+    ? SOCCER_STATS[leg.market] ?? "prop"
+    : propStat(leg.sport ?? "nba", leg.market) ?? "prop";
 
 type State =
   | { kind: "loading" }
@@ -48,7 +58,8 @@ export default function SavedPropLays() {
 
   useEffect(() => {
     const gate = latestRequest();
-    const run = () => void load(gate.start()).catch(() => setState({ kind: "error" }));
+    const run = () =>
+      void load(gate.start()).catch(() => setState({ kind: "error" }));
     run();
     window.addEventListener(SAVED_LAYS_EVENT, run);
     const stop = onUserChange(() => {
@@ -70,7 +81,9 @@ export default function SavedPropLays() {
       return;
     }
     setState((s) =>
-      s.kind === "ready" ? { kind: "ready", lays: s.lays.filter((l) => l.id !== id) } : s,
+      s.kind === "ready"
+        ? { kind: "ready", lays: s.lays.filter((l) => l.id !== id) }
+        : s,
     );
   }
 
@@ -80,7 +93,7 @@ export default function SavedPropLays() {
       l.title,
       ...l.legs.map(
         (g) =>
-          `${g.player} ${g.side} ${g.line} ${STAT[g.market]} (${g.game}) ${fmtOdds(g.price)}`,
+          `${g.player} ${g.side} ${g.line} ${statLabel(g)} (${g.game}) ${fmtOdds(g.price)}`,
       ),
       price == null ? "" : `Combined at saved FanDuel prices ${fmtOdds(price)}`,
       "Research, not a wager confirmation. 21+.",
@@ -130,7 +143,10 @@ export default function SavedPropLays() {
             const price = savedPrice(l.legs);
             const past = Date.parse(l.first_tipoff) <= now;
             return (
-              <li key={l.id} className={`lay-mine-card${past ? " is-past" : ""}`}>
+              <li
+                key={l.id}
+                className={`lay-mine-card${past ? " is-past" : ""}`}
+              >
                 <div className="lay-mine-head">
                   <b>{l.title}</b>
                   <span>{fmtOdds(price)}</span>
@@ -151,7 +167,8 @@ export default function SavedPropLays() {
                       <span>
                         {g.player}{" "}
                         <small>
-                          {g.side === "over" ? "O" : "U"} {g.line} {STAT[g.market]} · {g.game}
+                          {g.side === "over" ? "O" : "U"} {g.line}{" "}
+                          {statLabel(g)} · {g.game}
                         </small>
                       </span>
                       <span>{fmtOdds(g.price)}</span>

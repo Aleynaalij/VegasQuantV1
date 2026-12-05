@@ -1,0 +1,482 @@
+game_play_number,type_text,text,away_score,home_score,period_number,clock_minutes,clock_seconds,scoring_play,score_value,team_id,athlete_id_1,athlete_id_2,athlete_id_3,athlete_name_1,athlete_name_2,athlete_name_3,shooting_play,points_attempted,coordinate_x,coordinate_y,game_id,home_team_id,home_team_name,home_team_mascot,home_team_abbrev,away_team_id,away_team_name,away_team_mascot,away_team_abbrev,game_date_time
+1,Jumpball,,0,0,1,12,0.0,false,0,11,4017837,4066328,4395712,Ivica Zubac,Jarrett Allen,Andrew Nembhard,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+2,Jump Shot,,0,0,1,11,35.0,false,0,11,4396909,,,Aaron Nesmith,,,true,3,-40.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+3,Offensive Rebound,,0,0,1,11,35.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-40.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+4,Layup Shot Putback,,0,0,1,11,30.0,false,0,11,4017837,,,Ivica Zubac,,,true,2,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+5,Offensive Rebound,,0,0,1,11,30.0,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+6,Shooting Foul,,0,0,1,11,22.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,40.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+7,Free Throw - 1 of 2,,0,0,1,11,22.0,false,0,11,4017837,,,Ivica Zubac,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+8,Offensive Rebound,,0,0,1,11,22.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+9,Free Throw - 2 of 2,,0,0,1,11,22.0,false,0,11,4017837,,,Ivica Zubac,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+10,Defensive Rebound,,0,0,1,11,22.0,false,0,5,4066757,,,Sam Merrill,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+11,Personal Foul,,0,0,1,11,4.0,false,0,11,4396993,,,Tyrese Haliburton,,,false,0,-37.75,-15.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+12,Floating Jump Shot,assists,0,2,1,10,55.0,true,2,5,4066328,4066757,,Jarrett Allen,Sam Merrill,,true,2,36.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+13,Pullup Jump Shot,assists,2,2,1,10,40.0,true,2,11,3149673,4396993,,Pascal Siakam,Tyrese Haliburton,,true,2,-35.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+14,"Bad Pass
+Turnover",steals,2,2,1,10,27.0,false,0,5,4576087,4396909,,Peyton Watson,Aaron Nesmith,,false,0,29.75,-10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+15,Shooting Foul,,2,2,1,10,25.0,false,0,5,4576087,,,Peyton Watson,,,false,0,40.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+16,Free Throw - 1 of 2,,2,2,1,10,25.0,false,0,11,4396909,,,Aaron Nesmith,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+17,Offensive Rebound,,2,2,1,10,25.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+18,Free Throw - 2 of 2,,3,2,1,10,25.0,true,1,11,4396909,,,Aaron Nesmith,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+19,Driving Layup Shot,assists,3,4,1,10,14.0,true,2,5,4066757,4066328,,Sam Merrill,Jarrett Allen,,true,2,40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+20,Step Back Jump Shot,,3,4,1,10,5.0,false,0,11,4395712,,,Andrew Nembhard,,,true,2,-28.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+21,Defensive Rebound,,3,4,1,10,5.0,false,0,5,4576087,,,Peyton Watson,,,false,0,28.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+22,Step Back Jump Shot,,3,4,1,9,47.0,false,0,5,4066757,,,Sam Merrill,,,true,3,40.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+23,Defensive Rebound,,3,4,1,9,47.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-40.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+24,Running Pullup Jump Shot,,3,4,1,9,42.0,false,0,11,4396993,,,Tyrese Haliburton,,,true,3,-25.75,20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+25,Defensive Rebound,,3,4,1,9,42.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,25.75,-20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+26,Layup Driving Reverse,,3,6,1,9,30.0,true,2,5,4576087,,,Peyton Watson,,,true,2,41.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+27,"Bad Pass
+Turnover",steals,3,6,1,9,15.0,false,0,11,4017837,3908809,,Ivica Zubac,Donovan Mitchell,,false,0,-33.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+28,Running Pullup Jump Shot,,3,6,1,9,9.0,false,0,5,3908809,,,Donovan Mitchell,,,true,3,16.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+29,Defensive Rebound,,3,6,1,9,9.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-16.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+30,"Bad Pass
+Turnover",steals,3,6,1,9,1.0,false,0,11,4395712,4683747,,Andrew Nembhard,Jaylon Tyson,,false,0,-28.75,-10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+31,Driving Floating Jump Shot,,3,6,1,8,48.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,32.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+32,Defensive Rebound,,3,6,1,8,48.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-32.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+33,Turnaround Fade Away Jump Shot,,3,6,1,8,38.0,false,0,11,3149673,,,Pascal Siakam,,,true,2,-31.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+34,Defensive Rebound,,3,6,1,8,38.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,31.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+35,Step Back Jump Shot,,3,9,1,8,29.0,true,3,5,4066757,,,Sam Merrill,,,true,3,24.75,-20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+36,Driving Finger Roll Layup,,5,9,1,8,14.0,true,2,11,4396993,,,Tyrese Haliburton,,,true,2,-40.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+37,Driving Floating Jump Shot,,5,11,1,8,5.0,true,2,5,4576087,,,Peyton Watson,,,true,2,34.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+38,Fade Away Jump Shot,,7,11,1,7,53.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-40.75,-12.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+39,Driving Floating Jump Shot,,7,13,1,7,43.0,true,2,5,4576087,,,Peyton Watson,,,true,2,38.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+40,Defensive 3-Seconds Technical,,7,13,1,7,28.0,false,0,5,3908809,,,Donovan Mitchell,,,false,0,39.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+41,Free Throw - Technical,,7,13,1,7,28.0,false,0,11,4396993,,,Tyrese Haliburton,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+42,Offensive Rebound,,7,13,1,7,28.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+43,Jump Shot,assists,10,13,1,7,13.0,true,3,11,3149673,4396909,,Pascal Siakam,Aaron Nesmith,,true,3,-15.75,15.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+44,Jump Shot,assists,10,16,1,7,2.0,true,3,5,4576087,4066757,,Peyton Watson,Sam Merrill,,true,3,38.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+45,Full Timeout,,10,16,1,7,1.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+46,Substitution,,10,16,1,7,1.0,false,0,5,5041951,3908809,,Meleek Thomas,Donovan Mitchell,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+47,Substitution,,10,16,1,7,1.0,false,0,11,4278355,4396909,,Obi Toppin,Aaron Nesmith,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+48,Substitution,,10,16,1,7,1.0,false,0,11,2530530,3149673,,T.J. McConnell,Pascal Siakam,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+49,Substitution,,10,16,1,7,1.0,false,0,11,3133603,4396993,,Kelly Oubre Jr.,Tyrese Haliburton,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+50,Substitution,,10,16,1,7,1.0,false,0,11,4396909,4395712,,Aaron Nesmith,Andrew Nembhard,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+51,Fade Away Jump Shot,,12,16,1,6,47.0,true,2,11,2530530,,,T.J. McConnell,,,true,2,-35.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+52,Lost Ball Turnover,steals,12,16,1,6,25.0,false,0,5,5041951,2530530,,Meleek Thomas,T.J. McConnell,,false,0,28.75,-13.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+53,Running Layup Shot,blocks,12,16,1,6,23.0,false,0,11,2530530,4066757,,T.J. McConnell,Sam Merrill,,true,2,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+54,Offensive Rebound,,12,16,1,6,23.0,false,0,11,,,,,,,false,0,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+55,Lost Ball Turnover,steals,12,16,1,6,10.0,false,0,11,4017837,5041951,,Ivica Zubac,Meleek Thomas,,false,0,-31.75,-9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+56,Running Jump Shot,blocks,12,16,1,6,4.0,false,0,5,4576087,4278355,,Peyton Watson,Obi Toppin,,true,3,42.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+57,Offensive Rebound,,12,16,1,6,4.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,42.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+58,Jump Shot,assists,12,19,1,5,59.0,true,3,5,5041951,4066328,,Meleek Thomas,Jarrett Allen,,true,3,36.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+59,Personal Foul,,12,19,1,5,54.0,false,0,5,4066757,,,Sam Merrill,,,false,0,36.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+60,Substitution,,12,19,1,5,54.0,false,0,5,5023693,4066757,,Tyrese Proctor,Sam Merrill,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+61,Lost Ball Turnover,steals,12,19,1,5,43.0,false,0,11,4017837,4066328,,Ivica Zubac,Jarrett Allen,,false,0,-21.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+62,Running Layup Shot,blocks,12,19,1,5,38.0,false,0,5,4066328,3133603,,Jarrett Allen,Kelly Oubre Jr.,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+63,Defensive Rebound,,12,19,1,5,38.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+64,Out of Bounds - Bad Pass Turnover,,12,19,1,5,32.0,false,0,11,4278355,,,Obi Toppin,,,false,0,-25.75,14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+65,Substitution,,12,19,1,5,32.0,false,0,11,2580365,4017837,,Larry Nance Jr.,Ivica Zubac,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+66,"Bad Pass
+Turnover",steals,12,19,1,5,20.0,false,0,5,4683747,4396909,,Jaylon Tyson,Aaron Nesmith,,false,0,37.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+67,Jump Shot,,12,19,1,5,13.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,true,3,-27.75,21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+68,Defensive Rebound,,12,19,1,5,13.0,false,0,5,4576087,,,Peyton Watson,,,false,0,27.75,-21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+69,Lost Ball Turnover,steals,12,19,1,4,59.0,false,0,5,5041951,3133603,,Meleek Thomas,Kelly Oubre Jr.,,false,0,39.75,18.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+70,Jump Shot,,12,19,1,4,50.0,false,0,11,4278355,,,Obi Toppin,,,true,3,-24.75,-22.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+71,Defensive Rebound,,12,19,1,4,50.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,24.75,22.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+72,Step Back Jump Shot,,12,19,1,4,40.0,false,0,5,5023693,,,Tyrese Proctor,,,true,2,20.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+73,Offensive Rebound,,12,19,1,4,40.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,20.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+74,Personal Foul,,12,19,1,4,38.0,false,0,11,2530530,,,T.J. McConnell,,,false,0,-36.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+75,Substitution,,12,19,1,4,38.0,false,0,5,2995706,4576087,,Mario Hezonja,Peyton Watson,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+76,Substitution,,12,19,1,4,38.0,false,0,5,3934723,4066328,,Thomas Bryant,Jarrett Allen,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+77,Substitution,,12,19,1,4,38.0,false,0,11,4592829,4396909,,Quenton Jackson,Aaron Nesmith,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+78,Driving Layup Shot,blocks,12,19,1,4,28.0,false,0,5,5023693,2530530,,Tyrese Proctor,T.J. McConnell,,true,2,39.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+79,Offensive Rebound,,12,19,1,4,28.0,false,0,5,,,,,,,false,0,39.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+80,Substitution,,12,19,1,4,28.0,false,0,5,3908809,4683747,,Donovan Mitchell,Jaylon Tyson,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+81,Substitution,,12,19,1,4,28.0,false,0,11,4395712,4592829,,Andrew Nembhard,Quenton Jackson,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+82,Driving Floating Jump Shot,assists,12,21,1,4,23.0,true,2,5,3908809,5023693,,Donovan Mitchell,Tyrese Proctor,,true,2,35.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+83,Step Back Jump Shot,,12,21,1,4,3.0,false,0,11,4278355,,,Obi Toppin,,,true,3,-40.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+84,Defensive Rebound,,12,21,1,4,3.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,40.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+85,Turnaround Fadeaway Bank Jump Shot,,12,23,1,3,45.0,true,2,5,2995706,,,Mario Hezonja,,,true,2,38.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+86,Fade Away Jump Shot,,12,23,1,3,27.0,false,0,11,2530530,,,T.J. McConnell,,,true,2,-41.75,12.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+87,Defensive Rebound,,12,23,1,3,27.0,false,0,5,2995706,,,Mario Hezonja,,,false,0,41.75,-12.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+88,Offensive Foul,,12,23,1,3,20.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,23.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+89,Offensive Foul Turnover,,12,23,1,3,20.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+90,Substitution,,12,23,1,3,20.0,false,0,11,4396993,2530530,,Tyrese Haliburton,T.J. McConnell,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+91,Substitution,,12,23,1,3,20.0,false,0,11,3149673,2580365,,Pascal Siakam,Larry Nance Jr.,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+92,Cutting Layup Shot,assists,14,23,1,3,10.0,true,2,11,4278355,4396993,,Obi Toppin,Tyrese Haliburton,,true,2,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+93,Pullup Jump Shot,assists,14,26,1,2,57.0,true,3,5,3908809,2995706,,Donovan Mitchell,Mario Hezonja,,true,3,19.75,-14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+94,Driving Layup Shot,,16,26,1,2,33.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+95,Delay of Game,,16,26,1,2,32.0,false,0,,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+96,Jump Shot,,16,26,1,2,13.0,false,0,5,2995706,,,Mario Hezonja,,,true,3,27.75,-21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+97,Defensive Rebound,,16,26,1,2,13.0,false,0,11,4278355,,,Obi Toppin,,,false,0,-27.75,21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+98,Pullup Jump Shot,,16,26,1,2,2.0,false,0,11,4396993,,,Tyrese Haliburton,,,true,2,-31.75,-18.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+99,Offensive Rebound,,16,26,1,2,2.0,false,0,11,4278355,,,Obi Toppin,,,false,0,-31.75,-18.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+100,Tip Shot,,18,26,1,2,1.0,true,2,11,4278355,,,Obi Toppin,,,true,2,-41.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+101,Full Timeout,,18,26,1,2,1.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+102,Personal Foul,,18,26,1,1,51.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-23.75,18.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+103,Driving Finger Roll Layup,,18,28,1,1,43.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,40.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+104,"Bad Pass
+Turnover",,18,28,1,1,23.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-42.75,-13.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+105,Kicked Ball,,18,28,1,1,23.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+106,Jump Shot,,18,28,1,1,11.0,false,0,5,5023693,,,Tyrese Proctor,,,true,2,36.75,21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+107,Offensive Rebound,,18,28,1,1,11.0,false,0,5,2995706,,,Mario Hezonja,,,false,0,36.75,21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+108,Jump Shot,,18,28,1,1,5.0,false,0,5,3934723,,,Thomas Bryant,,,true,3,17.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+109,Defensive Rebound,,18,28,1,1,5.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-17.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+110,Layup Shot,assists,20,28,1,0,55.0,true,2,11,3149673,4396993,,Pascal Siakam,Tyrese Haliburton,,true,2,-38.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+111,Lost Ball Turnover,steals,20,28,1,0,40.9,false,0,5,2995706,4278355,,Mario Hezonja,Obi Toppin,,false,0,28.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+112,Step Back Jump Shot,,20,28,1,0,27.9,false,0,11,4396993,,,Tyrese Haliburton,,,true,3,-17.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+113,Defensive Rebound,,20,28,1,0,27.9,false,0,5,2995706,,,Mario Hezonja,,,false,0,17.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+114,Jump Shot,assists,20,31,1,0,17.0,true,3,5,5041951,5023693,,Meleek Thomas,Tyrese Proctor,,true,3,43.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+115,Jump Shot,,20,31,1,0,1.7,false,0,11,3149673,,,Pascal Siakam,,,true,3,-14.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+116,Offensive Rebound,,20,31,1,0,1.7,false,0,11,,,,,,,false,0,-14.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+117,End Period,,20,31,1,0,0.0,false,0,,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+118,Substitution,,20,31,2,12,0.0,false,0,5,4683747,5041951,,Jaylon Tyson,Meleek Thomas,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+119,Substitution,,20,31,2,12,0.0,false,0,5,4066328,3934723,,Jarrett Allen,Thomas Bryant,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+120,Substitution,,20,31,2,12,0.0,false,0,11,2580365,4278355,,Larry Nance Jr.,Obi Toppin,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+121,Step Back Jump Shot,,20,31,2,11,42.0,false,0,5,5023693,,,Tyrese Proctor,,,true,3,27.75,-21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+122,Offensive Rebound,,20,31,2,11,42.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,27.75,-21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+123,Driving Layup Shot,assists,20,33,2,11,38.0,true,2,5,3908809,4683747,,Donovan Mitchell,Jaylon Tyson,,true,2,39.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+124,Jump Shot,,20,33,2,11,22.0,false,0,11,4395712,,,Andrew Nembhard,,,true,3,-25.75,20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+125,Defensive Rebound,,20,33,2,11,22.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,25.75,-20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+126,Pullup Jump Shot,,20,33,2,11,7.0,false,0,5,3908809,,,Donovan Mitchell,,,true,3,18.75,-14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+127,Defensive Rebound,,20,33,2,11,7.0,false,0,11,2580365,,,Larry Nance Jr.,,,false,0,-18.75,14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+128,Jump Shot,,20,33,2,10,58.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,true,3,-40.75,-24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+129,Defensive Rebound,,20,33,2,10,58.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,40.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+130,Personal Foul,,20,33,2,10,50.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-18.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+131,Substitution,,20,33,2,10,50.0,false,0,11,4592829,4395712,,Quenton Jackson,Andrew Nembhard,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+132,Driving Floating Jump Shot,,20,33,2,10,41.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,33.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+133,Defensive Rebound,,20,33,2,10,41.0,false,0,11,4396993,,,Tyrese Haliburton,,,false,0,-33.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+134,Driving Layup Shot,assists,22,33,2,10,32.0,true,2,11,4592829,3133603,,Quenton Jackson,Kelly Oubre Jr.,,true,2,-41.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+135,Jump Shot,,22,33,2,10,16.0,false,0,5,4683747,,,Jaylon Tyson,,,true,3,18.75,12.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+136,Defensive Rebound,,22,33,2,10,16.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-18.75,-12.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+137,Jump Shot,assists,25,33,2,10,5.0,true,3,11,3133603,4396993,,Kelly Oubre Jr.,Tyrese Haliburton,,true,3,-21.75,-16.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+138,Driving Layup Shot,,25,33,2,9,50.0,false,0,5,5023693,,,Tyrese Proctor,,,true,2,36.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+139,Defensive Rebound,,25,33,2,9,50.0,false,0,11,4396993,,,Tyrese Haliburton,,,false,0,-36.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+140,Jump Shot,assists,28,33,2,9,42.0,true,3,11,3149673,4396993,,Pascal Siakam,Tyrese Haliburton,,true,3,-20.75,13.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+141,Full Timeout,,28,33,2,9,40.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+142,Substitution,,28,33,2,9,40.0,false,0,5,4701233,2995706,,Craig Porter Jr.,Mario Hezonja,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+143,Substitution,,28,33,2,9,40.0,false,0,11,2530530,4396993,,T.J. McConnell,Tyrese Haliburton,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+144,Out of Bounds - Bad Pass Turnover,,28,33,2,9,29.0,false,0,5,3908809,,,Donovan Mitchell,,,false,0,32.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+145,Jump Shot,,28,33,2,9,10.0,false,0,11,4592829,,,Quenton Jackson,,,true,3,-20.75,-19.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+146,Defensive Rebound,,28,33,2,9,10.0,false,0,5,4701233,,,Craig Porter Jr.,,,false,0,20.75,19.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+147,Running Jump Shot,,28,33,2,9,3.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,39.75,-20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+148,Defensive Rebound,,28,33,2,9,3.0,false,0,11,4592829,,,Quenton Jackson,,,false,0,-39.75,20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+149,Turnaround Hook Shot,assists,30,33,2,8,52.0,true,2,11,3149673,2530530,,Pascal Siakam,T.J. McConnell,,true,2,-39.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+150,Offensive Foul,,30,33,2,8,46.0,false,0,5,4701233,,,Craig Porter Jr.,,,false,0,27.75,9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+151,Offensive Foul Turnover,,30,33,2,8,46.0,false,0,5,4701233,,,Craig Porter Jr.,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+152,Shooting Foul,,30,33,2,8,42.0,false,0,5,3908809,,,Donovan Mitchell,,,false,0,37.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+153,Free Throw - 1 of 2,,31,33,2,8,42.0,true,1,11,3133603,,,Kelly Oubre Jr.,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+154,Full Timeout,,31,33,2,8,42.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+155,Coach's Challenge (Stands),,31,33,2,8,42.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+156,Free Throw - 2 of 2,,32,33,2,8,42.0,true,1,11,3133603,,,Kelly Oubre Jr.,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+157,Out of Bounds - Bad Pass Turnover,,32,33,2,8,25.0,false,0,5,4701233,,,Craig Porter Jr.,,,false,0,42.75,-11.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+158,Substitution,,32,33,2,8,25.0,false,0,5,5041951,5023693,,Meleek Thomas,Tyrese Proctor,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+159,Substitution,,32,33,2,8,25.0,false,0,5,4066757,4066328,,Sam Merrill,Jarrett Allen,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+160,Substitution,,32,33,2,8,25.0,false,0,5,3934723,3908809,,Thomas Bryant,Donovan Mitchell,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+161,Step Back Jump Shot,,32,33,2,8,13.0,false,0,11,4592829,,,Quenton Jackson,,,true,3,-10.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+162,Defensive Rebound,,32,33,2,8,13.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,10.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+163,Jump Shot,,32,33,2,8,3.0,false,0,5,4683747,,,Jaylon Tyson,,,true,3,23.75,18.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+164,Defensive Rebound,,32,33,2,8,3.0,false,0,11,2580365,,,Larry Nance Jr.,,,false,0,-23.75,-18.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+165,Personal Foul,,32,33,2,7,56.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,40.75,3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+166,Jump Shot,,32,33,2,7,50.0,false,0,11,2580365,,,Larry Nance Jr.,,,true,3,-16.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+167,Defensive Rebound,,32,33,2,7,50.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,16.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+168,Shooting Foul,,32,33,2,7,34.0,false,0,11,4592829,,,Quenton Jackson,,,false,0,-40.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+169,Free Throw - 1 of 2,,32,34,2,7,34.0,true,1,5,3934723,,,Thomas Bryant,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+170,Free Throw - 2 of 2,,32,35,2,7,34.0,true,1,5,3934723,,,Thomas Bryant,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+171,Substitution,,32,35,2,7,34.0,false,0,5,4576087,4683747,,Peyton Watson,Jaylon Tyson,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+172,Substitution,,32,35,2,7,34.0,false,0,11,4396909,2580365,,Aaron Nesmith,Larry Nance Jr.,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+173,Substitution,,32,35,2,7,34.0,false,0,11,4017837,3133603,,Ivica Zubac,Kelly Oubre Jr.,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+174,Substitution,,32,35,2,7,34.0,false,0,11,4278355,3149673,,Obi Toppin,Pascal Siakam,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+175,Fade Away Jump Shot,,32,35,2,7,23.0,false,0,11,2530530,,,T.J. McConnell,,,true,2,-34.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+176,Defensive Rebound,,32,35,2,7,23.0,false,0,5,4066757,,,Sam Merrill,,,false,0,34.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+177,Driving Finger Roll Layup,,32,37,2,7,2.0,true,2,5,5041951,,,Meleek Thomas,,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+178,Personal Foul,,32,37,2,6,44.0,false,0,5,4066757,,,Sam Merrill,,,false,0,26.75,-17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+179,Jump Shot,,32,37,2,6,31.0,false,0,11,4396909,,,Aaron Nesmith,,,true,3,-16.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+180,Offensive Rebound,,32,37,2,6,31.0,false,0,11,,,,,,,false,0,-16.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+181,Fade Away Jump Shot,,34,37,2,6,15.0,true,2,11,2530530,,,T.J. McConnell,,,true,2,-36.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+182,Jump Shot,assists,34,40,2,6,2.0,true,3,5,4066757,5041951,,Sam Merrill,Meleek Thomas,,true,3,40.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+183,Cutting Finger Roll Layup Shot,assists,36,40,2,5,49.0,true,2,11,4278355,2530530,,Obi Toppin,T.J. McConnell,,true,2,-40.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+184,Personal Foul,,36,40,2,5,44.0,false,0,11,4592829,,,Quenton Jackson,,,false,0,-22.75,-16.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+185,Fade Away Jump Shot,assists,36,43,2,5,27.0,true,3,5,4066757,5041951,,Sam Merrill,Meleek Thomas,,true,3,25.75,19.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+186,Shooting Foul,,36,43,2,5,18.0,false,0,5,4701233,,,Craig Porter Jr.,,,false,0,39.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+187,Free Throw - 1 of 2,,37,43,2,5,18.0,true,1,11,4017837,,,Ivica Zubac,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+188,Free Throw - 2 of 2,,37,43,2,5,18.0,false,0,11,4017837,,,Ivica Zubac,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+189,Substitution,,37,43,2,5,18.0,false,0,11,4395712,4592829,,Andrew Nembhard,Quenton Jackson,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+190,Defensive Rebound,,37,43,2,5,18.0,false,0,5,4066757,,,Sam Merrill,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+191,Step Back Jump Shot,,37,46,2,4,59.0,true,3,5,5041951,,,Meleek Thomas,,,true,3,23.75,17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+192,Full Timeout,,37,46,2,4,59.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+193,Substitution,,37,46,2,4,58.0,false,0,11,4396993,2530530,,Tyrese Haliburton,T.J. McConnell,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+194,Substitution,,37,46,2,4,58.0,false,0,11,3149673,4278355,,Pascal Siakam,Obi Toppin,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+195,"Bad Pass
+Turnover",steals,37,46,2,4,40.0,false,0,11,3149673,3934723,,Pascal Siakam,Thomas Bryant,,false,0,-33.75,-9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+196,Shooting Foul,,37,46,2,4,27.0,false,0,11,4396993,,,Tyrese Haliburton,,,false,0,-28.75,3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+197,Free Throw - 1 of 2,,37,46,2,4,27.0,false,0,5,4576087,,,Peyton Watson,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+198,Offensive Rebound,,37,46,2,4,27.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+199,Free Throw - 2 of 2,,37,47,2,4,27.0,true,1,5,4576087,,,Peyton Watson,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+200,Substitution,,37,47,2,4,27.0,false,0,5,4066328,4701233,,Jarrett Allen,Craig Porter Jr.,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+201,Substitution,,37,47,2,4,27.0,false,0,5,3908809,3934723,,Donovan Mitchell,Thomas Bryant,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+202,Jump Shot,,37,47,2,4,6.0,false,0,11,4396909,,,Aaron Nesmith,,,true,3,-23.75,-17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+203,Defensive Rebound,,37,47,2,4,6.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,23.75,17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+204,Pullup Jump Shot,,37,49,2,3,52.0,true,2,5,4576087,,,Peyton Watson,,,true,2,30.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+205,Jump Shot,assists,40,49,2,3,39.0,true,3,11,4396993,4395712,,Tyrese Haliburton,Andrew Nembhard,,true,3,-14.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+206,Step Back Jump Shot,,40,51,2,3,16.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,27.75,-14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+207,Lost Ball Turnover,steals,40,51,2,3,5.0,false,0,11,4017837,5041951,,Ivica Zubac,Meleek Thomas,,false,0,-31.75,-10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+208,Running Pullup Jump Shot,,40,53,2,3,0.0,true,2,5,4576087,,,Peyton Watson,,,true,2,32.75,-11.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+209,Full Timeout,,40,53,2,3,0.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+210,Jump Shot,assists,43,53,2,2,49.0,true,3,11,3149673,4396993,,Pascal Siakam,Tyrese Haliburton,,true,3,-21.75,-17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+211,Personal Foul,,43,53,2,2,28.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-38.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+212,Free Throw - 1 of 2,,43,54,2,2,28.0,true,1,5,4066328,,,Jarrett Allen,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+213,Free Throw - 2 of 2,,43,55,2,2,28.0,true,1,5,4066328,,,Jarrett Allen,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+214,Substitution,,43,55,2,2,28.0,false,0,11,3133603,4395712,,Kelly Oubre Jr.,Andrew Nembhard,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+215,Jump Shot,assists,46,55,2,2,17.0,true,3,11,3133603,3149673,,Kelly Oubre Jr.,Pascal Siakam,,true,3,-40.75,-24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+216,Hook Driving Bank,,46,55,2,2,2.0,false,0,5,5041951,,,Meleek Thomas,,,true,2,38.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+217,Defensive Rebound,,46,55,2,2,2.0,false,0,11,3149673,,,Pascal Siakam,,,false,0,-38.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+218,Hook Driving Bank,,46,55,2,1,52.0,false,0,11,4396993,,,Tyrese Haliburton,,,true,2,-38.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+219,Defensive Rebound,,46,55,2,1,52.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,38.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+220,Running Pullup Jump Shot,,46,55,2,1,45.0,false,0,5,5041951,,,Meleek Thomas,,,true,3,17.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+221,Offensive Rebound,,46,55,2,1,45.0,false,0,5,4066757,,,Sam Merrill,,,false,0,17.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+222,Pullup Jump Shot,assists,46,58,2,1,37.0,true,3,5,4066757,4066328,,Sam Merrill,Jarrett Allen,,true,3,22.75,-16.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+223,Floating Jump Shot,assists,48,58,2,1,24.0,true,2,11,3133603,3149673,,Kelly Oubre Jr.,Pascal Siakam,,true,2,-34.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+224,Driving Layup Shot,assists,48,60,2,1,5.0,true,2,5,3908809,4066757,,Donovan Mitchell,Sam Merrill,,true,2,40.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+225,Shooting Foul,,48,60,2,0,59.1,false,0,5,5041951,,,Meleek Thomas,,,false,0,25.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+226,Free Throw - 1 of 2,,49,60,2,0,59.1,true,1,11,4396993,,,Tyrese Haliburton,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+227,Free Throw - 2 of 2,,50,60,2,0,59.1,true,1,11,4396993,,,Tyrese Haliburton,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+228,Jump Shot,assists,50,63,2,0,45.3,true,3,5,4066757,5041951,,Sam Merrill,Meleek Thomas,,true,3,39.75,-24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+229,Personal Foul,,50,63,2,0,44.1,false,0,5,5041951,,,Meleek Thomas,,,false,0,43.75,10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+230,Free Throw - 1 of 2,,51,63,2,0,44.1,true,1,11,4396993,,,Tyrese Haliburton,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+231,Free Throw - 2 of 2,,52,63,2,0,44.1,true,1,11,4396993,,,Tyrese Haliburton,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+232,Driving Floating Jump Shot,,52,63,2,0,31.9,false,0,5,3908809,,,Donovan Mitchell,,,true,2,32.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+233,Defensive Rebound,,52,63,2,0,31.9,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-32.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+234,Step Back Jump Shot,,55,63,2,0,21.9,true,3,11,4396993,,,Tyrese Haliburton,,,true,3,-16.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+235,Fade Away Jump Shot,,55,63,2,0,2.0,false,0,5,5041951,,,Meleek Thomas,,,true,3,16.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+236,Offensive Rebound,,55,63,2,0,2.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,16.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+237,Turnaround Fade Away Jump Shot,,55,63,2,0,0.0,false,0,5,4066328,,,Jarrett Allen,,,true,2,32.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+238,Offensive Rebound,,55,63,2,0,0.0,false,0,5,,,,,,,false,0,32.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+239,End Period,,55,63,2,0,0.0,false,0,,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+240,Substitution,,55,63,3,12,0.0,false,0,5,4683747,5041951,,Jaylon Tyson,Meleek Thomas,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+241,Substitution,,55,63,3,12,0.0,false,0,11,4395712,4396993,,Andrew Nembhard,Tyrese Haliburton,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+242,"Bad Pass
+Turnover",steals,55,63,3,11,49.0,false,0,5,4576087,4395712,,Peyton Watson,Andrew Nembhard,,false,0,14.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+243,Driving Layup Shot,assists,57,63,3,11,41.0,true,2,11,3149673,4395712,,Pascal Siakam,Andrew Nembhard,,true,2,-38.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+244,Alley Oop Layup Shot,assists,57,65,3,11,28.0,true,2,5,4066328,4576087,,Jarrett Allen,Peyton Watson,,true,2,40.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+245,Driving Floating Bank Jump Shot,,59,65,3,11,11.0,true,2,11,4395712,,,Andrew Nembhard,,,true,2,-37.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+246,Driving Layup Shot,,59,65,3,11,2.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,38.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+247,Defensive Rebound,,59,65,3,11,2.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-38.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+248,Running Pullup Jump Shot,,62,65,3,10,55.0,true,3,11,4395712,,,Andrew Nembhard,,,true,3,-12.75,9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+249,Jump Shot,,62,65,3,10,37.0,false,0,5,4066757,,,Sam Merrill,,,true,3,29.75,22.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+250,Offensive Rebound,,62,65,3,10,37.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,29.75,22.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+251,"Bad Pass
+Turnover",steals,62,65,3,10,34.0,false,0,5,4683747,3149673,,Jaylon Tyson,Pascal Siakam,,false,0,38.75,-21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+252,Jump Shot,,62,65,3,10,25.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,true,3,-41.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+253,Offensive Rebound,,62,65,3,10,25.0,false,0,11,3149673,,,Pascal Siakam,,,false,0,-41.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+254,Tip Shot,,64,65,3,10,24.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-41.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+255,Full Timeout,,64,65,3,10,24.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+256,Driving Layup Shot,assists,64,67,3,10,20.0,true,2,5,4683747,4576087,,Jaylon Tyson,Peyton Watson,,true,2,40.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+257,Jump Shot,assists,67,67,3,10,5.0,true,3,11,4396909,3149673,,Aaron Nesmith,Pascal Siakam,,true,3,-43.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+258,Step Back Jump Shot,,67,67,3,9,52.0,false,0,5,3908809,,,Donovan Mitchell,,,true,3,19.75,-11.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+259,Defensive Rebound,,67,67,3,9,52.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-19.75,11.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+260,Personal Foul,,67,67,3,9,51.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,40.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+261,Jump Shot,assists,70,67,3,9,30.0,true,3,11,3133603,4395712,,Kelly Oubre Jr.,Andrew Nembhard,,true,3,-43.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+262,Driving Floating Jump Shot,,70,69,3,9,13.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,33.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+263,Driving Floating Bank Jump Shot,,70,69,3,8,53.0,false,0,11,3149673,,,Pascal Siakam,,,true,2,-35.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+264,Defensive Rebound,,70,69,3,8,53.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,35.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+265,Shooting Foul,,70,69,3,8,45.0,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-37.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+266,Free Throw - 1 of 2,,70,70,3,8,45.0,true,1,5,3908809,,,Donovan Mitchell,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+267,Free Throw - 2 of 2,,70,71,3,8,45.0,true,1,5,3908809,,,Donovan Mitchell,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+268,Turnaround Fade Away Jump Shot,,72,71,3,8,27.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-32.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+269,Step Back Jump Shot,,72,71,3,8,16.0,false,0,5,4683747,,,Jaylon Tyson,,,true,3,26.75,20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+270,Defensive Rebound,,72,71,3,8,16.0,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-26.75,-20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+271,Running Layup Shot,assists,74,71,3,8,5.0,true,2,11,3133603,3149673,,Kelly Oubre Jr.,Pascal Siakam,,true,2,-42.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+272,Jump Shot,assists,74,74,3,7,50.0,true,3,5,4683747,3908809,,Jaylon Tyson,Donovan Mitchell,,true,3,33.75,-25.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+273,Driving Layup Shot,blocks,74,74,3,7,37.0,false,0,11,4017837,4066328,,Ivica Zubac,Jarrett Allen,,true,2,-39.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+274,Defensive Rebound,,74,74,3,7,37.0,false,0,5,3908809,,,Donovan Mitchell,,,false,0,39.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+275,Jump Shot,,74,74,3,7,24.0,false,0,5,4066757,,,Sam Merrill,,,true,3,33.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+276,Offensive Rebound,,74,74,3,7,24.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,33.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+277,Shooting Foul,,74,74,3,7,21.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-40.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+278,Free Throw - 1 of 2,,74,74,3,7,21.0,false,0,5,4066328,,,Jarrett Allen,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+279,Offensive Rebound,,74,74,3,7,21.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+280,Free Throw - 2 of 2,,74,75,3,7,21.0,true,1,5,4066328,,,Jarrett Allen,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+281,Substitution,,74,75,3,7,21.0,false,0,11,2530530,4395712,,T.J. McConnell,Andrew Nembhard,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+282,Turnaround Fade Away Jump Shot,,76,75,3,6,57.0,true,2,11,3133603,,,Kelly Oubre Jr.,,,true,2,-36.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+283,Step Back Jump Shot,,76,75,3,6,43.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,33.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+284,Offensive Rebound,,76,75,3,6,43.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,33.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+285,Lost Ball Turnover,steals,76,75,3,6,40.0,false,0,5,4066328,2530530,,Jarrett Allen,T.J. McConnell,,false,0,37.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+286,Traveling,,76,75,3,6,35.0,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-39.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+287,Substitution,,76,75,3,6,35.0,false,0,5,5041951,3908809,,Meleek Thomas,Donovan Mitchell,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+288,Substitution,,76,75,3,6,35.0,false,0,11,4278355,3149673,,Obi Toppin,Pascal Siakam,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+289,Driving Layup Shot,,76,75,3,6,21.0,false,0,5,4683747,,,Jaylon Tyson,,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+290,Defensive Rebound,,76,75,3,6,21.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+291,Driving Floating Jump Shot,assists,78,75,3,6,7.0,true,2,11,4396909,3133603,,Aaron Nesmith,Kelly Oubre Jr.,,true,2,-35.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+292,Shooting Foul,,78,75,3,5,54.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-37.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+293,Free Throw - 1 of 2,,78,75,3,5,54.0,false,0,5,4576087,,,Peyton Watson,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+294,Offensive Rebound,,78,75,3,5,54.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+295,Free Throw - 2 of 2,,78,76,3,5,54.0,true,1,5,4576087,,,Peyton Watson,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+296,Substitution,,78,76,3,5,54.0,false,0,5,5023693,4066757,,Tyrese Proctor,Sam Merrill,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+297,Substitution,,78,76,3,5,54.0,false,0,11,4592829,4396909,,Quenton Jackson,Aaron Nesmith,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+298,Driving Floating Bank Jump Shot,,80,76,3,5,46.0,true,2,11,2530530,,,T.J. McConnell,,,true,2,-40.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+299,Driving Finger Roll Layup,assists,80,78,3,5,36.0,true,2,5,4066328,4576087,,Jarrett Allen,Peyton Watson,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+300,Jump Shot,,80,78,3,5,14.0,false,0,11,4278355,,,Obi Toppin,,,true,3,-22.75,19.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+301,Defensive Rebound,,80,78,3,5,14.0,false,0,5,5041951,,,Meleek Thomas,,,false,0,22.75,-19.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+302,Alley Oop Layup Shot,assists,80,80,3,5,3.0,true,2,5,5023693,5041951,,Tyrese Proctor,Meleek Thomas,,true,2,40.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+303,Full Timeout,,80,80,3,5,3.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+304,Substitution,,80,80,3,5,3.0,false,0,5,2995706,4576087,,Mario Hezonja,Peyton Watson,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+305,Substitution,,80,80,3,5,3.0,false,0,5,3934723,4066328,,Thomas Bryant,Jarrett Allen,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+306,Substitution,,80,80,3,5,3.0,false,0,11,2580365,4017837,,Larry Nance Jr.,Ivica Zubac,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+307,Personal Foul,,80,80,3,4,52.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+308,Jump Shot,,80,80,3,4,46.0,false,0,11,2580365,,,Larry Nance Jr.,,,true,3,-43.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+309,Defensive Rebound,,80,80,3,4,46.0,false,0,5,5041951,,,Meleek Thomas,,,false,0,43.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+310,Jump Shot,,80,80,3,4,37.0,false,0,5,3934723,,,Thomas Bryant,,,true,3,40.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+311,Defensive Rebound,,80,80,3,4,37.0,false,0,11,2580365,,,Larry Nance Jr.,,,false,0,-40.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+312,Jump Shot,,80,80,3,4,24.0,false,0,11,4278355,,,Obi Toppin,,,true,3,-15.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+313,Defensive Rebound,,80,80,3,4,24.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,15.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+314,Reverse Layup Shot,assists,80,82,3,4,14.0,true,2,5,2995706,4683747,,Mario Hezonja,Jaylon Tyson,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+315,Jump Shot,,80,82,3,4,2.0,false,0,11,2580365,,,Larry Nance Jr.,,,true,3,-19.75,-13.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+316,Defensive Rebound,,80,82,3,4,2.0,false,0,5,2995706,,,Mario Hezonja,,,false,0,19.75,13.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+317,Jump Shot,,80,82,3,3,51.0,false,0,5,2995706,,,Mario Hezonja,,,true,3,10.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+318,Defensive Rebound,,80,82,3,3,51.0,false,0,11,2580365,,,Larry Nance Jr.,,,false,0,-10.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+319,Pullup Jump Shot,blocks,80,82,3,3,39.0,false,0,11,2530530,5023693,,T.J. McConnell,Tyrese Proctor,,true,2,-42.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+320,Offensive Rebound,,80,82,3,3,39.0,false,0,11,2530530,,,T.J. McConnell,,,false,0,-42.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+321,Fade Away Jump Shot,,82,82,3,3,36.0,true,2,11,2530530,,,T.J. McConnell,,,true,2,-40.75,-6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+322,Jump Shot,,82,82,3,3,21.0,false,0,5,3934723,,,Thomas Bryant,,,true,3,19.75,14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+323,Defensive Rebound,,82,82,3,3,21.0,false,0,11,2530530,,,T.J. McConnell,,,false,0,-19.75,-14.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+324,Personal Foul,,82,82,3,3,18.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,38.75,3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+325,Substitution,,82,82,3,3,18.0,false,0,5,3908809,4683747,,Donovan Mitchell,Jaylon Tyson,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+326,Substitution,,82,82,3,3,18.0,false,0,11,4396909,3133603,,Aaron Nesmith,Kelly Oubre Jr.,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+327,Pullup Jump Shot,,82,82,3,3,0.0,false,0,11,2530530,,,T.J. McConnell,,,true,2,-32.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+328,Defensive Rebound,,82,82,3,3,0.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,32.75,3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+329,Fade Away Jump Shot,blocks,82,82,3,2,48.0,false,0,5,5023693,4592829,,Tyrese Proctor,Quenton Jackson,,true,2,30.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+330,Offensive Rebound,,82,82,3,2,48.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,30.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+331,Shooting Foul,,82,82,3,2,45.0,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-40.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+332,Free Throw - 1 of 2,,82,83,3,2,45.0,true,1,5,3908809,,,Donovan Mitchell,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+333,Free Throw - 2 of 2,,82,84,3,2,45.0,true,1,5,3908809,,,Donovan Mitchell,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+334,Alley Oop Dunk Shot,assists,84,84,3,2,33.0,true,2,11,2580365,2530530,,Larry Nance Jr.,T.J. McConnell,,true,2,-40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+335,Driving Layup Shot,,84,86,3,2,23.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,29.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+336,Personal Foul,,84,86,3,2,7.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,31.75,9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+337,Jump Shot,assists,87,86,3,2,0.0,true,3,11,2580365,2530530,,Larry Nance Jr.,T.J. McConnell,,true,3,-40.75,25.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+338,Driving Finger Roll Layup,,87,88,3,1,48.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,39.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+339,Kicked Ball,,87,88,3,1,33.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+340,Cutting Layup Shot,assists,89,88,3,1,25.0,true,2,11,2580365,2530530,,Larry Nance Jr.,T.J. McConnell,,true,2,-41.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+341,Lost Ball Turnover,steals,89,88,3,1,10.0,false,0,5,5041951,4592829,,Meleek Thomas,Quenton Jackson,,false,0,26.75,13.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+342,Running Layup Shot,,91,88,3,1,5.0,true,2,11,4592829,,,Quenton Jackson,,,true,2,-39.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+343,Personal Foul,,91,88,3,0,53.7,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-18.75,3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+344,Technical Foul,,91,88,3,0,53.7,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+345,Free Throw - 1 of 2,,91,88,3,0,53.7,false,0,5,3934723,,,Thomas Bryant,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+346,Free Throw - 2 of 2,,91,88,3,0,53.7,false,0,5,3934723,,,Thomas Bryant,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+347,Free Throw - Technical,,91,88,3,0,53.7,false,0,5,3908809,,,Donovan Mitchell,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+348,Offensive Rebound,,91,88,3,0,53.7,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+349,Offensive Rebound,,91,88,3,0,53.7,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+350,Defensive Rebound,,91,88,3,0,53.7,false,0,11,2580365,,,Larry Nance Jr.,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+351,Running Jump Shot,,91,88,3,0,45.1,false,0,11,4396909,,,Aaron Nesmith,,,true,3,-40.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+352,Offensive Rebound,,91,88,3,0,45.1,false,0,11,,,,,,,false,0,-40.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+353,Pullup Jump Shot,,93,88,3,0,33.4,true,2,11,2530530,,,T.J. McConnell,,,true,2,-29.75,9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+354,Jump Shot,assists,93,91,3,0,16.3,true,3,5,2995706,5023693,,Mario Hezonja,Tyrese Proctor,,true,3,41.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+355,Jump Shot,,93,91,3,0,0.0,false,0,11,4278355,,,Obi Toppin,,,true,3,-15.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+356,Offensive Rebound,,93,91,3,0,0.0,false,0,11,,,,,,,false,0,-15.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+357,End Period,,93,91,3,0,0.0,false,0,,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+358,Substitution,,93,91,4,12,0.0,false,0,5,4683747,5041951,,Jaylon Tyson,Meleek Thomas,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+359,Substitution,,93,91,4,12,0.0,false,0,5,4066328,3934723,,Jarrett Allen,Thomas Bryant,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+360,Substitution,,93,91,4,12,0.0,false,0,11,4395712,2530530,,Andrew Nembhard,T.J. McConnell,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+361,Shooting Foul,,93,91,4,11,42.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,39.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+362,Free Throw - 1 of 2,,94,91,4,11,42.0,true,1,11,2580365,,,Larry Nance Jr.,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+363,Free Throw - 2 of 2,,95,91,4,11,42.0,true,1,11,2580365,,,Larry Nance Jr.,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+364,Substitution,,95,91,4,11,42.0,false,0,11,3149673,4278355,,Pascal Siakam,Obi Toppin,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+365,Pullup Bank Jump Shot,,95,93,4,11,22.0,true,2,5,4683747,,,Jaylon Tyson,,,true,2,38.75,-3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+366,Shooting Foul,,95,93,4,11,3.0,false,0,5,5023693,,,Tyrese Proctor,,,false,0,38.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+367,Free Throw - 1 of 2,,95,93,4,11,3.0,false,0,11,4396909,,,Aaron Nesmith,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+368,Offensive Rebound,,95,93,4,11,3.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+369,Free Throw - 2 of 2,,95,93,4,11,3.0,false,0,11,4396909,,,Aaron Nesmith,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+370,Defensive Rebound,,95,93,4,11,3.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+371,Jump Shot,assists,95,96,4,10,47.0,true,3,5,4683747,2995706,,Jaylon Tyson,Mario Hezonja,,true,3,37.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+372,Driving Layup Shot,assists,97,96,4,10,37.0,true,2,11,4592829,4395712,,Quenton Jackson,Andrew Nembhard,,true,2,-40.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+373,Personal Foul,,97,96,4,10,27.0,false,0,11,4592829,,,Quenton Jackson,,,false,0,-39.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+374,Jump Shot,,97,96,4,10,20.0,false,0,5,5023693,,,Tyrese Proctor,,,true,3,40.75,-24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+375,Defensive Rebound,,97,96,4,10,20.0,false,0,11,,,,,,,false,0,-40.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+376,Loose Ball Foul,,97,96,4,10,18.0,false,0,5,2995706,,,Mario Hezonja,,,false,0,38.75,6.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+377,Turnaround Fade Away Jump Shot,,97,96,4,10,4.0,false,0,11,3149673,,,Pascal Siakam,,,true,2,-31.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+378,Defensive Rebound,,97,96,4,10,4.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,31.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+379,Out of Bounds - Bad Pass Turnover,,97,96,4,9,55.0,false,0,5,4066328,,,Jarrett Allen,,,false,0,37.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+380,Layup Shot,assists,99,96,4,9,37.0,true,2,11,2580365,4395712,,Larry Nance Jr.,Andrew Nembhard,,true,2,-40.75,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+381,Turnaround Jump Shot,,99,98,4,9,22.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,33.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+382,Driving Layup Shot,,101,98,4,9,13.0,true,2,11,4592829,,,Quenton Jackson,,,true,2,-40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+383,Driving Floating Jump Shot,,101,98,4,9,1.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,38.75,-10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+384,Defensive Rebound,,101,98,4,9,1.0,false,0,11,2580365,,,Larry Nance Jr.,,,false,0,-38.75,10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+385,Running Jump Shot,,101,98,4,8,55.0,false,0,11,4592829,,,Quenton Jackson,,,true,3,-43.75,24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+386,Defensive Rebound,,101,98,4,8,55.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,43.75,-24.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+387,Driving Layup Shot,,101,98,4,8,41.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+388,Offensive Rebound,,101,98,4,8,41.0,false,0,5,,,,,,,false,0,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+389,Substitution,,101,98,4,8,41.0,false,0,5,4701233,2995706,,Craig Porter Jr.,Mario Hezonja,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+390,Substitution,,101,98,4,8,41.0,false,0,11,3133603,2580365,,Kelly Oubre Jr.,Larry Nance Jr.,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+391,Substitution,,101,98,4,8,41.0,false,0,11,4017837,4396909,,Ivica Zubac,Aaron Nesmith,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+392,Out of Bounds - Lost Ball Turnover,,101,98,4,8,32.0,false,0,5,3908809,,,Donovan Mitchell,,,false,0,39.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+393,Personal Foul,,101,98,4,8,24.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,26.75,3.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+394,Substitution,,101,98,4,8,24.0,false,0,5,3934723,3908809,,Thomas Bryant,Donovan Mitchell,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+395,Substitution,,101,98,4,8,24.0,false,0,5,5041951,4066328,,Meleek Thomas,Jarrett Allen,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+396,Substitution,,101,98,4,8,24.0,false,0,5,4066757,5023693,,Sam Merrill,Tyrese Proctor,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+397,Fade Away Jump Shot,,103,98,4,8,19.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-25.75,10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+398,Shooting Foul,,103,98,4,8,19.0,false,0,5,4683747,,,Jaylon Tyson,,,false,0,25.75,-8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+399,Free Throw - 1 of 1,,104,98,4,8,19.0,true,1,11,3149673,,,Pascal Siakam,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+400,Jump Shot,,104,98,4,8,6.0,false,0,5,3934723,,,Thomas Bryant,,,true,3,28.75,22.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+401,Offensive Rebound,,104,98,4,8,6.0,false,0,5,,,,,,,false,0,28.75,22.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+402,Loose Ball Foul,,104,98,4,8,6.0,false,0,11,3149673,,,Pascal Siakam,,,false,0,-38.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+403,Turnaround Jump Shot,,104,98,4,7,52.0,false,0,5,5041951,,,Meleek Thomas,,,true,2,35.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+404,Defensive Rebound,,104,98,4,7,52.0,false,0,11,,,,,,,false,0,-35.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+405,Jump Shot,,104,98,4,7,44.0,false,0,11,3149673,,,Pascal Siakam,,,true,3,-18.75,-10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+406,Offensive Rebound,,104,98,4,7,44.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-18.75,-10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+407,Cutting Layup Shot,assists,106,98,4,7,38.0,true,2,11,3149673,4017837,,Pascal Siakam,Ivica Zubac,,true,2,-39.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+408,Driving Floating Jump Shot,,106,98,4,7,15.0,false,0,5,5041951,,,Meleek Thomas,,,true,2,33.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+409,Offensive Rebound,,106,98,4,7,15.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,33.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+410,Layup Shot Putback,,106,100,4,7,10.0,true,2,5,3934723,,,Thomas Bryant,,,true,2,41.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+411,Jump Shot,,106,100,4,7,4.0,false,0,11,4592829,,,Quenton Jackson,,,true,3,-14.75,-9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+412,Defensive Rebound,,106,100,4,7,4.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,14.75,9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+413,Driving Floating Jump Shot,,106,100,4,6,48.0,false,0,5,5041951,,,Meleek Thomas,,,true,2,32.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+414,Defensive Rebound,,106,100,4,6,48.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-32.75,-5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+415,Running Jump Shot,,106,100,4,6,41.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,true,3,-43.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+416,Defensive Rebound,,106,100,4,6,41.0,false,0,5,4701233,,,Craig Porter Jr.,,,false,0,43.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+417,Jump Shot,,106,100,4,6,30.0,false,0,5,3934723,,,Thomas Bryant,,,true,3,15.75,2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+418,Defensive Rebound,,106,100,4,6,30.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-15.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+419,Shooting Foul,,106,100,4,6,15.0,false,0,5,3934723,,,Thomas Bryant,,,false,0,40.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+420,Free Throw - 1 of 2,,107,100,4,6,15.0,true,1,11,4017837,,,Ivica Zubac,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+421,Full Timeout,,107,100,4,6,15.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+422,Substitution,,107,100,4,6,15.0,false,0,5,4576087,3934723,,Peyton Watson,Thomas Bryant,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+423,Substitution,,107,100,4,6,15.0,false,0,5,4066328,4683747,,Jarrett Allen,Jaylon Tyson,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+424,Substitution,,107,100,4,6,15.0,false,0,5,3908809,4701233,,Donovan Mitchell,Craig Porter Jr.,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+425,Substitution,,107,100,4,6,15.0,false,0,11,4278355,3149673,,Obi Toppin,Pascal Siakam,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+426,Substitution,,107,100,4,6,15.0,false,0,11,4396909,4592829,,Aaron Nesmith,Quenton Jackson,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+427,Free Throw - 2 of 2,,108,100,4,6,15.0,true,1,11,4017837,,,Ivica Zubac,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+428,Pullup Jump Shot,,108,100,4,5,58.0,false,0,5,4066757,,,Sam Merrill,,,true,2,32.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+429,Defensive Rebound,,108,100,4,5,58.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-32.75,7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+430,Personal Foul,,108,100,4,5,54.0,false,0,5,4066757,,,Sam Merrill,,,false,0,36.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+431,Free Throw - 1 of 2,,109,100,4,5,54.0,true,1,11,4278355,,,Obi Toppin,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+432,Free Throw - 2 of 2,,110,100,4,5,54.0,true,1,11,4278355,,,Obi Toppin,,,true,1,-28.0,0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+433,Shooting Foul,,110,100,4,5,40.0,false,0,11,4395712,,,Andrew Nembhard,,,false,0,-39.75,1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+434,Free Throw - 1 of 2,,110,100,4,5,40.0,false,0,5,4066328,,,Jarrett Allen,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+435,Offensive Rebound,,110,100,4,5,40.0,false,0,5,,,,,,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+436,Free Throw - 2 of 2,,110,100,4,5,40.0,false,0,5,4066328,,,Jarrett Allen,,,true,1,28.0,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+437,Substitution,,110,100,4,5,40.0,false,0,11,2530530,4395712,,T.J. McConnell,Andrew Nembhard,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+438,Defensive Rebound,,110,100,4,5,40.0,false,0,11,4278355,,,Obi Toppin,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+439,Turnaround Hook Shot,assists,112,100,4,5,18.0,true,2,11,4017837,2530530,,Ivica Zubac,T.J. McConnell,,true,2,-39.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+440,Driving Floating Jump Shot,assists,112,102,4,5,1.0,true,2,5,4576087,3908809,,Peyton Watson,Donovan Mitchell,,true,2,34.75,-0.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+441,Substitution,,112,102,4,4,49.0,false,0,5,4683747,5041951,,Jaylon Tyson,Meleek Thomas,,false,0,214748406.75,214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+442,Substitution,,112,102,4,4,49.0,false,0,11,3149673,4278355,,Pascal Siakam,Obi Toppin,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+443,Fade Away Jump Shot,,114,102,4,4,39.0,true,2,11,2530530,,,T.J. McConnell,,,true,2,-40.75,10.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+444,Driving Finger Roll Layup,,114,104,4,4,29.0,true,2,5,3908809,,,Donovan Mitchell,,,true,2,40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+445,Driving Floating Jump Shot,,116,104,4,4,10.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-40.75,-9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+446,Pullup Jump Shot,,116,104,4,3,45.0,false,0,5,3908809,,,Donovan Mitchell,,,true,3,26.75,-21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+447,Defensive Rebound,,116,104,4,3,45.0,false,0,11,2530530,,,T.J. McConnell,,,false,0,-26.75,21.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+448,Turnaround Fade Away Jump Shot,,118,104,4,3,25.0,true,2,11,2530530,,,T.J. McConnell,,,true,2,-29.75,-2.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+449,Turnaround Fadeaway Bank Jump Shot,,118,104,4,3,4.0,false,0,5,4576087,,,Peyton Watson,,,true,2,38.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+450,Offensive Rebound,,118,104,4,3,4.0,false,0,5,4066757,,,Sam Merrill,,,false,0,38.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+451,Full Timeout,,118,104,4,2,57.0,false,0,11,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+452,Substitution,,118,104,4,2,57.0,false,0,11,4395712,4017837,,Andrew Nembhard,Ivica Zubac,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+453,Substitution,,118,104,4,2,57.0,false,0,11,4017837,2530530,,Ivica Zubac,T.J. McConnell,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+454,Driving Floating Jump Shot,,118,104,4,2,48.0,false,0,5,3908809,,,Donovan Mitchell,,,true,2,39.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+455,Offensive Rebound,,118,104,4,2,48.0,false,0,5,,,,,,,false,0,39.75,-7.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+456,Personal Foul,,118,104,4,2,46.0,false,0,11,3133603,,,Kelly Oubre Jr.,,,false,0,-41.75,-11.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+457,Jump Shot,assists,118,107,4,2,44.0,true,3,5,4066757,3908809,,Sam Merrill,Donovan Mitchell,,true,3,25.75,20.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+458,Driving Floating Bank Jump Shot,,120,107,4,2,21.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-35.75,5.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+459,Cutting Finger Roll Layup Shot,,120,107,4,2,6.0,false,0,5,4066328,,,Jarrett Allen,,,true,2,38.75,-4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+460,Defensive Rebound,,120,107,4,2,6.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-38.75,4.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+461,Step Back Jump Shot,,122,107,4,1,48.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-40.75,-9.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+462,Jump Shot,,122,107,4,1,36.0,false,0,5,4576087,,,Peyton Watson,,,true,3,30.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+463,Defensive Rebound,,122,107,4,1,36.0,false,0,11,4017837,,,Ivica Zubac,,,false,0,-30.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+464,Jump Shot,,122,107,4,1,15.0,false,0,11,3149673,,,Pascal Siakam,,,true,3,-19.75,17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+465,Offensive Rebound,,122,107,4,1,15.0,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-19.75,17.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+466,Driving Floating Bank Jump Shot,,124,107,4,1,0.0,true,2,11,3149673,,,Pascal Siakam,,,true,2,-40.75,-1.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+467,Step Back Jump Shot,,124,107,4,0,51.3,false,0,5,3908809,,,Donovan Mitchell,,,true,3,21.75,-16.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+468,Defensive Rebound,,124,107,4,0,51.3,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-21.75,16.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+469,Shot Clock Turnover,,124,107,4,0,27.3,false,0,11,,,,,,,false,0,-29.75,8.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+470,Pullup Jump Shot,,124,107,4,0,12.2,false,0,5,4066757,,,Sam Merrill,,,true,3,33.75,-23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+471,Defensive Rebound,,124,107,4,0,12.2,false,0,11,4396909,,,Aaron Nesmith,,,false,0,-33.75,23.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+472,End Period,,124,107,4,0,0.0,false,0,,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500
+473,End Game,,124,107,4,0,0.0,false,0,,,,,,,,false,0,-214748406.75,-214748365.0,401910068,5,Cleveland,Cavaliers,CLE,11,Indiana,Pacers,IND,2026-12-01T19:00:00.000000-0500

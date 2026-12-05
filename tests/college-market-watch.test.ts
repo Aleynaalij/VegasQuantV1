@@ -1,0 +1,147 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { collegeMarketWatch } from "../src/lib/college-market-watch";
+import type {
+  SportGame,
+  SportMarket,
+  SportPage,
+} from "../src/lib/sport-contract";
+
+const NOW = Date.parse("2026-12-04T18:00:00Z");
+const time = (min: number) => new Date(NOW + min * 60_000).toISOString();
+
+const game = (changes: Partial<SportGame> = {}) =>
+  ({
+    id: "next-game",
+    slug: "men-away-home",
+    sport: "ncaab",
+    start_time: time(60),
+    completed: false,
+    start_time_tbd: false,
+    status: "STATUS_SCHEDULED",
+    ...changes,
+  }) as SportGame;
+
+const row = (changes: Partial<SportMarket> = {}) =>
+  ({
+    game_id: "next-game",
+    sport: "ncaab",
+    book: "FanDuel",
+    period: "full_game",
+    market: "h2h",
+    side: "home",
+    odds: -120,
+    observed_at: time(-5),
+    expires_at: time(15),
+    ...changes,
+  }) as SportMarket;
+
+const watch = (games: SportGame[], markets: SportMarket[], access = true) =>
+  collegeMarketWatch({ sport: "ncaab", access, games, markets }, NOW);
+
+test("college watch exposes both verified sides and distinct quote times", () => {
+  const rows = [
+    row(),
+    row({ side: "away", odds: 110 }),
+    row({
+      market: "spreads",
+      side: "home",
+      line: -1.5,
+      observed_at: time(-40),
+      expires_at: time(-10),
+    }),
+    row({
+      market: "spreads",
+      side: "away",
+      line: 1.5,
+      odds: 105,
+      observed_at: time(-40),
+      expires_at: time(-10),
+    }),
+  ];
+  const games = [game()];
+  const [q] = watch(games, rows);
+  assert.equal(q.game.slug, "men-away-home");
+  assert.equal(q.moneyline?.current, true);
+  assert.equal(q.moneyline?.away.odds, 110);
+  assert.equal(q.spread?.current, false);
+  assert.equal(q.spread?.home.line, -1.5);
+  assert.equal(q.spread?.observedAt, time(-40));
+  assert.deepEqual(watch(games, rows, false), []);
+  assert.deepEqual(
+    collegeMarketWatch(
+      { sport: "nhl", access: true, games, markets: rows } as SportPage,
+      NOW,
+    ),
+    [],
+  );
+});
+
+test("college watch rejects incomplete newest snapshots, other sportsbooks and nonopposing spreads", () => {
+  assert.deepEqual(
+    watch([game()], [row(), row({ side: "away", observed_at: time(-6) })]),
+    [],
+  );
+  assert.deepEqual(
+    watch(
+      [game()],
+      [row(), row({ side: "away", book: "DraftKings" as never })],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    watch(
+      [game()],
+      [
+        row({ market: "spreads", line: -1.5 }),
+        row({ market: "spreads", side: "away", line: 2.5 }),
+      ],
+    ),
+    [],
+  );
+});
+
+test("college watch rejects future quotes, old quotes, unknown/closed games and malformed slugs", () => {
+  const pair = [row(), row({ side: "away" })];
+  assert.deepEqual(
+    watch(
+      [game()],
+      pair.map((r) => ({ ...r, observed_at: time(-181) })),
+    ),
+    [],
+  );
+  assert.deepEqual(
+    watch(
+      [game()],
+      pair.map((r) => ({ ...r, observed_at: time(1) })),
+    ),
+    [],
+  );
+  for (const changes of [
+    { completed: true },
+    { start_time_tbd: true },
+    { start_time: time(-1) },
+    { status: "STATUS_POSTPONED" },
+    { status: "STATUS_IN_PROGRESS" },
+    { slug: "../bad" },
+  ])
+    assert.deepEqual(watch([game(changes)], pair), []);
+});
+
+test("CBB mounts the member market watch using the already loaded sports_home result", () => {
+  const desk = readFileSync("src/components/sport/sport-desk.tsx", "utf8");
+  const display = readFileSync(
+    "src/components/sport/college-market-watch.tsx",
+    "utf8",
+  );
+  assert.match(desk, /sport === "ncaab" && page \? \(/);
+  assert.match(desk, /<CollegeMarketWatch page=\{page\} now=\{now\} \/>/);
+  assert.match(display, /Older snapshot · refresh needed/);
+  assert.match(display, /game\.neutral_site === true \? " vs\. " : " at "/);
+  assert.match(
+    display,
+    /\/ncaab\/games\/\$\{encodeURIComponent\(game.slug\)\}/,
+  );
+  assert.doesNotMatch(display, /\.rpc\(|fetch\(/);
+});

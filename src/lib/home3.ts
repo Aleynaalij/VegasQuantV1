@@ -159,6 +159,62 @@ export function board(
     );
 }
 
+/** Dated pregame observations only: these are not projections, current odds, or Add candidates. */
+export function playerLineSnapshots(rows: PropRow[], now: number, limit = 8) {
+  const recent = rows.flatMap((row) => {
+    const observed = Date.parse(row.trend.observedAt ?? "");
+    const tipoff = Date.parse(row.game.tipoff);
+    if (
+      !row.trend.player ||
+      !row.player.athlete_id ||
+      !Number.isFinite(row.trend.line) ||
+      row.trend.line < 0 ||
+      !Number.isFinite(observed) ||
+      observed > now ||
+      now - observed > 24 * 3600000 ||
+      !Number.isFinite(tipoff) ||
+      tipoff <= now
+    )
+      return [];
+    return [{ row, observed }];
+  });
+  recent.sort(
+    (a, b) => b.observed - a.observed || a.row.key.localeCompare(b.row.key),
+  );
+  const players = new Set<string>();
+  return recent
+    .filter(({ row }) => {
+      const id = String(row.player.athlete_id);
+      if (players.has(id)) return false;
+      players.add(id);
+      return true;
+    })
+    .slice(0, limit);
+}
+
+/** Pick the next truthful Home hero without removing the slot between data refreshes. */
+export function selectHeadliner(
+  props: PropRow[],
+  games: BoardRow[],
+  now: number,
+) {
+  for (const row of topGaps(props, now, props.length)) {
+    const story = headline(row);
+    if (story) return { kind: "prop", row, story } as const;
+  }
+  const snapshot = playerLineSnapshots(props, now, 1)[0];
+  if (snapshot) return { kind: "snapshot", ...snapshot } as const;
+  const matchup =
+    games.find((game) => game.phase === "live") ??
+    games.find(
+      (game) =>
+        game.phase === "upcoming" && (game.tbd || Date.parse(game.start) > now),
+    );
+  return matchup
+    ? ({ kind: "game", matchup } as const)
+    : ({ kind: "research" } as const);
+}
+
 /**
  * The board's collapsed view: the first `min` games, widened so every live game always shows (they
  * sort first). Expanded, everything.
