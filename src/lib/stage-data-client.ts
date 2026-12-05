@@ -25,6 +25,9 @@ export function stageDataFetch(
       "rpc/membership_status",
       "rpc/sports_slate",
       "rpc/game_zone_posts",
+      "rpc/current_soccer_lay_quotes",
+      "rpc/create_member_soccer_lay",
+      "member_prop_lays",
     ].includes(path);
     return transport("/staging/discovery/data", {
       method: "POST",

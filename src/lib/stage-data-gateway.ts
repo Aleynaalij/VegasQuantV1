@@ -24,19 +24,85 @@ const rpcArgs: Record<string, readonly string[]> = {
   membership_status: [],
   sports_slate: ["p_sport", "p_days"],
   game_zone_posts: ["p_sport", "p_game", "p_limit"],
+  // Soccer pilot: reviewed invoker wrappers. The database enforces entitlement,
+  // freshness, exact Over/Under pairing and caller ownership.
+  current_soccer_lay_quotes: [],
+  create_member_soccer_lay: ["p_title", "p_legs"],
 };
-export function stageDataQuery(value: unknown) {
+const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const savedLayColumns = "id,title,legs,first_tipoff,created_at";
+type StageDataRequest = {
+  path: string;
+  body: string | null;
+  method: "POST" | "GET" | "DELETE";
+  query: string;
+};
+/** The caller's own saved lays: one fixed read and one delete by id. RLS scopes both to the session user. */
+function savedLaysQuery(v: Record<string, unknown>): StageDataRequest | null {
+  if (
+    v.path !== "member_prop_lays" ||
+    v.body !== null ||
+    typeof v.query !== "string" ||
+    !v.query.startsWith("?") ||
+    (v.accept !== null && v.accept !== "application/json")
+  )
+    return null;
+  const params = new URLSearchParams(v.query);
+  const keys = [...params.keys()];
+  if (v.method === "GET") {
+    if (
+      keys.length !== 3 ||
+      params.get("select") !== savedLayColumns ||
+      params.get("order") !== "created_at.desc" ||
+      params.get("limit") !== "200"
+    )
+      return null;
+  } else if (v.method === "DELETE") {
+    const id = params.get("id");
+    if (
+      keys.length !== 1 ||
+      !id?.startsWith("eq.") ||
+      !uuidPattern.test(id.slice(3))
+    )
+      return null;
+  } else return null;
+  return {
+    path: "member_prop_lays",
+    body: null,
+    method: v.method,
+    query: "?" + params.toString(),
+  };
+}
+function soccerLegsValid(value: unknown) {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    value.length <= 12 &&
+    new Set(value.map((leg) => leg?.quote_id)).size === value.length &&
+    value.every(
+      (leg) =>
+        leg &&
+        typeof leg === "object" &&
+        !Array.isArray(leg) &&
+        Object.keys(leg).length === 2 &&
+        typeof leg.quote_id === "string" &&
+        uuidPattern.test(leg.quote_id) &&
+        (leg.side === "over" || leg.side === "under"),
+    )
+  );
+}
+export function stageDataQuery(value: unknown): StageDataRequest | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
   if (
     Object.keys(v).some(
       (k) => !["path", "query", "method", "accept", "body"].includes(k),
     ) ||
-    typeof v.path !== "string" ||
-    v.query !== "" ||
-    v.method !== "POST"
+    typeof v.path !== "string"
   )
     return null;
+  if (v.path === "member_prop_lays") return savedLaysQuery(v);
+  if (v.query !== "" || v.method !== "POST") return null;
   const match = /^rpc\/([a-z_]+)$/.exec(v.path);
   if (!match || !Object.hasOwn(rpcArgs, match[1]) || typeof v.body !== "string")
     return null;
@@ -80,7 +146,20 @@ export function stageDataQuery(value: unknown) {
       Number(body.p_limit) > 30)
   )
     return null;
-  return { path: v.path, body: JSON.stringify(body) };
+  if (
+    match[1] === "create_member_soccer_lay" &&
+    (typeof body.p_title !== "string" ||
+      !body.p_title.trim() ||
+      body.p_title.length > 80 ||
+      !soccerLegsValid(body.p_legs))
+  )
+    return null;
+  return {
+    path: v.path,
+    body: JSON.stringify(body),
+    method: "POST",
+    query: "",
+  };
 }
 export async function stageDataGateway(
   request: NextRequest,
@@ -148,16 +227,36 @@ export async function stageDataGateway(
       !(await stageFeatureManifest(config, token, transport))[feature.group]
     )
       return fail(503);
-    const result = await call(
-      legacy ? legacy.path : "rpc/vq_private_access_stage_feature",
-      legacy ? legacy.body : JSON.stringify({ p: feature }),
-    );
+    const result =
+      legacy && legacy.method !== "POST"
+        ? await transport(
+            `${config.url}/rest/v1/${legacy.path}${legacy.query}`,
+            {
+              method: legacy.method,
+              headers: {
+                ...upstreamHeaders,
+                ...(legacy.method === "DELETE"
+                  ? { Prefer: "return=minimal" }
+                  : {}),
+              },
+              cache: "no-store",
+              redirect: "error",
+              signal: AbortSignal.timeout(5000),
+            },
+          )
+        : await call(
+            legacy ? legacy.path : "rpc/vq_private_access_stage_feature",
+            legacy ? legacy.body! : JSON.stringify({ p: feature }),
+          );
     if (!result.ok)
       return fail(result.status === 401 || result.status === 403 ? 403 : 503);
     const payload = await result.text();
     if (payload.length > 2_000_000) return fail(503);
     // Strip backend headers/errors. These fixed invoker RPCs are the reviewed public projections.
-    const data: unknown = JSON.parse(payload);
+    const data: unknown =
+      legacy?.method === "DELETE" && payload === ""
+        ? null
+        : JSON.parse(payload);
     // A successful initial check is not permission to return a now-revoked read.
     const [finalAge, finalMember] = await Promise.all([
       call("rpc/age_verification_status", "{}"),
@@ -191,6 +290,8 @@ export async function stageDataGateway(
         headers: { ...headers, ...extra },
       });
     }
+    if (legacy?.method === "DELETE")
+      return new NextResponse(null, { status: 204, headers });
     return NextResponse.json(data, { headers });
   } catch {
     return fail(503);
