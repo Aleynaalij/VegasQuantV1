@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { prepareSoccerPilotBatches, soccerRecentForm, soccerTotalQuotes } from "../src/lib/soccer-research";
+import { prepareSoccerPilotBatches, soccerOutcomeShapes, soccerRecentForm, soccerTotalQuotes } from "../src/lib/soccer-research";
 
 test("keeps only exact paired shots-on-target quotes", () => {
   const over = { name: "Over", description: "Player A", point: 1.5, price: 105 };
@@ -107,6 +107,37 @@ test("pilot diagnostics tell an absent corners market from one whose outcomes we
   ])]);
   assert.deepEqual(clean.quotes, [{ line: 9.5, over_price: -115, under_price: -105 }]);
   assert.deepEqual([clean.diagnostics.paired, clean.diagnostics.unpaired, clean.diagnostics.lines], [1, 1, 2]);
+});
+
+test("pilot diagnostics show what separates duplicate corner outcomes, without values", () => {
+  const time = "2026-12-05T12:24:13Z";
+  const now = Date.parse(time) + 30_000;
+  const goals = { key: "totals", last_update: time, outcomes: [
+    { name: "Over", point: 1.5, price: -300 }, { name: "Under", point: 1.5, price: 230 },
+  ] };
+  // The 12:26 UTC shape: no labels, several Overs/Unders on one line. Pairing must not guess.
+  const corners = { key: "alternate_totals_corners", last_update: time, outcomes: [
+    { name: "Over", point: 9.5, price: -110, link: "x" }, { name: "Over", point: 9.5, price: 120, link: "y" },
+    { name: "Under", point: 9.5, price: -120 }, { name: "Under", point: 9.5, price: -120 },
+    { name: "Over", point: 10.5, price: 150 }, { name: "Under", point: 10.5, price: -190 },
+  ] };
+  const r = prepareSoccerPilotBatches({ last_update: time, markets: [goals, corners] }, now);
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  const d = r.batches[1].diagnostics;
+  assert.deepEqual(r.batches[1].quotes, [{ line: 10.5, over_price: 150, under_price: -190 }]);
+  assert.deepEqual(d.duplicates, { overLines: 1, underLines: 1, samePrice: 1, differentPrice: 1, maxPerSide: 2 });
+  assert.deepEqual(d.outcomeShapes, { "link,name,point,price": 2, "name,point,price": 4 });
+  assert.deepEqual(d.marketFields, ["key", "last_update", "outcomes"]);
+  // Field names only: no prices, points, link values or labels leak into diagnostics.
+  const text = JSON.stringify(r.batches.map(batch => batch.diagnostics));
+  for (const value of ["-110", "120", "9.5", "\"x\"", "\"y\""]) assert.ok(!text.includes(value), value);
+  // Unexpected or unsafe field names are masked and the shape list is capped.
+  assert.deepEqual(soccerOutcomeShapes([{ "Bad Key": 1, name: "Over" }, null]), { "?,name": 1, none: 1 });
+  const many = Array.from({ length: 12 }, (_, i) => ({ [`f${i}`]: 1 }));
+  const capped = soccerOutcomeShapes(many);
+  assert.equal(Object.keys(capped).length, 9);
+  assert.equal(capped.other, 4);
 });
 
 test("the collector logs and returns counts only, never prices, players, the source URL or the key", () => {

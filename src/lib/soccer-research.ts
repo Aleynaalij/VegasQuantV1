@@ -26,12 +26,29 @@ export type SoccerQuoteDiagnostics = {
   /** Lines with an Over or an Under but not exactly one of each. */
   unpaired: number;
   rejected: { name: number; point: number; price: number; player: number };
+  /** Lines carrying more than one Over (or Under). Each side is compared by price only, never reported. */
+  duplicates: { overLines: number; underLines: number; samePrice: number; differentPrice: number; maxPerSide: number };
 };
+
+const fieldName = /^[a-z][a-z0-9_]{0,31}$/;
+
+/** Field names (never values) each raw outcome carries, e.g. {"name,point,price": 40}. At most 8 shapes. */
+export function soccerOutcomeShapes(outcomes: unknown[]) {
+  const shapes: Record<string, number> = {};
+  for (const outcome of outcomes) {
+    const keys = outcome !== null && typeof outcome === "object" ? Object.keys(outcome).sort() : [];
+    let shape = keys.map(key => fieldName.test(key) ? key : "?").join(",") || "none";
+    if (!(shape in shapes) && Object.keys(shapes).length >= 8) shape = "other";
+    shapes[shape] = (shapes[shape] ?? 0) + 1;
+  }
+  return shapes;
+}
 
 function totalQuotes(market: string, outcomes: Outcome[], cardUnit?: "count" | "booking_points") {
   const diagnostics: SoccerQuoteDiagnostics = {
     outcomes: outcomes.length, over: 0, under: 0, lines: 0, paired: 0, unpaired: 0,
     rejected: { name: 0, point: 0, price: 0, player: 0 },
+    duplicates: { overLines: 0, underLines: 0, samePrice: 0, differentPrice: 0, maxPerSide: 0 },
   };
   if (!Object.hasOwn(soccerTotalMarkets, market)) return { quotes: [], diagnostics };
   if (market === "alternate_totals_cards" && cardUnit !== "count") return { quotes: [], diagnostics };
@@ -57,6 +74,14 @@ function totalQuotes(market: string, outcomes: Outcome[], cardUnit?: "count" | "
       ? [{ market: key, label: soccerTotalMarkets[key], player, line, over: over[0], under: under[0] }]
       : [],
   );
+  for (const { over, under } of lines.values()) {
+    for (const [side, prices] of [["overLines", over], ["underLines", under]] as const) {
+      diagnostics.duplicates.maxPerSide = Math.max(diagnostics.duplicates.maxPerSide, prices.length);
+      if (prices.length < 2) continue;
+      diagnostics.duplicates[side]++;
+      diagnostics.duplicates[new Set(prices).size === 1 ? "samePrice" : "differentPrice"]++;
+    }
+  }
   diagnostics.lines = lines.size;
   diagnostics.paired = quotes.length;
   diagnostics.unpaired = lines.size - quotes.length;
@@ -114,7 +139,11 @@ type PilotBatch = {
   observedAt: string;
   quotes: { line: number; over_price: number; under_price: number }[];
   /** Sanitized: whether the vendor sent the market, which timestamp dated it, and outcome counts. */
-  diagnostics: SoccerQuoteDiagnostics & { present: boolean; timestamp: "market" | "book" };
+  diagnostics: SoccerQuoteDiagnostics & {
+    present: boolean; timestamp: "market" | "book";
+    /** Field names of the market object and its outcomes: what could tell duplicate outcomes apart. */
+    marketFields: string[]; outcomeShapes: Record<string, number>;
+  };
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -150,7 +179,11 @@ export function prepareSoccerPilotBatches(book: { last_update?: unknown; markets
     }));
     batches.push({
       market, observedAt: new Date(observed).toISOString(), quotes,
-      diagnostics: { present: Boolean(item), timestamp: dated, ...checked.diagnostics },
+      diagnostics: {
+        present: Boolean(item), timestamp: dated, ...checked.diagnostics,
+        marketFields: item ? Object.keys(item).sort().map(key => fieldName.test(key) ? key : "?").slice(0, 16) : [],
+        outcomeShapes: soccerOutcomeShapes((item?.outcomes as unknown[] | undefined) ?? []),
+      },
     });
   }
   return { ok: true, batches } as const;
