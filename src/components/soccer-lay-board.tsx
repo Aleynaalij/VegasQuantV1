@@ -8,7 +8,7 @@ import { fmtOdds, SAVED_LAYS_EVENT, type SlipSide } from "@/lib/lay-slip";
 
 type Quote = {
   quote_id: string; game: string; market: string; player: string | null;
-  line: number; over_price: number; under_price: number; observed_at: string;
+  line: number; over_price: number; under_price: number; observed_at: string; book: string;
 };
 
 export default function SoccerLayBoard() {
@@ -63,7 +63,7 @@ export default function SoccerLayBoard() {
     {quotes.length === 0 && <p>No current member soccer lines are available.</p>}
     {quotes.map(quote => <fieldset key={quote.quote_id}>
       <legend>{quote.game} · {quote.player || "Match"} · {quote.market.replaceAll("_", " ")} {quote.line}</legend>
-      <small>FanDuel · <time dateTime={quote.observed_at}>{quote.observed_at}</time></small>
+      <small>{quote.book} · <time dateTime={quote.observed_at}>{quote.observed_at}</time></small>
       {(["over", "under"] as const).map(side => <button type="button" key={side}
         aria-pressed={legs[quote.quote_id] === side}
         disabled={busy || (!legs[quote.quote_id] && selected.length >= 12)}

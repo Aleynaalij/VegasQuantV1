@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { prepareSoccerPilotBatches } from "../../../src/lib/soccer-research.ts";
+import { prepareSoccerPilotBatches, soccerPilotBooks, soccerPilotVendorMarkets, type SoccerPilotBook } from "../../../src/lib/soccer-research.ts";
 
 const reply = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -16,6 +16,11 @@ Deno.serve(async (request) => {
     const digest = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
     const auth = await db.rpc("feed_authorize", { p_digest: digest });
     if (auth.error || auth.data !== true) return reply({ error: "Unauthorized" }, 401);
+
+    // Optional {"book":"draftkings"}; anything else reads FanDuel. Each quote is stored under its own book.
+    const requested = await request.json().then(body => body?.book, () => undefined);
+    const vendorBook: SoccerPilotBook = requested === "draftkings" ? "draftkings" : "fanduel";
+    const bookName = soccerPilotBooks[vendorBook];
 
     const key = Deno.env.get("ODDS_API_KEY");
     const matchId = Deno.env.get("SOCCER_ODDS_PILOT_MATCH_ID");
@@ -37,9 +42,10 @@ Deno.serve(async (request) => {
     const source = `https://api.the-odds-api.com/v4/sports/${game.competition_key}/events/${game.provider_match_id}/odds`;
     const url = new URL(source);
     url.search = new URLSearchParams({
-      apiKey: key, bookmakers: "fanduel", oddsFormat: "american",
-      markets: "totals,alternate_totals_corners",
+      apiKey: key, bookmakers: vendorBook, oddsFormat: "american",
+      markets: soccerPilotVendorMarkets,
     }).toString();
+    const requestedAt = Date.now();
     const response = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "error" });
     if (!response.ok) return reply({ error: "Soccer odds provider unavailable" }, 502);
     const event = await response.json();
@@ -48,26 +54,32 @@ Deno.serve(async (request) => {
         Date.parse(event.commence_time) !== Date.parse(game.kickoff) || !Array.isArray(event.bookmakers))
       return reply({ error: "Soccer event identity or response unverified" }, 502);
 
-    const books = event.bookmakers.filter((book: { key: string }) => book.key === "fanduel");
+    const books = event.bookmakers.filter((book: { key: string }) => book.key === vendorBook);
     if (books.length !== 1 || !Array.isArray(books[0].markets))
-      return reply({ error: "FanDuel market snapshot unavailable" }, 502);
+      return reply({ error: `${bookName} market snapshot unavailable` }, 502);
 
-    const snapshot = prepareSoccerPilotBatches(books[0], Date.now());
+    const snapshot = prepareSoccerPilotBatches(books[0], Date.now(), requestedAt);
     if (!snapshot.ok) {
       console.warn(JSON.stringify({ event: "soccer_pilot_rejected", ...snapshot }));
       return reply({ error: "Soccer quote time or market unverified", ...snapshot }, 502);
     }
 
+    // Counts only (no prices, players, URL or key): enough to tell an absent market from
+    // one whose outcomes were all left out, and why.
+    const diagnostics = snapshot.batches.map(({ market, quotes, diagnostics }) =>
+      ({ market, eligible: quotes.length, ...diagnostics }));
+    console.log(JSON.stringify({ event: "soccer_pilot_batches", book: bookName, diagnostics }));
+
     let inserted = 0;
     for (const { market, observedAt, quotes } of snapshot.batches) {
       const saved = await db.rpc("ingest_soccer_quotes", {
         p_match: game.id, p_market: market, p_observed: observedAt,
-        p_source: source, p_quotes: quotes,
+        p_source: source, p_quotes: quotes, p_book: bookName,
       });
       if (saved.error) return reply({ error: "Soccer quote storage rejected the batch" }, 503);
       inserted += Number(saved.data);
     }
-    return reply({ inserted });
+    return reply({ book: bookName, inserted, diagnostics });
   } catch {
     return reply({ error: "Soccer sync unavailable" }, 503);
   }
