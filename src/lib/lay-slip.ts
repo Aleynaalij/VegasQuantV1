@@ -267,6 +267,7 @@ export type SavedLeg = {
   player: string;
   athlete_id: string | null;
   sport?: PropSport | "soccer";
+  book?: string;
   market: string;
   line: number;
   side: SlipSide;
@@ -281,9 +282,19 @@ export type SavedLay = {
   created_at: string;
 };
 
+export function savedLegBook(leg: SavedLeg): "FanDuel" | "DraftKings" | null {
+  if (leg.book === "FanDuel" || leg.book === "DraftKings") return leg.book;
+  return leg.book == null && leg.sport !== "soccer" ? "FanDuel" : null;
+}
+
+export function savedLayBook(legs: SavedLeg[]): "FanDuel" | "DraftKings" | null {
+  const book = legs.length ? savedLegBook(legs[0]) : null;
+  return book && legs.every(leg => savedLegBook(leg) === book) ? book : null;
+}
+
 /** Combined price of a saved lay at the prices quoted when it was saved; null if any is missing. */
 export function savedPrice(legs: SavedLeg[]): number | null {
-  if (legs.length < 2) return null;
+  if (legs.length < 2 || !savedLayBook(legs)) return null;
   let d = 1;
   for (const l of legs) {
     if (l.price == null || !Number.isFinite(l.price) || l.price === 0)

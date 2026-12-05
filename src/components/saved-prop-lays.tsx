@@ -8,6 +8,8 @@ import {
   SAVED_LAYS_EVENT,
   fmtOdds,
   savedPrice,
+  savedLegBook,
+  savedLayBook,
   propStat,
   type SavedLay,
 } from "@/lib/lay-slip";
@@ -89,13 +91,14 @@ export default function SavedPropLays() {
 
   async function share(l: SavedLay) {
     const price = savedPrice(l.legs);
+    const book = savedLayBook(l.legs);
     const text = [
       l.title,
       ...l.legs.map(
         (g) =>
-          `${g.player} ${g.side} ${g.line} ${statLabel(g)} (${g.game}) ${fmtOdds(g.price)}`,
+          `${g.player} ${g.side} ${g.line} ${statLabel(g)} (${g.game}) ${fmtOdds(g.price)} · ${savedLegBook(g) ?? "Book unverified"}`,
       ),
-      price == null ? "" : `Combined at saved FanDuel prices ${fmtOdds(price)}`,
+      price == null || !book ? "" : `Combined estimate from saved ${book} prices ${fmtOdds(price)}`,
       "Research, not a wager confirmation. 21+.",
     ]
       .filter(Boolean)
@@ -141,6 +144,7 @@ export default function SavedPropLays() {
         <ul className="lay-mine-list">
           {state.lays.map((l) => {
             const price = savedPrice(l.legs);
+    const book = savedLayBook(l.legs);
             const past = Date.parse(l.first_tipoff) <= now;
             return (
               <li
@@ -159,7 +163,7 @@ export default function SavedPropLays() {
                     hour: "numeric",
                     minute: "2-digit",
                   })}{" "}
-                  at FanDuel prices
+                  {savedLayBook(l.legs) ? `at ${savedLayBook(l.legs)} prices` : "· See book per leg"}
                 </p>
                 <ul className="lay-mine-legs">
                   {l.legs.map((g) => (
@@ -168,7 +172,7 @@ export default function SavedPropLays() {
                         {g.player}{" "}
                         <small>
                           {g.side === "over" ? "O" : "U"} {g.line}{" "}
-                          {statLabel(g)} · {g.game}
+                          {statLabel(g)} · {g.game} · {savedLegBook(g) ?? "Book unverified"}
                         </small>
                       </span>
                       <span>{fmtOdds(g.price)}</span>
