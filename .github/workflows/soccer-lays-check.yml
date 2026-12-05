@@ -1,0 +1,30 @@
+name: Soccer lays check
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261204040000_member_prop_lays.sql'
+      - 'supabase/migrations/20261204050000_member_prop_lays_quote_time.sql'
+      - 'supabase/migrations/20261204060000_member_prop_lays_line_window.sql'
+      - 'supabase/migrations/20261204141000_multisport_member_prop_lays.sql'
+      - 'supabase/migrations/2026120417*_soccer_*.sql'
+      - 'supabase/migrations/2026120512*_soccer_*.sql'
+      - 'supabase/migrations/2026120514*_soccer_*.sql'
+      - 'supabase/migrations/2026120517*_soccer_*.sql'
+      - 'supabase/tests/soccer-ingest-and-lays.mjs'
+      - 'tests/sql/soccer-lay-session.mjs'
+      - '.github/workflows/soccer-lays-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node supabase/tests/soccer-ingest-and-lays.mjs
+      - run: node tests/sql/soccer-lay-session.mjs
