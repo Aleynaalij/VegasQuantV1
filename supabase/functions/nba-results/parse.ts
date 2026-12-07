@@ -121,8 +121,8 @@ export type PeriodLine = { period: number; points: number; rebounds: number; ass
 
 /**
  * Per-period points, rebounds and assists for every box-score player, from the summary's
- * play-by-play: a made shot credits its shooter with its value, and its second participant with an
- * assist when the play says so (never on a free throw); a rebound credits its player (team
+ * play-by-play: a made shot credits its shooter with its value, and a made field goal's second
+ * participant with an assist (never a free throw's); a rebound credits its player (team
  * rebounds name nobody and count for no one). Players who did not play get nothing. The database
  * records it only if each player's periods add up to his recorded box score.
  */
@@ -164,8 +164,8 @@ export function periodPayload(data: Summary, game: Game) {
     if (p.scoringPlay === true && p.shootingPlay === true) {
       const value = Number.isInteger(p.scoreValue) ? p.scoreValue! : 0;
       credit(who[0]?.athlete?.id, period, "points", value);
-      if (!/free throw/i.test(kind) && /assist/i.test(p.text || ""))
-        credit(who[1]?.athlete?.id, period, "assists", 1);
+      // ESPN lists the passer second on an assisted field goal; the text sometimes leaves "assists" out.
+      if (!/free throw/i.test(kind)) credit(who[1]?.athlete?.id, period, "assists", 1);
     } else if (/rebound/i.test(kind)) {
       credit(who[0]?.athlete?.id, period, "rebounds", 1);
     }

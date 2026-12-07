@@ -6,8 +6,10 @@ import {
   consensus,
   correlations,
   edgeRead,
+  firstQuarterLine,
   rateOf,
   referenceLine,
+  scopeStats,
   seasonAverage,
   statValue,
   trendNote,
@@ -248,4 +250,46 @@ test("teammate-out splits work for any stat, such as assists", () => {
   assert.equal(s.teammate, "Christian Braun");
   assert.deepEqual(s.without, { n: 4, hits: 2, avg: 8.8 });
   assert.deepEqual(s.with, { n: 8, hits: 5, avg: 8.8 });
+});
+
+test("the 1Q tab reads first quarters only, leaves unrecorded games out and never invents 3s", () => {
+  const q = (
+    game: string,
+    period: number,
+    points: number,
+    rebounds: number,
+    assists: number,
+  ) => ({
+    game_id: game,
+    period,
+    points,
+    rebounds,
+    assists,
+  });
+  const line = firstQuarterLine(jokic, [
+    q("g12", 1, 6, 4, 3),
+    q("g12", 2, 9, 3, 2),
+    q("g11", 1, 8, 5, 1),
+    q("g9", 1, 2, 2, 4),
+  ]);
+  assert.deepEqual(
+    line.games.map((g) => [g.game, g.pts, g.reb, g.ast, g.tpm]),
+    [
+      ["g12", 6, 4, 3, null],
+      ["g11", 8, 5, 1, null],
+      ["g9", 2, 2, 4, null],
+    ],
+  );
+  assert.equal(line.gp, 3);
+  // Everything downstream works on the quarter numbers: 6, 8 and 2 against 5.5.
+  assert.deepEqual(rateOf(chartGames(line, "pts", 5.5)), {
+    hits: 2,
+    n: 3,
+    pct: 67,
+  });
+  assert.equal(statValue(line.games[0], "pra"), 13);
+  assert.equal(chartGames(line, "tpm", 0.5).length, 0);
+  assert.equal(firstQuarterLine(jokic, []).games.length, 0);
+  assert.ok(!scopeStats("q1").some((s) => s.key === "tpm"));
+  assert.ok(scopeStats("game").some((s) => s.key === "tpm"));
 });

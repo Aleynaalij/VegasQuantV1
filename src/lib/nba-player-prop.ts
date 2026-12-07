@@ -322,3 +322,46 @@ export function correlations(
 export function seasonAverage(games: ChartGame[]) {
   return games.length ? round1(mean(games.map((g) => g.value))) : null;
 }
+
+/** Full game, or the first quarter from recorded per-quarter lines (nba_player_periods). */
+export type Scope = "game" | "q1";
+export const SCOPES: { key: Scope; label: string }[] = [
+  { key: "game", label: "Full game" },
+  { key: "q1", label: "1st quarter" },
+];
+export const isScope = (v: string | null): v is Scope =>
+  SCOPES.some((s) => s.key === v);
+
+/** One recorded period of one game for one player. */
+export type PeriodRow = {
+  game_id: string;
+  period: number;
+  points: number;
+  rebounds: number;
+  assists: number;
+};
+
+/** Stats a scope can show: per-quarter 3s are not recorded, so 3PM is full game only. */
+export const scopeStats = (scope: Scope) =>
+  scope === "game" ? STATS : STATS.filter((s) => s.key !== "tpm");
+
+/**
+ * His line with each game's first-quarter points, rebounds and assists in place of the full game.
+ * Games without a recorded first quarter are left out rather than counted as zero; 3s are unknown.
+ * Minutes stay the full game's, so they are not shown as quarter minutes.
+ */
+export function firstQuarterLine(
+  player: PlayerLine,
+  rows: PeriodRow[],
+): PlayerLine {
+  const q1 = new Map(
+    rows.filter((r) => r.period === 1).map((r) => [r.game_id, r]),
+  );
+  const games = player.games.flatMap((g) => {
+    const r = g.game ? q1.get(g.game) : undefined;
+    return r
+      ? [{ ...g, pts: r.points, reb: r.rebounds, ast: r.assists, tpm: null }]
+      : [];
+  });
+  return { ...player, games, gp: games.length };
+}
