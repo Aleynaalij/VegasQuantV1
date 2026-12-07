@@ -8,19 +8,21 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useIsAdmin } from "@/lib/use-admin";
-import { loadSlate, type Slate } from "@/lib/nba-tonight";
+import { loadFirstQuarters, loadSlate, type Slate } from "@/lib/nba-tonight";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { buildPropRows } from "@/lib/nba-props";
 import { nameKey } from "@/lib/nba-research-tab";
 import { teammateSplitsBy, rate } from "@/lib/nba-teammate";
 import {
+  SCOPES,
   SMALL_SAMPLE,
-  STATS,
   WINDOWS,
   chartGames,
   consensus,
   correlations,
   edgeRead,
+  firstQuarterLine,
+  isScope,
   isStat,
   rateOf,
   referenceLine,
@@ -28,7 +30,10 @@ import {
   statInfo,
   statValue,
   trendNote,
+  scopeStats,
   windowGames,
+  type PeriodRow,
+  type Scope,
   type StatKey,
   type Window,
 } from "@/lib/nba-player-prop";
@@ -50,6 +55,20 @@ export default function NbaPlayerProp() {
   const athlete = params.get("athlete");
   const [slate, setSlate] = useState<Slate | null>(null);
   const [error, setError] = useState("");
+  // His recorded first quarters: null while loading, [] when none are recorded yet.
+  const [quarters, setQuarters] = useState<PeriodRow[] | null>(null);
+
+  useEffect(() => {
+    if (!admin || !athlete) return;
+    let live = true;
+    setQuarters(null);
+    loadFirstQuarters(athlete)
+      .then((q) => live && setQuarters(q))
+      .catch(() => live && setQuarters([]));
+    return () => {
+      live = false;
+    };
+  }, [admin, athlete]);
 
   useEffect(() => {
     if (!admin) return;
@@ -79,12 +98,15 @@ export default function NbaPlayerProp() {
   if (!slate) return <p role="status">Loading tonight’s slate…</p>;
   if (!gameId || !athlete) return <Picker slate={slate} />;
   const s = params.get("stat");
+  const sc = params.get("scope");
   return (
     <PlayerPropView
       slate={slate}
       gameId={gameId}
       athlete={athlete}
       initialStat={isStat(s) ? s : "pts"}
+      initialScope={isScope(sc) ? sc : "game"}
+      quarters={quarters}
       now={Date.now()}
     />
   );
@@ -96,52 +118,63 @@ export function PlayerPropView({
   gameId,
   athlete,
   initialStat = "pts",
+  initialScope = "game",
+  quarters = null,
   now,
 }: {
   slate: Slate;
   gameId: string;
   athlete: string;
   initialStat?: StatKey;
+  initialScope?: Scope;
+  /** His recorded first quarters for the 1Q tab: null while loading, [] when none yet. */
+  quarters?: PeriodRow[] | null;
   /** Clock for quote freshness in the projection row. */
   now: number;
 }) {
-  const [stat, setStat] = useState<StatKey>(initialStat);
+  const [scope, setScope] = useState<Scope>(initialScope);
+  const [picked, setStat] = useState<StatKey>(initialStat);
+  // 3s are full game only: the 1Q tab shows points instead.
+  const stat: StatKey = scope === "q1" && picked === "tpm" ? "pts" : picked;
   const [win, setWin] = useState<Window>("l20");
-  // A line the reader moved, per stat; cleared to fall back to the book or reference line.
-  const [moved, setMoved] = useState<Partial<Record<StatKey, number>>>({});
+  // A line the reader moved, per scope and stat; cleared to fall back to the book or reference line.
+  const [moved, setMoved] = useState<Record<string, number>>({});
+  const key = `${scope}:${stat}`;
 
   const view = useMemo(() => {
     const game = slate.games.find((g) => g.id === gameId);
-    const player = slate.lines.find((l) => l.athlete_id === athlete);
-    if (!game || !player) return null;
+    const full = slate.lines.find((l) => l.athlete_id === athlete);
+    if (!game || !full) return null;
+    // On the 1Q tab every number below reads his first quarters; no 1Q book line is collected.
+    const player =
+      scope === "q1" ? firstQuarterLine(full, quarters || []) : full;
     const home = player.team === game.home_team;
     const opponent = {
       name: home ? game.away_team : game.home_team,
       abbr: home ? game.away_abbreviation : game.home_abbreviation,
     };
     const info = statInfo(stat);
+    const market = scope === "game" ? info.market : null;
     const trends = slate.trends.get(game.id) || [];
-    const trend = info.market
+    const trend = market
       ? trends.find(
-          (t) => t.athlete_id === player.athlete_id && t.market === info.market,
+          (t) => t.athlete_id === player.athlete_id && t.market === market,
         ) || null
       : null;
     const reference = referenceLine(chartGames(player, stat, 0));
-    const line = moved[stat] ?? trend?.line ?? reference ?? 0.5;
+    const line = moved[key] ?? trend?.line ?? reference ?? 0.5;
     const atBook = trend != null && line === trend.line;
     const games = chartGames(player, stat, line);
     const rates = Object.fromEntries(
       WINDOWS.map((w) => [w.key, rateOf(windowGames(games, w.key, opponent))]),
     ) as Record<Window, ReturnType<typeof rateOf>>;
     const quotes = slate.quotes.get(game.id) || [];
-    const fair = info.market
-      ? consensus(quotes, player.player, info.market, line)
-      : null;
-    const books = info.market
+    const fair = market ? consensus(quotes, player.player, market, line) : null;
+    const books = market
       ? quotes
           .filter(
             (q) =>
-              q.market === info.market &&
+              q.market === market &&
               q.line === line &&
               nameKey(q.player) === nameKey(player.player),
           )
@@ -151,7 +184,7 @@ export function PlayerPropView({
       ? buildPropRows(slate, now).find(
           (r) =>
             r.player.athlete_id === player.athlete_id &&
-            r.trend.market === info.market &&
+            r.trend.market === market &&
             r.trend.line === line &&
             r.game.id === game.id,
         ) || null
@@ -162,6 +195,7 @@ export function PlayerPropView({
       home,
       opponent,
       info,
+      market,
       trend,
       reference,
       line,
@@ -182,9 +216,13 @@ export function PlayerPropView({
         (g) => statValue(g, stat),
         line,
       ),
-      links: correlations(player, stat, line, slate.lines, trends),
+      // Teammates' book lines are full game, so correlations are too.
+      links:
+        scope === "game"
+          ? correlations(player, stat, line, slate.lines, trends)
+          : [],
     };
-  }, [slate, gameId, athlete, stat, moved, win, now]);
+  }, [slate, gameId, athlete, scope, quarters, stat, key, moved, win, now]);
 
   if (!view)
     return (
@@ -197,10 +235,12 @@ export function PlayerPropView({
     );
 
   const v = view;
+  const q1 = scope === "q1";
+  const unit = q1 ? `1Q ${v.info.short}` : v.info.short;
   const max = Math.max(v.line, ...v.shown.map((g) => g.value), 1) * 1.1;
   const bars = [...v.shown].reverse();
   const setLine = (n: number) =>
-    setMoved((m) => ({ ...m, [stat]: Math.max(0.5, Math.round(n * 2) / 2) }));
+    setMoved((m) => ({ ...m, [key]: Math.max(0.5, Math.round(n * 2) / 2) }));
 
   return (
     <div className="pp">
@@ -221,8 +261,21 @@ export function PlayerPropView({
         </div>
       </header>
 
+      <nav className="pp-scope" aria-label="Game or quarter">
+        {SCOPES.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            aria-pressed={s.key === scope}
+            onClick={() => setScope(s.key)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </nav>
+
       <nav className="pp-chips" aria-label="Stat">
-        {STATS.map((s) => (
+        {scopeStats(scope).map((s) => (
           <button
             key={s.key}
             type="button"
@@ -236,7 +289,7 @@ export function PlayerPropView({
 
       <section className="pp-tiles" aria-label="Summary">
         <div>
-          <small>Season avg</small>
+          <small>{q1 ? "1Q avg" : "Season avg"}</small>
           <strong>{v.avg ?? "—"}</strong>
           <span>{v.games.length} games</span>
         </div>
@@ -269,22 +322,24 @@ export function PlayerPropView({
                 onClick={() =>
                   setMoved((m) => {
                     const next = { ...m };
-                    delete next[stat];
+                    delete next[key];
                     return next;
                   })
                 }
               >
                 Back to FanDuel {v.trend.line}
               </button>
-            ) : v.info.market ? (
+            ) : v.market ? (
               "No line collected tonight"
+            ) : q1 ? (
+              "No 1Q book line collected"
             ) : (
               "No book line collected for this stat"
             )}
           </span>
         </div>
         <div>
-          <small>Season hit rate</small>
+          <small>{q1 ? "1Q hit rate" : "Season hit rate"}</small>
           <strong>{v.rates.season ? `${v.rates.season.pct}%` : "—"}</strong>
           <span>
             {v.rates.season
@@ -298,7 +353,9 @@ export function PlayerPropView({
           <span>
             {v.fair
               ? `No-vig over, ${v.fair.books} book${v.fair.books === 1 ? "" : "s"}`
-              : "No two-sided price at this line"}
+              : q1
+                ? "No 1Q prices collected"
+                : "No two-sided price at this line"}
           </span>
         </div>
       </section>
@@ -348,7 +405,7 @@ export function PlayerPropView({
               key={`${g.game ?? i}`}
               className={g.over ? "pp-over" : "pp-under"}
               style={{ height: `${Math.max(2, (g.value / max) * 100)}%` }}
-              title={`${shortDay(g.at)} ${g.home ? "vs" : "@"} ${g.opp ?? ""}: ${g.value} in ${Math.round(g.min)} min`}
+              title={`${shortDay(g.at)} ${g.home ? "vs" : "@"} ${g.opp ?? ""}: ${g.value}${q1 ? " in the 1st quarter" : ` in ${Math.round(g.min)} min`}`}
             >
               <b>{g.value}</b>
             </span>
@@ -365,11 +422,11 @@ export function PlayerPropView({
         </div>
         {!bars.length && (
           <p className="pf-note">
-            No recorded games
-            {win === "h2h"
-              ? ` against ${nbaNickname(v.opponent.name)} this season`
-              : ""}
-            .
+            {q1 && quarters == null
+              ? "Loading his first quarters…"
+              : q1 && !v.games.length
+                ? "No first quarters recorded for him yet. The nightly results job is filling in the season."
+                : `No recorded games${win === "h2h" ? ` against ${nbaNickname(v.opponent.name)} this season` : ""}.`}
           </p>
         )}
       </section>
@@ -396,7 +453,7 @@ export function PlayerPropView({
         <section className="pp-card">
           <h2>Recent trend</h2>
           <p>
-            {v.note.recentAvg} {v.info.short} over his last {v.note.recentN},{" "}
+            {v.note.recentAvg} {unit} over his last {v.note.recentN},{" "}
             {v.note.change === 0
               ? "level with"
               : v.note.change > 0
@@ -447,8 +504,8 @@ export function PlayerPropView({
                   {s.teammate} ({s.status}, {s.injury})
                 </b>
                 <span>
-                  Without him: {s.without.avg} {v.info.short}, {rate(s.without)}
-                  % over {v.line} ({s.without.hits}/{s.without.n}) · with him:{" "}
+                  Without him: {s.without.avg} {unit}, {rate(s.without)}% over{" "}
+                  {v.line} ({s.without.hits}/{s.without.n}) · with him:{" "}
                   {s.with.avg}, {rate(s.with)}% ({s.with.hits}/{s.with.n})
                 </span>
               </li>
@@ -457,39 +514,45 @@ export function PlayerPropView({
         </section>
       )}
 
-      <section className="pp-card">
-        <h2>
-          When his {v.info.short} {v.line} hits
-        </h2>
-        {v.links.length ? (
-          <ul className="pp-list">
-            {v.links.map((c) => (
-              <li key={`${c.athleteId}|${c.short}`}>
-                <b>
-                  {c.teammate} over {c.line} {c.short}
-                </b>
-                <span>
-                  {c.whenHit.pct}% ({c.whenHit.hits}/{c.whenHit.n}) when he hits
-                  · {c.together.pct}% in all {c.together.n} shared games ·{" "}
-                  <em className={c.lift >= 0 ? "pp-up" : "pp-down"}>
-                    {signed(c.lift)} pts
-                  </em>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="pf-note">
-            No teammate with a line tonight shares enough games where he cleared{" "}
-            {v.line}.
-          </p>
-        )}
-      </section>
+      {!q1 && (
+        <section className="pp-card">
+          <h2>
+            When his {v.info.short} {v.line} hits
+          </h2>
+          {v.links.length ? (
+            <ul className="pp-list">
+              {v.links.map((c) => (
+                <li key={`${c.athleteId}|${c.short}`}>
+                  <b>
+                    {c.teammate} over {c.line} {c.short}
+                  </b>
+                  <span>
+                    {c.whenHit.pct}% ({c.whenHit.hits}/{c.whenHit.n}) when he
+                    hits · {c.together.pct}% in all {c.together.n} shared games
+                    ·{" "}
+                    <em className={c.lift >= 0 ? "pp-up" : "pp-down"}>
+                      {signed(c.lift)} pts
+                    </em>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pf-note">
+              No teammate with a line tonight shares enough games where he
+              cleared {v.line}.
+            </p>
+          )}
+        </section>
+      )}
 
       <p className="pf-note">
         Recorded box scores this season and stored book quotes only. Hit rates
         describe the past; they are not win chances. Book lines are collected
         for points and rebounds; other stats use a reference line you can move.
+        {q1
+          ? " First quarters come from ESPN play-by-play, kept only when every quarter adds up to the box score; no first-quarter book lines are collected."
+          : ""}
       </p>
     </div>
   );

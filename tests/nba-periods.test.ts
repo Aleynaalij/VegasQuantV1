@@ -92,8 +92,9 @@ const plays: P[] = [
   {
     period: 4,
     type: "Layup Shot",
+    // ESPN sometimes lists the passer without writing "assists": the box score counts it.
     text: "P2 makes layup",
-    who: ["2"],
+    who: ["2", "1"],
     score: 2,
   },
   {
@@ -118,7 +119,7 @@ test("periods: points, rebounds and assists by quarter, overtime included", () =
       [3, 0, 0],
       [0, 0, 0],
       [0, 0, 1],
-      [0, 0, 0],
+      [0, 0, 1],
       [0, 0, 0],
     ],
   );

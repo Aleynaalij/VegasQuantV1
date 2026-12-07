@@ -135,6 +135,17 @@ export const FIXTURE: Slate = {
   scratches: new Map(),
 };
 
+// Synthetic first quarters for the center: roughly a quarter of each game, two games unrecorded.
+const QUARTERS = center.games
+  .filter((_, i) => i !== 4 && i !== 11)
+  .map((g, i) => ({
+    game_id: g.game!,
+    period: 1,
+    points: Math.max(0, Math.round(g.pts * 0.27) + ((i % 3) - 1)),
+    rebounds: Math.round(g.reb / 4),
+    assists: Math.round(g.ast / 4),
+  }));
+
 export default function DesignPlayerProp() {
   return (
     <Shell active="props" sport="nba">
@@ -142,6 +153,7 @@ export default function DesignPlayerProp() {
         slate={FIXTURE}
         gameId="syn-tonight"
         athlete="syn-1"
+        quarters={QUARTERS}
         now={now}
       />
     </Shell>

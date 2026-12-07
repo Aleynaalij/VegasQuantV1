@@ -37,6 +37,29 @@
   color: var(--muted);
   font-size: 13px;
 }
+.pp-scope {
+  display: inline-flex;
+  justify-self: start;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+}
+.pp-scope button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pp-scope button[aria-pressed="true"] {
+  background: rgba(244, 220, 153, 0.16);
+  color: #f4dc99;
+}
 .pp-chips,
 .pp-windows {
   display: flex;

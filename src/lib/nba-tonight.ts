@@ -363,3 +363,24 @@ export async function loadSlate(
 }
 
 /** NBA research tab: tonight's slate, injuries, double-double rates and prop trends. Never picks. */
+
+/**
+ * One player's recorded first quarters (nba_player_periods, period 1), for the player page's 1Q
+ * tab. Read like the box score; empty until the nightly job has recorded his games.
+ */
+export async function loadFirstQuarters(athlete: string, client = supabase) {
+  const r = await client
+    .from("nba_player_periods")
+    .select("game_id,period,points,rebounds,assists")
+    .eq("athlete_id", athlete)
+    .eq("period", 1)
+    .limit(200);
+  if (r.error) throw r.error;
+  return (r.data || []) as {
+    game_id: string;
+    period: number;
+    points: number;
+    rebounds: number;
+    assists: number;
+  }[];
+}

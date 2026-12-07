@@ -26,3 +26,15 @@ written matchup grades.
 
 Screenshots use synthetic players from `/design-preview/player-prop` (only with
 `VQ_DESIGN_FIXTURES=1`).
+
+## 1st quarter tab
+
+A **Full game / 1st quarter** toggle sits above the stat chips. On the 1Q tab every number (chart,
+windows, average, hit rates, trend, teammate-out splits) reads his first quarters from
+`nba_player_periods`, which the nightly results job derives from ESPN play-by-play and records only
+when each player's quarters add up to his box score. Games without a recorded first quarter are left
+out, not counted as zero. No first-quarter book lines are collected, so the 1Q tab uses a movable
+reference line with no price, edge or projection; 3s and teammate correlations stay full game only.
+Open it with `&scope=q1`.
+
+![1st quarter, phone](1q-390.png)
