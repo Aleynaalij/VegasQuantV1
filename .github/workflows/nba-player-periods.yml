@@ -1,0 +1,25 @@
+name: NBA player periods
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261207220000_nba_player_periods.sql"
+      - "supabase/functions/nba-results/**"
+      - "tests/nba-periods.test.ts"
+      - "tests/sql/nba-player-periods.mjs"
+      - ".github/workflows/nba-player-periods.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nba-player-periods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test tests/nba-periods.test.ts tests/nba-results.test.ts
+      - run: node tests/sql/nba-player-periods.mjs

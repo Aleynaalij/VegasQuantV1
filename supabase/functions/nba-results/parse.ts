@@ -1,7 +1,7 @@
 // ESPN NBA game summary -> the payload public.record_nba_result checks and records. Parsing only:
 // the database decides whether a box score adds up and when a final is confirmed.
 type StatusType = { name?: string; completed?: boolean; detail?: string; shortDetail?: string };
-type Summary = {
+export type Summary = {
   header?: {
     id?: string | number;
     competitions?: {
@@ -19,6 +19,16 @@ type Summary = {
       }[];
     }[];
   };
+  plays?: Play[];
+};
+type Play = {
+  period?: { number?: number };
+  type?: { text?: string };
+  text?: string;
+  scoringPlay?: boolean;
+  shootingPlay?: boolean;
+  scoreValue?: number;
+  participants?: { athlete?: { id?: string } }[];
 };
 export type Game = { provider_id: string; away_team: string; home_team: string };
 
@@ -104,6 +114,67 @@ export function resultPayload(data: Summary, game: Game, sourceHash: string) {
     away: teams.away,
     home: teams.home,
     players,
+  };
+}
+
+export type PeriodLine = { period: number; points: number; rebounds: number; assists: number };
+
+/**
+ * Per-period points, rebounds and assists for every box-score player, from the summary's
+ * play-by-play: a made shot credits its shooter with its value, and its second participant with an
+ * assist when the play says so (never on a free throw); a rebound credits its player (team
+ * rebounds name nobody and count for no one). Players who did not play get nothing. The database
+ * records it only if each player's periods add up to his recorded box score.
+ */
+export function periodPayload(data: Summary, game: Game) {
+  if (data.header?.id != null && String(data.header.id) !== game.provider_id)
+    return "NBA provider event mismatch";
+  const status = data.header?.competitions?.[0]?.status?.type;
+  if (status?.completed !== true || status?.name !== "STATUS_FINAL")
+    return { provider_id: game.provider_id, completed: false as const };
+  const plays = Array.isArray(data.plays) ? data.plays : [];
+  if (!plays.length) return "Summary has no play-by-play";
+  let periods = 4;
+  for (const p of plays) {
+    const n = p.period?.number;
+    if (!Number.isInteger(n) || n! < 1 || n! > 10) return "Play with an unreadable period";
+    periods = Math.max(periods, n!);
+  }
+  const lines = new Map<string, PeriodLine[]>();
+  const played = new Set<string>();
+  for (const t of data.boxscore?.players || [])
+    for (const a of t.statistics?.[0]?.athletes || []) {
+      const id = a.athlete?.id;
+      if (!id) continue;
+      if (a.didNotPlay !== true && (a.stats?.length || 0) > 0) played.add(id);
+      lines.set(
+        id,
+        Array.from({ length: periods }, (_, i) => ({ period: i + 1, points: 0, rebounds: 0, assists: 0 })),
+      );
+    }
+  if (!lines.size) return "Summary has no box score players";
+  const credit = (id: string | undefined, period: number, k: "points" | "rebounds" | "assists", v: number) => {
+    const line = id ? lines.get(id) : undefined;
+    if (line) line[period - 1][k] += v;
+  };
+  for (const p of plays) {
+    const period = p.period!.number!;
+    const who = p.participants || [];
+    const kind = p.type?.text || "";
+    if (p.scoringPlay === true && p.shootingPlay === true) {
+      const value = Number.isInteger(p.scoreValue) ? p.scoreValue! : 0;
+      credit(who[0]?.athlete?.id, period, "points", value);
+      if (!/free throw/i.test(kind) && /assist/i.test(p.text || ""))
+        credit(who[1]?.athlete?.id, period, "assists", 1);
+    } else if (/rebound/i.test(kind)) {
+      credit(who[0]?.athlete?.id, period, "rebounds", 1);
+    }
+  }
+  return {
+    provider_id: game.provider_id,
+    completed: true as const,
+    periods,
+    players: [...lines].map(([athlete_id, ps]) => ({ athlete_id, periods: played.has(athlete_id) ? ps : [] })),
   };
 }
 
