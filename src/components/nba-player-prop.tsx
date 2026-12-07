@@ -1,0 +1,539 @@
+"use client";
+/**
+ * Player prop page (admin preview): one player tonight, every recorded game against a line, with
+ * window hit rates, the market's no-vig view across books, teammate-out splits and teammate
+ * correlations. Research, not picks. Members-only data; the page itself is admin-only for now.
+ */
+import { Fragment, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useIsAdmin } from "@/lib/use-admin";
+import { loadSlate, type Slate } from "@/lib/nba-tonight";
+import { nbaNickname, nbaWhen } from "@/lib/nba-home";
+import { buildPropRows } from "@/lib/nba-props";
+import { nameKey } from "@/lib/nba-research-tab";
+import { teammateSplitsBy, rate } from "@/lib/nba-teammate";
+import {
+  SMALL_SAMPLE,
+  STATS,
+  WINDOWS,
+  chartGames,
+  consensus,
+  correlations,
+  edgeRead,
+  isStat,
+  rateOf,
+  referenceLine,
+  seasonAverage,
+  statInfo,
+  statValue,
+  trendNote,
+  windowGames,
+  type StatKey,
+  type Window,
+} from "@/lib/nba-player-prop";
+import { Headshot } from "./nba-props-board";
+import "@/app/nba-player-prop.css";
+
+const odds = (p: number | null | undefined) =>
+  p == null ? "—" : p > 0 ? `+${p}` : `${p}`;
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+const shortDay = (iso: string | null) =>
+  iso ? nbaWhen(iso, { month: "numeric", day: "numeric" }) : "";
+const time = (iso: string) =>
+  nbaWhen(iso, { hour: "numeric", minute: "2-digit" });
+
+export default function NbaPlayerProp() {
+  const params = useSearchParams();
+  const admin = useIsAdmin();
+  const gameId = params.get("game");
+  const athlete = params.get("athlete");
+  const [slate, setSlate] = useState<Slate | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!admin) return;
+    let live = true;
+    setError("");
+    loadSlate(true, gameId || undefined)
+      .then((s) => live && setSlate(s))
+      .catch(
+        () =>
+          live &&
+          setError("Tonight's slate could not load. Retry in a moment."),
+      );
+    return () => {
+      live = false;
+    };
+  }, [admin, gameId]);
+
+  if (admin === null) return <p role="status">Checking access…</p>;
+  if (!admin)
+    return (
+      <p className="notice">
+        The player prop page is an internal preview and isn’t open to members
+        yet.
+      </p>
+    );
+  if (error) return <p className="notice">{error}</p>;
+  if (!slate) return <p role="status">Loading tonight’s slate…</p>;
+  if (!gameId || !athlete) return <Picker slate={slate} />;
+  const s = params.get("stat");
+  return (
+    <PlayerPropView
+      slate={slate}
+      gameId={gameId}
+      athlete={athlete}
+      initialStat={isStat(s) ? s : "pts"}
+      now={Date.now()}
+    />
+  );
+}
+
+/** One player's page from a loaded slate (the design preview renders it with synthetic data). */
+export function PlayerPropView({
+  slate,
+  gameId,
+  athlete,
+  initialStat = "pts",
+  now,
+}: {
+  slate: Slate;
+  gameId: string;
+  athlete: string;
+  initialStat?: StatKey;
+  /** Clock for quote freshness in the projection row. */
+  now: number;
+}) {
+  const [stat, setStat] = useState<StatKey>(initialStat);
+  const [win, setWin] = useState<Window>("l20");
+  // A line the reader moved, per stat; cleared to fall back to the book or reference line.
+  const [moved, setMoved] = useState<Partial<Record<StatKey, number>>>({});
+
+  const view = useMemo(() => {
+    const game = slate.games.find((g) => g.id === gameId);
+    const player = slate.lines.find((l) => l.athlete_id === athlete);
+    if (!game || !player) return null;
+    const home = player.team === game.home_team;
+    const opponent = {
+      name: home ? game.away_team : game.home_team,
+      abbr: home ? game.away_abbreviation : game.home_abbreviation,
+    };
+    const info = statInfo(stat);
+    const trends = slate.trends.get(game.id) || [];
+    const trend = info.market
+      ? trends.find(
+          (t) => t.athlete_id === player.athlete_id && t.market === info.market,
+        ) || null
+      : null;
+    const reference = referenceLine(chartGames(player, stat, 0));
+    const line = moved[stat] ?? trend?.line ?? reference ?? 0.5;
+    const atBook = trend != null && line === trend.line;
+    const games = chartGames(player, stat, line);
+    const rates = Object.fromEntries(
+      WINDOWS.map((w) => [w.key, rateOf(windowGames(games, w.key, opponent))]),
+    ) as Record<Window, ReturnType<typeof rateOf>>;
+    const quotes = slate.quotes.get(game.id) || [];
+    const fair = info.market
+      ? consensus(quotes, player.player, info.market, line)
+      : null;
+    const books = info.market
+      ? quotes
+          .filter(
+            (q) =>
+              q.market === info.market &&
+              q.line === line &&
+              nameKey(q.player) === nameKey(player.player),
+          )
+          .sort((a, b) => a.book.localeCompare(b.book))
+      : [];
+    const row = atBook
+      ? buildPropRows(slate, now).find(
+          (r) =>
+            r.player.athlete_id === player.athlete_id &&
+            r.trend.market === info.market &&
+            r.trend.line === line &&
+            r.game.id === game.id,
+        ) || null
+      : null;
+    return {
+      game,
+      player,
+      home,
+      opponent,
+      info,
+      trend,
+      reference,
+      line,
+      atBook,
+      games,
+      shown: windowGames(games, win, opponent),
+      rates,
+      avg: seasonAverage(games),
+      fair,
+      edge: edgeRead(rates.season, fair),
+      books,
+      row,
+      note: trendNote(games),
+      splits: teammateSplitsBy(
+        player,
+        slate.lines,
+        slate.injuries.get(player.team) || [],
+        (g) => statValue(g, stat),
+        line,
+      ),
+      links: correlations(player, stat, line, slate.lines, trends),
+    };
+  }, [slate, gameId, athlete, stat, moved, win, now]);
+
+  if (!view)
+    return (
+      <div className="pp">
+        <p className="notice">
+          That player isn’t on tonight’s slate.{" "}
+          <Link href="/nba/props/player">Pick a player</Link>
+        </p>
+      </div>
+    );
+
+  const v = view;
+  const max = Math.max(v.line, ...v.shown.map((g) => g.value), 1) * 1.1;
+  const bars = [...v.shown].reverse();
+  const setLine = (n: number) =>
+    setMoved((m) => ({ ...m, [stat]: Math.max(0.5, Math.round(n * 2) / 2) }));
+
+  return (
+    <div className="pp">
+      <Link className="pp-back" href="/nba/props">
+        ← Prop Finder
+      </Link>
+      <header className="pp-head">
+        <Headshot id={v.player.athlete_id} name={v.player.player} />
+        <div>
+          <p className="pp-kicker">Admin preview · research, not picks</p>
+          <h1>{v.player.player}</h1>
+          <small>
+            {nbaNickname(v.player.team)}
+            {v.player.position ? ` · ${v.player.position}` : ""} ·{" "}
+            {v.home ? "vs" : "@"} {nbaNickname(v.opponent.name)} ·{" "}
+            {time(v.game.tipoff)} ET
+          </small>
+        </div>
+      </header>
+
+      <nav className="pp-chips" aria-label="Stat">
+        {STATS.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            aria-pressed={s.key === stat}
+            onClick={() => setStat(s.key)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </nav>
+
+      <section className="pp-tiles" aria-label="Summary">
+        <div>
+          <small>Season avg</small>
+          <strong>{v.avg ?? "—"}</strong>
+          <span>{v.games.length} games</span>
+        </div>
+        <div>
+          <small>{v.atBook ? "FanDuel line" : "Reference line"}</small>
+          <span className="pp-line">
+            <button
+              type="button"
+              aria-label="Lower the line"
+              onClick={() => setLine(v.line - 1)}
+            >
+              −
+            </button>
+            <strong>{v.line}</strong>
+            <button
+              type="button"
+              aria-label="Raise the line"
+              onClick={() => setLine(v.line + 1)}
+            >
+              +
+            </button>
+          </span>
+          <span>
+            {v.atBook ? (
+              `O ${odds(v.trend!.over)} / U ${odds(v.trend!.under)}`
+            ) : v.trend ? (
+              <button
+                type="button"
+                className="pp-reset"
+                onClick={() =>
+                  setMoved((m) => {
+                    const next = { ...m };
+                    delete next[stat];
+                    return next;
+                  })
+                }
+              >
+                Back to FanDuel {v.trend.line}
+              </button>
+            ) : v.info.market ? (
+              "No line collected tonight"
+            ) : (
+              "No book line collected for this stat"
+            )}
+          </span>
+        </div>
+        <div>
+          <small>Season hit rate</small>
+          <strong>{v.rates.season ? `${v.rates.season.pct}%` : "—"}</strong>
+          <span>
+            {v.rates.season
+              ? `${v.rates.season.hits} of ${v.rates.season.n} over`
+              : "No games"}
+          </span>
+        </div>
+        <div>
+          <small>Market fair</small>
+          <strong>{v.fair ? `${v.fair.fair}%` : "—"}</strong>
+          <span>
+            {v.fair
+              ? `No-vig over, ${v.fair.books} book${v.fair.books === 1 ? "" : "s"}`
+              : "No two-sided price at this line"}
+          </span>
+        </div>
+      </section>
+
+      {v.edge && (
+        <p className={`pp-edge ${v.edge.gap >= 0 ? "pp-up" : "pp-down"}`}>
+          He has cleared {v.line} in {v.edge.rate.pct}% of his games (
+          {v.edge.rate.hits} of {v.edge.rate.n}); the books price the over at{" "}
+          {v.edge.fair.fair}%. Gap: <b>{signed(v.edge.gap)} pts</b>.
+          {v.edge.small ? ` Small sample: under ${SMALL_SAMPLE} games.` : ""} A
+          hit rate beating the price is not, on its own, an edge: our season
+          backtest found the no-vig price predicted better than hit rates.
+        </p>
+      )}
+
+      {v.row?.estimate && !v.row.lateNews.length && (
+        <p className="pp-proj">
+          Our projection: <b>{v.row.estimate.projection}</b> {v.info.short}
+          {v.row.minutes != null
+            ? ` in ${v.row.minutes} projected minutes`
+            : ""}
+          {v.row.matchup
+            ? ` · ${v.opponent.abbr || nbaNickname(v.opponent.name)} is ${v.row.matchup.label.toLowerCase()} on ${v.row.matchup.pos}s (rank ${v.row.matchup.rank} of ${v.row.matchup.of})`
+            : ""}
+          .
+        </p>
+      )}
+      {v.row && v.row.lateNews.length > 0 && (
+        <p className="pp-proj">
+          Projection held: FanDuel pulled{" "}
+          {v.row.lateNews.map((s) => s.player).join(", ")} while the injury
+          report still lists them available.
+        </p>
+      )}
+
+      <section className="pp-chart" aria-label={`${v.info.label} by game`}>
+        <div
+          className="pp-bars"
+          role="img"
+          aria-label={`${bars.filter((g) => g.over).length} of ${bars.length} shown games over ${v.line}`}
+        >
+          <i className="pp-mark" style={{ bottom: `${(v.line / max) * 100}%` }}>
+            <span>{v.line}</span>
+          </i>
+          {bars.map((g, i) => (
+            <span
+              key={`${g.game ?? i}`}
+              className={g.over ? "pp-over" : "pp-under"}
+              style={{ height: `${Math.max(2, (g.value / max) * 100)}%` }}
+              title={`${shortDay(g.at)} ${g.home ? "vs" : "@"} ${g.opp ?? ""}: ${g.value} in ${Math.round(g.min)} min`}
+            >
+              <b>{g.value}</b>
+            </span>
+          ))}
+        </div>
+        <div className="pp-axis" aria-hidden="true">
+          {bars.map((g, i) => (
+            <span key={`${g.game ?? i}`}>
+              {i % Math.max(1, Math.ceil(bars.length / 6)) === 0
+                ? `${shortDay(g.at)} ${g.home ? "" : "@"}${g.opp ?? ""}`
+                : ""}
+            </span>
+          ))}
+        </div>
+        {!bars.length && (
+          <p className="pf-note">
+            No recorded games
+            {win === "h2h"
+              ? ` against ${nbaNickname(v.opponent.name)} this season`
+              : ""}
+            .
+          </p>
+        )}
+      </section>
+
+      <nav className="pp-windows" aria-label="Games shown">
+        {WINDOWS.map((w) => {
+          const r = v.rates[w.key];
+          return (
+            <button
+              key={w.key}
+              type="button"
+              aria-pressed={w.key === win}
+              onClick={() => setWin(w.key)}
+            >
+              <small>{w.label}</small>
+              <strong>{r ? `${r.pct}%` : "—"}</strong>
+              <span>{r ? `${r.hits}/${r.n}` : "0 games"}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {v.note && (
+        <section className="pp-card">
+          <h2>Recent trend</h2>
+          <p>
+            {v.note.recentAvg} {v.info.short} over his last {v.note.recentN},{" "}
+            {v.note.change === 0
+              ? "level with"
+              : v.note.change > 0
+                ? `up ${v.note.change} from`
+                : `down ${-v.note.change} from`}{" "}
+            {v.note.priorAvg} in his {v.note.priorN} games before that. He
+            cleared {v.line} in {v.note.recentHits} of the last {v.note.recentN}
+            .
+          </p>
+        </section>
+      )}
+
+      {v.books.length > 0 && (
+        <section className="pp-card">
+          <h2>
+            Books at {v.line} {v.info.short}
+          </h2>
+          <div className="pp-books">
+            <span />
+            <b>Over</b>
+            <b>Under</b>
+            <b>No-vig over</b>
+            {v.books.map((b) => {
+              const f =
+                b.over != null && b.under != null
+                  ? consensus([b], v.player.player, b.market, b.line)
+                  : null;
+              return (
+                <Fragment key={b.book}>
+                  <span>{b.book}</span>
+                  <b>{odds(b.over)}</b>
+                  <b>{odds(b.under)}</b>
+                  <b>{f ? `${f.fair}%` : "—"}</b>
+                </Fragment>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {v.splits.length > 0 && (
+        <section className="pp-card">
+          <h2>Teammates out tonight</h2>
+          <ul className="pp-list">
+            {v.splits.map((s) => (
+              <li key={s.teammate}>
+                <b>
+                  {s.teammate} ({s.status}, {s.injury})
+                </b>
+                <span>
+                  Without him: {s.without.avg} {v.info.short}, {rate(s.without)}
+                  % over {v.line} ({s.without.hits}/{s.without.n}) · with him:{" "}
+                  {s.with.avg}, {rate(s.with)}% ({s.with.hits}/{s.with.n})
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="pp-card">
+        <h2>
+          When his {v.info.short} {v.line} hits
+        </h2>
+        {v.links.length ? (
+          <ul className="pp-list">
+            {v.links.map((c) => (
+              <li key={`${c.athleteId}|${c.short}`}>
+                <b>
+                  {c.teammate} over {c.line} {c.short}
+                </b>
+                <span>
+                  {c.whenHit.pct}% ({c.whenHit.hits}/{c.whenHit.n}) when he hits
+                  · {c.together.pct}% in all {c.together.n} shared games ·{" "}
+                  <em className={c.lift >= 0 ? "pp-up" : "pp-down"}>
+                    {signed(c.lift)} pts
+                  </em>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="pf-note">
+            No teammate with a line tonight shares enough games where he cleared{" "}
+            {v.line}.
+          </p>
+        )}
+      </section>
+
+      <p className="pf-note">
+        Recorded box scores this season and stored book quotes only. Hit rates
+        describe the past; they are not win chances. Book lines are collected
+        for points and rebounds; other stats use a reference line you can move.
+      </p>
+    </div>
+  );
+}
+
+/** Without a player in the link: tonight's players with a book line, by game. */
+function Picker({ slate }: { slate: Slate }) {
+  if (!slate.games.length)
+    return <p className="notice">No NBA games on tonight’s slate.</p>;
+  return (
+    <div className="pp">
+      <Link className="pp-back" href="/nba/props">
+        ← Prop Finder
+      </Link>
+      <p className="pp-kicker">Admin preview</p>
+      <h1>Player props</h1>
+      {slate.games.map((g) => {
+        const seen = new Set<string>();
+        const players = (slate.trends.get(g.id) || [])
+          .filter((t) => !seen.has(t.athlete_id) && seen.add(t.athlete_id))
+          .sort((a, b) => a.player.localeCompare(b.player));
+        return (
+          <section key={g.id} className="pp-card">
+            <h2>
+              {nbaNickname(g.away_team)} @ {nbaNickname(g.home_team)} ·{" "}
+              {time(g.tipoff)} ET
+            </h2>
+            {players.length ? (
+              <div className="pp-pick">
+                {players.map((t) => (
+                  <Link
+                    key={t.athlete_id}
+                    href={`/nba/props/player?game=${g.id}&athlete=${t.athlete_id}`}
+                  >
+                    {t.player}
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="pf-note">No lines collected yet.</p>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

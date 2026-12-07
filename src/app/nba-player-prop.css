@@ -1,0 +1,296 @@
+/* Player prop page (nba-player-prop.tsx): admin preview. Same tokens as the Prop Finder. */
+.pp {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  max-width: 760px;
+}
+.pp-back {
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.pp-kicker {
+  margin: 0;
+  color: #ddc080;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.pp h1 {
+  margin: 2px 0 4px;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.pp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pp-head .pf-face {
+  flex: none;
+  width: 72px;
+  height: 54px;
+}
+.pp-head small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pp-chips,
+.pp-windows {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pp-chips::-webkit-scrollbar,
+.pp-windows::-webkit-scrollbar {
+  display: none;
+}
+.pp-chips button {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pp-chips button[aria-pressed="true"],
+.pp-windows button[aria-pressed="true"] {
+  border-color: #f4dc99;
+  background: rgba(244, 220, 153, 0.12);
+}
+.pp-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .pp-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.pp-tiles > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.pp-tiles small,
+.pp-tiles span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pp-tiles strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.pp-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pp-line button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel2, var(--bg));
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.pp-reset {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f4dc99;
+  font: inherit;
+  text-decoration: underline;
+}
+.pp-edge,
+.pp-proj {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pp-edge.pp-up {
+  border-left-color: #5fd38d;
+}
+.pp-edge.pp-down {
+  border-left-color: #ef6b5b;
+}
+.pp-up {
+  color: #5fd38d;
+}
+.pp-down {
+  color: #ef6b5b;
+}
+.pp-edge.pp-up,
+.pp-edge.pp-down {
+  color: var(--text);
+}
+.pp-chart {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.pp-bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 180px;
+}
+.pp-bars > span {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 4px 4px 0 0;
+}
+.pp-bars > span b {
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+  right: 0;
+  color: #0b0b0d;
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pp-over {
+  background: #5fd38d;
+}
+.pp-under {
+  background: #ef6b5b;
+}
+.pp-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 0;
+  border-top: 2px solid var(--text);
+  pointer-events: none;
+}
+.pp-mark span {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 800;
+}
+.pp-axis {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.pp-axis span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: visible;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.pp-windows button {
+  flex: 1 0 64px;
+  display: grid;
+  gap: 1px;
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+}
+.pp-windows small,
+.pp-windows span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.pp-windows strong {
+  font-size: 17px;
+}
+.pp-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.pp-card h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.pp-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pp-books {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 6px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pp-books b {
+  text-align: right;
+}
+.pp-books > b:nth-child(-n + 4) {
+  color: var(--muted);
+  font-size: 11px;
+}
+.pp-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pp-list li {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.pp-list span {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.pp-list em {
+  font-style: normal;
+  font-weight: 700;
+}
+.pp-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pp-pick a {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+/* The selected window is lit like every toggle chip: its labels take the chip's ink. */
+.pp .pp-windows button[aria-pressed="true"] :is(small, span, strong) {
+  color: inherit !important;
+}

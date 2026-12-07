@@ -28,6 +28,8 @@ export type GameStat = {
   reb: number;
   ast: number;
   min: number;
+  /** 3s made that game; null when the box score has no 3s recorded. */
+  tpm?: number | null;
   /** The nba_games id and the player's team in that game, when known (with/without splits). */
   game?: string;
   team?: string;
@@ -90,6 +92,7 @@ export function seasonLines(rows: BoxRow[]): PlayerLine[] {
       reb: r.rebounds ?? 0,
       ast: r.assists ?? 0,
       min: r.minutes ?? 0,
+      tpm: r.threes ?? null,
       ...(r.game_id ? { game: r.game_id } : {}),
       team: r.team,
       at: r.tipoff,

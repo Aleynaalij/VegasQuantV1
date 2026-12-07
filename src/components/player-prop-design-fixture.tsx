@@ -1,0 +1,149 @@
+"use client";
+import { Shell } from "@/components/ui";
+import { PlayerPropView } from "@/components/nba-player-prop";
+import {
+  propTrends,
+  type BookQuote,
+  type GameStat,
+  type PlayerLine,
+  type PropQuote,
+} from "@/lib/nba-research-tab";
+import type { Slate } from "@/lib/nba-tonight";
+
+// Design review only (/design-preview/player-prop): synthetic players and numbers, not real stats.
+const TEAM = "Denver Nuggets";
+const OPP = "Sacramento Kings";
+const now = Date.parse("2026-12-06T23:30:00Z");
+const opps = [
+  "PHX",
+  "SAC",
+  "LAL",
+  "MIN",
+  "DAL",
+  "UTA",
+  "POR",
+  "SAC",
+  "HOU",
+  "GSW",
+];
+const pts = [
+  18, 28, 24, 17, 18, 37, 26, 24, 28, 26, 27, 25, 19, 32, 26, 18, 21, 19, 35,
+  13,
+];
+const reb = [
+  13, 18, 8, 9, 11, 18, 7, 8, 15, 8, 11, 16, 13, 10, 9, 7, 13, 7, 15, 7,
+];
+const ast = [
+  11, 5, 4, 15, 5, 11, 11, 9, 7, 10, 8, 9, 8, 11, 8, 10, 10, 11, 10, 5,
+];
+const game = (i: number, stat: Partial<GameStat>): GameStat => ({
+  pts: 0,
+  reb: 0,
+  ast: 0,
+  min: 36,
+  tpm: (i * 7) % 4,
+  game: `syn-${20 - i}`,
+  team: TEAM,
+  at: new Date(now - (i + 1) * 2 * 86400000).toISOString(),
+  opp: opps[i % opps.length],
+  home: i % 2 === 0,
+  ...stat,
+});
+const line = (id: string, player: string, games: GameStat[]): PlayerLine => ({
+  athlete_id: id,
+  player,
+  team: TEAM,
+  position: id === "syn-1" ? "C" : "G",
+  gp: games.length,
+  min: 35,
+  pts: games.reduce((a, g) => a + g.pts, 0) / games.length,
+  reb: games.reduce((a, g) => a + g.reb, 0) / games.length,
+  ast: games.reduce((a, g) => a + g.ast, 0) / games.length,
+  dd: 0,
+  tpm: 1,
+  tpa: 3,
+  tpaGames: games.length,
+  games,
+});
+const center = line(
+  "syn-1",
+  "Sample Center",
+  pts.map((p, i) => game(i, { pts: p, reb: reb[i], ast: ast[i] })),
+);
+// The guard scores more on nights the center does not.
+const guard = line(
+  "syn-2",
+  "Sample Guard",
+  pts.map((p, i) =>
+    game(i, { pts: p > 23.5 ? 17 + (i % 4) : 25 + (i % 5), reb: 4, ast: 6 }),
+  ),
+);
+// The wing is out tonight and missed six of the last games.
+const wing = line(
+  "syn-3",
+  "Sample Wing",
+  pts
+    .map((_, i) => game(i, { pts: 12, reb: 5, ast: 2 }))
+    .filter((_, i) => i < 3 || i > 8),
+);
+const observedAt = new Date(now - 10 * 60000).toISOString();
+const q = (
+  book: string,
+  player: string,
+  market: PropQuote["market"],
+  at: number,
+  over: number,
+  under: number,
+): BookQuote => ({ book, player, market, line: at, over, under, observedAt });
+const quotes: BookQuote[] = [
+  q("FanDuel", "Sample Center", "player_points", 23.5, -115, -105),
+  q("DraftKings", "Sample Center", "player_points", 23.5, -121, -105),
+  q("BetMGM", "Sample Center", "player_points", 23.5, -120, -110),
+  q("Caesars", "Sample Center", "player_points", 23.5, -118, -108),
+  q("FanDuel", "Sample Center", "player_rebounds", 11.5, 105, -135),
+  q("DraftKings", "Sample Center", "player_rebounds", 11.5, 100, -130),
+  q("FanDuel", "Sample Guard", "player_points", 21.5, -110, -110),
+];
+const lines = [center, guard, wing];
+const fanduel = quotes.filter((x) => x.book === "FanDuel");
+
+export const FIXTURE: Slate = {
+  games: [
+    {
+      id: "syn-tonight",
+      away_team: OPP,
+      home_team: TEAM,
+      away_abbreviation: "SAC",
+      home_abbreviation: "DEN",
+      tipoff_tbd: false,
+      tipoff: new Date(now + 90 * 60000).toISOString(),
+      season: 2027,
+    },
+  ],
+  lines,
+  injuries: new Map([
+    [
+      TEAM,
+      [{ player: "Sample Wing", team: TEAM, status: "Out", injury: "Ankle" }],
+    ],
+  ]),
+  trends: new Map([["syn-tonight", propTrends(fanduel, lines)]]),
+  propsAt: observedAt,
+  defense: [],
+  quotes: new Map([["syn-tonight", quotes]]),
+  moves: new Map(),
+  scratches: new Map(),
+};
+
+export default function DesignPlayerProp() {
+  return (
+    <Shell active="props" sport="nba">
+      <PlayerPropView
+        slate={FIXTURE}
+        gameId="syn-tonight"
+        athlete="syn-1"
+        now={now}
+      />
+    </Shell>
+  );
+}
