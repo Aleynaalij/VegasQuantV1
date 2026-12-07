@@ -25,8 +25,12 @@ const ABSENT = new Set(["Out", "Doubtful"]);
 /** Fewer games apart than this and the split says nothing. */
 export const MIN_WITHOUT = 3;
 
-function side(games: GameStat[], market: Market, mark: number): SplitSide {
-  const values = games.map((g) => (market === "player_points" ? g.pts : g.reb));
+function side(
+  games: GameStat[],
+  value: (g: GameStat) => number | null,
+  mark: number,
+): SplitSide {
+  const values = games.map(value).filter((v): v is number => v != null);
   const n = values.length;
   return {
     n,
@@ -40,6 +44,23 @@ export function teammateSplits(
   lines: PlayerLine[],
   injuries: Injury[],
   market: Market,
+  mark: number,
+): TeammateSplit[] {
+  return teammateSplitsBy(
+    player,
+    lines,
+    injuries,
+    (g) => (market === "player_points" ? g.pts : g.reb),
+    mark,
+  );
+}
+
+/** The same splits for any per-game stat (a game where the stat is unknown is left out). */
+export function teammateSplitsBy(
+  player: PlayerLine,
+  lines: PlayerLine[],
+  injuries: Injury[],
+  value: (g: GameStat) => number | null,
   mark: number,
 ): TeammateSplit[] {
   // His games for his current team, with a known game id.
@@ -72,8 +93,8 @@ export function teammateSplits(
       teammate: mate.player,
       status: injury.status,
       injury: injury.injury,
-      without: side(without, market, mark),
-      with: side(withMate, market, mark),
+      without: side(without, value, mark),
+      with: side(withMate, value, mark),
     });
   }
   // The biggest change first.
