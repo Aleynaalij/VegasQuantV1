@@ -1,5 +1,5 @@
 /**
- * Player prop page (admin preview): one player, one stat, every recorded game against a line.
+ * Player prop page (members): one player, one stat, every recorded game against a line.
  * Pure functions over the slate nba-tonight loads. Recorded box scores and stored book quotes only:
  * nothing here is invented, and every percentage carries the games behind it.
  *
