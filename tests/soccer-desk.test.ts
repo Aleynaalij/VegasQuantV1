@@ -29,6 +29,7 @@ import {
   matchState,
   PROP_MARKETS,
   PROPS_MAX_AGE,
+  propsEta,
   soccerDesk,
   threeWay,
 } from "../src/lib/soccer-desk";
@@ -521,6 +522,18 @@ test("The desk reads prop quotes for members' upcoming matches only, and labels 
   assert.match(desk, /\.from\("sports_book_quotes"\)/);
   assert.match(desk, /data\.access\s*\?\s*data\.games/);
   assert.match(desk, /\.in\("market", PROP_MARKETS/);
-  assert.match(desk, /state === "upcoming" && access \? <Props/);
+  // Prices render for members only; everyone else gets the price-free preview.
+  assert.match(desk, /access \? <Props props=\{props\} \/> : <PropsPreview/);
+  assert.match(desk, /function PropsPreview\(\{ start, now, member \}: \{ start: string; now: number; member: boolean \}\)/);
   assert.match(desk, /not Vegas Quant picks/);
+});
+
+test("props preview: due 24 hours before kickoff, matching the feed's first pull", () => {
+  const start = "2026-12-13T15:00:00Z";
+  // Saturday noon: Sunday's 15:00 match is still more than 24h out.
+  assert.deepEqual(propsEta(start, now), { state: "scheduled", at: Date.parse("2026-12-12T15:00:00Z") });
+  assert.equal(propsEta(start, Date.parse("2026-12-12T15:00:00Z")).state, "due");
+  // The feed's first pull opens at the same moment.
+  assert.equal(soccerPropsDue(Date.parse(start), Date.parse("2026-12-12T14:59:00Z"), null), false);
+  assert.equal(soccerPropsDue(Date.parse(start), Date.parse("2026-12-12T15:01:00Z"), null), true);
 });
