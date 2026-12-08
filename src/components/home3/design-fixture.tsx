@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Shell } from "@/components/ui";
 import { Home3View, type Edges } from "./home3";
 import { board, type BoardRow } from "@/lib/home3";
@@ -129,12 +129,55 @@ const LIVE = {
   ],
 } as unknown as Partial<Record<string, LiveGame[]>>;
 
-export default function DesignHome() {
-  const rows: BoardRow[] = useMemo(() => board(SCHEDULE, LIVE as never), []);
-  const edges: Edges = { state: "ready", member: true, rows: ROWS, now: NOW };
+export default function DesignHome({
+  burgundyPreview = false,
+}: {
+  burgundyPreview?: boolean;
+}) {
+  const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
+  const rows: BoardRow[] = useMemo(() => {
+    if (!burgundyPreview || phase === "live")
+      return board(SCHEDULE, LIVE as never);
+    if (phase === "pregame") return board(SCHEDULE, {});
+    const matchup = SCHEDULE.find((game) => game.id === "4");
+    const result = LIVE.nhl?.[0];
+    return matchup && result
+      ? board([matchup], {
+          nhl: [{ ...result, state: "post", detail: "Final" }],
+        })
+      : [];
+  }, [phase, burgundyPreview]);
+  const edges: Edges = {
+    state: "ready",
+    member: true,
+    rows: burgundyPreview && phase === "final" ? [] : ROWS,
+    now: NOW,
+  };
   return (
     <Shell active="lobby">
+      {burgundyPreview && (
+        <section
+          className="burgundy-home-fixture"
+          aria-label="Local Home fixture controls"
+        >
+          <p>Local design fixture · example games and projections only</p>
+          <div role="group" aria-label="Fictional slate phase">
+            {(["pregame", "live", "final"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={phase === value}
+                onClick={() => setPhase(value)}
+              >
+                {value}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <Home3View
+        burgundyPreview={burgundyPreview}
+        scoreTimes={{ nhl: NOW, ncaab: NOW }}
         now={NOW}
         dayLabel="Thu, Dec 3"
         name="MikeQ"

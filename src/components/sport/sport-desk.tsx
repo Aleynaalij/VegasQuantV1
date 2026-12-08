@@ -15,7 +15,13 @@ import NhlGameReport from "./nhl-game-report";
 import { FrankAnniversaryFireworks } from "../frank-anniversary";
 
 /** NHL and college basketball Home: NFL's layout over the shared sports_slate contract. */
-export default function SportDesk({ sport }: { sport: NewSport }) {
+export default function SportDesk({
+  sport,
+  burgundyShortcuts = false,
+}: {
+  sport: NewSport;
+  burgundyShortcuts?: boolean;
+}) {
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
@@ -75,7 +81,7 @@ export default function SportDesk({ sport }: { sport: NewSport }) {
         }
       />
       <LiveNow sport={sport} />
-      {sport === "nhl" ? (
+      {sport === "nhl" && !burgundyShortcuts ? (
         <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
           Anytime goal scorers: price vs his season →
         </Link>

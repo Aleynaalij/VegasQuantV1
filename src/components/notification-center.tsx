@@ -55,17 +55,25 @@ const switches = [
   ["feature", "Feature announcements"],
   ["profile_reminder", "Profile reminders"],
 ];
-export default function NotificationCenter() {
+export default function NotificationCenter({
+  burgundyPreview = false,
+}: {
+  burgundyPreview?: boolean;
+}) {
   const viewer = useViewerIdentity();
   return combinedViewer && !viewer.capabilities.notifications ? (
     <Shell active="membership">
       <CombinedNotificationContent />
     </Shell>
   ) : (
-    <OrdinaryNotificationCenter />
+    <OrdinaryNotificationCenter burgundyPreview={burgundyPreview} />
   );
 }
-function OrdinaryNotificationCenter() {
+function OrdinaryNotificationCenter({
+  burgundyPreview,
+}: {
+  burgundyPreview: boolean;
+}) {
   const { uid, counts, revision, connected, failed, refresh, preferences } =
     useNotifications();
   const [rows, setRows] = useState<NotificationRow[]>([]),
@@ -283,16 +291,24 @@ function OrdinaryNotificationCenter() {
         <header>
           <span className="eyebrow">YOUR ACTIVITY</span>
           <h1>Notifications</h1>
-          <p>
-            {counts.unread} unread · {counts.messages} unread message
-            notifications
-          </p>
+          {burgundyPreview && !uid ? (
+            <p>Your activity and alert settings appear after sign-in.</p>
+          ) : (
+            <p>
+              {counts.unread} unread · {counts.messages} unread message
+              notifications
+            </p>
+          )}
           <small>
             {notificationConnectionLabel(combinedViewer, connected, failed)}
           </small>
         </header>
         {!uid ? (
-          <p>
+          <p
+            className={
+              burgundyPreview ? "burgundy-notification-empty" : undefined
+            }
+          >
             <Link href="/membership">Sign in</Link> to see your notifications.
           </p>
         ) : (

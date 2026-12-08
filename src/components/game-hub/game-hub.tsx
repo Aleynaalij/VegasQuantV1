@@ -14,6 +14,7 @@ import type { LiveSummary } from "@/lib/live-game";
 import LiveBoard from "./live-board";
 import HalftimeReads from "./halftime-reads";
 import WatchReplay from "./watch-replay";
+import { MatchupScoreboard } from "./matchup-scoreboard";
 import "@/app/game-hub.css";
 
 export type HubGame = {
@@ -167,6 +168,13 @@ export default function GameHub({
   return (
     <section className="gh" aria-label="Game hub">
       {!liveFirst && status !== "loading" && matchupIntro?.(false)}
+      {started && !liveFirst && summary ? (
+        <MatchupScoreboard
+          summary={summary}
+          delayed={status === "unavailable"}
+          fallbackNames={game}
+        />
+      ) : null}
       {liveFirst && summary && (
         <header className="gh-matchup-live">
           <h1 className="sr-only">{game.away} at {game.home}</h1>
@@ -182,11 +190,19 @@ export default function GameHub({
               </div>
             ))}
           </div>
-          {summary.plays[0] && (
+          {status === "unavailable" && (
+            <p className="gh-room-play-clock">Showing the last available update.</p>
+          )}
+          {summary.plays[0] ? (
             <div className="gh-matchup-play">
               <small>{summary.plays[0].scoring ? "Latest play · Scoring play" : "Latest play"}</small>
               <p>{summary.plays[0].text}</p>
+              {summary.plays[0].clock && (
+                <span className="gh-room-play-clock">Game clock: {summary.plays[0].clock}</span>
+              )}
             </div>
+          ) : (
+            <p className="gh-room-play-clock">Play-by-play is not available yet.</p>
           )}
         </header>
       )}

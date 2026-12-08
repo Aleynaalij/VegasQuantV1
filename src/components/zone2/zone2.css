@@ -212,3 +212,113 @@ html[data-theme] body .zone-feed.zone2-experience .zone-post:not(.zone-lay),
   font-size: 0.85rem;
   white-space: nowrap;
 }
+
+/* Keep the research focus local to the owner-only Burgundy candidate. */
+html[data-vq-burgundy] .zone-feed.zone2-experience {
+  --zf-card: #251822;
+  --zf-line: #55364a;
+  --zf-muted: #dbc7d3;
+  --zf-deep: #9d577b;
+  --zone2-gold: #efd39e;
+  --zone2-muted: #dbc7d3;
+  max-width: 900px;
+  color: #fff5ee;
+}
+html[data-vq-burgundy] .zone2-experience .zone-head {
+  padding: clamp(19px, 4vw, 35px);
+  border: 1px solid #8b5572;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #331425, #5f203f 90%);
+}
+html[data-vq-burgundy] .zone2-experience .zone-head h1 {
+  color: #fff5ee;
+  background: none;
+  font-family: Georgia, serif;
+  line-height: 1.02;
+  letter-spacing: -.025em;
+}
+html[data-vq-burgundy] .zone2-experience .zone-head p {
+  margin-top: 9px;
+  color: #f9deec;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-discovery {
+  border-color: var(--zf-line);
+  background: #251822;
+  margin: 0;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-controls {
+  align-items: end;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-controls input[type="search"] {
+  border-color: #986883;
+  background: #160e15;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-toggle {
+  margin-bottom: 2px;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-discovery-foot {
+  border-top: 1px solid var(--zf-line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-scope {
+  margin: 0;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-discovery nav {
+  gap: 0 18px;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-discovery nav a {
+  color: #f2bfd7;
+  font-size: .875rem;
+}
+html[data-vq-burgundy] .zone2-experience .zone-tabs {
+  backdrop-filter: none;
+  background: #1d131c;
+  border: 1px solid var(--zf-line);
+  border-radius: 10px;
+}
+html[data-vq-burgundy] .zone2-experience .zone-tabs button.is-active {
+  background: #4a223b;
+  border-radius: 9px;
+}
+html[data-vq-burgundy] .zone2-experience .zone-tabs button.is-active::after {
+  background: #efd39e;
+}
+html[data-vq-burgundy] .zone-feed.zone2-experience .zone-sports button[aria-pressed] {
+  min-height: 44px;
+}
+html[data-vq-burgundy][data-theme] body .zone-feed.zone2-experience .zone-post:not(.zone-lay),
+html[data-vq-burgundy] .zone2-experience .zone-post {
+  border-color: var(--zf-line);
+  background: #251822;
+}
+html[data-vq-burgundy][data-theme] body .zone-feed.zone2-experience .zone-post:has(.zone2-publication),
+html[data-vq-burgundy] .zone2-experience .zone-post:has(.zone2-publication) {
+  border-inline-start: 3px solid #d796b5;
+  background: linear-gradient(160deg, #3f1c33 0%, #251822 47%);
+}
+html[data-vq-burgundy] .zone2-experience .zone-post:has(.zone2-publication) .zone-post-title {
+  font: 700 clamp(1.35rem, 3vw, 1.85rem)/1.18 Georgia, serif;
+}
+html[data-vq-burgundy] .zone2-experience .zone2-provenance {
+  padding-top: 8px;
+  border-top: 1px solid var(--zf-line);
+}
+html[data-vq-burgundy] .zone2-experience .zone2-provenance a {
+  color: #f2bfd7;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  html[data-vq-burgundy] .zone2-experience .zone2-toggle {
+    margin-top: 4px;
+  }
+  html[data-vq-burgundy] .zone2-experience .zone2-discovery {
+    padding: 12px;
+  }
+}
+html[data-vq-burgundy] .zone2-design-fixture {
+  padding: clamp(12px, 4vw, 28px);
+}

@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import type { Game } from "@/lib/domain";
 import { supabase } from "@/lib/supabase";
+import { onUserChange } from "@/lib/auth-user";
+import { createHomeReadGate } from "@/lib/home3-read-gate";
 import { useReplayAccess } from "@/lib/use-replay-access";
+import { burgundyPropHref, recentBurgundyScore } from "@/lib/burgundy-preview";
 import { SPORTS, liveSports, type Sport } from "@/lib/sports";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
@@ -50,6 +53,7 @@ export type Home3Props = {
   nflGames: Game[];
   nflUnavailable?: boolean;
   zoneHref?: string;
+  burgundyPreview?: boolean;
 };
 
 const SHORT = { player_points: "PTS", player_rebounds: "REB" } as const;
@@ -84,12 +88,17 @@ function useNflGames(initial: Game[], unavailable: boolean) {
 
 /** Live scores for every live sport, refreshed every 45s while the page is visible. */
 function useLiveScores() {
-  const [live, setLive] = useState<Partial<Record<LiveSport, LiveGame[]>>>({});
+  const [scores, setScores] = useState<{
+    live: Partial<Record<LiveSport, LiveGame[]>>;
+    retrievedAt: Partial<Record<LiveSport, number>>;
+  }>({ live: {}, retrievedAt: {} });
   useEffect(() => {
     let active = true;
     const sports = liveSports().filter(isLiveSport);
+    let readGeneration = 0;
     const read = async () => {
       if (document.visibilityState === "hidden") return;
+      const request = ++readGeneration;
       const results = await Promise.all(
         sports.map(async (s) => {
           try {
@@ -97,17 +106,29 @@ function useLiveScores() {
               cache: "no-store",
             });
             const body = r.ok ? await r.json() : null;
-            return [s, Array.isArray(body?.games) ? body.games : []] as const;
+            return [
+              s,
+              Array.isArray(body?.games) ? body.games : [],
+              Date.parse(body?.retrievedAt ?? ""),
+            ] as const;
           } catch {
-            return [s, null] as const;
+            return [s, null, NaN] as const;
           }
         }),
       );
-      if (!active) return;
-      setLive((prev) => {
-        const next = { ...prev };
-        for (const [s, games] of results) if (games) next[s] = games;
-        return next;
+      if (!active || request !== readGeneration) return;
+      setScores((prev) => {
+        const live = { ...prev.live };
+        const retrievedAt = { ...prev.retrievedAt };
+        for (const [sport, games, observed] of results) {
+          if (!games) continue;
+          if (Number.isFinite(observed) && observed < (retrievedAt[sport] ?? 0))
+            continue;
+          live[sport] = games;
+          if (Number.isFinite(observed)) retrievedAt[sport] = observed;
+          else delete retrievedAt[sport];
+        }
+        return { live, retrievedAt };
       });
     };
     void read();
@@ -119,7 +140,7 @@ function useLiveScores() {
       document.removeEventListener("visibilitychange", read);
     };
   }, []);
-  return live;
+  return scores;
 }
 
 export type Edges = {
@@ -134,16 +155,14 @@ export type Edges = {
  * quietly every 15 minutes while Home is on screen, and the clock ticks every minute so a quote that
  * ages past an hour, or a game that tips off, drops out of the rails even if a refresh fails.
  */
+function emptyEdges(state: Edges["state"]): Edges {
+  return { state, member: false, rows: [], now: Date.now() };
+}
 function useEdges() {
-  const [edges, setEdges] = useState<Edges>({
-    state: "loading",
-    member: false,
-    rows: [],
-    now: Date.now(),
-  });
+  const [edges, setEdges] = useState<Edges>(() => emptyEdges("loading"));
   const slate = useRef<{ member: boolean; data: Slate } | null>(null);
   useEffect(() => {
-    let active = true;
+    const gate = createHomeReadGate();
     const rebuild = () => {
       const s = slate.current;
       if (!s) return;
@@ -155,38 +174,49 @@ function useEdges() {
         now,
       });
     };
-    const load = async (quiet = false) => {
+    const load = async (current: () => boolean) => {
+      if (!current()) return;
       try {
         const a = await supabase.rpc("membership_status");
+        if (!current()) return;
         const member = !a.error && a.data?.allowed === true;
+        if (!member && slate.current?.member) {
+          slate.current = null;
+          setEdges(emptyEdges("loading"));
+        }
         const data = await loadSlate(member);
-        if (!active) return;
+        if (!current()) return;
         slate.current = { member, data };
         rebuild();
       } catch {
-        if (active && !quiet && !slate.current)
-          setEdges({
-            state: "error",
-            member: false,
-            rows: [],
-            now: Date.now(),
-          });
+        if (!current()) return;
+        slate.current = null;
+        setEdges(emptyEdges("error"));
       }
     };
-    void load();
+    void load(gate.begin());
     let fetchedAt = Date.now();
+    const unsubscribe = onUserChange(() => {
+      const current = gate.begin();
+      slate.current = null;
+      setEdges(emptyEdges("loading"));
+      fetchedAt = Date.now();
+      // Release the SDK auth callback before issuing any further SDK request.
+      queueMicrotask(() => void load(current));
+    });
     const tick = () => {
       if (document.visibilityState !== "visible") return;
       rebuild();
       if (Date.now() - fetchedAt >= 15 * 60000) {
         fetchedAt = Date.now();
-        void load(true);
+        void load(gate.begin());
       }
     };
     const timer = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     return () => {
-      active = false;
+      gate.stop();
+      unsubscribe();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
@@ -194,27 +224,35 @@ function useEdges() {
   return edges;
 }
 
-/** A first name for the greeting: the member's Zone username, else nothing. */
+/** A first name for the greeting: only the current member's Zone username. */
 function useName() {
   const [name, setName] = useState("");
   useEffect(() => {
-    let active = true;
-    void (async () => {
+    const gate = createHomeReadGate();
+    const load = async (current: () => boolean) => {
+      if (!current()) return;
       try {
         const { data } = await supabase.auth.getUser();
-        if (!data.user) return;
+        if (!current() || !data.user) return;
         const p = await supabase
           .from("community_profiles")
           .select("username")
           .eq("user_id", data.user.id)
           .maybeSingle();
-        if (active && !p.error && p.data?.username) setName(p.data.username);
+        if (current() && !p.error && p.data?.username) setName(p.data.username);
       } catch {
         /* greeting without a name */
       }
-    })();
+    };
+    void load(gate.begin());
+    const unsubscribe = onUserChange((id) => {
+      const current = gate.begin();
+      setName("");
+      if (id) queueMicrotask(() => void load(current));
+    });
     return () => {
-      active = false;
+      gate.stop();
+      unsubscribe();
     };
   }, []);
   return name;
@@ -273,15 +311,26 @@ function opponentLine(r: PropRow) {
   return `${team} ${r.home ? "vs" : "@"} ${r.opponent} · ${time(r.game.tipoff)}`;
 }
 
+function propHref(row: PropRow, verifiedDestination: boolean) {
+  return verifiedDestination
+    ? burgundyPropHref(row.trend.player, row.game.id, row.trend.market)
+    : `/parlays?q=${encodeURIComponent(row.trend.player)}`;
+}
+
 /** One prop in the swipe deck: face on top, the pick, our projection against the line, recent form. */
-function EdgeCard({ r, rank }: { r: PropRow; rank: number }) {
+function EdgeCard({
+  r,
+  rank,
+  burgundyPreview,
+}: {
+  r: PropRow;
+  rank: number;
+  burgundyPreview: boolean;
+}) {
   const s = leanSide(r);
   const h = heat(s.gap, r.trend.line);
   return (
-    <Link
-      className={`h3-edge heat-${h}`}
-      href={`/parlays?q=${encodeURIComponent(r.trend.player)}`}
-    >
+    <Link className={`h3-edge heat-${h}`} href={propHref(r, burgundyPreview)}>
       <div className="h3-edge-top">
         <span className="h3-rank">#{rank}</span>
         <Face id={r.player.athlete_id} name={r.trend.player} />
@@ -370,16 +419,28 @@ function lineSeen(observed: number) {
   }).format(observed);
 }
 
-function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
+function EdgeRail({
+  edges,
+  now,
+  burgundyPreview,
+}: {
+  edges: Edges;
+  now: number;
+  burgundyPreview: boolean;
+}) {
   const top = useMemo(
     () => (edges.member ? topGaps(edges.rows, now) : []),
     [edges.member, edges.rows, now],
   );
-  const snapshots = useMemo(
-    () =>
-      edges.member && !top.length ? playerLineSnapshots(edges.rows, now) : [],
-    [edges.member, edges.rows, now, top.length],
-  );
+  const snapshots = useMemo(() => {
+    if (!edges.member || (!burgundyPreview && top.length)) return [];
+    const distinct = new Set(top.map((row) => String(row.player.athlete_id)));
+    return playerLineSnapshots(
+      edges.rows.filter((row) => !distinct.has(String(row.player.athlete_id))),
+      now,
+      Math.max(0, 8 - top.length),
+    );
+  }, [edges.member, edges.rows, now, top, burgundyPreview]);
   const bookCount = edges.member ? edges.rows.length : 0;
   return (
     <section className="h3-section" aria-labelledby="h3-edges-title">
@@ -431,11 +492,24 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
             <Link href="/parlays">See every prop</Link>
           </p>
         )}
+      {top.length > 0 && (
+        <div className="h3-rail g-rail" aria-label="Projected props">
+          {top.map((r, i) => (
+            <EdgeCard
+              key={r.key}
+              r={r}
+              rank={i + 1}
+              burgundyPreview={burgundyPreview}
+            />
+          ))}
+        </div>
+      )}
       {snapshots.length > 0 && (
         <>
           <p className="h3-quiet">
-            No current projections to show. Here are the last recorded FanDuel
-            lines.
+            {top.length
+              ? "More players · last recorded FanDuel lines, not current projections."
+              : "No current projections to show. Here are the last recorded FanDuel lines."}
           </p>
           <div
             className="h3-rail g-rail"
@@ -445,7 +519,7 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
               <Link
                 key={row.key}
                 className="h3-edge h3-snapshot"
-                href={`/parlays?q=${encodeURIComponent(row.trend.player)}`}
+                href={propHref(row, burgundyPreview)}
               >
                 <div className="h3-edge-top">
                   <Face id={row.player.athlete_id} name={row.trend.player} />
@@ -466,13 +540,6 @@ function EdgeRail({ edges, now }: { edges: Edges; now: number }) {
           </div>
         </>
       )}
-      {top.length > 0 && (
-        <div className="h3-rail g-rail" aria-label="Projected props">
-          {top.map((r, i) => (
-            <EdgeCard key={r.key} r={r} rank={i + 1} />
-          ))}
-        </div>
-      )}
     </section>
   );
 }
@@ -483,23 +550,89 @@ function Headliner({
   rows,
   now,
   zoneHref,
+  burgundyPreview,
+  scoreTimes,
 }: {
   edges: Edges;
   rows: BoardRow[];
   now: number;
   zoneHref: string;
+  burgundyPreview: boolean;
+  scoreTimes: Partial<Record<Sport, number>>;
 }) {
   const choice = useMemo(
     () => selectHeadliner(edges.member ? edges.rows : [], rows, now),
     [edges.member, edges.rows, rows, now],
   );
+  const observedGame = (phase: "live" | "final") =>
+    rows.find(
+      (row) =>
+        row.phase === phase &&
+        (phase !== "live" || recentBurgundyScore(scoreTimes[row.sport], now)) &&
+        row.live?.state === (phase === "live" ? "in" : "post") &&
+        Number.isFinite(row.live.away.score) &&
+        Number.isFinite(row.live.home.score),
+    );
+  const shownGame = burgundyPreview
+    ? (observedGame("live") ??
+      (!rows.some((row) => row.phase === "upcoming" || row.phase === "live")
+        ? [...rows]
+            .sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
+            .find(
+              (row) =>
+                row.phase === "final" &&
+                row.live?.state === "post" &&
+                Number.isFinite(row.live.away.score) &&
+                Number.isFinite(row.live.home.score),
+            )
+        : undefined))
+    : undefined;
+  if (shownGame?.live) {
+    const live = shownGame.phase === "live";
+    const retrieval = scoreTimes[shownGame.sport];
+    const hasGameDestination = /^\/(?:matchups|[^/]+\/games)\/[^/]+/.test(
+      shownGame.href,
+    );
+    return (
+      <Link
+        className="h3-headliner h3-score-headliner"
+        data-headliner={live ? "live" : "final"}
+        href={shownGame.href}
+      >
+        <span className="h3-eyebrow">
+          {live ? "Live now" : "Final score"} · {SPORTS[shownGame.sport].label}
+        </span>
+        <div className="h3-score-hero-board">
+          <span>
+            <b>{shownGame.live.away.score}</b> {shownGame.away}
+          </span>
+          <span>
+            <b>{shownGame.live.home.score}</b> {shownGame.home}
+          </span>
+        </div>
+        <div className="h3-hl-foot">
+          <span className="h3-hl-action">
+            {hasGameDestination
+              ? live
+                ? "Open Game Room"
+                : "View game result"
+              : `Open ${SPORTS[shownGame.sport].label} desk`}
+          </span>
+          <small>
+            {shownGame.live.detail || (live ? "Live score" : "Final")}
+            {live && retrieval != null && <> · Updated {lineSeen(retrieval)}</>}
+          </small>
+        </div>
+      </Link>
+    );
+  }
   const prop = choice.kind === "prop" ? choice : null;
   const snapshot = choice.kind === "snapshot" ? choice : null;
   const player = prop?.row ?? snapshot?.row;
   const game = choice.kind === "game" ? choice.matchup : null;
   const side = prop && leanSide(prop.row);
   const href = player
-    ? `/parlays?q=${encodeURIComponent(player.trend.player)}`
+    ? propHref(player, burgundyPreview)
     : (game?.href ?? zoneHref);
   const action = snapshot
     ? "Open Prop Finder"
@@ -553,7 +686,11 @@ function Headliner({
           <>
             <small>
               {SPORTS[game.sport].label} ·{" "}
-              {game.phase === "live" ? "Live now" : startLabel(game)}
+              {game.phase === "live"
+                ? burgundyPreview
+                  ? "Last reported in progress"
+                  : "Live now"
+                : startLabel(game)}
             </small>
             <b>
               {game.away} at {game.home}
@@ -588,7 +725,15 @@ function Headliner({
   );
 }
 
-function StreakRail({ rows, now }: { rows: PropRow[]; now: number }) {
+function StreakRail({
+  rows,
+  now,
+  burgundyPreview,
+}: {
+  rows: PropRow[];
+  now: number;
+  burgundyPreview: boolean;
+}) {
   const hot = useMemo(() => hotStreaks(rows, now), [rows, now]);
   if (!hot.length) return null;
   return (
@@ -598,9 +743,13 @@ function StreakRail({ rows, now }: { rows: PropRow[]; now: number }) {
         icon={<Flame size={13} />}
         eyebrow="Active streaks"
         title={
-          <>
-            <span>On</span> fire
-          </>
+          burgundyPreview ? (
+            "Recent player form"
+          ) : (
+            <>
+              <span>On</span> fire
+            </>
+          )
         }
       />
       <div className="h3-fire g-rail">
@@ -609,7 +758,7 @@ function StreakRail({ rows, now }: { rows: PropRow[]; now: number }) {
           return (
             <Link
               key={r.key}
-              href={`/parlays?q=${encodeURIComponent(r.trend.player)}`}
+              href={propHref(r, burgundyPreview)}
               className={over ? "over" : "under"}
             >
               <Face id={r.player.athlete_id} name={r.trend.player} />
@@ -907,6 +1056,8 @@ export type Home3ViewProps = {
   failed: string[];
   zoneHref: string;
   dealer: ReactNode;
+  burgundyPreview?: boolean;
+  scoreTimes?: Partial<Record<Sport, number>>;
 };
 
 /**
@@ -924,6 +1075,8 @@ export function Home3View({
   failed,
   zoneHref,
   dealer,
+  burgundyPreview = false,
+  scoreTimes = {},
 }: Home3ViewProps) {
   // Rails filter on the later of the page clock and when the edge rows were last rebuilt.
   const clock = Math.max(now, edges.now);
@@ -955,10 +1108,16 @@ export function Home3View({
             )}
           </p>
         </header>
-        <SportChips />
-        <ReplayRail />
-        <ToolRail />
-        <Ticker rows={rows} />
+        {burgundyPreview ? (
+          <SportChips />
+        ) : (
+          <>
+            <SportChips />
+            <ReplayRail />
+            <ToolRail />
+            <Ticker rows={rows} />
+          </>
+        )}
         <div className="h3-workspace">
           <div className="h3-workspace-main">
             <Headliner
@@ -966,9 +1125,19 @@ export function Home3View({
               rows={rows}
               now={clock}
               zoneHref={zoneHref}
+              burgundyPreview={burgundyPreview}
+              scoreTimes={scoreTimes}
             />
-            <EdgeRail edges={edges} now={clock} />
-            <StreakRail rows={edges.rows} now={clock} />
+            <EdgeRail
+              edges={edges}
+              now={clock}
+              burgundyPreview={burgundyPreview}
+            />
+            <StreakRail
+              rows={edges.rows}
+              now={clock}
+              burgundyPreview={burgundyPreview}
+            />
             <section
               className="h3-section h3-dealer"
               aria-labelledby="h3-dealer-title"
@@ -990,6 +1159,16 @@ export function Home3View({
             <Board rows={rows} loading={loading} failed={failed} />
           </div>
         </div>
+        {burgundyPreview && (
+          <>
+            <Ticker rows={rows} />
+            <details className="h3-tool-drawer">
+              <summary>More VQ tools</summary>
+              <ReplayRail />
+              <ToolRail />
+            </details>
+          </>
+        )}
         <footer className="h3-foot">
           Research, not guarantees. Projections come from each player&rsquo;s
           game log on fresh lines only; they are not win chances or edges.
@@ -1004,6 +1183,7 @@ export default function Home3({
   nflGames,
   nflUnavailable = false,
   zoneHref = "/community",
+  burgundyPreview = false,
 }: Home3Props) {
   const nfl = useNflGames(nflGames, nflUnavailable);
   const {
@@ -1012,7 +1192,7 @@ export default function Home3({
     rows: tonight,
     loads,
   } = useTonightSchedules(nfl.games, nfl.failed);
-  const live = useLiveScores();
+  const { live, retrievedAt } = useLiveScores();
   const edges = useEdges();
   const name = useName();
   const rows = useMemo(() => board(tonight, live), [tonight, live]);
@@ -1022,6 +1202,8 @@ export default function Home3({
       now={now}
       dayLabel={day.label}
       name={name}
+      burgundyPreview={burgundyPreview}
+      scoreTimes={retrievedAt}
       rows={rows}
       edges={edges}
       zoneHref={zoneHref}
