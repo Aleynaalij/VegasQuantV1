@@ -440,22 +440,36 @@ export async function loadCourt(
   season: number | null,
   client = supabase,
 ) {
-  const shots = await all<ShotRow>((from, to) =>
-    client
+  // Shots and on/off are kept to the selected game's season, like pace below.
+  const shots = await all<ShotRow>((from, to) => {
+    let q = client
       .from("nba_shots")
-      .select("game_id,x,y,made,three")
-      .eq("athlete_id", athlete)
+      .select(
+        "game_id,x,y,made,three,nba_player_results!inner(nba_game_results!inner(nba_games!inner(season)))",
+      )
+      .eq("athlete_id", athlete);
+    if (season != null)
+      q = q.eq("nba_player_results.nba_game_results.nba_games.season", season);
+    return q
       .order("game_id")
       .order("seq")
-      .range(from, to),
-  );
-  const onoff = await client
+      .range(from, to) as unknown as PromiseLike<{
+      data: ShotRow[] | null;
+      error: unknown;
+    }>;
+  });
+  let onoffQuery = client
     .from("nba_player_onoff")
     .select(
-      "game_id,seconds,team_pts,opp_pts,nba_player_results!inner(side,nba_game_results!inner(away_score,home_score))",
+      "game_id,seconds,team_pts,opp_pts,nba_player_results!inner(side,nba_game_results!inner(away_score,home_score,nba_games!inner(season)))",
     )
-    .eq("athlete_id", athlete)
-    .limit(200);
+    .eq("athlete_id", athlete);
+  if (season != null)
+    onoffQuery = onoffQuery.eq(
+      "nba_player_results.nba_game_results.nba_games.season",
+      season,
+    );
+  const onoff = await onoffQuery.limit(200);
   if (onoff.error) throw onoff.error;
   type BoxWithGame = TeamBoxRow & {
     nba_game_results: {
