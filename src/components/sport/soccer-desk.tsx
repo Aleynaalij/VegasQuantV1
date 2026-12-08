@@ -8,8 +8,10 @@ import type { QuoteRow } from "@/lib/best-price";
 import {
   byDay,
   matchProps,
+  PROP_BOOKS,
   PROP_MARKETS,
   PROPS_MAX_AGE,
+  propsEta,
   soccerDesk,
   type PropRow,
   type SoccerMatch,
@@ -232,7 +234,13 @@ function Match({
           </div>
         </dl>
       ) : null}
-      {state === "upcoming" && access ? <Props props={props} /> : null}
+      {state === "upcoming" && !game.start_time_tbd ? (
+        props.scorers.length || props.shots.length ? (
+          access ? <Props props={props} /> : <PropsPreview start={game.start_time} now={now} member={false} />
+        ) : (
+          <PropsPreview start={game.start_time} now={now} member={access} />
+        )
+      ) : null}
     </li>
   );
 }
@@ -246,16 +254,37 @@ function Quoted({ at, current }: { at: string; current: boolean }) {
   );
 }
 
+/**
+ * Before prices are on file (or for visitors): which player markets are coming, from which books
+ * and when. Carries no prices, so nothing members-only reaches visitors.
+ */
+function PropsPreview({ start, now, member }: { start: string; now: number; member: boolean }) {
+  const eta = propsEta(start, now);
+  return (
+    <div className="soccer-props-preview">
+      <p className="soccer-props-head">
+        <b>Player props</b>
+        <span className="soccer-props-badge">{member ? "Coming" : "Members"}</span>
+      </p>
+      <ul className="soccer-props-markets" aria-label="Player prop markets">
+        <li>Anytime goalscorer</li>
+        <li>Shots on target</li>
+      </ul>
+      <p className="soccer-props-none">
+        {member
+          ? eta.state === "scheduled"
+            ? <>Prices post around <time dateTime={new Date(eta.at).toISOString()}>{quotedAt.format(new Date(eta.at))} ET</time>, the day before kickoff, and refresh in the last three hours.</>
+            : "Prices are expected on the next refresh."
+          : "Members see the best price across books for every player."}{" "}
+        From {PROP_BOOKS.join(", ")}.
+      </p>
+    </div>
+  );
+}
+
 /** Best price per player across books, favourites first; one book quoting is still shown. */
 function Props({ props }: { props: ReturnType<typeof matchProps> }) {
   const { scorers, shots, observedAt } = props;
-  if (!scorers.length && !shots.length)
-    return (
-      <p className="soccer-props-none">
-        Player props not posted yet. They are collected the day before kickoff
-        and again in the last three hours.
-      </p>
-    );
   return (
     <details className="soccer-props">
       <summary>

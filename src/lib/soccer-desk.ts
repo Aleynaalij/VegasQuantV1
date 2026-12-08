@@ -268,3 +268,16 @@ export function matchProps(
     observedAt: Number.isFinite(newest) ? new Date(newest).toISOString() : null,
   };
 }
+
+/** Books that post Premier League player props (FanDuel and DraftKings do not). */
+export const PROP_BOOKS = ["BetMGM", "Caesars", "BetRivers", "Fanatics"] as const;
+
+/**
+ * When a match's player-prop prices are due: the feed pulls each match once inside 24 hours of
+ * kickoff (sports-sync soccerPropsDue). Before then, "scheduled" with that time; inside the window
+ * with nothing on file yet, "due" (expected on the next refresh).
+ */
+export function propsEta(startTime: string, now: number) {
+  const at = Date.parse(startTime) - PROPS_MAX_AGE;
+  return now < at ? { state: "scheduled" as const, at } : { state: "due" as const, at };
+}
