@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
-import { COST, DAILY_CAP, MARKETS, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
+import { COST, DAILY_CAP, IDLE_INTERVAL, MARKETS, SCHEDULE_DAYS, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
 import {
   allowedMarkets,
   dates,
@@ -15,7 +15,7 @@ import {
   sha256,
   summaryUrl,
 } from "./normalize.ts";
-import type { NewSport, SportGame } from "../../../src/lib/sport-contract.ts";
+import type { FeedSport as NewSport, SportGame } from "../../../src/lib/sport-contract.ts";
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -98,7 +98,7 @@ Deno.serve(async (req: Request) => {
   )
     return new Response("Unauthorized", { status: 401 });
   const result: Record<string, unknown> = {};
-  for (const sport of ["nhl", "ncaab"] as NewSport[]) {
+  for (const sport of ["nhl", "ncaab", "soccer"] as NewSport[]) {
     const errors: string[] = [];
     const now = Date.now();
     let inserted = 0,
@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
         !settings.last_schedule_at ||
         now - Date.parse(settings.last_schedule_at) >= 15 * 60000
       ) {
-        const ds = dates(now);
+        const ds = dates(now, 1, SCHEDULE_DAYS[sport] ?? 7);
         for (let i = 0; i < ds.length; i += 3) {
           const batches = await Promise.allSettled(
             ds.slice(i, i + 3).map(async (day) => {
@@ -193,7 +193,9 @@ Deno.serve(async (req: Request) => {
           if (part.error) throw part.error;
           attempts.push(...(part.data || []));
         }
-        const due = contextBatch(games, covered, attempts, now);
+        // Soccer pages show fixtures and prices only; no ESPN team context is collected for them.
+        const due =
+          sport === "soccer" ? [] : contextBatch(games, covered, attempts, now);
         if (due.length) {
           const saved = await db.from("sports_context_attempts").upsert(
             due.map((g) => ({
@@ -337,6 +339,7 @@ Deno.serve(async (req: Request) => {
         cap: DAILY_CAP[sport],
         reserved: reservedToday(settings, now),
         cost: COST[sport],
+        idle: IDLE_INTERVAL[sport],
       });
       if (
         settings.lines_enabled &&

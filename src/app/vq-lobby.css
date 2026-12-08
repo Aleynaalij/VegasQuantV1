@@ -376,6 +376,10 @@ html[data-theme] body .vq-tonight-skybox .vq-tonight-card b {
   padding: 0 12px;
   margin-bottom: 24px;
 }
+/* An odd last tile spans the row instead of leaving a hole. */
+.vq-lobby-tools > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 html body a.vq-lobby-tool {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

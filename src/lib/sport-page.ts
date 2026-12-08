@@ -1,6 +1,7 @@
 import type { MoneylineRead } from "./home-props";
 import { implied } from "./home-props";
 import type {
+  FeedSport,
   NewSport,
   SportGame,
   SportMarket,
@@ -19,7 +20,8 @@ export function slateGame(g: SportGame): SlateGame {
   });
   return {
     id: g.id,
-    sport: g.sport,
+    // Soccer has its own desk and never reaches the shared NHL/college slate.
+    sport: g.sport as NewSport,
     away: team(g.away),
     home: team(g.home),
     start: g.start_time,
@@ -137,7 +139,7 @@ export const MARKET_LABEL: Record<SportMarket["market"], string> = {
 };
 
 /** Which markets each sport shows (owner scope, #166). */
-export const SPORT_MARKETS: Record<NewSport, SportMarket["market"][]> = {
+export const SPORT_MARKETS: Record<FeedSport, SportMarket["market"][]> = {
   nhl: [
     "h2h",
     "totals",
@@ -146,6 +148,7 @@ export const SPORT_MARKETS: Record<NewSport, SportMarket["market"][]> = {
     "player_goal_scorer_anytime",
   ],
   ncaab: ["h2h", "spreads", "totals"],
+  soccer: ["h2h", "totals"],
 };
 
 /** "Over 5.5", "+3.5", "Yes" — the exact quoted side, never a substitute contract. */

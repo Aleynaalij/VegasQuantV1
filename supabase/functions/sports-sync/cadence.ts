@@ -2,11 +2,16 @@
 // Spreads the refreshes left today evenly until the last priced tip-off of the ET day, so the
 // evening slate still has current prices. Only games a book has priced count: listed games that
 // never get odds (early tournament slots, placeholders) must not burn the budget.
-export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50 }; // mirrors sports_reserve_credits
+export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50, soccer: 20 }; // mirrors sports_reserve_credits
 /** Game-line markets per sport; The Odds API charges one credit per market per refresh. NCAAB
  *  totals share the same 50-credit day, so they cost refreshes, not extra credits. */
-export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,spreads,totals" };
-export const COST: Record<string, number> = { nhl: 2, ncaab: 3 };
+export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,spreads,totals", soccer: "h2h,totals" };
+export const COST: Record<string, number> = { nhl: 2, ncaab: 3, soccer: 2 };
+/** With no priced match left today, wait this long: Premier League matches cluster on a few days. */
+export const IDLE_INTERVAL: Record<string, number> = { soccer: 8 * 3600000 };
+/** Days of fixtures collected ahead (default 7). The soccer desk shows ten: an international break
+ *  can push the next Premier League round past a week. ESPN schedules cost no credits. */
+export const SCHEDULE_DAYS: Record<string, number> = { soccer: 10 };
 export const MIN_INTERVAL = 25 * 60000;
 export const MAX_INTERVAL = 3 * 3600000;
 
@@ -54,6 +59,8 @@ export function linesInterval(o: {
   cap: number;
   reserved: number;
   cost?: number;
+  /** Wait when no priced game is left today (defaults to MAX_INTERVAL). */
+  idle?: number;
 }) {
   const cost = o.cost ?? 2;
   const end = etDayEnd(o.now);
@@ -61,7 +68,7 @@ export function linesInterval(o: {
     .filter((g) => o.priced.has(g.id))
     .map((g) => Date.parse(g.start_time))
     .filter((t) => Number.isFinite(t) && t > o.now && t <= end);
-  if (!tips.length) return MAX_INTERVAL;
+  if (!tips.length) return o.idle ?? MAX_INTERVAL;
   // Keep one refresh in hand for a late line move before the last tip.
   const left = Math.floor((o.cap - o.reserved) / cost) - 1;
   if (left <= 0) return MAX_INTERVAL;

@@ -117,11 +117,16 @@ test("latest priced game: none priced today gives an empty set (discovery cadenc
 
 // ---- C-B acceptance cases ----
 
-test("caps mirror sports_reserve_credits exactly (150 NHL, 50 college)", () => {
+test("caps mirror sports_reserve_credits exactly (150 NHL, 50 college, 20 soccer)", () => {
   const sql = readFileSync("supabase/migrations/20261031145407_multisport_backend.sql", "utf8");
   const m = /p_sport='nhl' then (\d+) else (\d+) end/.exec(sql);
   assert.ok(m, "reservation cap expression found");
-  assert.deepEqual({ nhl: Number(m![1]), ncaab: Number(m![2]) }, DAILY_CAP);
+  // The soccer migration rewrites the same expression with its own branch.
+  const soccer = readFileSync("supabase/migrations/20261208110000_soccer_premier_league.sql", "utf8");
+  const s = /p_sport='nhl' then (\d+) when p_sport='soccer' then (\d+) else (\d+) end/.exec(soccer);
+  assert.ok(s, "soccer cap expression found");
+  assert.deepEqual([s![1], s![3]], [m![1], m![2]], "NHL and college caps unchanged");
+  assert.deepEqual({ nhl: Number(m![1]), ncaab: Number(m![2]), soccer: Number(s![2]) }, DAILY_CAP);
 });
 
 test("empty or stale market reads give discovery cadence, never a fast one", async () => {

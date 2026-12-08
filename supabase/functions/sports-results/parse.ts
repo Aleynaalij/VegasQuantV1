@@ -1,5 +1,6 @@
 import { paths } from "../sports-sync/normalize.ts";
 import type {
+  FeedSport,
   NewSport,
   SportGame,
   SportSource,
@@ -17,7 +18,7 @@ export type PlayerResult = {
   power_play_seconds: number | null;
 };
 export type ResultPayload = {
-  sport: NewSport;
+  sport: FeedSport;
   provider_id: string;
   completed: boolean;
   status: string;

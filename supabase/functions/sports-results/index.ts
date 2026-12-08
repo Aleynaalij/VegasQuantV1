@@ -24,6 +24,8 @@ Deno.serve(async (req: Request) => {
   const res = await db
     .from("sports_games")
     .select("id,payload")
+    // Soccer carries no published selections to grade; its final scores come from the schedule.
+    .in("sport", ["nhl", "ncaab"])
     .lt("start_time", new Date(now - 2 * 3600000).toISOString())
     .gt("start_time", new Date(now - 4 * 86400000).toISOString());
   if (res.error)

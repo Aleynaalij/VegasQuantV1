@@ -1,7 +1,14 @@
 "use client";
 import Link from "next/link";
 import { type ReactNode } from "react";
-import { ArrowRight, Grid2X2, Plus, Users, MessageCircle } from "lucide-react";
+import {
+  ArrowRight,
+  Grid2X2,
+  Plus,
+  Users,
+  MessageCircle,
+  Trophy,
+} from "lucide-react";
 import { Shell } from "./ui";
 import LegacyHashForward from "./legacy-hash-forward";
 import VqTonight from "./vq-tonight";
@@ -109,6 +116,12 @@ export default function VqLobby({
 
       {/* VQ Tonight carries My lays (or "Continue your lay") and The Zone (or its sign-in). */}
       <section className="vq-lobby-tools" aria-label="More from Vegas Quant">
+        <LobbyTool
+          href="/soccer"
+          icon={<Trophy aria-hidden="true" />}
+          title="Premier League soccer"
+          body="This week’s fixtures with FanDuel’s match result and goals line. Sportsbook prices, not picks."
+        />
         <LobbyTool
           href="/parlays?build=1"
           icon={<Plus aria-hidden="true" />}
