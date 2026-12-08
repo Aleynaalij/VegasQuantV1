@@ -7,7 +7,8 @@ const db = new PGlite();
 await db.exec(`create role anon;create role authenticated;
 create table public.sports_games(id uuid primary key,sport text,provider_id text,start_time timestamptz,payload jsonb);
 create table public.sports_markets(id serial,game_id uuid,observed_at timestamptz,payload jsonb);
-create table public.sports_results(game_id uuid,payload jsonb);`);
+create table public.sports_results(game_id uuid,payload jsonb);
+create table public.sports_result_progress(game_id uuid primary key,status text);`);
 await db.exec(
   fs.readFileSync(
     "supabase/migrations/20261208070000_nhl_scorer_board.sql",
@@ -23,7 +24,7 @@ const SEA = team("1", "SEA"),
   EDM = team("3", "EDM");
 await db.exec(`insert into public.sports_games values
  ${game(1, 3, SEA, VAN)}, ${game(2, 60, SEA, EDM)},
- ${game(3, -48, SEA, EDM)}, ${game(4, -24, EDM, SEA)}, ${game(5, -72, SEA, VAN, 2026)}, ${game(6, -96, VAN, EDM)};`);
+ ${game(3, -48, SEA, EDM)}, ${game(4, -24, EDM, SEA)}, ${game(5, -72, SEA, VAN, 2026)}, ${game(6, -96, VAN, EDM)}, ${game(7, -12, SEA, EDM)};`);
 const p = (player, side, goals, played = true) => ({
   player,
   side,
@@ -36,7 +37,11 @@ await db.exec(`insert into public.sports_results values
  ('${G(3)}','${JSON.stringify({ players: [p("Sample Wing", "away", 2), p("Sample Center", "away", 0), p("Edm Guy", "home", 1)] })}'),
  ('${G(4)}','${JSON.stringify({ players: [p("Sample Wing", "home", 0), p("Sample Center", "home", 1), p("Sample Center", "home", 0, false)] })}'),
  ('${G(5)}','${JSON.stringify({ players: [p("Sample Wing", "away", 3)] })}'),
- ('${G(6)}','${JSON.stringify({ players: [p("Sample Wing", "home", 1)] })}');`);
+ ('${G(6)}','${JSON.stringify({ players: [p("Sample Wing", "home", 1)] })}'),
+ ('${G(7)}','${JSON.stringify({ players: [p("Sample Wing", "away", 4)] })}');`);
+// Game 7's final was later disputed: its row stays, its progress is CONFLICT, and it does not count.
+await db.exec(`insert into public.sports_result_progress values
+ ('${G(3)}','FINAL'),('${G(4)}','FINAL'),('${G(5)}','FINAL'),('${G(6)}','FINAL'),('${G(7)}','CONFLICT');`);
 const m = (
   g,
   player,
@@ -64,7 +69,7 @@ assert.deepEqual(
     r.l10_scored,
   ]),
   [
-    ["Sample Wing", 165, "SEA", 2, 1, 2, 2, 1], // last season and his VAN-era game do not count
+    ["Sample Wing", 165, "SEA", 2, 1, 2, 2, 1], // last season, his VAN-era game and a disputed final do not count
     ["Sample Center", 320, "SEA", 2, 1, 1, 2, 1], // a game he did not play does not count
     ["New Callup", 450, null, 0, 0, 0, 0, 0],
   ],

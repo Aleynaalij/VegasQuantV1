@@ -20,7 +20,9 @@ language sql stable security invoker set search_path='' as $$
   select lower(regexp_replace(p->>'player', '[^A-Za-z]', '', 'g')) k, p->>'athlete_id' athlete_id,
    case when p->>'side' = 'away' then g.payload->'away'->>'provider_id' else g.payload->'home'->>'provider_id' end team_id,
    (g.payload->>'season')::int season, g.start_time, (p->>'goals')::int goals, (p->>'seconds')::int secs
+  -- FINAL only: a corrected or retracted final keeps its original row but moves to CONFLICT.
   from public.sports_results r join public.sports_games g on g.id = r.game_id
+  join public.sports_result_progress rp on rp.game_id = r.game_id and rp.status = 'FINAL'
   cross join lateral jsonb_array_elements(r.payload->'players') p
   where g.sport = 'nhl' and (p->>'played')::boolean and p->>'goals' ~ '^\d+$'),
  rows as (
