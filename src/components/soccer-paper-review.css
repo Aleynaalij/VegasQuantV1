@@ -1,0 +1,28 @@
+.soccer-paper {
+  margin: 0 0 24px;
+  padding: 22px;
+  border: 1px solid var(--line, #475047);
+  border-radius: 18px;
+  background: var(--panel, #101820);
+  color: var(--text, inherit);
+}
+.soccer-paper p { line-height: 1.6; }
+.soccer-paper-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 18px 0 8px;
+}
+.soccer-paper-stats div {
+  padding: 12px;
+  border: 1px solid var(--line, #475047);
+  border-radius: 12px;
+}
+.soccer-paper-stats dt { font-size: 12px; color: var(--muted, #a8b3ad); }
+.soccer-paper-stats dd { margin: 4px 0 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.soccer-paper-note { font-size: 13px; color: var(--muted, #a8b3ad); }
+.soccer-paper-table { overflow-x: auto; }
+.soccer-paper table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.soccer-paper th, .soccer-paper td { padding: 8px 10px; border-bottom: 1px solid var(--line, #475047); text-align: left; white-space: nowrap; }
+.soccer-paper th { font-size: 12px; color: var(--muted, #a8b3ad); font-weight: 600; }
+.soccer-paper td small { display: block; color: var(--muted, #a8b3ad); font-size: 12px; }
