@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Shell } from "./ui";
 import BrandMark from "./brand-mark";
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { productPages, type ProductPageKey } from "@/lib/product-pages";
 
 export default function ProductPage({ kind }: { kind: ProductPageKey }) {
   const page = productPages[kind];
-  const supportPreview = kind === "support" && burgundyPreviewEnabled();
+  const supportPreview = kind === "support" && burgundyPresentationEnabled();
   return (
     <Shell active="methodology">
       <article className="vq-policy" data-policy={kind}>

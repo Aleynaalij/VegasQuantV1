@@ -1,4 +1,4 @@
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { getDeskOrEmpty } from "@/lib/data";
 import DeskApp from "@/components/desk";
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export default async function NflDesk() {
     <DeskApp
       initial={await getDeskOrEmpty()}
       page="home"
-      burgundyPreview={burgundyPreviewEnabled()}
+      burgundyPreview={burgundyPresentationEnabled()}
     />
   );
 }

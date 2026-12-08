@@ -27,3 +27,37 @@ export function burgundyPreviewEnabled(
       discoveryStagingEnabled(env))
   );
 }
+
+/** Presentation only. Never authorizes data, a role, a test fixture, or a member action. */
+export function burgundyPublicEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return (
+    env.NODE_ENV === "production" &&
+    env.VERCEL === "1" &&
+    env.VERCEL_ENV === "production" &&
+    env.VERCEL_TARGET_ENV === "production" &&
+    env.VQ_BURGUNDY_PUBLIC === "1" &&
+    env.VQ_STAGE_BUILD_PROFILE === undefined &&
+    env.VQ_COMBINED_STAGE_BUILD !== "1" &&
+    env.STAGING_DISCOVERY_ENABLED !== "true" &&
+    env.VQ_DESIGN_FIXTURES !== "1"
+  );
+}
+
+export function burgundyPresentationEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return burgundyPreviewEnabled(env) || burgundyPublicEnabled(env);
+}
+
+/** Preserve local/non-production design fixtures; never render sample data in production. */
+export function designFixturesEnabled(
+  env: Record<string, string | undefined> = process.env,
+) {
+  return (
+    env.VERCEL_ENV !== "production" &&
+    env.VERCEL_TARGET_ENV !== "production" &&
+    env.VQ_DESIGN_FIXTURES === "1"
+  );
+}

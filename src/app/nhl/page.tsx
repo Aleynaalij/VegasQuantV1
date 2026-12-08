@@ -1,5 +1,5 @@
 import BurgundyDeskIndex from "@/components/burgundy-desk-index";
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import SportDesk from "@/components/sport/sport-desk";
 import { Shell } from "@/components/ui";
 export const metadata = {
@@ -9,8 +9,8 @@ export const metadata = {
 export default function Page() {
   return (
     <Shell active="home" sport="nhl">
-      {burgundyPreviewEnabled() && <BurgundyDeskIndex desk="nhl" />}
-      <SportDesk sport="nhl" burgundyShortcuts={burgundyPreviewEnabled()} />
+      {burgundyPresentationEnabled() && <BurgundyDeskIndex desk="nhl" />}
+      <SportDesk sport="nhl" burgundyShortcuts={burgundyPresentationEnabled()} />
     </Shell>
   );
 }

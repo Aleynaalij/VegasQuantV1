@@ -6,7 +6,7 @@ import { consumerExperienceEnabled } from "@/lib/consumer-experience";
 import VqLobby from "@/components/vq-lobby";
 import { productionOwnerPreviewConfigured } from "@/lib/production-owner-server";
 import Home3Experience from "@/components/consumer/home3-experience";
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 export const dynamic = "force-dynamic";
 /**
  * The neutral Vegas Quant lobby. Old NFL-desk links that carried a game (`/?game=<slug>`, shared and
@@ -41,7 +41,7 @@ export default async function Home({
         />
       </Suspense>
     );
-  if (burgundyPreviewEnabled())
+  if (burgundyPresentationEnabled())
     return (
       <Home3Experience
         burgundyPreview

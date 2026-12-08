@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import type { Game } from "@/lib/domain";
 import { supabase } from "@/lib/supabase";
+import { onUserChange } from "@/lib/auth-user";
+import { createHomeReadGate } from "@/lib/home3-read-gate";
 import { useReplayAccess } from "@/lib/use-replay-access";
 import { burgundyPropHref, recentBurgundyScore } from "@/lib/burgundy-preview";
 import { SPORTS, liveSports, type Sport } from "@/lib/sports";
@@ -153,16 +155,14 @@ export type Edges = {
  * quietly every 15 minutes while Home is on screen, and the clock ticks every minute so a quote that
  * ages past an hour, or a game that tips off, drops out of the rails even if a refresh fails.
  */
+function emptyEdges(state: Edges["state"]): Edges {
+  return { state, member: false, rows: [], now: Date.now() };
+}
 function useEdges() {
-  const [edges, setEdges] = useState<Edges>({
-    state: "loading",
-    member: false,
-    rows: [],
-    now: Date.now(),
-  });
+  const [edges, setEdges] = useState<Edges>(() => emptyEdges("loading"));
   const slate = useRef<{ member: boolean; data: Slate } | null>(null);
   useEffect(() => {
-    let active = true;
+    const gate = createHomeReadGate();
     const rebuild = () => {
       const s = slate.current;
       if (!s) return;
@@ -174,38 +174,49 @@ function useEdges() {
         now,
       });
     };
-    const load = async (quiet = false) => {
+    const load = async (current: () => boolean) => {
+      if (!current()) return;
       try {
         const a = await supabase.rpc("membership_status");
+        if (!current()) return;
         const member = !a.error && a.data?.allowed === true;
+        if (!member && slate.current?.member) {
+          slate.current = null;
+          setEdges(emptyEdges("loading"));
+        }
         const data = await loadSlate(member);
-        if (!active) return;
+        if (!current()) return;
         slate.current = { member, data };
         rebuild();
       } catch {
-        if (active && !quiet && !slate.current)
-          setEdges({
-            state: "error",
-            member: false,
-            rows: [],
-            now: Date.now(),
-          });
+        if (!current()) return;
+        slate.current = null;
+        setEdges(emptyEdges("error"));
       }
     };
-    void load();
+    void load(gate.begin());
     let fetchedAt = Date.now();
+    const unsubscribe = onUserChange(() => {
+      const current = gate.begin();
+      slate.current = null;
+      setEdges(emptyEdges("loading"));
+      fetchedAt = Date.now();
+      // Release the SDK auth callback before issuing any further SDK request.
+      queueMicrotask(() => void load(current));
+    });
     const tick = () => {
       if (document.visibilityState !== "visible") return;
       rebuild();
       if (Date.now() - fetchedAt >= 15 * 60000) {
         fetchedAt = Date.now();
-        void load(true);
+        void load(gate.begin());
       }
     };
     const timer = setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     return () => {
-      active = false;
+      gate.stop();
+      unsubscribe();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
@@ -213,27 +224,35 @@ function useEdges() {
   return edges;
 }
 
-/** A first name for the greeting: the member's Zone username, else nothing. */
+/** A first name for the greeting: only the current member's Zone username. */
 function useName() {
   const [name, setName] = useState("");
   useEffect(() => {
-    let active = true;
-    void (async () => {
+    const gate = createHomeReadGate();
+    const load = async (current: () => boolean) => {
+      if (!current()) return;
       try {
         const { data } = await supabase.auth.getUser();
-        if (!data.user) return;
+        if (!current() || !data.user) return;
         const p = await supabase
           .from("community_profiles")
           .select("username")
           .eq("user_id", data.user.id)
           .maybeSingle();
-        if (active && !p.error && p.data?.username) setName(p.data.username);
+        if (current() && !p.error && p.data?.username) setName(p.data.username);
       } catch {
         /* greeting without a name */
       }
-    })();
+    };
+    void load(gate.begin());
+    const unsubscribe = onUserChange((id) => {
+      const current = gate.begin();
+      setName("");
+      if (id) queueMicrotask(() => void load(current));
+    });
     return () => {
-      active = false;
+      gate.stop();
+      unsubscribe();
     };
   }, []);
   return name;

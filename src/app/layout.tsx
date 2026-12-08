@@ -32,7 +32,7 @@ import "./zone-feed.css";
 import "./sport.css";
 import "./glass.css";
 import "./burgundy-preview.css";
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import NotificationBootstrap from "@/components/notification-bootstrap";
 import ProfileSetupGate from "@/components/profile-setup-gate";
 import PhoneContactPrompt from "@/components/phone-contact-prompt";
@@ -96,7 +96,7 @@ export default function RootLayout({
       lang="en"
       className={`${body.variable} ${display.variable} ${board.variable}`}
       data-theme="dark"
-      data-vq-burgundy={burgundyPreviewEnabled() ? "review" : undefined}
+      data-vq-burgundy={burgundyPresentationEnabled() ? "review" : undefined}
       style={{ colorScheme: "dark" }}
       suppressHydrationWarning
     >

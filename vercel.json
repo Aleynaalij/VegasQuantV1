@@ -14,7 +14,8 @@
       "codex/atlas-consumer-contracts": false,
       "codex/atlas-production-owner-preview": false,
       "elo/multisport-release-candidate": false,
-      "elo/burgundy-consumer-audit": false
+      "elo/burgundy-consumer-audit": false,
+      "elo/burgundy-public-rollout": false
     }
   },
   "headers": [

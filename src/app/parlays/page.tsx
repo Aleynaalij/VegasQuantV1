@@ -1,4 +1,4 @@
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { Suspense } from "react";
 import { Shell } from "@/components/ui";
 import ParlayWorkshop from "@/components/parlay-workshop";
@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <Shell active="lays">
       <h1 className="lay-title">Build a lay</h1>
-      {burgundyPreviewEnabled() && (
+      {burgundyPresentationEnabled() && (
         <p className="burgundy-lay-intro">
           Find your selections, review the slip, then save it to My Lays. Saving
           a lay does not place a wager.

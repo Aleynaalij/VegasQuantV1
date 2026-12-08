@@ -1,4 +1,4 @@
-import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Zone2Experience from "@/components/zone2/zone2-experience";
@@ -25,7 +25,7 @@ export default async function Page({
   }
   return (
     <Suspense fallback={<p role="status">Loading Community…</p>}>
-      {consumerExperienceEnabled(process.env) || burgundyPreviewEnabled() ? (
+      {consumerExperienceEnabled(process.env) || burgundyPresentationEnabled() ? (
         <Zone2Experience basePath="/community" />
       ) : productionOwnerPreviewConfigured() ? (
         // Production: the new Zone for everyone, rendered by the server, so the classic feed never

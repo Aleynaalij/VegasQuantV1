@@ -18,7 +18,7 @@ test("five opt-in desk indexes preserve real destinations without linking into s
   for (const [sport, desk] of Object.entries(burgundyDesks)) {
     assert.match(
       fromRepo(`src/app/${sport}/page.tsx`),
-      /burgundyPreviewEnabled\(\)/,
+      /burgundyPresentationEnabled\(\)/,
     );
     for (const [, href] of desk.links) {
       assert.doesNotMatch(href, /^(?:\/admin|\/staging|https?:)/);
@@ -49,7 +49,7 @@ test("five opt-in desk indexes preserve real destinations without linking into s
 
 test("the support action is front-loaded only in opt-in Burgundy without a duplicate link", () => {
   const policy = fromRepo("src/components/product-page.tsx");
-  assert.match(policy, /kind === "support" && burgundyPreviewEnabled\(\)/);
+  assert.match(policy, /kind === "support" && burgundyPresentationEnabled\(\)/);
   assert.match(policy, /kind === "support" && !supportPreview/);
   assert.match(policy, /Sign in is required to submit a report/);
 });
