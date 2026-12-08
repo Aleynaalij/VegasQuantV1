@@ -1,4 +1,4 @@
-/** The line icon for a sport: the NFL football, the NHL stick and puck, a ball for the rest. */
+/** The line icon for a sport: the NFL football, the NHL stick and puck, a soccer ball, a ball for the rest. */
 export default function SportIcon({ sport, className }: { sport: string; className?: string }) {
   return (
     <svg
@@ -18,6 +18,11 @@ export default function SportIcon({ sport, className }: { sport: string; classNa
         <>
           <path d="m25 4-13 20H4v4h10L28 6" />
           <ellipse cx="25" cy="27" rx="4" ry="2" />
+        </>
+      ) : sport === "soccer" ? (
+        <>
+          <circle cx="16" cy="16" r="13" />
+          <path d="m16 11 4.8 3.5-1.8 5.6h-6l-1.8-5.6zM16 11V3.5M20.8 14.5l7-2.3M19 20.1l4.3 6M13 20.1l-4.3 6M11.2 14.5l-7-2.3" />
         </>
       ) : (
         <>

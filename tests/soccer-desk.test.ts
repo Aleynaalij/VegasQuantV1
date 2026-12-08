@@ -316,6 +316,17 @@ test("The soccer page is linked from the lobby and reads only sports_home", () =
     readFileSync("src/components/vq-lobby.tsx", "utf8"),
     /href="\/soccer"/,
   );
+  // The signed-in Home's sport row carries a Soccer tile beside the four main sports.
+  const home = readFileSync("src/components/home3/home3.tsx", "utf8");
+  const chips = home.slice(
+    home.indexOf("function SportChips"),
+    home.indexOf("function ReplayRail"),
+  );
+  assert.match(
+    chips,
+    /href="\/soccer" className="h3-sport" data-sport="soccer"/,
+  );
+  assert.match(chips, /<SportIcon sport="soccer" \/>/);
 });
 
 test("Fixtures are collected as far ahead as the desk shows", () => {
