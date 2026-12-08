@@ -439,3 +439,20 @@
   color: var(--muted);
   font-size: 13px;
 }
+.nhl-scorers {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) repeat(4, minmax(0, 1fr));
+  gap: 6px 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.nhl-scorers b {
+  text-align: right;
+}
+.nhl-scorers > b:nth-child(-n + 5) {
+  color: var(--muted);
+  font-size: 11px;
+}
+.nhl-scorers small {
+  color: var(--muted);
+}

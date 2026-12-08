@@ -75,6 +75,11 @@ export default function SportDesk({ sport }: { sport: NewSport }) {
         }
       />
       <LiveNow sport={sport} />
+      {sport === "nhl" ? (
+        <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
+          Anytime goal scorers: price vs his season →
+        </Link>
+      ) : null}
       {error ? (
         <p role="status" className="vq-slate-empty">
           The {info.name} schedule could not load.{" "}
