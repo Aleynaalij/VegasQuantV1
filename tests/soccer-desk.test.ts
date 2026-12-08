@@ -2,12 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  dates,
   scoreboardGames,
   normalizeMarkets,
   bookSnapshots,
   scoreboardUrl,
 } from "../supabase/functions/sports-sync/normalize";
-import { linesInterval } from "../supabase/functions/sports-sync/cadence";
+import {
+  linesInterval,
+  SCHEDULE_DAYS,
+} from "../supabase/functions/sports-sync/cadence";
 import {
   byDay,
   goalsTotal,
@@ -311,5 +315,17 @@ test("The soccer page is linked from the lobby and reads only sports_home", () =
   assert.match(
     readFileSync("src/components/vq-lobby.tsx", "utf8"),
     /href="\/soccer"/,
+  );
+});
+
+test("Fixtures are collected as far ahead as the desk shows", () => {
+  const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
+  const shown = Number(/p_days: (\d+)/.exec(desk)![1]);
+  assert.equal(SCHEDULE_DAYS.soccer, shown);
+  // Yesterday through the last shown day, in New York dates.
+  assert.equal(dates(now, 1, SCHEDULE_DAYS.soccer).length, shown + 2);
+  assert.match(
+    readFileSync("supabase/functions/sports-sync/index.ts", "utf8"),
+    /dates\(now, 1, SCHEDULE_DAYS\[sport\] \?\? 7\)/,
   );
 });

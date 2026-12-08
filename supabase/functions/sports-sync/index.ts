@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
-import { COST, DAILY_CAP, IDLE_INTERVAL, MARKETS, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
+import { COST, DAILY_CAP, IDLE_INTERVAL, MARKETS, SCHEDULE_DAYS, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
 import {
   allowedMarkets,
   dates,
@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
         !settings.last_schedule_at ||
         now - Date.parse(settings.last_schedule_at) >= 15 * 60000
       ) {
-        const ds = dates(now);
+        const ds = dates(now, 1, SCHEDULE_DAYS[sport] ?? 7);
         for (let i = 0; i < ds.length; i += 3) {
           const batches = await Promise.allSettled(
             ds.slice(i, i + 3).map(async (day) => {

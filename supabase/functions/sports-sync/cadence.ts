@@ -9,6 +9,9 @@ export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,
 export const COST: Record<string, number> = { nhl: 2, ncaab: 3, soccer: 2 };
 /** With no priced match left today, wait this long: Premier League matches cluster on a few days. */
 export const IDLE_INTERVAL: Record<string, number> = { soccer: 8 * 3600000 };
+/** Days of fixtures collected ahead (default 7). The soccer desk shows ten: an international break
+ *  can push the next Premier League round past a week. ESPN schedules cost no credits. */
+export const SCHEDULE_DAYS: Record<string, number> = { soccer: 10 };
 export const MIN_INTERVAL = 25 * 60000;
 export const MAX_INTERVAL = 3 * 3600000;
 
