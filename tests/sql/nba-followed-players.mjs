@@ -20,14 +20,17 @@ create table public.nba_games(id uuid primary key,away_team text,home_team text,
 create table public.nba_player_results(game_id uuid,athlete_id text,team text,primary key(game_id,athlete_id));
 create table public.nba_observations(id serial,game_id uuid,kind text,recorded_at timestamptz,payload jsonb);
 create table public.notification_preferences(user_id uuid,disabled_types text[],constraint notification_preferences_types_check check(true));
-create table public.notifications(recipient_id uuid,type text,message text,deep_link text,constraint notifications_type_check check(true),constraint notifications_deep_link_check check(true));
+create table public.notifications(recipient_id uuid,type text,message text,deep_link text,group_key text,unique(recipient_id,group_key),constraint notifications_type_check check(true),constraint notifications_deep_link_check check(true));
 create table private.notification_events(recipient_id uuid,event_key text,primary key(recipient_id,event_key));
 create function private.emit_notification(p_recipient uuid,p_actor uuid,p_type text,p_key text,p_content uuid default null,p_post uuid default null,p_comment uuid default null,p_message text default '',p_link text default '/notifications') returns uuid
 language plpgsql as $$declare importance text;begin
  importance:=case when p_type in ('pick') then 'high' else 'low' end;
  insert into private.notification_events values(p_recipient,p_key) on conflict do nothing;
  if not found then return null;end if;
- insert into public.notifications values(p_recipient,p_type,p_message||' ['||importance||']',p_link);
+ -- Production grouping (social_notification_system): high-priority events share a row per type, content and minute.
+ insert into public.notifications values(p_recipient,p_type,p_message||' ['||importance||']',p_link,
+  case when importance='low' then p_key else p_type||':'||coalesce(p_post,p_content,p_recipient)::text||':'||floor(extract(epoch from now())/60)::text end)
+ on conflict(recipient_id,group_key) do update set message=excluded.message,deep_link=excluded.deep_link;
  return gen_random_uuid();end$$;
 insert into auth.users values('${U(1)}',now()),('${U(2)}',now()),('${U(3)}',now());
 insert into private.memberships values('${U(1)}',null,now()-interval '1 day',now()+interval '30 days'),('${U(2)}',null,now()-interval '60 days',now()-interval '1 day');
@@ -159,6 +162,7 @@ assert.ok(
   ),
 );
 assert.ok(notes.some((m) => m.includes("20.5 → 23.5")));
+assert.equal(notes.length, 3); // separate alerts in one sweep never merge into one notification
 assert.equal(await sweep(), 0);
 // Not a member any more: nothing new.
 await db.exec(

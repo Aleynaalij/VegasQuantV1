@@ -65,7 +65,9 @@ $$;
 
 -- One sweep: ruled-out and line-move alerts. Dedup is the emitter's (recipient, key); returns alerts sent.
 create function private.nba_player_alerts() returns integer language plpgsql security definer set search_path='' as $$
-declare r record; n integer := 0; link text; msg text;
+-- Each alert carries its own content id (from its event key): high-priority notifications group by
+-- type and content within a minute, and two alerts must never merge into one.
+declare r record; n integer := 0; link text; msg text; key text;
 begin
  for r in
   -- Ruled out: his name on the latest injury report for his team in this game, status Out.
@@ -77,7 +79,8 @@ begin
  loop
   link := '/nba/props/player?game=' || r.game_id || '&athlete=' || r.athlete_id;
   msg := left(r.player || ' is ruled out vs ' || r.opponent || coalesce(' (' || nullif(btrim(r.injury), '') || ')', '') || '. Injury report, not a pick.', 200);
-  if private.emit_notification(r.user_id, null, 'player', 'nba-out:' || r.game_id || ':' || r.athlete_id, null, null, null, msg, link) is not null then n := n + 1; end if;
+  key := 'nba-out:' || r.game_id || ':' || r.athlete_id;
+  if private.emit_notification(r.user_id, null, 'player', key, md5(key)::uuid, null, null, msg, link) is not null then n := n + 1; end if;
  end loop;
  for r in
   -- Line move: FanDuel's first and latest stored Over line for him in this game, a point or more apart.
@@ -98,8 +101,8 @@ begin
   link := '/nba/props/player?game=' || r.game_id || '&athlete=' || r.athlete_id;
   msg := left(r.player || ' ' || case r.market when 'player_points' then 'points' else 'rebounds' end || ' line vs ' || r.opponent
    || ' moved ' || r.first_line || ' → ' || r.last_line || ' at FanDuel. A price move, not a pick.', 200);
-  if private.emit_notification(r.user_id, null, 'player', 'nba-line:' || r.game_id || ':' || r.athlete_id || ':' || r.market || ':' || r.last_line,
-   null, null, null, msg, link) is not null then n := n + 1; end if;
+  key := 'nba-line:' || r.game_id || ':' || r.athlete_id || ':' || r.market || ':' || r.last_line;
+  if private.emit_notification(r.user_id, null, 'player', key, md5(key)::uuid, null, null, msg, link) is not null then n := n + 1; end if;
  end loop;
  return n;
 end $$;
