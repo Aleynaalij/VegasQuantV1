@@ -466,3 +466,126 @@ html[data-theme="dark"] body .gh-bar a.gh-replay {
 }
 .gh-matchup-play small { color: #b9f4db; }
 .gh-matchup-play p { margin: 4px 0 0; }
+
+/* Owner-only Burgundy visual pass. Other builds retain the existing Game Hub. */
+.gh-room-scoreboard,
+.gh-room-play-clock {
+  display: none;
+}
+html[data-vq-burgundy] .gh {
+  --gh-gold: #efd39e;
+  --gh-panel: #241722;
+  --gh-line: #59374d;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-live, .gh-room-scoreboard) {
+  display: block;
+  padding: clamp(16px, 3vw, 30px);
+  margin: 0 0 14px;
+  border: 1px solid #8e5774;
+  border-radius: 16px;
+  background: linear-gradient(125deg, #331323 0%, #5f203f 72%, #351a2e 100%);
+  color: #fff5ee;
+  box-shadow: 0 14px 36px #10071044;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-status, .gh-room-scoreboard-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: #ffe8f1;
+  font-size: .9rem;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-status > span:first-child, .gh-room-scoreboard-state) {
+  padding: 4px 10px;
+  border: 1px solid #de9fbd;
+  border-radius: 5px;
+  background: #301023;
+  font-weight: 800;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-teams, .gh-room-scoreboard-teams) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 3vw, 24px);
+  align-items: end;
+  margin: 16px 0 0;
+  text-align: start;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-teams, .gh-room-scoreboard-teams) > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-teams, .gh-room-scoreboard-teams) > div + div {
+  padding-inline-start: clamp(8px, 3vw, 24px);
+  border-inline-start: 1px solid #9f6782;
+}
+html[data-vq-burgundy] .gh .gh-matchup-teams strong,
+html[data-vq-burgundy] .gh .gh-room-scoreboard-points {
+  color: #fff5ee;
+  font-family: Georgia, serif;
+  font-size: clamp(2.5rem, 10vw, 5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+html[data-vq-burgundy] .gh .gh-room-scoreboard-side {
+  color: #f4c5da;
+  font-size: .75rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-play, .gh-room-scoreboard-play) {
+  margin-top: 16px;
+  padding: 11px 13px;
+  border: 1px solid #9f6782;
+  border-radius: 9px;
+  background: #290f21;
+}
+html[data-vq-burgundy] .gh :is(.gh-matchup-play small, .gh-room-scoreboard-play > span) {
+  color: #efd39e;
+  font-size: .83rem;
+  font-weight: 800;
+}
+html[data-vq-burgundy] .gh .gh-room-scoreboard-play p {
+  margin: 3px 0 0;
+}
+html[data-vq-burgundy] .gh :is(.gh-room-play-clock, .gh-room-scoreboard-note) {
+  display: block;
+  margin: 6px 0 0;
+  color: #f6d9e6;
+  font-size: .83rem;
+}
+html[data-vq-burgundy] .gh .gh-score em.gh-live::before {
+  animation: none;
+}
+html[data-vq-burgundy] .gh .gh-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+html[data-vq-burgundy] .gh .gh-tabs a.on {
+  background: #4e263e;
+  border-color: #a67390;
+}
+html[data-vq-burgundy] .gh-design-fixture {
+  max-width: 950px;
+  margin-inline: auto;
+  padding: clamp(12px, 4vw, 28px);
+}
+html[data-vq-burgundy] .gh-design-fixture .gh-tabs {
+  margin-bottom: 14px;
+}
+html[data-vq-burgundy] .gh-design-fixture .gh-tabs button {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #a67390;
+  border-radius: 9px;
+  background: #261824;
+  color: #fff5ee;
+}
+html[data-vq-burgundy] .gh-design-fixture .gh-tabs button[aria-pressed="true"] {
+  background: #4e263e;
+}

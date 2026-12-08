@@ -1,3 +1,4 @@
+import { localBurgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
 import { notFound } from "next/navigation";
 import DesignHome from "@/components/home3/design-fixture";
 
@@ -10,5 +11,5 @@ export const metadata = { robots: { index: false, follow: false } };
  */
 export default function DesignPreviewHome() {
   if (process.env.VQ_DESIGN_FIXTURES !== "1") notFound();
-  return <DesignHome />;
+  return <DesignHome burgundyPreview={localBurgundyPreviewEnabled()} />;
 }

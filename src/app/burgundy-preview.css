@@ -1,0 +1,485 @@
+/* Local design review only. The server never emits this attribute in a hosted/build profile. */
+html[data-theme="dark"][data-vq-burgundy] {
+  --bg: #130f16;
+  --bg-raised: #1b141e;
+  --panel: #211822;
+  --panel2: #2b1d29;
+  --panel3: #372333;
+  --solid: #211822;
+  --solid2: #301f2e;
+  --line: #543b4c;
+  --line-strong: #765267;
+  --text: #fff5ee;
+  --muted: #dbcbd3;
+  --faint: #c4acba;
+  --wine: #5f203f;
+  --wine-hi: #9e426c;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --glass-edge: inset 0 1px 0 #66445b45;
+  --glass-blur: none;
+  --glow: none;
+}
+html[data-theme="dark"][data-vq-burgundy] body {
+  background:
+    radial-gradient(ellipse at 70% 0, #391929, transparent 36rem), var(--bg) !important;
+  background-attachment: scroll !important;
+}
+html[data-theme][data-vq-burgundy] body .shell .topbar {
+  background: #1a121c !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-vq-burgundy] body .shell .mobile-nav {
+  background: #1d141f !important;
+  border-radius: 12px !important;
+  box-shadow: 0 8px 24px #08040970 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-theme][data-vq-burgundy] body .shell .mobile-nav a.active {
+  background: #4b2238 !important;
+}
+html[data-vq-burgundy]
+  :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #fcc4d7;
+  outline-offset: 3px;
+}
+html[data-theme][data-vq-burgundy]
+  body
+  .shell
+  :is(.panel, .card, .stat, .empty) {
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-vq-burgundy] .home3 {
+  gap: 17px;
+}
+html[data-vq-burgundy] .h3-hello {
+  padding-top: 4px;
+}
+html[data-vq-burgundy] .h3-hello h1 {
+  font:
+    700 clamp(28px, 5.5vw, 46px) / 1.05 Georgia,
+    serif;
+  color: var(--text);
+}
+html[data-vq-burgundy] .h3-hello p {
+  margin-top: 5px;
+}
+html[data-vq-burgundy] .h3-sports .h3-sport {
+  height: 53px;
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: none;
+}
+html[data-vq-burgundy] .h3-sports .h3-sport svg {
+  width: 19px;
+  height: 19px;
+}
+html[data-vq-burgundy] .h3-headliner {
+  min-height: 290px;
+  grid-template-rows: min-content 1fr min-content;
+  gap: 12px;
+  border-radius: 15px;
+  background:
+    radial-gradient(ellipse at 87% 0, #783556, transparent 68%),
+    linear-gradient(135deg, #5f203f, #2b1729 86%);
+  border-color: #955573;
+  box-shadow: 0 16px 32px #0a060a65;
+}
+html[data-vq-burgundy] .h3-hl-glow {
+  display: none;
+}
+html[data-vq-burgundy] .h3-headliner .h3-face-hero {
+  top: auto;
+  bottom: 5px;
+  right: -9px;
+  width: min(58%, 285px);
+  -webkit-mask-image: linear-gradient(270deg, #000 56%, #0006 87%, transparent);
+  mask-image: linear-gradient(270deg, #000 56%, #0006 87%, transparent);
+}
+html[data-vq-burgundy] .h3-headliner .h3-hl-body {
+  position: relative;
+  max-width: min(68%, 390px);
+  padding: 0;
+  margin-top: 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-vq-burgundy] .h3-headliner .h3-hl-body b {
+  font:
+    700 clamp(23px, 5vw, 34px) / 1.04 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+html[data-vq-burgundy] .h3-headliner .h3-hl-body b > span {
+  color: var(--text);
+  font-weight: 700;
+}
+html[data-vq-burgundy] .h3-hl-foot {
+  min-height: 45px;
+}
+html[data-vq-burgundy] .h3-hl-go {
+  display: grid;
+  place-items: center;
+  background: #efd39e;
+  color: #2b1729;
+  box-shadow: none;
+}
+html[data-vq-burgundy] .h3-score-headliner {
+  align-content: center;
+  grid-template-rows: auto auto auto;
+  min-height: 226px;
+}
+html[data-vq-burgundy] .h3-score-hero-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-block: 8px;
+  border-block: 1px solid #b77895;
+  font-size: 0.88rem;
+}
+html[data-vq-burgundy] .h3-score-hero-board b {
+  display: block;
+  font:
+    700 clamp(38px, 8vw, 70px) / 1 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+html[data-vq-burgundy] .h3-score-hero-board > :last-child {
+  text-align: right;
+}
+html[data-vq-burgundy] .h3-tool-drawer {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+html[data-vq-burgundy] .h3-tool-drawer summary {
+  display: list-item;
+  list-style: revert;
+  min-height: 44px;
+  align-content: center;
+  color: var(--text);
+  font-weight: 750;
+  cursor: pointer;
+}
+html[data-vq-burgundy] .h3-tool-drawer[open] nav {
+  margin-top: 8px;
+}
+html[data-vq-burgundy] .h3-live i,
+html[data-vq-burgundy] .home3 > :not(.h3-workspace),
+html[data-vq-burgundy] .h3-workspace :is(.h3-headliner, .h3-section) {
+  animation: none;
+}
+@media (max-width: 759px) {
+  html[data-theme][data-vq-burgundy] body .shell .mobile-nav {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    padding-bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    border-radius: 10px 10px 0 0 !important;
+    border-inline: 0 !important;
+    min-height: 56px !important;
+  }
+  html[data-theme][data-vq-burgundy] body .shell .mobile-nav a {
+    min-height: 48px !important;
+    border-radius: 8px !important;
+  }
+  html[data-theme][data-vq-burgundy] body .shell main {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+  }
+  html[data-vq-burgundy] .h3-headliner {
+    padding: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-vq-burgundy] .shell .mobile-nav a {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Keep the surface recognizable: workshop, scorebook, and quiet settings have different jobs. */
+html[data-vq-burgundy] .screen-lays .lay-title {
+  font:
+    700 clamp(34px, 6vw, 54px) / 1 Georgia,
+    serif;
+}
+html[data-vq-burgundy] .burgundy-lay-intro {
+  max-width: 50ch;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+html[data-vq-burgundy] .screen-lays .lay-mine {
+  background: linear-gradient(115deg, #402037, #231822 68%);
+  border: 1px dashed #997089;
+  border-radius: 14px;
+  padding: clamp(12px, 3vw, 24px);
+}
+html[data-vq-burgundy] .screen-lays .lay-mine-title {
+  font:
+    700 clamp(24px, 4vw, 32px) / 1.1 Georgia,
+    serif;
+}
+html[data-vq-burgundy] .records-dash .records-kpis {
+  padding: clamp(12px, 3vw, 22px);
+  border-block: 1px solid #93627c;
+  background: linear-gradient(100deg, #472136, #241822);
+  font-variant-numeric: tabular-nums;
+}
+html[data-vq-burgundy] .screen-account .member-form {
+  padding: clamp(12px, 3vw, 20px);
+  border-inline-start: 2px solid #865271;
+  background: #201720;
+  border-radius: 0 9px 9px 0;
+}
+
+/* Distinct working surfaces, not another row of interchangeable promotion tiles. */
+html[data-vq-burgundy] :is(.screen-props, .screen-replays, .screen-account) h1 {
+  font-family: Georgia, serif;
+  color: var(--text);
+}
+html[data-vq-burgundy] .screen-props table :is(td, th),
+html[data-vq-burgundy] .replays-card {
+  font-variant-numeric: tabular-nums;
+}
+html[data-vq-burgundy] .replays-card {
+  border-inline-start: 3px solid #9e426c;
+  border-radius: 8px;
+}
+html[data-vq-burgundy] .soccer-desk > header {
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid #93627c;
+  border-radius: 13px;
+  background: linear-gradient(115deg, #57213d, #261922 76%);
+}
+html[data-vq-burgundy] .soccer-desk > header h1,
+html[data-vq-burgundy] .screen-home :is(.vq-hero-title, .nba-title) {
+  font-family: Georgia, serif;
+}
+html[data-vq-burgundy] .screen-home .vq-hero {
+  border-radius: 14px;
+  border-color: #95637d;
+  box-shadow: none;
+}
+html[data-vq-burgundy] .screen-home .vq-home[data-sport="nhl"] .vq-hero {
+  background: radial-gradient(
+    ellipse at top right,
+    #404659,
+    #241a2a 82%
+  ) !important;
+}
+html[data-vq-burgundy] .screen-home .vq-home[data-sport="ncaab"] .vq-hero {
+  background: radial-gradient(
+    ellipse at top right,
+    #66353c,
+    #291824 82%
+  ) !important;
+}
+
+html[data-vq-burgundy] .burgundy-home-fixture {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--muted);
+  max-width: 1050px;
+  margin: 0 auto 14px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+html[data-vq-burgundy] .burgundy-home-fixture p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+html[data-vq-burgundy] .burgundy-home-fixture button {
+  min-height: 44px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  text-transform: capitalize;
+}
+html[data-vq-burgundy] .burgundy-home-fixture button[aria-pressed="true"] {
+  background: #5f203f;
+}
+
+/* Each desk has a recognizable field diagram, and a short path into its existing tools. */
+html[data-vq-burgundy] .burgundy-desk-index {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  padding: clamp(13px, 3vw, 24px);
+  margin: 0 0 16px;
+  overflow: hidden;
+  border: 1px solid #96617e;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #4c2038 20%, #2d1b2a 70%, #221621);
+}
+html[data-vq-burgundy] .burgundy-desk-index::before {
+  content: "";
+  position: absolute;
+  inset: 10px 12px 10px auto;
+  width: min(42%, 310px);
+  z-index: -1;
+  opacity: 0.27;
+  border: 1px solid #d8acbf;
+  border-radius: 4px;
+  background:
+    radial-gradient(
+      circle at center,
+      transparent 19%,
+      #d8acbf 20%,
+      transparent 21%
+    ),
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 1px),
+      #d8acbf 50%,
+      transparent calc(50% + 1px)
+    );
+}
+html[data-vq-burgundy] .burgundy-desk-index[data-desk="nfl"]::before {
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(10% - 1px),
+    #d8acbf 10%
+  );
+}
+html[data-vq-burgundy] .burgundy-desk-index[data-desk="nhl"]::before {
+  border-radius: 24px;
+  background:
+    radial-gradient(
+      circle at 22% 35%,
+      transparent 8%,
+      #d8acbf 9%,
+      transparent 10%
+    ),
+    radial-gradient(
+      circle at 78% 65%,
+      transparent 8%,
+      #d8acbf 9%,
+      transparent 10%
+    ),
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 1px),
+      #d8acbf 50%,
+      transparent calc(50% + 1px)
+    );
+}
+html[data-vq-burgundy] .burgundy-desk-index[data-desk="ncaab"]::before {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 calc(33% - 1px),
+    #d8acbf 33%
+  );
+}
+html[data-vq-burgundy] .burgundy-desk-index[data-desk="soccer"]::before {
+  border-radius: 0;
+  background:
+    radial-gradient(
+      circle at center,
+      transparent 22%,
+      #d8acbf 23%,
+      transparent 24%
+    ),
+    repeating-linear-gradient(90deg, transparent 0 11%, #d8acbf44 11% 22%);
+}
+html[data-vq-burgundy] .burgundy-desk-label {
+  display: block;
+  color: #fff5ee;
+  font:
+    700 clamp(23px, 4vw, 37px) / 1.02 Georgia,
+    serif;
+}
+html[data-vq-burgundy] .burgundy-desk-index-copy p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+html[data-vq-burgundy] .burgundy-desk-index ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+html[data-vq-burgundy] .burgundy-desk-index a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #94617e;
+  border-radius: 7px;
+  background: #291b27;
+  color: #fff5ee;
+}
+html[data-vq-burgundy] .burgundy-desk-index li:first-child a,
+html[data-vq-burgundy] .burgundy-support-entry a {
+  background: #efd39e;
+  color: #2b1922;
+  border-color: #efd39e;
+  font-weight: 700;
+}
+html[data-vq-burgundy] .notification-center > header {
+  border: 1px solid #92627d;
+  background: linear-gradient(115deg, #50233a, #281a27);
+  border-radius: 14px;
+  padding: clamp(14px, 3vw, 24px);
+}
+html[data-vq-burgundy] .notification-center > header h1,
+html[data-vq-burgundy] .vq-policy > header h1 {
+  font-family: Georgia, serif;
+}
+html[data-vq-burgundy] .notification-item.notification-unread {
+  border-inline-start: 3px solid #d9a2ba;
+  background: #301d2d;
+}
+html[data-vq-burgundy] .burgundy-notification-empty {
+  margin-top: 14px;
+  padding: 13px;
+  border-inline-start: 2px solid #93627c;
+  background: #251923;
+}
+html[data-vq-burgundy] .burgundy-notification-empty a {
+  color: #efd39e;
+  text-decoration: underline;
+}
+html[data-vq-burgundy] .burgundy-support-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 14px;
+  padding-top: 8px;
+}
+html[data-vq-burgundy] .burgundy-support-entry a {
+  display: inline-flex;
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  align-items: center;
+}
+html[data-vq-burgundy] .burgundy-support-entry span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+html[data-vq-burgundy] .replays > .heading {
+  border: 1px solid #765267;
+  border-radius: 14px;
+  padding: clamp(14px, 3vw, 26px);
+  background: linear-gradient(90deg, #422034, #211822);
+}
