@@ -716,6 +716,11 @@ function SportChips() {
         // Frank's surprise is NHL itself: its link waits for his invitation, as the sport chips do.
         return s === "nhl" ? <NhlChipHold key={s}>{link}</NhlChipHold> : link;
       })}
+      {/* Premier League desk: fixtures and FanDuel prices on the shared sports feed (Mike, Dec 8). */}
+      <Link href="/soccer" className="h3-sport" data-sport="soccer">
+        <SportIcon sport="soccer" />
+        <span>Soccer</span>
+      </Link>
     </nav>
   );
 }

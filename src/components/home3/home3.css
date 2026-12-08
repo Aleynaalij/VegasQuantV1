@@ -133,6 +133,20 @@ html[data-theme] body:has(.home3)::before {
 .h3-sports .h3-sport:focus-visible svg {
   color: #120c17;
 }
+/* Phones: the five sports (NFL, NBA, NHL, NCAAB, Soccer) share one row, none hidden off the edge. */
+@media (max-width: 759px) {
+  .g-rail.h3-sports {
+    gap: 8px;
+  }
+  .g-rail.h3-sports > .h3-sport {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 74px;
+    height: 70px;
+    border-radius: 22px;
+  }
+}
 
 /* ---------- Tools: small glass tiles ---------- */
 .h3-tools {
