@@ -55,3 +55,15 @@ Tables: `nba_shots`, `nba_player_onoff`, `nba_team_box`. They're written only by
 
 ![Sections at 390px](court-390.png)
 ![Sections at 1280px](court-1280.png)
+
+## Saved players and alerts
+
+Members save a player from his page; the player picker lists saved players with tonight's game.
+Every 15 minutes (`nba-player-alerts`, pg_cron) the database sends a `player` notification, through
+the existing emitter (in-app, push, preferences, quiet hours, one per event), when a saved player:
+
+- is listed **Out** on the latest injury report for a game in the next 36 hours, or
+- has his FanDuel points or rebounds line move a point or more from the first line stored for that game.
+
+Only current members and admins are alerted; 50 saved players at most. Table: `nba_followed_players`
+(own rows only).

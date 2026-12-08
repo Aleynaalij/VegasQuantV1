@@ -19,6 +19,7 @@ import {
 } from "@/lib/nba-tonight";
 import { lineHistory } from "@/lib/nba-court";
 import { PlayerCourt } from "./nba-player-court";
+import { FollowButton, useFollowed } from "./nba-follow";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { buildPropRows } from "@/lib/nba-props";
 import {
@@ -171,6 +172,7 @@ export default function NbaPlayerProp() {
       initialScope={isScope(sc) ? sc : "game"}
       quarters={quarters}
       court={court}
+      follow
       now={Date.now()}
     />
   );
@@ -185,6 +187,7 @@ export function PlayerPropView({
   initialScope = "game",
   quarters = null,
   court = null,
+  follow = false,
   now,
 }: {
   slate: Slate;
@@ -196,6 +199,8 @@ export function PlayerPropView({
   quarters?: PeriodRow[] | null;
   /** His shot chart, on/off and league pace: null while loading. */
   court?: Court | null;
+  /** Show the save-player button (needs a signed-in member; off in the design preview). */
+  follow?: boolean;
   /** Clock for quote freshness in the projection row. */
   now: number;
 }) {
@@ -338,6 +343,9 @@ export function PlayerPropView({
           </small>
         </div>
       </header>
+      {follow && (
+        <FollowButton athlete={v.player.athlete_id} player={v.player.player} />
+      )}
 
       <nav className="pp-scope" aria-label="Game or quarter">
         {SCOPES.map((s) => (
@@ -671,6 +679,7 @@ function Picker({ slate }: { slate: Slate }) {
       </Link>
       <p className="pp-kicker">Research, not picks</p>
       <h1>Player props</h1>
+      <SavedPlayers slate={slate} />
       {slate.games.map((g) => {
         const seen = new Set<string>();
         const players = (slate.trends.get(g.id) || [])
@@ -700,5 +709,38 @@ function Picker({ slate }: { slate: Slate }) {
         );
       })}
     </div>
+  );
+}
+
+/** His saved players, each linked to tonight's game when his team plays. */
+function SavedPlayers({ slate }: { slate: Slate }) {
+  const rows = useFollowed();
+  if (!rows?.length) return null;
+  return (
+    <section className="pp-card">
+      <h2>Your saved players</h2>
+      <div className="pp-pick">
+        {rows.map((r) => {
+          const team = slate.lines.find(
+            (l) => l.athlete_id === r.athlete_id,
+          )?.team;
+          const g = slate.games.find(
+            (x) => x.away_team === team || x.home_team === team,
+          );
+          return g ? (
+            <Link
+              key={r.athlete_id}
+              href={`/nba/props/player?game=${g.id}&athlete=${r.athlete_id}`}
+            >
+              {r.player}
+            </Link>
+          ) : (
+            <span key={r.athlete_id} className="pp-idle">
+              {r.player} · no game tonight
+            </span>
+          );
+        })}
+      </div>
+    </section>
   );
 }

@@ -78,7 +78,9 @@ export function notificationPushPayload(job: {
           ? "New post in The Zone. Open Vegas Quant to read it."
           : job.type === "pick"
             ? "One of our picks on a live game was just decided. Open Vegas Quant to see it."
-            : "New community activity. Open Vegas Quant to see your notifications.",
+            : job.type === "player"
+              ? "News on a player you saved. Open Vegas Quant to see it."
+              : "New community activity. Open Vegas Quant to see your notifications.",
   };
 }
 export const defaultNotificationPreferences = (

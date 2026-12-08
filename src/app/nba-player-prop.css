@@ -411,3 +411,31 @@
 .pp-history span {
   color: var(--muted);
 }
+.pp-follow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.pp-follow button {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pp-follow button[aria-pressed="true"] {
+  border-color: #5fd38d;
+  color: #5fd38d;
+}
+.pp-follow small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pp-idle {
+  color: var(--muted);
+  font-size: 13px;
+}

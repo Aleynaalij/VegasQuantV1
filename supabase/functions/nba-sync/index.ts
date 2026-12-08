@@ -138,7 +138,23 @@ Deno.serve(async (req: Request) => {
       const attemptedEvents = dueEvents.slice(0, limit);
       const budgetDeferred = dueEvents.length - attemptedEvents.length;
       let failed = 0, empty = 0;
-      // Assists, threes and PRA: a separate, cheaper schedule close to tip (see cadence.ts).
+      for (const e of attemptedEvents) {
+        try {
+          const data: OddsEvent = await json(
+            `https://api.the-odds-api.com/v4/sports/basketball_nba/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&markets=${markets.join(",")}&bookmakers=${BOOKMAKERS.join(",")}&oddsFormat=american`,
+          );
+          const observations = await fingerprint(priceObservations([data], fixtures, "prop", markets, Date.now()));
+          propQuotes += (await ingest({ provider: "The Odds API NBA props", observations })).inserted;
+          // A valid deduplicated quote can insert zero rows; only normalization determines emptiness.
+          if (!observations.length) empty++;
+          // Only a stored fetch counts: a failed ingest leaves the event due for the next run.
+          fetched[e.id] = new Date(now).toISOString();
+        } catch {
+          failed++;
+        }
+      }
+      // Assists, threes and PRA: a separate, cheaper schedule close to tip (see cadence.ts), after the
+      // main fetch so this run's credit count is known.
       const lateKey = "late";
       const lateFetched = eventFetchCache({ market_key: last.details?.late_market_key, event_fetched_at: last.details?.late_fetched_at }, lateKey, now);
       let lateAttempted = 0, lateFailed = 0, lateSkipped = 0, lateUsed: string[] = [];
@@ -157,21 +173,6 @@ Deno.serve(async (req: Request) => {
           lateFetched[e.id] = new Date(now).toISOString();
         } catch {
           lateFailed++;
-        }
-      }
-      for (const e of attemptedEvents) {
-        try {
-          const data: OddsEvent = await json(
-            `https://api.the-odds-api.com/v4/sports/basketball_nba/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&markets=${markets.join(",")}&bookmakers=${BOOKMAKERS.join(",")}&oddsFormat=american`,
-          );
-          const observations = await fingerprint(priceObservations([data], fixtures, "prop", markets, Date.now()));
-          propQuotes += (await ingest({ provider: "The Odds API NBA props", observations })).inserted;
-          // A valid deduplicated quote can insert zero rows; only normalization determines emptiness.
-          if (!observations.length) empty++;
-          // Only a stored fetch counts: a failed ingest leaves the event due for the next run.
-          fetched[e.id] = new Date(now).toISOString();
-        } catch {
-          failed++;
         }
       }
       await recordRun("The Odds API NBA props", failed || empty || budgetDeferred ? "partial" : !eligible.length ? "no upcoming events" : !dueEvents.length ? "not due" : "ok", {
