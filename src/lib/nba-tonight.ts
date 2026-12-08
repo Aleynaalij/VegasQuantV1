@@ -4,6 +4,7 @@ import { lineMoves, type LineMove } from "./nba-line-moves";
 import { lateScratches, type LateScratch } from "./nba-late-news";
 import { nbaWhen } from "@/lib/nba-home";
 import {
+  lineHistory,
   onOffSplit,
   teamPace,
   type OnOffRow,
@@ -55,6 +56,15 @@ export type Slate = {
   quotes: Map<string, BookQuote[]>;
   /** Every book's latest assists, threes and PRA quotes per game, for the player page; members only. */
   extraQuotes: Map<string, BookQuote<BookMarket>[]>;
+  /** Every stored prop snapshot per game, every book, for line history; members only. */
+  propRows?: Map<
+    string,
+    {
+      recorded_at: string;
+      observed_at: string | null;
+      payload: PropSnapshotPayload;
+    }[]
+  >;
   /** FanDuel line movement per game: `${market}|${player}` → open, now and each change. Members only. */
   moves: Map<string, Map<string, LineMove>>;
   /** Per game: rotation players FanDuel pulled while the injury report still lists them available. */
@@ -142,6 +152,7 @@ export async function loadSlate(
       defense: [],
       quotes: new Map(),
       extraQuotes: new Map(),
+      propRows: new Map(),
       moves: new Map(),
       scratches: new Map(),
     };
@@ -285,6 +296,7 @@ export async function loadSlate(
   let propsAt: string | null = null;
   const quotes = new Map<string, BookQuote[]>();
   const extraQuotes = new Map<string, BookQuote<BookMarket>[]>();
+  const propRows: NonNullable<Slate["propRows"]> = new Map();
   const moves = new Map<string, Map<string, LineMove>>();
   const scratches = new Map<string, LateScratch[]>();
   if (member) {
@@ -335,6 +347,10 @@ export async function loadSlate(
           Date.now(),
         ),
       );
+      propRows.set(
+        g.id,
+        rows.filter((r) => r.kind === "prop" && r.game_id === g.id) as never,
+      );
       extraQuotes.set(
         g.id,
         allBookQuotes<BookMarket>(
@@ -384,6 +400,7 @@ export async function loadSlate(
     defense,
     quotes,
     extraQuotes,
+    propRows,
     moves,
     scratches,
   };
@@ -416,6 +433,8 @@ export async function loadFirstQuarters(athlete: string, client = supabase) {
  * His shot chart, on/off rows with each game's final and length, and every team's recorded box for
  * pace this season. Members only (RLS on the tables is the same as the box score).
  */
+type PropSnapshotPayload = Parameters<typeof lineHistory>[0][number]["payload"];
+
 export async function loadCourt(
   athlete: string,
   season: number | null,

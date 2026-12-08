@@ -13,8 +13,7 @@ import {
 
 const signed = (n: number | null) =>
   n == null ? "—" : n > 0 ? `+${n}` : `${n}`;
-const odds = (p: number | null) =>
-  p == null ? "—" : p > 0 ? `+${p}` : `${p}`;
+const odds = (p: number | null) => (p == null ? "—" : p > 0 ? `+${p}` : `${p}`);
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-US", {
     timeZone: "America/New_York",
@@ -87,8 +86,7 @@ export function PlayerCourt({
   const mine = pace?.find((t) => t.team === team) || null;
   const theirs = pace?.find((t) => t.team === opponent) || null;
   const league = pace?.length
-    ? Math.round((pace.reduce((a, t) => a + t.pace, 0) / pace.length) * 10) /
-      10
+    ? Math.round((pace.reduce((a, t) => a + t.pace, 0) / pace.length) * 10) / 10
     : null;
   const lines = history.map((h) => h.line);
   const lo = Math.min(...lines),
@@ -161,7 +159,8 @@ export function PlayerCourt({
         )}
         <p className="pp-fine">
           Every field goal attempt this season from ESPN play-by-play, kept only
-          when his makes and attempts match the box score. Filled dots are makes.
+          when his makes and attempts match the box score. Filled dots are
+          makes.
         </p>
       </section>
 
@@ -171,7 +170,9 @@ export function PlayerCourt({
           <div className="pp-onoff">
             <div>
               <small>He&apos;s on</small>
-              <strong className={(onoff.on.net ?? 0) >= 0 ? "pp-up" : "pp-down"}>
+              <strong
+                className={(onoff.on.net ?? 0) >= 0 ? "pp-up" : "pp-down"}
+              >
                 {signed(onoff.on.net)}
               </strong>
               <span>{onoff.on.minutes} min</span>
@@ -222,4 +223,3 @@ export function PlayerCourt({
     </>
   );
 }
-

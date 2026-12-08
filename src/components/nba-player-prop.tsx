@@ -10,7 +10,15 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import { noAccess, type Access } from "@/lib/membership";
-import { loadFirstQuarters, loadSlate, type Slate } from "@/lib/nba-tonight";
+import {
+  loadCourt,
+  loadFirstQuarters,
+  loadSlate,
+  type Court,
+  type Slate,
+} from "@/lib/nba-tonight";
+import { lineHistory } from "@/lib/nba-court";
+import { PlayerCourt } from "./nba-player-court";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { buildPropRows } from "@/lib/nba-props";
 import {
@@ -65,6 +73,8 @@ export default function NbaPlayerProp() {
   const [error, setError] = useState("");
   // His recorded first quarters: null while loading, [] when none are recorded yet.
   const [quarters, setQuarters] = useState<PeriodRow[] | null>(null);
+  // His shot chart, on/off and league pace: null while loading or when it could not load.
+  const [court, setCourt] = useState<Court | null>(null);
   const allowed = access?.allowed === true || access?.admin === true;
 
   useEffect(() => {
@@ -81,6 +91,7 @@ export default function NbaPlayerProp() {
       setAccess(null);
       setSlate(null);
       setQuarters(null);
+      setCourt(null);
       void check();
     });
     return () => {
@@ -100,6 +111,19 @@ export default function NbaPlayerProp() {
       live = false;
     };
   }, [allowed, athlete]);
+
+  const season = slate?.games.find((g) => g.id === gameId)?.season ?? null;
+  useEffect(() => {
+    if (!allowed || !athlete || !slate) return;
+    let live = true;
+    setCourt(null);
+    loadCourt(athlete, season)
+      .then((c) => live && setCourt(c))
+      .catch(() => live && setCourt(null));
+    return () => {
+      live = false;
+    };
+  }, [allowed, athlete, season, slate]);
 
   useEffect(() => {
     if (!allowed) return;
@@ -146,6 +170,7 @@ export default function NbaPlayerProp() {
       initialStat={isStat(s) ? s : "pts"}
       initialScope={isScope(sc) ? sc : "game"}
       quarters={quarters}
+      court={court}
       now={Date.now()}
     />
   );
@@ -159,6 +184,7 @@ export function PlayerPropView({
   initialStat = "pts",
   initialScope = "game",
   quarters = null,
+  court = null,
   now,
 }: {
   slate: Slate;
@@ -168,6 +194,8 @@ export function PlayerPropView({
   initialScope?: Scope;
   /** His recorded first quarters for the 1Q tab: null while loading, [] when none yet. */
   quarters?: PeriodRow[] | null;
+  /** His shot chart, on/off and league pace: null while loading. */
+  court?: Court | null;
   /** Clock for quote freshness in the projection row. */
   now: number;
 }) {
@@ -594,6 +622,29 @@ export function PlayerPropView({
             </p>
           )}
         </section>
+      )}
+
+      {!q1 && (
+        <PlayerCourt
+          player={v.player.player}
+          team={v.player.team}
+          opponent={v.opponent.name}
+          shots={court?.shots ?? null}
+          onoff={court?.onoff ?? null}
+          pace={court?.pace ?? null}
+          history={
+            v.main
+              ? lineHistory(
+                  slate.propRows?.get(v.game.id) || [],
+                  v.player.player,
+                  v.main.market,
+                  v.main.book,
+                  nameKey,
+                )
+              : []
+          }
+          historyLabel={v.main ? `${v.main.book} ${v.info.short}` : null}
+        />
       )}
 
       <p className="pf-note">

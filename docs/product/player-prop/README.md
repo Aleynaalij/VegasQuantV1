@@ -38,3 +38,20 @@ reference line with no price, edge or projection; 3s and teammate correlations s
 Open it with `&scope=q1`.
 
 ![1st quarter, phone](1q-390.png)
+
+## Shot chart, on/off, pace and line history
+
+Members see four more sections on the full-game tab:
+
+- **Line history**: every stored quote change for tonight's book line (FanDuel for points and rebounds, otherwise the main book). There's no archive of earlier seasons' closing lines.
+- **Shot chart**: every field goal attempt from ESPN play-by-play, with zone splits.
+  - A game is recorded only when each player's makes, attempts, threes made and three attempts equal the box score.
+  - Missed end-of-period heaves are left out, as the box score does.
+- **On and off the floor**: the team's margin per 48 minutes with him on and off, rebuilt from starters and substitutions.
+  - Recorded only when every player's seconds are within a minute of his box-score minutes, and each side adds up to five players × the game's length and score.
+- **Pace**: possessions per 48 minutes (FGA + 0.44 × FTA − OREB + TOV, both teams averaged) for both teams, with league rank.
+
+Tables: `nba_shots`, `nba_player_onoff`, `nba_team_box`. They're written only by `record_nba_game_detail` from the `nba-results` job, which backfills older games 24 per run.
+
+![Sections at 390px](court-390.png)
+![Sections at 1280px](court-1280.png)
