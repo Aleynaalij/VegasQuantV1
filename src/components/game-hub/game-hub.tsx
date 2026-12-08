@@ -49,26 +49,31 @@ export function useLiveSummary(sport: LiveSport, game: HubGame) {
   const url = summaryUrl(sport, game);
   useEffect(() => {
     let live = true;
+    let polling = false;
+    let lastSummary: LiveSummary | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
+      if (polling) return;
       if (document.visibilityState === "hidden") {
         timer = setTimeout(tick, POLL_IDLE_MS);
         return;
       }
-      let next: LiveSummary | null = null;
+      polling = true;
       try {
         const r = await fetch(url, { cache: "no-store" });
         const body = (await r.json()) as { summary?: LiveSummary | null };
-        next = r.ok ? body.summary ?? null : null;
+        const next = r.ok ? body.summary ?? null : null;
         if (!live) return;
-        if (r.ok) {
+        if (r.ok && (next || lastSummary?.state !== "in")) {
+          lastSummary = next;
           setSummary(next);
           setStatus("ready");
-        } else setStatus((s) => (s === "ready" ? s : "unavailable"));
+        } else setStatus("unavailable");
       } catch {
-        if (live) setStatus((s) => (s === "ready" ? s : "unavailable"));
+        if (live) setStatus("unavailable");
       }
-      if (live) timer = setTimeout(tick, next?.state === "in" ? POLL_LIVE_MS : POLL_IDLE_MS);
+      polling = false;
+      if (live) timer = setTimeout(tick, lastSummary?.state === "in" ? POLL_LIVE_MS : POLL_IDLE_MS);
     };
     tick();
     const wake = () => {
@@ -94,6 +99,7 @@ export default function GameHub({
   game,
   tabs,
   members,
+  matchupIntro,
 }: {
   sport: LiveSport;
   game: HubGame;
@@ -101,8 +107,10 @@ export default function GameHub({
   tabs: HubTab[];
   /** Whether the viewer has research access (halftime reads use member-only lines). */
   members: boolean;
+  matchupIntro?: (live: boolean) => ReactNode;
 }) {
   const { summary, status } = useLiveSummary(sport, game);
+  const liveFirst = !!matchupIntro && summary?.state === "in";
   const reads = READ_SPORTS.has(sport);
   const started = summary?.state === "in" || summary?.state === "post";
   const all = useMemo(() => {
@@ -158,8 +166,32 @@ export default function GameHub({
 
   return (
     <section className="gh" aria-label="Game hub">
+      {!liveFirst && status !== "loading" && matchupIntro?.(false)}
+      {liveFirst && summary && (
+        <header className="gh-matchup-live">
+          <h1 className="sr-only">{game.away} at {game.home}</h1>
+          <div className="gh-matchup-status">
+            <span>{status === "unavailable" ? "Feed delayed" : summary.halftime ? "Halftime" : "Live"}</span>
+            <span>{summary.halftime ? null : summary.detail}</span>
+          </div>
+          <div className="gh-matchup-teams">
+            {([summary.away, summary.home]).map((team) => (
+              <div key={team.abbreviation}>
+                <span>{team.name || team.abbreviation}</span>
+                <strong>{team.score ?? "–"}</strong>
+              </div>
+            ))}
+          </div>
+          {summary.plays[0] && (
+            <div className="gh-matchup-play">
+              <small>{summary.plays[0].scoring ? "Latest play · Scoring play" : "Latest play"}</small>
+              <p>{summary.plays[0].text}</p>
+            </div>
+          )}
+        </header>
+      )}
       <div className="gh-bar">
-        {started || status === "loading" ? (
+        {started || status === "loading" || (matchupIntro && status === "unavailable") ? (
           <div className="gh-score" aria-live="polite">
             {summary ? (
               <>
@@ -169,10 +201,12 @@ export default function GameHub({
                 <span>
                   {summary.home.abbreviation} <b>{summary.home.score ?? "–"}</b>
                 </span>
-                <em className={summary.state === "in" ? "gh-live" : undefined}>{summary.detail}</em>
+                <em className={summary.state === "in" && status !== "unavailable" ? "gh-live" : undefined}>
+              {status === "unavailable" ? "Feed delayed" : summary.detail}
+            </em>
               </>
             ) : (
-              <em>Checking the live feed…</em>
+              <em>{status === "unavailable" ? "Live feed unavailable. Retrying…" : "Checking the live feed…"}</em>
             )}
           </div>
         ) : null}
@@ -201,6 +235,7 @@ export default function GameHub({
       </div>
       {all.map((t) => (
         <section key={t.id} id={`game-${t.id}`} aria-label={t.label} className="gh-panel">
+          {liveFirst && t.id === "research" && matchupIntro?.(true)}
           {t.content}
         </section>
       ))}
