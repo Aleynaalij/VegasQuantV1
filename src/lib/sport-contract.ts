@@ -1,6 +1,9 @@
 /** Shared read contract v1. NHL/NCAAB use sports_*; NBA/NFL retain their existing stores. */
 export type Sport = "nfl" | "nba" | "nhl" | "ncaab";
 export type NewSport = Extract<Sport, "nhl" | "ncaab">;
+/** Sports the shared sports_* feed stores. Soccer (Premier League) has its own desk and is not an
+ *  app-wide Sport chip. */
+export type FeedSport = NewSport | "soccer";
 export type SportSource = { url: string; sha256: string; retrieved_at: string };
 export type SportTeam = {
   id: string;
@@ -11,7 +14,7 @@ export type SportTeam = {
 };
 export type SportGame = {
   id: string;
-  sport: NewSport;
+  sport: FeedSport;
   provider_id: string;
   slug: string;
   away: SportTeam;
@@ -32,7 +35,7 @@ export type SportGame = {
 export type SportMarket = {
   id: string;
   game_id: string;
-  sport: NewSport;
+  sport: FeedSport;
   book: "FanDuel";
   market:
     | "h2h"
@@ -45,7 +48,8 @@ export type SportMarket = {
   selection: string;
   player: string | null;
   athlete_id: string | null;
-  side: "home" | "away" | null;
+  /** "draw" only on soccer's three-way match result. */
+  side: "home" | "away" | "draw" | null;
   direction: "Over" | "Under" | "Yes" | null;
   line: number | null;
   odds: number;
@@ -54,7 +58,8 @@ export type SportMarket = {
   settlement:
     | "including_overtime"
     | "including_overtime_shootout"
-    | "skater_stats_excluding_shootout";
+    | "skater_stats_excluding_shootout"
+    | "regulation_90";
   settlement_note: string;
   source: SportSource;
 };
@@ -87,7 +92,7 @@ export type SportResult = {
 };
 export type SportPage = {
   version: 1;
-  sport: NewSport;
+  sport: FeedSport;
   games: SportGame[];
   markets: SportMarket[];
   facts: SportFact[];

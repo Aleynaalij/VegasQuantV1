@@ -1,5 +1,5 @@
 import type {
-  NewSport,
+  FeedSport as NewSport,
   SportGame,
   SportMarket,
   SportSource,
@@ -8,10 +8,12 @@ import type {
 export const paths = {
   nhl: "hockey/nhl",
   ncaab: "basketball/mens-college-basketball",
+  soccer: "soccer/eng.1",
 } as const;
 export const oddsKeys = {
   nhl: "icehockey_nhl",
   ncaab: "basketball_ncaab",
+  soccer: "soccer_epl",
 } as const;
 export const allowedMarkets = {
   nhl: [
@@ -22,6 +24,7 @@ export const allowedMarkets = {
     "player_goal_scorer_anytime",
   ],
   ncaab: ["h2h", "spreads", "totals"],
+  soccer: ["h2h", "totals"],
 } as const;
 export const sha256 = async (s: string) =>
   Array.from(
@@ -70,8 +73,10 @@ export function scoreboardGames(
   return events.flatMap((e) => {
     const c = array(e.competitions)[0],
       s = obj(e.season);
-    if (!c || ![2, 3].includes(s.type) || !/^\d+$/.test(String(e.id)))
-      return [];
+    // ESPN soccer season types are league ids (e.g. 14308), not 2/3 regular/post season.
+    const seasonOk =
+      sport === "soccer" ? Number.isInteger(s.type) : [2, 3].includes(s.type);
+    if (!c || !seasonOk || !/^\d+$/.test(String(e.id))) return [];
     const away = team(
         obj(array(c.competitors).find((t) => t.homeAway === "away")?.team),
         sport,
@@ -125,16 +130,22 @@ const key = (s: string) =>
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
+/** Soccer books write "Brighton and Hove Albion" where ESPN writes "Brighton & Hove Albion". */
+const loose = (s: string) => key(s.replace(/&|\band\b/gi, " "));
+const sameName = (a: string, b: string, sport: string) =>
+  key(a) === key(b) || (sport === "soccer" && loose(a) === loose(b));
 /** Match names to the SAME pair and start, never fuzzy text. Short/team abbreviations are aliases. */
 export function gameForEvent(e: any, games: SportGame[]) {
-  const matches = (t: SportGame["home"], name: string) =>
-    [t.name, t.short_name].some((n) => key(n) === key(name || ""));
+  const matches = (t: SportGame["home"], name: string, sport: string) =>
+    [t.name, t.short_name].some((n) => sameName(n, name || "", sport));
   const candidates = games.filter((g) => {
-    const same = matches(g.home, e.home_team) && matches(g.away, e.away_team);
+    const same =
+      matches(g.home, e.home_team, g.sport) &&
+      matches(g.away, e.away_team, g.sport);
     const neutralSwap =
       g.neutral_site === true &&
-      matches(g.home, e.away_team) &&
-      matches(g.away, e.home_team);
+      matches(g.home, e.away_team, g.sport) &&
+      matches(g.away, e.home_team, g.sport);
     return (
       (same || neutralSwap) &&
       Math.abs(Date.parse(g.start_time) - Date.parse(e.commence_time)) <=
@@ -181,11 +192,15 @@ export function normalizeMarkets(
         const at = iso(m.last_update || b.last_update);
         if (!at || Date.parse(at) > now || now - Date.parse(at) > 30 * 60000)
           continue;
-        // A three-way market is not the requested overtime-inclusive NHL moneyline.
+        // A three-way market is not the requested overtime-inclusive NHL moneyline. Soccer's match
+        // result is exactly three-way: home, draw, away.
+        const outcomes = array(m.outcomes);
         if (
           m.key === "h2h" &&
-          (array(m.outcomes).length !== 2 ||
-            array(m.outcomes).some((o) => o.name === "Draw"))
+          (sport === "soccer"
+            ? outcomes.length !== 3 ||
+              outcomes.filter((o) => o.name === "Draw").length !== 1
+            : outcomes.length !== 2 || outcomes.some((o) => o.name === "Draw"))
         )
           continue;
         for (const o of array(m.outcomes)) {
@@ -196,12 +211,14 @@ export function normalizeMarkets(
           )
             continue;
           const isPlayer = m.key.startsWith("player_"),
-            side = [g.home.name, g.home.short_name].some(
-              (n) => key(n) === key(o.name || ""),
+            side = sport === "soccer" && m.key === "h2h" && o.name === "Draw"
+              ? "draw"
+              : [g.home.name, g.home.short_name].some(
+              (n) => sameName(n, o.name || "", sport),
             )
               ? "home"
               : [g.away.name, g.away.short_name].some(
-                    (n) => key(n) === key(o.name || ""),
+                    (n) => sameName(n, o.name || "", sport),
                   )
                 ? "away"
                 : null;
@@ -228,9 +245,14 @@ export function normalizeMarkets(
             (!Number.isFinite(line) || (m.key !== "spreads" && line < 0))
           )
             continue;
+          // Quarter lines (2.25, 2.75) settle half-and-half; only whole and half goals are shown.
+          if (sport === "soccer" && line !== null && !Number.isInteger(line * 2))
+            continue;
           const settlement = isPlayer
             ? "skater_stats_excluding_shootout"
-            : sport === "nhl"
+            : sport === "soccer"
+              ? "regulation_90"
+              : sport === "nhl"
               ? "including_overtime_shootout"
               : "including_overtime";
           out.push({
@@ -239,7 +261,13 @@ export function normalizeMarkets(
             book: BOOK_NAMES[bookKey] as SportMarket["book"],
             market: m.key,
             period: "full_game",
-            selection: isPlayer ? o.description : side ? g[side].name : o.name,
+            selection: isPlayer
+              ? o.description
+              : side === "draw"
+                ? "Draw"
+                : side
+                  ? g[side].name
+                  : o.name,
             player: isPlayer ? o.description : null,
             athlete_id: null,
             side,
@@ -253,7 +281,11 @@ export function normalizeMarkets(
             settlement,
             settlement_note: isPlayer
               ? "Player must appear on ice; overtime counts, shootout goals excluded. Points = goals + assists."
-              : sport === "nhl"
+              : sport === "soccer"
+                ? m.key === "totals"
+                  ? "Goals in 90 minutes plus stoppage time; extra time and penalties excluded. A total landing exactly on the line pushes."
+                  : "Result after 90 minutes plus stoppage time; extra time and penalties do not count."
+                : sport === "nhl"
                 ? "Full game including overtime and shootout; final official score."
                 : m.key === "totals"
                   ? "Full game including overtime; a total landing exactly on the line pushes."

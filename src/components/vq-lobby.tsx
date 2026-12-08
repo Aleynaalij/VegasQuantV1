@@ -84,6 +84,9 @@ export default function VqLobby({
             );
           })}
         </nav>
+        <Link className="vq-lobby-all-sports" href="/soccer" prefetch={false}>
+          Premier League soccer <ArrowRight size={17} aria-hidden="true" />
+        </Link>
         {/* Keep hash entries in the App Router's history so Back from a game restores Home. */}
         <Link className="vq-lobby-all-sports" href="#vq-tonight">
           <Grid2X2 size={20} aria-hidden="true" /> All sports{" "}
