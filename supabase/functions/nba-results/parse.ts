@@ -10,6 +10,7 @@ export type Summary = {
     }[];
   };
   boxscore?: {
+    teams?: { team?: { displayName?: string }; statistics?: { name?: string; displayValue?: string }[] }[];
     players?: {
       team?: { displayName?: string };
       statistics?: {
@@ -22,6 +23,10 @@ export type Summary = {
   plays?: Play[];
 };
 type Play = {
+  sequenceNumber?: string | number;
+  clock?: { displayValue?: string };
+  coordinate?: { x?: number; y?: number };
+  pointsAttempted?: number;
   period?: { number?: number };
   type?: { text?: string };
   text?: string;
@@ -175,6 +180,150 @@ export function periodPayload(data: Summary, game: Game) {
     completed: true as const,
     periods,
     players: [...lines].map(([athlete_id, ps]) => ({ athlete_id, periods: played.has(athlete_id) ? ps : [] })),
+  };
+}
+
+export type Shot = { seq: number; athlete_id: string; period: number; x: number | null; y: number | null; made: boolean; three: boolean };
+export type OnOff = { athlete_id: string; seconds: number; team_pts: number; opp_pts: number };
+export type TeamBox = { side: "away" | "home"; fga: number; fta: number; oreb: number; tov: number };
+
+const periodSeconds = (n: number) => (n <= 4 ? 720 : 300);
+/** Seconds left on a period clock: "10:48", "0:07" or "45.3"; NaN when unreadable. */
+export function clockSeconds(v: string | undefined) {
+  const m = /^(\d{1,2}):(\d{2})(?:\.\d+)?$/.exec(v ?? "");
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  return /^\d{1,2}(\.\d+)?$/.test(v ?? "") ? Math.floor(Number(v)) : NaN;
+}
+
+/** Every field goal attempt with its court spot (ESPN half-court feet; null when ESPN has none). */
+function shotsOf(plays: Play[]): Shot[] | string {
+  const out: Shot[] = [];
+  for (const p of plays) {
+    if (p.shootingPlay !== true || /free throw/i.test(p.type?.text || "")) continue;
+    // A missed end-of-period heave is not a field goal attempt in the box score.
+    if (p.scoringPlay !== true && /\bheave\b/i.test(p.text || "")) continue;
+    const seq = Number(p.sequenceNumber);
+    const id = p.participants?.[0]?.athlete?.id;
+    if (!Number.isInteger(seq) || seq < 0 || !id) return "Shot without a sequence or shooter";
+    if (p.pointsAttempted !== 2 && p.pointsAttempted !== 3) return "Shot with an unreadable value";
+    const x = p.coordinate?.x, y = p.coordinate?.y;
+    const spot = Number.isInteger(x) && Number.isInteger(y) && x! >= 0 && x! <= 50 && y! >= 0 && y! <= 94;
+    out.push({ seq, athlete_id: id, period: p.period!.number!, x: spot ? x! : null, y: spot ? y! : null, made: p.scoringPlay === true, three: p.pointsAttempted === 3 });
+  }
+  return out;
+}
+
+/**
+ * Seconds on court and points scored for and against while on, from starters and substitutions.
+ * Period 1 opens with the box score's starters; a later period opens with whoever acts in it before
+ * being subbed in (or, for one missing player, the only one left from the previous period's close).
+ * Null when any period cannot be opened with five a side; the database also checks each player's
+ * seconds against his box-score minutes.
+ */
+function onOffOf(plays: Play[], periods: number, sideOf: Map<string, "away" | "home">, starters: Set<string>): OnOff[] | null {
+  const acc = new Map<string, OnOff>();
+  for (const id of sideOf.keys()) acc.set(id, { athlete_id: id, seconds: 0, team_pts: 0, opp_pts: 0 });
+  const isSub = (p: Play) => /substitution/i.test(p.type?.text || "");
+  const ignore = (p: Play) => /technical|ejection|challenge|timeout|delay|jump ball/i.test(p.type?.text || "");
+  let on = new Set<string>(starters);
+  for (let n = 1; n <= periods; n++) {
+    const inPeriod = plays.filter((p) => p.period?.number === n);
+    if (n > 1) {
+      const open = new Set<string>(), entered = new Set<string>();
+      for (const p of inPeriod) {
+        if (ignore(p)) continue;
+        const who = (p.participants || []).map((x) => x.athlete?.id).filter((x): x is string => !!x && sideOf.has(x));
+        if (isSub(p)) {
+          const [inn, out] = who;
+          if (out && !entered.has(out)) open.add(out);
+          if (inn) entered.add(inn);
+        } else for (const id of who) if (!entered.has(id)) open.add(id);
+      }
+      for (const side of ["away", "home"] as const) {
+        const mine = [...open].filter((id) => sideOf.get(id) === side);
+        if (mine.length === 4) {
+          const left = [...on].filter((id) => sideOf.get(id) === side && !open.has(id) && !entered.has(id));
+          if (left.length === 1) open.add(left[0]);
+        }
+      }
+      on = open;
+    }
+    for (const side of ["away", "home"] as const) if ([...on].filter((id) => sideOf.get(id) === side).length !== 5) return null;
+    let at = periodSeconds(n);
+    const tick = (left: number) => {
+      if (!Number.isFinite(left) || left > at) return;
+      for (const id of on) acc.get(id)!.seconds += at - left;
+      at = left;
+    };
+    for (const p of inPeriod) {
+      tick(clockSeconds(p.clock?.displayValue));
+      if (isSub(p)) {
+        const [inn, out] = (p.participants || []).map((x) => x.athlete?.id);
+        if (!inn || !out || !sideOf.has(inn) || !on.has(out) || on.has(inn)) return null;
+        on.delete(out);
+        on.add(inn);
+      } else if (p.scoringPlay === true && Number.isInteger(p.scoreValue) && p.scoreValue! > 0) {
+        const side = sideOf.get(p.participants?.[0]?.athlete?.id || "");
+        if (!side) return null;
+        for (const id of on) {
+          const a = acc.get(id)!;
+          if (sideOf.get(id) === side) a.team_pts += p.scoreValue!;
+          else a.opp_pts += p.scoreValue!;
+        }
+      }
+    }
+    tick(0);
+  }
+  return [...acc.values()];
+}
+
+/**
+ * Shot chart, on/off and team possessions inputs for a final game. Each part is null when it cannot
+ * be read; the database checks shots against the box score's makes and attempts, on/off against
+ * minutes and scores, and team totals against the players' shooting.
+ */
+export function detailPayload(data: Summary, game: Game) {
+  if (data.header?.id != null && String(data.header.id) !== game.provider_id) return "NBA provider event mismatch";
+  const status = data.header?.competitions?.[0]?.status?.type;
+  if (status?.completed !== true || status?.name !== "STATUS_FINAL") return { provider_id: game.provider_id, completed: false as const };
+  const plays = Array.isArray(data.plays) ? data.plays : [];
+  if (!plays.length) return "Summary has no play-by-play";
+  let periods = 4;
+  for (const p of plays) {
+    const n = p.period?.number;
+    if (!Number.isInteger(n) || n! < 1 || n! > 10) return "Play with an unreadable period";
+    periods = Math.max(periods, n!);
+  }
+  const sides: Record<string, "away" | "home"> = { [game.away_team]: "away", [game.home_team]: "home" };
+  const sideOf = new Map<string, "away" | "home">();
+  const starters = new Set<string>();
+  for (const t of data.boxscore?.players || []) {
+    const side = sides[canonicalTeam(t.team?.displayName || "")];
+    if (!side) return `Box score team ${t.team?.displayName ?? "?"} is not in this game`;
+    for (const a of t.statistics?.[0]?.athletes || []) {
+      const id = a.athlete?.id;
+      if (!id) continue;
+      sideOf.set(id, side);
+      if (a.starter === true) starters.add(id);
+    }
+  }
+  const shots = shotsOf(plays);
+  let teams: TeamBox[] | null = [];
+  for (const t of data.boxscore?.teams || []) {
+    const side = sides[canonicalTeam(t.team?.displayName || "")];
+    const stat = (k: string) => t.statistics?.find((s) => s.name === k)?.displayValue;
+    const row = { side: side!, fga: attempted(stat(FIELD_GOALS)), fta: attempted(stat(FREE_THROWS)), oreb: count(stat("offensiveRebounds")), tov: count(stat("totalTurnovers")) };
+    if (!side || ![row.fga, row.fta, row.oreb, row.tov].every(Number.isFinite)) { teams = null; break; }
+    teams.push(row);
+  }
+  if (teams && teams.length !== 2) teams = null;
+  return {
+    provider_id: game.provider_id,
+    completed: true as const,
+    periods,
+    shots: typeof shots === "string" ? null : shots,
+    onoff: onOffOf(plays, periods, sideOf, starters),
+    teams,
   };
 }
 

@@ -4,6 +4,14 @@ import { lineMoves, type LineMove } from "./nba-line-moves";
 import { lateScratches, type LateScratch } from "./nba-late-news";
 import { nbaWhen } from "@/lib/nba-home";
 import {
+  lineHistory,
+  onOffSplit,
+  teamPace,
+  type OnOffRow,
+  type ShotRow,
+  type TeamBoxRow,
+} from "./nba-court";
+import {
   allBookQuotes,
   EXTRA_MARKETS,
   latestInjuries,
@@ -48,6 +56,15 @@ export type Slate = {
   quotes: Map<string, BookQuote[]>;
   /** Every book's latest assists, threes and PRA quotes per game, for the player page; members only. */
   extraQuotes: Map<string, BookQuote<BookMarket>[]>;
+  /** Every stored prop snapshot per game, every book, for line history; members only. */
+  propRows?: Map<
+    string,
+    {
+      recorded_at: string;
+      observed_at: string | null;
+      payload: PropSnapshotPayload;
+    }[]
+  >;
   /** FanDuel line movement per game: `${market}|${player}` → open, now and each change. Members only. */
   moves: Map<string, Map<string, LineMove>>;
   /** Per game: rotation players FanDuel pulled while the injury report still lists them available. */
@@ -135,6 +152,7 @@ export async function loadSlate(
       defense: [],
       quotes: new Map(),
       extraQuotes: new Map(),
+      propRows: new Map(),
       moves: new Map(),
       scratches: new Map(),
     };
@@ -278,6 +296,7 @@ export async function loadSlate(
   let propsAt: string | null = null;
   const quotes = new Map<string, BookQuote[]>();
   const extraQuotes = new Map<string, BookQuote<BookMarket>[]>();
+  const propRows: NonNullable<Slate["propRows"]> = new Map();
   const moves = new Map<string, Map<string, LineMove>>();
   const scratches = new Map<string, LateScratch[]>();
   if (member) {
@@ -328,6 +347,10 @@ export async function loadSlate(
           Date.now(),
         ),
       );
+      propRows.set(
+        g.id,
+        rows.filter((r) => r.kind === "prop" && r.game_id === g.id) as never,
+      );
       extraQuotes.set(
         g.id,
         allBookQuotes<BookMarket>(
@@ -377,6 +400,7 @@ export async function loadSlate(
     defense,
     quotes,
     extraQuotes,
+    propRows,
     moves,
     scratches,
   };
@@ -404,3 +428,104 @@ export async function loadFirstQuarters(athlete: string, client = supabase) {
     assists: number;
   }[];
 }
+
+/**
+ * His shot chart, on/off rows with each game's final and length, and every team's recorded box for
+ * pace this season. Members only (RLS on the tables is the same as the box score).
+ */
+type PropSnapshotPayload = Parameters<typeof lineHistory>[0][number]["payload"];
+
+export async function loadCourt(
+  athlete: string,
+  season: number | null,
+  client = supabase,
+) {
+  // Shots and on/off are kept to the selected game's season, like pace below.
+  const shots = await all<ShotRow>((from, to) => {
+    let q = client
+      .from("nba_shots")
+      .select(
+        "game_id,x,y,made,three,nba_player_results!inner(nba_game_results!inner(nba_games!inner(season)))",
+      )
+      .eq("athlete_id", athlete);
+    if (season != null)
+      q = q.eq("nba_player_results.nba_game_results.nba_games.season", season);
+    return q
+      .order("game_id")
+      .order("seq")
+      .range(from, to) as unknown as PromiseLike<{
+      data: ShotRow[] | null;
+      error: unknown;
+    }>;
+  });
+  let onoffQuery = client
+    .from("nba_player_onoff")
+    .select(
+      "game_id,seconds,team_pts,opp_pts,nba_player_results!inner(side,nba_game_results!inner(away_score,home_score,nba_games!inner(season)))",
+    )
+    .eq("athlete_id", athlete);
+  if (season != null)
+    onoffQuery = onoffQuery.eq(
+      "nba_player_results.nba_game_results.nba_games.season",
+      season,
+    );
+  const onoff = await onoffQuery.limit(200);
+  if (onoff.error) throw onoff.error;
+  type BoxWithGame = TeamBoxRow & {
+    nba_game_results: {
+      nba_games: { away_team: string; home_team: string; season: number };
+    };
+  };
+  const boxes = await all<BoxWithGame>((from, to) => {
+    let q = client
+      .from("nba_team_box")
+      .select(
+        "game_id,side,periods,fga,fta,oreb,tov,nba_game_results!inner(nba_games!inner(away_team,home_team,season))",
+      );
+    if (season != null) q = q.eq("nba_game_results.nba_games.season", season);
+    return q
+      .order("game_id")
+      .order("side")
+      .range(from, to) as unknown as PromiseLike<{
+      data: BoxWithGame[] | null;
+      error: unknown;
+    }>;
+  });
+  const periods = new Map(boxes.map((b) => [b.game_id, b.periods]));
+  const finals = new Map<
+    string,
+    { team: number; opp: number; periods: number }
+  >();
+  const rows: OnOffRow[] = [];
+  for (const r of (onoff.data || []) as unknown as (OnOffRow & {
+    nba_player_results: {
+      side: "away" | "home";
+      nba_game_results: { away_score: number; home_score: number };
+    };
+  })[]) {
+    const p = periods.get(r.game_id);
+    const res = r.nba_player_results?.nba_game_results;
+    if (!p || !res) continue;
+    const away = r.nba_player_results.side === "away";
+    finals.set(r.game_id, {
+      team: away ? res.away_score : res.home_score,
+      opp: away ? res.home_score : res.away_score,
+      periods: p,
+    });
+    rows.push({
+      game_id: r.game_id,
+      seconds: r.seconds,
+      team_pts: r.team_pts,
+      opp_pts: r.opp_pts,
+    });
+  }
+  const games = new Map(
+    boxes.map((b) => [b.game_id, b.nba_game_results.nba_games]),
+  );
+  return {
+    shots,
+    onoff: onOffSplit(rows, finals),
+    pace: teamPace(boxes, games),
+  };
+}
+export type Court = Awaited<ReturnType<typeof loadCourt>>;

@@ -2,10 +2,11 @@
 // public.record_nba_result, which checks it adds up and records it once it is unchanged for 3 hours.
 // 3-point attempts go to public.record_nba_three_attempts, and field goals and free throws to
 // public.record_nba_shooting, and per-quarter lines from the play-by-play to
-// public.record_nba_player_periods, once the box score is recorded.
+// public.record_nba_player_periods, and shots, on/off and team possessions to
+// public.record_nba_game_detail, once the box score is recorded.
 // Writes only through those functions and feed_runs; never touches nba_games, nba_observations or NFL.
 import { createClient } from "@supabase/supabase-js";
-import { resultPayload, periodPayload, dueGames, summaryUrl, type Summary } from "./parse.ts";
+import { resultPayload, periodPayload, detailPayload, dueGames, summaryUrl, type Summary } from "./parse.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -58,6 +59,16 @@ Deno.serve(async (req: Request) => {
     const s = r.data?.status || "UNKNOWN";
     periods[s] = (periods[s] || 0) + 1;
   };
+  const details: Record<string, number> = {};
+  const recordDetail = async (data: Summary, g: { provider_id: string; away_team: string; home_team: string }) => {
+    const payload = detailPayload(data, g);
+    if (typeof payload === "string") throw Error(payload);
+    if (!payload.completed) return;
+    const r = await db.rpc("record_nba_game_detail", { p: payload });
+    if (r.error) throw Error(r.error.message);
+    const s = r.data?.status || "UNKNOWN";
+    details[s] = (details[s] || 0) + 1;
+  };
   try {
     const games = await db.from("nba_games").select("id,provider_id,away_team,home_team,tipoff")
       .lte("tipoff", new Date(now - 2 * 3600000).toISOString())
@@ -86,6 +97,9 @@ Deno.serve(async (req: Request) => {
             await recordShooting(payload);
             await recordPeriods(data, g).catch((e) => {
               errors.push({ game: g.provider_id, reason: ("Periods: " + (e instanceof Error ? e.message : "read failed")).slice(0, 160) });
+            });
+            await recordDetail(data, g).catch((e) => {
+              errors.push({ game: g.provider_id, reason: ("Detail: " + (e instanceof Error ? e.message : "read failed")).slice(0, 160) });
             });
           }
         } catch (e) {
@@ -135,12 +149,24 @@ Deno.serve(async (req: Request) => {
         }
       }));
     }
+    // Recorded games from before shots, on/off and team possessions were kept.
+    const noDetail = await db.rpc("nba_game_detail_missing", { p_limit: 24 });
+    if (noDetail.error) throw noDetail.error;
+    for (let i = 0; i < (noDetail.data || []).length; i += 4) {
+      await Promise.all((noDetail.data || []).slice(i, i + 4).map(async (g: { provider_id: string; away_team: string; home_team: string }) => {
+        try {
+          await recordDetail(JSON.parse(await readSummary(g.provider_id)), g);
+        } catch (e) {
+          errors.push({ game: g.provider_id, reason: ("Detail: " + (e instanceof Error ? e.message : "read failed")).slice(0, 160) });
+        }
+      }));
+    }
     await db.from("feed_runs").insert({
       provider: "ESPN NBA results",
       status: errors.length ? (checked ? "partial" : "error") : "ok",
-      details: { due: due.length, checked, statuses, threes, shots, periods, errors },
+      details: { due: due.length, checked, statuses, threes, shots, periods, details, errors },
     });
-    return Response.json({ due: due.length, checked, statuses, threes, shots, periods, failed: errors.length });
+    return Response.json({ due: due.length, checked, statuses, threes, shots, periods, details, failed: errors.length });
   } catch (e) {
     await db.from("feed_runs").insert({
       provider: "ESPN NBA results",

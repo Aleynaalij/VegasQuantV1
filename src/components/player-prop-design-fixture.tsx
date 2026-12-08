@@ -127,6 +127,63 @@ const EXTRA: BookQuote<BookMarket>[] = [
   },
 ];
 
+// Synthetic FanDuel points line for the center moving from 22.5 to 23.5 through the day.
+const HISTORY = [
+  [-14, 22.5, -112, -108],
+  [-9, 22.5, -120, 100],
+  [-5, 23.5, -105, -115],
+  [-1, 23.5, -110, -110],
+].map(([h, point, over, under]) => ({
+  recorded_at: new Date(now + h * 3600000).toISOString(),
+  observed_at: new Date(now + h * 3600000).toISOString(),
+  payload: {
+    book: "FanDuel",
+    market: "player_points",
+    outcomes: [
+      { name: "Over", description: "Sample Center", point, price: over },
+      { name: "Under", description: "Sample Center", point, price: under },
+    ],
+  },
+}));
+
+// Synthetic shot chart: a center who lives at the rim with some mid-range and a few threes.
+const SPOTS: [number, number, number][] = [
+  [25, 1, 40],
+  [23, 3, 18],
+  [27, 2, 16],
+  [20, 7, 10],
+  [30, 9, 8],
+  [14, 14, 6],
+  [36, 13, 6],
+  [25, 17, 7],
+  [2, 4, 3],
+  [25, 25, 4],
+];
+const SHOTS = SPOTS.flatMap(([x, y, n], k) =>
+  Array.from({ length: n }, (_, i) => ({
+    game_id: `syn-${i % 20}`,
+    x: Math.max(0, Math.min(50, x + ((i * 7) % 5) - 2)),
+    y: Math.max(0, y + ((i * 3) % 3) - 1),
+    made: (i + k) % 10 < (y < 4 ? 7 : y < 14 ? 5 : 4),
+    three: y >= 23 || (x <= 3 && y < 9),
+  })),
+);
+const COURT = {
+  shots: SHOTS,
+  onoff: {
+    games: 20,
+    on: { minutes: 640, net: 6.4 },
+    off: { minutes: 330, net: -3.1 },
+  },
+  // 30 synthetic teams, fastest first: the opponent 4th, the center's team 24th.
+  pace: Array.from({ length: 30 }, (_, i) => ({
+    team: i === 3 ? OPP : i === 23 ? TEAM : `Sample Team ${i + 1}`,
+    games: 20,
+    pace: Math.round((104 - i * 0.3) * 10) / 10,
+    rank: i + 1,
+  })),
+};
+
 export const FIXTURE: Slate = {
   games: [
     {
@@ -153,6 +210,7 @@ export const FIXTURE: Slate = {
   quotes: new Map([["syn-tonight", quotes]]),
   moves: new Map(),
   extraQuotes: new Map([["syn-tonight", EXTRA]]),
+  propRows: new Map([["syn-tonight", HISTORY]]),
   scratches: new Map(),
 };
 
@@ -175,6 +233,7 @@ export default function DesignPlayerProp() {
         gameId="syn-tonight"
         athlete="syn-1"
         quarters={QUARTERS}
+        court={COURT}
         now={now}
       />
     </Shell>
