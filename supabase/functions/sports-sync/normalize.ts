@@ -24,7 +24,7 @@ export const allowedMarkets = {
     "player_goal_scorer_anytime",
   ],
   ncaab: ["h2h", "spreads", "totals"],
-  soccer: ["h2h", "totals"],
+  soccer: ["h2h", "totals", "player_goal_scorer_anytime", "player_shots_on_target"],
 } as const;
 export const sha256 = async (s: string) =>
   Array.from(
@@ -248,7 +248,7 @@ export function normalizeMarkets(
           // Quarter lines (2.25, 2.75) settle half-and-half; only whole and half goals are shown.
           if (sport === "soccer" && line !== null && !Number.isInteger(line * 2))
             continue;
-          const settlement = isPlayer
+          const settlement = isPlayer && sport !== "soccer"
             ? "skater_stats_excluding_shootout"
             : sport === "soccer"
               ? "regulation_90"
@@ -279,7 +279,11 @@ export function normalizeMarkets(
               Math.min(Date.parse(g.start_time), Date.parse(at) + 30 * 60000),
             ).toISOString(),
             settlement,
-            settlement_note: isPlayer
+            settlement_note: isPlayer && sport === "soccer"
+              ? m.key === "player_goal_scorer_anytime"
+                ? "Player scores in 90 minutes plus stoppage time; own goals, extra time and shootouts do not count."
+                : "Shots on target in 90 minutes plus stoppage time; extra time and shootouts do not count."
+              : isPlayer
               ? "Player must appear on ice; overtime counts, shootout goals excluded. Points = goals + assists."
               : sport === "soccer"
                 ? m.key === "totals"

@@ -117,7 +117,7 @@ test("latest priced game: none priced today gives an empty set (discovery cadenc
 
 // ---- C-B acceptance cases ----
 
-test("caps mirror sports_reserve_credits exactly (150 NHL, 50 college, 20 soccer)", () => {
+test("caps mirror sports_reserve_credits exactly (150 NHL, 50 college, 40 soccer)", () => {
   const sql = readFileSync("supabase/migrations/20261031145407_multisport_backend.sql", "utf8");
   const m = /p_sport='nhl' then (\d+) else (\d+) end/.exec(sql);
   assert.ok(m, "reservation cap expression found");
@@ -126,7 +126,12 @@ test("caps mirror sports_reserve_credits exactly (150 NHL, 50 college, 20 soccer
   const s = /p_sport='nhl' then (\d+) when p_sport='soccer' then (\d+) else (\d+) end/.exec(soccer);
   assert.ok(s, "soccer cap expression found");
   assert.deepEqual([s![1], s![3]], [m![1], m![2]], "NHL and college caps unchanged");
-  assert.deepEqual({ nhl: Number(m![1]), ncaab: Number(m![2]), soccer: Number(s![2]) }, DAILY_CAP);
+  // Player props (Dec 8) raise soccer from 20 to 40; the patch must find the 20 it replaces.
+  assert.equal(Number(s![2]), 20);
+  const props = readFileSync("supabase/migrations/20261208140000_soccer_player_props.sql", "utf8");
+  const p = /\$q\$when p_sport='soccer' then 20\$q\$,\s*\$q\$when p_sport='soccer' then (\d+)\$q\$/.exec(props);
+  assert.ok(p, "soccer props cap patch found");
+  assert.deepEqual({ nhl: Number(m![1]), ncaab: Number(m![2]), soccer: Number(p![1]) }, DAILY_CAP);
 });
 
 test("empty or stale market reads give discovery cadence, never a fast one", async () => {

@@ -95,3 +95,70 @@
 .soccer-match[data-state="live"] .soccer-teams b {
   font-variant-numeric: tabular-nums;
 }
+/* Player props (Dec 8): collapsed by default so the matchweek list stays scannable. */
+.soccer-props {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.soccer-props summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  align-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.soccer-props-none {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.soccer-prop-list {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.soccer-prop-list h3 {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.soccer-prop-list ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.soccer-prop-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 7.5em);
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.85rem;
+}
+.soccer-prop-list li > span {
+  overflow-wrap: anywhere;
+}
+.soccer-prop-list li > small {
+  text-align: right;
+  font-size: 0.72rem;
+}
+.soccer-prop-list button {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}

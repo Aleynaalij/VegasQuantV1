@@ -9,16 +9,30 @@ import {
   scoreboardUrl,
 } from "../supabase/functions/sports-sync/normalize";
 import {
+  DAILY_CAP,
+  LINES_CAP,
+  linesAllowed,
   linesInterval,
+  PROP_CAP,
+  PROP_COST,
+  PROP_MARKETS as SYNC_PROP_MARKETS,
+  propCreditsToday,
+  prunePropCache,
   SCHEDULE_DAYS,
+  soccerPropsDue,
+  spendPropCredits,
 } from "../supabase/functions/sports-sync/cadence";
 import {
   byDay,
   goalsTotal,
+  matchProps,
   matchState,
+  PROP_MARKETS,
+  PROPS_MAX_AGE,
   soccerDesk,
   threeWay,
 } from "../src/lib/soccer-desk";
+import type { QuoteRow } from "../src/lib/best-price";
 import type { SportGame, SportMarket } from "../src/lib/sport-contract";
 
 const now = Date.parse("2026-12-12T12:00:00Z");
@@ -308,7 +322,7 @@ test("The desk lists every match, prices only for members before kickoff", () =>
   assert.equal(byDay(soccerDesk(page, now)).length, 1);
 });
 
-test("The soccer page is linked from the lobby and reads only sports_home", () => {
+test("The soccer page is linked from the lobby and reads sports_home plus prop quotes", () => {
   const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
   assert.match(desk, /rpc\("sports_home", \{\s*p_sport: "soccer"/);
   assert.match(desk, /not Vegas Quant picks/);
@@ -339,4 +353,174 @@ test("Fixtures are collected as far ahead as the desk shows", () => {
     readFileSync("supabase/functions/sports-sync/index.ts", "utf8"),
     /dates\(now, 1, SCHEDULE_DAYS\[sport\] \?\? 7\)/,
   );
+});
+
+// ---- Player props (Mike, Dec 8) ----
+
+const H = 3600000;
+const scorer = {
+  key: "player_goal_scorer_anytime",
+  outcomes: [
+    { name: "Yes", description: "Striker One", price: 150 },
+    { name: "Yes", description: "Winger Two", price: 320 },
+    { name: "No", description: "Striker One", price: -200 },
+  ],
+};
+const shotsOnTarget = {
+  key: "player_shots_on_target",
+  outcomes: [
+    { name: "Over", description: "Striker One", point: 0.5, price: -180 },
+    { name: "Over", description: "Striker One", point: 1.5, price: 210 },
+    { name: "Over", description: "Winger Two", point: 1.25, price: 400 },
+  ],
+};
+const booksEvent = (books: { key: string; markets: unknown[] }[]) => ({
+  ...event([]),
+  bookmakers: books.map((b) => ({ ...b, last_update: source.retrieved_at })),
+});
+
+test("Soccer player props go to the other books' quotes, with Yes scorers and half-line shots only", () => {
+  const data = [
+    booksEvent([
+      { key: "fanatics", markets: [scorer] },
+      { key: "betrivers", markets: [scorer, shotsOnTarget] },
+    ]),
+  ];
+  const snaps = bookSnapshots(data, "soccer", [game], source, now, SYNC_PROP_MARKETS.soccer.split(","));
+  const fan = snaps.find((x) => x.book === "Fanatics" && x.market === "player_goal_scorer_anytime");
+  assert.deepEqual(fan?.outcomes, [
+    { name: "Yes", description: "Striker One", price: 150 },
+    { name: "Yes", description: "Winger Two", price: 320 },
+  ]);
+  const br = snaps.find((x) => x.book === "BetRivers" && x.market === "player_shots_on_target");
+  assert.deepEqual(
+    br?.outcomes.map((o) => [o.description, o.point]),
+    [["Striker One", 0.5], ["Striker One", 1.5]],
+    "quarter lines are dropped",
+  );
+  // A book that posts nothing still sends an empty snapshot, so a withdrawn price never lingers.
+  assert.deepEqual(
+    snaps.find((x) => x.book === "BetMGM" && x.market === "player_shots_on_target")?.outcomes,
+    [],
+  );
+  // FanDuel quotes for soccer props would normalize with soccer settlement, never hockey's.
+  const fd = normalizeMarkets([booksEvent([{ key: "fanduel", markets: [scorer] }])], "soccer", [game], source, now);
+  assert.ok(fd.length && fd.every((r) => r.settlement === "regulation_90"));
+  assert.match(fd[0].settlement_note, /own goals/);
+});
+
+test("Soccer props are pulled inside 24 hours and again inside the last 3", () => {
+  const ko = now + 30 * H;
+  assert.equal(soccerPropsDue(ko, ko - 25 * H, null), false, "too early");
+  assert.equal(soccerPropsDue(ko, ko - 23 * H, null), true, "first pull");
+  assert.equal(soccerPropsDue(ko, ko - 10 * H, ko - 23 * H), false, "one pull until the last 3 hours");
+  assert.equal(soccerPropsDue(ko, ko - 2.5 * H, ko - 23 * H), true, "team-news pull");
+  assert.equal(soccerPropsDue(ko, ko - 1 * H, ko - 2.5 * H), false, "only once inside 3 hours");
+  assert.equal(soccerPropsDue(ko, ko - 1 * H, null), true, "a match first seen late is still pulled");
+  assert.equal(soccerPropsDue(ko, ko + 1, null), false, "never after kickoff");
+});
+
+test("Soccer's 40 credits split 20 lines and 20 props, with the props ledger resetting each ET day", () => {
+  assert.equal(LINES_CAP.soccer + PROP_CAP.soccer, DAILY_CAP.soccer);
+  assert.equal(PROP_COST.soccer, SYNC_PROP_MARKETS.soccer.split(",").length, "one credit per market");
+  assert.ok(PROP_COST.soccer <= 3, "sports_reserve_credits refuses more than 3 per call");
+  // Ten matches, two pulls each, fit the props budget over two ET days (24 h pull, then 3 h pull).
+  assert.ok(10 * PROP_COST.soccer <= PROP_CAP.soccer);
+  const cache: Record<string, unknown> = { old: new Date(now - 5 * 24 * H).toISOString(), fresh: new Date(now - H).toISOString() };
+  spendPropCredits(cache, now, 2);
+  spendPropCredits(cache, now, 2);
+  assert.equal(propCreditsToday(cache, now), 4);
+  assert.equal(propCreditsToday(cache, now + 24 * H), 0, "a new ET day starts at zero");
+  prunePropCache(cache, now);
+  assert.deepEqual(Object.keys(cache).sort(), ["_credits", "fresh"]);
+  // Lines pace against their own 20, not what props spent.
+  const src = readFileSync("supabase/functions/sports-sync/index.ts", "utf8");
+  assert.match(src, /cap: LINES_CAP\[sport\] \?\? DAILY_CAP\[sport\]/);
+  assert.match(src, /reservedToday\(settings, now\) - propSpent/);
+  // Lines stop at their share; pacing alone would only slow them (Codex, PR #370).
+  assert.equal(linesAllowed("soccer", 18, 2), true);
+  assert.equal(linesAllowed("soccer", 19, 2), false);
+  assert.equal(linesAllowed("nhl", 148, 2), true, "no split for hockey: the daily cap applies");
+  assert.match(src, /linesAllowed\(sport, linesReserved, COST\[sport\]\) &&/);
+  // The props ledger is saved with the reservation, before the paid request can fail.
+  const spend = src.indexOf("spendPropCredits(cache, now, cost);");
+  const save = src.indexOf('p: { prop_fetched: cache }', spend);
+  const call = src.indexOf("/events/${e.id}/odds", spend);
+  assert.ok(spend > 0 && save > spend && save < call, "ledger saved before the paid call");
+  // Soccer props never enter sports_markets (FanDuel-only, graded); they live in book quotes.
+  assert.match(src, /if \(sport !== "soccer"\)\s*await rpc\("ingest_sports"/);
+});
+
+test("Migration allows the two soccer prop markets in book quotes and turns soccer props on", () => {
+  const sql = readFileSync("supabase/migrations/20261208140000_soccer_player_props.sql", "utf8");
+  assert.match(sql, /sports_book_quotes_market_check[\s\S]*'player_shots_on_target'/);
+  assert.match(sql, /v_sport='soccer' and coalesce\(m,''\) not in \('h2h','totals','player_goal_scorer_anytime','player_shots_on_target'\)/);
+  assert.match(sql, /props_enabled = true, max_prop_events = 10 where sport = 'soccer'/);
+  assert.doesNotMatch(sql, /private\.ingest_sports\(jsonb\)/, "sports_markets stays match markets only");
+  assert.deepEqual([...PROP_MARKETS], SYNC_PROP_MARKETS.soccer.split(","));
+});
+
+const quoteRow = (
+  book: string,
+  market: string,
+  outcomes: NonNullable<QuoteRow["payload"]>["outcomes"],
+  observed: number,
+  gameId = "g1",
+): QuoteRow => ({
+  game_id: gameId,
+  observed_at: new Date(observed).toISOString(),
+  payload: { book, market, outcomes },
+});
+
+test("Props show each player's best price across books, favourites first", () => {
+  const rows: QuoteRow[] = [
+    quoteRow("BetMGM", "player_goal_scorer_anytime", [
+      { name: "yes", description: "Striker One", price: 140 },
+      { name: "yes", description: "Winger Two", price: 300 },
+    ], now - 2 * H),
+    quoteRow("Fanatics", "player_goal_scorer_anytime", [
+      { name: "yes", description: "Striker One", price: 165 },
+      { name: "yes", description: "Wíngër Two", price: 280 },
+    ], now - 2 * H),
+    // An older Fanatics snapshot never revives a price the book has since moved.
+    quoteRow("Fanatics", "player_goal_scorer_anytime", [
+      { name: "yes", description: "Striker One", price: 400 },
+    ], now - 6 * H),
+    quoteRow("BetRivers", "player_shots_on_target", [
+      { name: "Over", description: "Striker One", point: 0.5, price: -180 },
+      { name: "Over", description: "Striker One", point: 1.5, price: 210 },
+      { name: "Under", description: "Striker One", point: 0.5, price: 130 },
+    ], now - 2 * H),
+    // Too old, and another match: both left out.
+    quoteRow("Caesars", "player_goal_scorer_anytime", [
+      { name: "yes", description: "Striker One", price: 900 },
+    ], now - PROPS_MAX_AGE - 1),
+    quoteRow("Caesars", "player_goal_scorer_anytime", [
+      { name: "yes", description: "Striker One", price: 900 },
+    ], now - H, "g2"),
+  ];
+  const p = matchProps(rows, "g1", now);
+  assert.deepEqual(
+    p.scorers.map((r) => [r.player, r.best.book, r.best.price, r.quotes.length]),
+    [
+      ["Striker One", "Fanatics", 165, 2],
+      ["Winger Two", "BetMGM", 300, 2],
+    ],
+  );
+  assert.deepEqual(
+    p.shots.map((r) => [r.player, r.line, r.best.price]),
+    [["Striker One", 0.5, -180], ["Striker One", 1.5, 210]],
+    "Over lines only, most likely first",
+  );
+  assert.equal(p.observedAt, new Date(now - 2 * H).toISOString());
+  assert.deepEqual(matchProps([], "g1", now), { scorers: [], shots: [], observedAt: null });
+});
+
+test("The desk reads prop quotes for members' upcoming matches only, and labels them as book prices", () => {
+  const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
+  assert.match(desk, /\.from\("sports_book_quotes"\)/);
+  assert.match(desk, /data\.access\s*\?\s*data\.games/);
+  assert.match(desk, /\.in\("market", PROP_MARKETS/);
+  assert.match(desk, /state === "upcoming" && access \? <Props/);
+  assert.match(desk, /not Vegas Quant picks/);
 });

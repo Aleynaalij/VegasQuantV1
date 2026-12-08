@@ -4,7 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import type { SportPage } from "@/lib/sport-contract";
-import { byDay, soccerDesk, type SoccerMatch } from "@/lib/soccer-desk";
+import type { QuoteRow } from "@/lib/best-price";
+import {
+  byDay,
+  matchProps,
+  PROP_MARKETS,
+  PROPS_MAX_AGE,
+  soccerDesk,
+  type PropRow,
+  type SoccerMatch,
+} from "@/lib/soccer-desk";
 import "./soccer-desk.css";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
@@ -14,13 +23,21 @@ const eastern = new Intl.DateTimeFormat("en-US", {
 });
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const pct = (p: number) => `${Math.round(p * 100)}%`;
+const quotedAt = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  weekday: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const SHOWN = 6;
 
 /** Premier League desk on the shared sports_home contract (sport "soccer"). */
 export default function SoccerDesk() {
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
-    [retry, setRetry] = useState(0);
+    [retry, setRetry] = useState(0),
+    [quotes, setQuotes] = useState<QuoteRow[]>([]);
   useEffect(() => {
     let live = true,
       generation = 0;
@@ -34,7 +51,30 @@ export default function SoccerDesk() {
       if (!live || n !== generation) return;
       const ok = !r.error && r.data?.version === 1 && r.data.sport === "soccer";
       setError(!ok);
-      if (ok) setPage(r.data as SportPage);
+      if (!ok) return;
+      const data = r.data as SportPage;
+      setPage(data);
+      // Player props: other books' quotes, members only (RLS). A failed read only hides props.
+      const ids = data.access
+        ? data.games
+            .filter((g) => !g.completed && Date.parse(g.start_time) > Date.now())
+            .map((g) => g.id)
+        : [];
+      const q = ids.length
+        ? await supabase
+            .from("sports_book_quotes")
+            .select("game_id,observed_at,payload")
+            .in("game_id", ids)
+            .in("market", PROP_MARKETS as unknown as string[])
+            .gte(
+              "observed_at",
+              new Date(Date.now() - PROPS_MAX_AGE).toISOString(),
+            )
+            .order("observed_at", { ascending: false })
+            .limit(1000)
+        : null;
+      if (!live || n !== generation) return;
+      setQuotes(q && !q.error ? ((q.data || []) as QuoteRow[]) : []);
     }
     void load();
     const timer = setInterval(load, 60000);
@@ -58,10 +98,11 @@ export default function SoccerDesk() {
         <p className="soccer-desk-kicker">Soccer</p>
         <h1 id="soccer-desk-title">Premier League</h1>
         <p>
-          This week’s fixtures with FanDuel’s match result and goals line. These
-          are sportsbook prices, not Vegas Quant picks. Percentages are the
-          chances the prices imply once FanDuel’s margin is removed. Both
-          markets settle on 90 minutes plus stoppage time.
+          This week’s fixtures with FanDuel’s match result and goals line, plus
+          the best player prices across BetMGM, Caesars, BetRivers and Fanatics.
+          These are sportsbook prices, not Vegas Quant picks. Match percentages
+          are the chances the prices imply once FanDuel’s margin is removed.
+          Everything settles on 90 minutes plus stoppage time.
         </p>
       </header>
       {error ? (
@@ -91,7 +132,13 @@ export default function SoccerDesk() {
               <h2>{day}</h2>
               <ul>
                 {matches.map((m) => (
-                  <Match key={m.game.id} m={m} access={page.access} />
+                  <Match
+                    key={m.game.id}
+                    m={m}
+                    access={page.access}
+                    quotes={quotes}
+                    now={now}
+                  />
                 ))}
               </ul>
             </section>
@@ -102,8 +149,22 @@ export default function SoccerDesk() {
   );
 }
 
-function Match({ m, access }: { m: SoccerMatch; access: boolean }) {
+function Match({
+  m,
+  access,
+  quotes,
+  now,
+}: {
+  m: SoccerMatch;
+  access: boolean;
+  quotes: QuoteRow[];
+  now: number;
+}) {
   const { game, state, result, total } = m;
+  const props = useMemo(
+    () => matchProps(quotes, game.id, now),
+    [quotes, game.id, now],
+  );
   const score = game.home_score !== null && game.away_score !== null;
   return (
     <li className="soccer-match" data-state={state}>
@@ -171,6 +232,7 @@ function Match({ m, access }: { m: SoccerMatch; access: boolean }) {
           </div>
         </dl>
       ) : null}
+      {state === "upcoming" && access ? <Props props={props} /> : null}
     </li>
   );
 }
@@ -181,5 +243,83 @@ function Quoted({ at, current }: { at: string; current: boolean }) {
       {current ? "Quoted" : "Older snapshot · refresh needed"}{" "}
       <time dateTime={at}>{eastern.format(new Date(at))} ET</time>
     </small>
+  );
+}
+
+/** Best price per player across books, favourites first; one book quoting is still shown. */
+function Props({ props }: { props: ReturnType<typeof matchProps> }) {
+  const { scorers, shots, observedAt } = props;
+  if (!scorers.length && !shots.length)
+    return (
+      <p className="soccer-props-none">
+        Player props not posted yet. They are collected the day before kickoff
+        and again in the last three hours.
+      </p>
+    );
+  return (
+    <details className="soccer-props">
+      <summary>
+        Player props
+        <small>
+          {scorers.length ? `${scorers.length} scorers` : ""}
+          {scorers.length && shots.length ? " · " : ""}
+          {shots.length ? `${shots.length} shots lines` : ""}
+        </small>
+      </summary>
+      {scorers.length ? (
+        <PropList title="Anytime goalscorer" rows={scorers} />
+      ) : null}
+      {shots.length ? (
+        <PropList title="Shots on target" rows={shots} shots />
+      ) : null}
+      {observedAt ? (
+        <small className="soccer-quoted">
+          Best price across books · quoted{" "}
+          <time dateTime={observedAt}>
+            {quotedAt.format(new Date(observedAt))} ET
+          </time>
+        </small>
+      ) : null}
+    </details>
+  );
+}
+
+function PropList({
+  title,
+  rows,
+  shots = false,
+}: {
+  title: string;
+  rows: PropRow[];
+  shots?: boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const list = all ? rows : rows.slice(0, SHOWN);
+  return (
+    <div className="soccer-prop-list">
+      <h3>{title}</h3>
+      <ol>
+        {list.map((r) => (
+          <li key={`${r.player}|${r.line}`}>
+            <span>
+              {r.player}
+              {shots && r.line !== null ? (
+                <small> {Math.ceil(r.line)}+ on target</small>
+              ) : null}
+            </span>
+            <b>{signed(r.best.price)}</b>
+            <small>
+              {r.best.book}
+              {r.quotes.length > 1 ? ` · best of ${r.quotes.length}` : ""}
+            </small>
+          </li>
+        ))}
+      </ol>
+      {rows.length > SHOWN ? (
+        <button type="button" onClick={() => setAll((v) => !v)}>
+          {all ? "Show fewer" : `All ${rows.length}`}
+        </button>
+      ) : null}
+    </div>
   );
 }
