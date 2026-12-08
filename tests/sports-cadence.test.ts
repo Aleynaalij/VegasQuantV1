@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  COST,
+  MARKETS,
   DAILY_CAP,
   etDayEnd,
   latestPriced,
@@ -207,4 +209,16 @@ test("every half hour of 2026: the result is 00:00 New York time on the next ET 
     assert.ok(end > t && end - t <= 25 * H, `range at ${new Date(t).toISOString()}`);
     assert.equal(et(end), `${nextDate(t)}, 00:00`, `midnight at ${new Date(t).toISOString()}`);
   }
+});
+
+test("NCAAB totals spend refreshes, not credits: three markets per refresh inside the same 50-credit day", () => {
+  assert.equal(MARKETS.ncaab, "h2h,spreads,totals");
+  assert.equal(COST.ncaab, MARKETS.ncaab.split(",").length);
+  assert.equal(COST.nhl, MARKETS.nhl.split(",").length);
+  assert.equal(DAILY_CAP.ncaab, 50);
+  const now = Date.parse("2026-12-08T17:00:00Z");
+  const games = [game("x", now + 8 * H)];
+  const two = linesInterval({ now, games, priced: new Set(["x"]), cap: 50, reserved: 0, cost: 2 });
+  const three = linesInterval({ now, games, priced: new Set(["x"]), cap: 50, reserved: 0, cost: COST.ncaab });
+  assert.ok(three > two);
 });

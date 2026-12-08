@@ -30,8 +30,8 @@ export default function CollegeMarketWatch({
       <header>
         <h2 id="college-watch-title">Men’s college basketball market watch</h2>
         <p>
-          FanDuel moneylines and spreads for upcoming games. These are
-          sportsbook prices, not Vegas Quant picks or projections.
+          FanDuel moneylines, spreads and game totals for upcoming games. These
+          are sportsbook prices, not Vegas Quant picks or projections.
         </p>
       </header>
       {!games.length ? (
@@ -43,7 +43,7 @@ export default function CollegeMarketWatch({
         <ul className="college-watch-games">
           {games
             .slice(0, expanded ? games.length : 6)
-            .map(({ game, moneyline, spread }) => (
+            .map(({ game, moneyline, spread, total }) => (
               <li key={game.id}>
                 <Link
                   className="college-watch-link"
@@ -98,6 +98,29 @@ export default function CollegeMarketWatch({
                       </div>
                     );
                   })}
+                  <div>
+                    <dt>Total</dt>
+                    {total ? (
+                      <dd>
+                        <span>
+                          O {total.over.line} ({signed(total.over.odds)})
+                        </span>
+                        <span>
+                          U {total.under.line} ({signed(total.under.odds)})
+                        </span>
+                        <small>
+                          {total.current
+                            ? "Quoted"
+                            : "Older snapshot · refresh needed"}{" "}
+                          <time dateTime={total.observedAt}>
+                            {eastern.format(new Date(total.observedAt))} ET
+                          </time>
+                        </small>
+                      </dd>
+                    ) : (
+                      <dd>Unavailable</dd>
+                    )}
+                  </div>
                 </dl>
               </li>
             ))}

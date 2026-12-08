@@ -7,10 +7,17 @@ type Pair = {
   observedAt: string;
   current: boolean;
 };
+type Total = {
+  over: SportMarket;
+  under: SportMarket;
+  observedAt: string;
+  current: boolean;
+};
 type WatchGame = {
   game: SportGame;
   moneyline: Pair | null;
   spread: Pair | null;
+  total: Total | null;
 };
 
 const MAX_AGE = 3 * 60 * 60_000;
@@ -60,6 +67,43 @@ function latestPair(
   };
 }
 
+/** The latest Over and Under for the game total, quoted together at one line; never mixed snapshots. */
+function latestTotal(rows: SportMarket[], now: number): Total | null {
+  const marketRows = rows.filter((row) => row.market === "totals");
+  if (!marketRows.length) return null;
+  const observed = Math.max(
+    ...marketRows.map((row) => Date.parse(row.observed_at)),
+  );
+  if (!Number.isFinite(observed) || observed > now || now - observed > MAX_AGE)
+    return null;
+  const current = marketRows.filter(
+    (row) => Date.parse(row.observed_at) === observed,
+  );
+  const over = current.filter((row) => row.direction === "Over");
+  const under = current.filter((row) => row.direction === "Under");
+  if (over.length !== 1 || under.length !== 1) return null;
+  const pair = [over[0], under[0]];
+  if (
+    pair.some(
+      (row) =>
+        !Number.isInteger(row.odds) ||
+        Math.abs(row.odds) < 100 ||
+        typeof row.line !== "number" ||
+        !Number.isFinite(row.line) ||
+        row.line <= 0 ||
+        !Number.isFinite(Date.parse(row.expires_at)),
+    ) ||
+    over[0].line !== under[0].line
+  )
+    return null;
+  return {
+    over: over[0],
+    under: under[0],
+    observedAt: new Date(observed).toISOString(),
+    current: pair.every((row) => Date.parse(row.expires_at) > now),
+  };
+}
+
 export function collegeMarketWatch(
   page: Pick<SportPage, "sport" | "access" | "games" | "markets">,
   now: number,
@@ -72,7 +116,9 @@ export function collegeMarketWatch(
       row.sport !== "ncaab" ||
       row.book !== "FanDuel" ||
       row.period !== "full_game" ||
-      (row.market !== "h2h" && row.market !== "spreads")
+      (row.market !== "h2h" &&
+        row.market !== "spreads" &&
+        row.market !== "totals")
     )
       continue;
     const group = byGame.get(row.game_id) ?? [];
@@ -95,12 +141,23 @@ export function collegeMarketWatch(
       const rows = byGame.get(game.id) ?? [];
       const moneyline = latestPair(rows, "h2h", now);
       const spread = latestPair(rows, "spreads", now);
-      return moneyline || spread ? [{ game, moneyline, spread }] : [];
+      const total = latestTotal(rows, now);
+      return moneyline || spread || total
+        ? [{ game, moneyline, spread, total }]
+        : [];
     })
     .sort(
       (a, b) =>
-        Number(Boolean(b.moneyline?.current || b.spread?.current)) -
-          Number(Boolean(a.moneyline?.current || a.spread?.current)) ||
+        Number(
+          Boolean(
+            b.moneyline?.current || b.spread?.current || b.total?.current,
+          ),
+        ) -
+          Number(
+            Boolean(
+              a.moneyline?.current || a.spread?.current || a.total?.current,
+            ),
+          ) ||
         Date.parse(a.game.start_time) - Date.parse(b.game.start_time) ||
         a.game.slug.localeCompare(b.game.slug),
     );

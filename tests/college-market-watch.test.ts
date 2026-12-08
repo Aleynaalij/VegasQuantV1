@@ -145,3 +145,36 @@ test("CBB mounts the member market watch using the already loaded sports_home re
   );
   assert.doesNotMatch(display, /\.rpc\(|fetch\(/);
 });
+
+test("college watch shows the game total only as one Over/Under pair at one line", () => {
+  const over = row({
+    market: "totals",
+    side: null,
+    direction: "Over",
+    line: 141.5,
+    odds: -110,
+  });
+  const under = row({
+    market: "totals",
+    side: null,
+    direction: "Under",
+    line: 141.5,
+    odds: -110,
+  });
+  const [only] = watch([game()], [over, under]);
+  assert.equal(only.moneyline, null);
+  assert.equal(only.total?.over.line, 141.5);
+  assert.equal(only.total?.current, true);
+  // Mismatched lines, a missing side or mixed snapshots are never shown as a total.
+  assert.equal(watch([game()], [over, { ...under, line: 142.5 }]).length, 0);
+  assert.equal(watch([game()], [over]).length, 0);
+  assert.equal(
+    watch([game()], [over, { ...under, observed_at: time(-30) }]).length,
+    0,
+  );
+  const desk = readFileSync(
+    "src/components/sport/college-market-watch.tsx",
+    "utf8",
+  );
+  assert.match(desk, /<dt>Total<\/dt>/);
+});

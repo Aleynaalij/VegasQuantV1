@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
-import { DAILY_CAP, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
+import { COST, DAILY_CAP, MARKETS, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
 import {
   allowedMarkets,
   dates,
@@ -336,6 +336,7 @@ Deno.serve(async (req: Request) => {
         priced,
         cap: DAILY_CAP[sport],
         reserved: reservedToday(settings, now),
+        cost: COST[sport],
       });
       if (
         settings.lines_enabled &&
@@ -343,11 +344,11 @@ Deno.serve(async (req: Request) => {
         (!settings.last_lines_at ||
           now - Date.parse(settings.last_lines_at) >= interval)
       ) {
-        const mk = sport === "nhl" ? "h2h,totals" : "h2h,spreads";
+        const mk = MARKETS[sport];
         if (
           (await rpc("sports_reserve_credits", {
             p_sport: sport,
-            p_cost: 2,
+            p_cost: COST[sport],
           })) !== true
         )
           throw Error("Daily credit cap or reserve reached");

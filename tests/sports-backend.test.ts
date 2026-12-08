@@ -96,7 +96,7 @@ test("Exact sport/game/FanDuel binding, freshness and two-way moneyline", () => 
     0,
   );
 });
-test("College whitelist rejects totals and props and preserves negative spreads", () => {
+test("College whitelist takes totals, rejects props and preserves negative spreads", () => {
   const g = { ...game, sport: "ncaab" } as SportGame;
   const event = {
     ...e,
@@ -114,13 +114,33 @@ test("College whitelist rejects totals and props and preserves negative spreads"
             key: "spreads",
             outcomes: [{ name: game.home.name, point: -3.5, price: -110 }],
           },
+          {
+            key: "player_points",
+            outcomes: [
+              {
+                name: "Over",
+                description: "A Player",
+                point: 18.5,
+                price: -110,
+              },
+            ],
+          },
         ],
       },
     ],
   };
   const rows = normalizeMarkets([event], "ncaab", [g], source, now);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].line, -3.5);
+  assert.deepEqual(
+    rows.map((r) => [r.market, r.direction, r.line, r.settlement]),
+    [
+      ["totals", "Over", 140, "including_overtime"],
+      ["spreads", null, -3.5, "including_overtime"],
+    ],
+  );
+  assert.match(
+    rows[0].settlement_note,
+    /total landing exactly on the line pushes/,
+  );
 });
 test("Hockey player points/goals exact directions and shootout exclusion", () => {
   const event = {
@@ -449,7 +469,7 @@ test("A book that withdraws a market gets an empty snapshot, so its old price st
   }
   // Markets outside the sport's scope are never requested snapshots.
   assert.equal(
-    bookSnapshots([e], "ncaab", [game], source, now, ["totals"]).length,
+    bookSnapshots([e], "ncaab", [game], source, now, ["player_points"]).length,
     0,
   );
 });

@@ -145,7 +145,7 @@ export const SPORT_MARKETS: Record<NewSport, SportMarket["market"][]> = {
     "player_goals",
     "player_goal_scorer_anytime",
   ],
-  ncaab: ["h2h", "spreads"],
+  ncaab: ["h2h", "spreads", "totals"],
 };
 
 /** "Over 5.5", "+3.5", "Yes" — the exact quoted side, never a substitute contract. */

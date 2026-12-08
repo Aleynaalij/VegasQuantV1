@@ -155,13 +155,23 @@ test("each sport shows only its owner-scoped markets, exact lines, with settleme
         direction: "Over",
         line: 141.5,
       }),
+      m({
+        id: "p",
+        sport: "ncaab",
+        market: "player_points",
+        selection: "A Player",
+        player: "A Player",
+        direction: "Over",
+        line: 18.5,
+      }),
     ],
   };
   const groups = gameMarkets(page, base.game_id);
   assert.deepEqual(
     groups.map((g) => g.market),
-    ["spreads"],
+    ["spreads", "totals"],
   );
+  assert.equal(marketLine(groups[1].rows[0]), "Over 141.5");
   assert.equal(marketLine(groups[0].rows[0]), "Duke -3.5");
   assert.deepEqual(groups[0].settlement, ["Full game including overtime"]);
   assert.equal(

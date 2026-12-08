@@ -347,8 +347,8 @@ for (const width of [390, 1280])
               text.includes("Full game including overtime"),
             label,
           );
-          // College basketball shows moneyline and spreads only (owner scope).
-          assert.ok(!text.includes("141.5"), `no NCAAB totals ${label}`);
+          // College basketball shows moneyline, spreads and game totals.
+          assert.ok(text.includes("Over 141.5"), `NCAAB total ${label}`);
         }
       } else {
         await row.getByText("Sign in to see game markets.").waitFor();

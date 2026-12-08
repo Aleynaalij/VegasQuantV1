@@ -3,6 +3,10 @@
 // evening slate still has current prices. Only games a book has priced count: listed games that
 // never get odds (early tournament slots, placeholders) must not burn the budget.
 export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50 }; // mirrors sports_reserve_credits
+/** Game-line markets per sport; The Odds API charges one credit per market per refresh. NCAAB
+ *  totals share the same 50-credit day, so they cost refreshes, not extra credits. */
+export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,spreads,totals" };
+export const COST: Record<string, number> = { nhl: 2, ncaab: 3 };
 export const MIN_INTERVAL = 25 * 60000;
 export const MAX_INTERVAL = 3 * 3600000;
 
