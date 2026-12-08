@@ -5,9 +5,15 @@ import { readFileSync } from "node:fs";
 const ui = readFileSync("src/components/ui.tsx", "utf8");
 const lobby = readFileSync("src/components/vq-lobby.tsx", "utf8");
 
-test("neither nav links to VQ Slots any more; /slots stays reachable by direct link", () => {
+test("VQ Slots is retired: no nav links it and /slots sends old links Home", () => {
   assert.doesNotMatch(ui, /VQ Slots<\/|href=\{feed\}|vq-slots-nav-icon/);
-  assert.match(readFileSync("src/app/slots/page.tsx", "utf8"), /<VqSlots \/>/);
+  assert.match(readFileSync("src/app/slots/page.tsx", "utf8"), /redirect\("\/"\)/);
+  assert.doesNotMatch(readFileSync("src/components/home3/home3.tsx", "utf8"), /\/slots|VQ Slots/);
+  assert.doesNotMatch(readFileSync("src/lib/home2.ts", "utf8"), /\/slots|VQ Slots/);
+});
+
+test("the login game (Daily Luck) no longer mounts in the app shell", () => {
+  assert.doesNotMatch(readFileSync("src/app/layout.tsx", "utf8"), /DailyLuck|daily-luck/);
 });
 
 test("The Zone tab glows in the one tab bar (no separate desktop sidebar)", () => {

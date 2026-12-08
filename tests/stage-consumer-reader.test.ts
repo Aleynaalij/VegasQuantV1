@@ -51,7 +51,6 @@ test("explicit consumer route inventory restores actual destinations without adm
   for (const path of [
     "/membership",
     "/notifications",
-    "/slots",
     "/vegas-fear",
     "/privacy",
     "/support/report",

@@ -1,11 +1,6 @@
-import VqSlots from "@/components/vq-slots";
-import { Shell } from "@/components/ui";
-import "./slots.css";
-export const metadata = { title: "VQ Slots | Vegas Quant" };
-export default function Page() {
-  return (
-    <Shell active="slots">
-      <VqSlots />
-    </Shell>
-  );
+import { redirect } from "next/navigation";
+
+// VQ Slots was retired (Mike, Dec 8). Old links land on Home.
+export default function SlotsPage() {
+  redirect("/");
 }

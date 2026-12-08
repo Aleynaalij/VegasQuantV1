@@ -43,7 +43,6 @@ export const STAGE_CONSUMER_ROUTES = [
   "/responsible-play",
   "/saved",
   "/simulator",
-  "/slots",
   "/staging/discovery/access-denied",
   "/staging/discovery/home",
   "/staging/discovery",
