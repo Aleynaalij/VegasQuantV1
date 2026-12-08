@@ -34,11 +34,13 @@ export function marketOver(t: Pick<PaperTrade, "ref_over" | "ref_under">) {
   return o / (o + u);
 }
 
+export type RecordRow = Pick<PaperTrade, "p_over" | "ref_over" | "ref_under" | "pick" | "result" | "profit">;
+
 /**
  * Picks record at 1 unit, plus the honest test: over/under log loss of the model against the
  * reference book (margin removed) on every graded match where both exist.
  */
-export function paperRecord(trades: PaperTrade[]) {
+export function paperRecord(trades: RecordRow[]) {
   const picks = trades.filter((t) => t.pick);
   const graded = picks.filter((t) => t.profit !== null);
   const units = graded.reduce((s, t) => s + t.profit!, 0);

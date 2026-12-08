@@ -150,7 +150,8 @@ end $$;
 revoke all on function public.soccer_paper_work(), public.soccer_paper_save(jsonb) from public, anon, authenticated;
 grant execute on function public.soccer_paper_work(), public.soccer_paper_save(jsonb) to service_role;
 
--- Admin review: newest 200 calls plus how many history matches the model has.
+-- Admin review: the newest 200 calls for the table, the record fields of every call (so the
+-- record covers the whole experiment, not a rolling window) and the model's history size.
 create function private.soccer_paper_review() returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
   if auth.uid() is null or not coalesce(private.is_admin(), false) or not coalesce(private.age_member_allowed(), false) then
@@ -158,6 +159,8 @@ begin
   end if;
   return jsonb_build_object(
     'history', (select count(*) from private.soccer_model_matches),
+    'record', coalesce((select jsonb_agg(jsonb_build_object('p_over', p_over, 'ref_over', ref_over, 'ref_under', ref_under,
+      'pick', pick, 'result', result, 'profit', profit)) from private.soccer_paper_trades), '[]'),
     'trades', coalesce((select jsonb_agg(to_jsonb(t) - 'model' - 'espn_id' order by t.kickoff desc, t.game_id)
       from (select * from private.soccer_paper_trades order by kickoff desc, game_id limit 200) t), '[]'));
 end $$;

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useIsAdmin } from "@/lib/use-admin";
-import { american, marketOver, paperRecord, type PaperTrade } from "@/lib/soccer-paper";
+import { american, marketOver, paperRecord, type PaperTrade, type RecordRow } from "@/lib/soccer-paper";
 import { Shell } from "./ui";
 import "./soccer-paper-review.css";
 
@@ -12,7 +12,7 @@ const when = (s: string) =>
 
 export default function SoccerPaperReview() {
   const admin = useIsAdmin(),
-    [data, setData] = useState<{ history: number; trades: PaperTrade[] } | null>(null),
+    [data, setData] = useState<{ history: number; trades: PaperTrade[]; record: RecordRow[] } | null>(null),
     [error, setError] = useState(false),
     [refresh, setRefresh] = useState(0);
   useEffect(() => {
@@ -23,15 +23,16 @@ export default function SoccerPaperReview() {
       void Promise.resolve(supabase.rpc("soccer_paper_review"))
         .then((r) => {
           if (!live) return;
-          if (r.error || !r.data || !Array.isArray(r.data.trades)) setError(true);
-          else setData({ history: Number(r.data.history) || 0, trades: r.data.trades });
+          if (r.error || !r.data || !Array.isArray(r.data.trades) || !Array.isArray(r.data.record)) setError(true);
+          else setData({ history: Number(r.data.history) || 0, trades: r.data.trades, record: r.data.record });
         })
         .catch(() => live && setError(true));
     return () => {
       live = false;
     };
   }, [admin, refresh]);
-  const rec = data ? paperRecord(data.trades) : null;
+  // The record covers every call; the table shows the newest 200.
+  const rec = data ? paperRecord(data.record) : null;
   return (
     <Shell active="admin">
       <section className="soccer-paper">
