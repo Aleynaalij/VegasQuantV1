@@ -425,3 +425,44 @@
 html[data-theme="dark"] body .gh-bar a.gh-replay {
   color: #15110a !important;
 }
+
+.gh-matchup-live {
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid #377461;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at top, #173a31, #111519 75%);
+  color: #f7f4ed;
+}
+.gh-matchup-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #b9f4db;
+  font-weight: 700;
+}
+.gh-matchup-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  text-align: center;
+}
+.gh-matchup-teams > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.gh-matchup-teams strong {
+  font-size: clamp(2.5rem, 9vw, 4.5rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--gh-gold);
+}
+.gh-matchup-play {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #377461;
+}
+.gh-matchup-play small { color: #b9f4db; }
+.gh-matchup-play p { margin: 4px 0 0; }

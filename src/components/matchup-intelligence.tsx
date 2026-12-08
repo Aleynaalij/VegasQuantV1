@@ -406,6 +406,44 @@ export default function MatchupIntelligence({
         .map((t) => ({ t, r })),
     )
     .sort((a, b) => a.t.rank! - b.t.rank!);
+  function renderHeading(live: boolean) {
+    const Heading = live ? "h2" : "h1";
+    return (
+      <div className="heading">
+        <div>
+          {!live && <span className="eyebrow">VEGAS QUANT INTELLIGENCE</span>}
+          <Heading>
+            {row
+              ? `${row.game.away_abbreviation || row.game.away_team} @ ${row.game.home_abbreviation || row.game.home_team}`
+              : "NFL games"}
+          </Heading>
+          <p>
+            {row
+              ? `${time(row.game.kickoff)} · ${row.game.venue}`
+              : "Choose your game for the case, injury updates, sources and discussion."}
+          </p>
+          {row && (
+            <div className="matchup-next" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <a className="vq-btn" href="#game-picks">View all game picks →</a>
+              <Link className="vq-btn ghost" href={homeGamePath(row.game.slug)}>Props &amp; your lay →</Link>
+            </div>
+          )}
+          {row && (
+            <div className="follow-row" aria-label="Follow these teams">
+              <FollowButton
+                topic={row.game.away_team}
+                label={row.game.away_team.split(" ").at(-1)}
+              />
+              <FollowButton
+                topic={row.game.home_team}
+                label={row.game.home_team.split(" ").at(-1)}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={
@@ -420,39 +458,7 @@ export default function MatchupIntelligence({
       }
     >
       <Shell active="game" sport="nfl">
-        <div className="heading">
-          <div>
-            <span className="eyebrow">VEGAS QUANT INTELLIGENCE</span>
-            <h1>
-              {row
-                ? `${row.game.away_abbreviation || row.game.away_team} @ ${row.game.home_abbreviation || row.game.home_team}`
-                : "NFL games"}
-            </h1>
-            <p>
-              {row
-                ? `${time(row.game.kickoff)} · ${row.game.venue}`
-                : "Choose your game for the case, injury updates, sources and discussion."}
-            </p>
-            {row && (
-              <div className="matchup-next" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <a className="vq-btn" href="#game-picks">View all game picks →</a>
-                <Link className="vq-btn ghost" href={homeGamePath(row.game.slug)}>Props &amp; your lay →</Link>
-              </div>
-            )}
-            {row && (
-              <div className="follow-row" aria-label="Follow these teams">
-                <FollowButton
-                  topic={row.game.away_team}
-                  label={row.game.away_team.split(" ").at(-1)}
-                />
-                <FollowButton
-                  topic={row.game.home_team}
-                  label={row.game.home_team.split(" ").at(-1)}
-                />
-              </div>
-            )}
-          </div>
-        </div>
+        {!row && renderHeading(false)}
         {error && (
           <div role="alert">
             <p>{error}</p>
@@ -672,22 +678,28 @@ export default function MatchupIntelligence({
           </>
         ) : (
           <>
-            <Link href="/matchups">← All matchups</Link>
-            <details className="admin-section">
-              <summary>Game details</summary>
-              <Fields
-                value={{
-                  venue: row.game.venue,
-                  surface: row.game.surface,
-                  roof: row.game.roof,
-                  division_game: row.game.division_game,
-                  rest_differential: row.game.rest_differential,
-                  travel: row.game.travel,
-                }}
-              />
-            </details>
             <GameHub
               sport="nfl"
+              key={row.game.id}
+              matchupIntro={(live) => (
+                <>
+                  {renderHeading(live)}
+                  <Link href="/matchups">← All matchups</Link>
+                  <details className="admin-section">
+                    <summary>Game details</summary>
+                    <Fields
+                      value={{
+                        venue: row.game.venue,
+                        surface: row.game.surface,
+                        roof: row.game.roof,
+                        division_game: row.game.division_game,
+                        rest_differential: row.game.rest_differential,
+                        travel: row.game.travel,
+                      }}
+                    />
+                  </details>
+                </>
+              )}
               members={!!desk.access?.allowed}
               game={{
                 id: row.game.id,
