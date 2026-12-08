@@ -2,7 +2,19 @@
 // Spreads the refreshes left today evenly until the last priced tip-off of the ET day, so the
 // evening slate still has current prices. Only games a book has priced count: listed games that
 // never get odds (early tournament slots, placeholders) must not burn the budget.
-export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50, soccer: 20 }; // mirrors sports_reserve_credits
+export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50, soccer: 40 }; // mirrors sports_reserve_credits
+/** Soccer splits its 40-credit day: 20 for match lines (as before player props) and 20 for props, so
+ *  a busy lines morning can never starve the pre-kickoff prop pulls, or the other way round. */
+export const LINES_CAP: Record<string, number> = { soccer: 20 };
+export const PROP_CAP: Record<string, number> = { soccer: 20 };
+/** Player markets per event pull. The Odds API bills one credit per market returned. FanDuel posts
+ *  no Premier League player markets; DraftKings neither. BetMGM, Caesars, BetRivers and Fanatics
+ *  price anytime scorers; BetRivers prices shots on target (probe, Dec 8). */
+export const PROP_MARKETS: Record<string, string> = {
+  nhl: "player_points,player_goals,player_goal_scorer_anytime",
+  soccer: "player_goal_scorer_anytime,player_shots_on_target",
+};
+export const PROP_COST: Record<string, number> = { nhl: 3, soccer: 2 };
 /** Game-line markets per sport; The Odds API charges one credit per market per refresh. NCAAB
  *  totals share the same 50-credit day, so they cost refreshes, not extra credits. */
 export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,spreads,totals", soccer: "h2h,totals" };
@@ -104,4 +116,35 @@ export async function pricedForPacing(games: Game[], probe: (ids: string[]) => P
   } catch (e) {
     return { priced: new Set(games.map((g) => g.id)), error: String(e instanceof Error ? e.message : e).slice(0, 100) };
   }
+}
+
+const H = 3600000;
+/**
+ * Soccer props are pulled twice per match: once inside 24 hours of kickoff, and once more inside
+ * the last 3 hours (team news lands about an hour before). `last` is the previous pull, if any.
+ */
+export function soccerPropsDue(start: number, now: number, last: number | null) {
+  if (!Number.isFinite(start) || start <= now) return false;
+  const left = start - now;
+  if (left > 24 * H) return false;
+  if (last === null || !Number.isFinite(last)) return true;
+  return left <= 3 * H && last < start - 3 * H;
+}
+
+/** Credits soccer props used today (ET), kept in the props cache under one reserved key. */
+export const PROP_LEDGER = "_credits";
+export function propCreditsToday(cache: Record<string, unknown>, now: number) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+  const l = cache[PROP_LEDGER] as { day?: unknown; used?: unknown } | undefined;
+  return l && l.day === today && Number.isInteger(l.used) && (l.used as number) > 0 ? (l.used as number) : 0;
+}
+export function spendPropCredits(cache: Record<string, unknown>, now: number, cost: number) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+  cache[PROP_LEDGER] = { day, used: propCreditsToday(cache, now) + cost };
+}
+/** Drop pull times for matches long gone so the cache stays small. */
+export function prunePropCache(cache: Record<string, unknown>, now: number) {
+  for (const [k, v] of Object.entries(cache))
+    if (k !== PROP_LEDGER && !(typeof v === "string" && now - Date.parse(v) < 4 * 24 * H)) delete cache[k];
+  return cache;
 }

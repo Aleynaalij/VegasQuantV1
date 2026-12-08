@@ -1,8 +1,25 @@
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
-import { COST, DAILY_CAP, IDLE_INTERVAL, MARKETS, SCHEDULE_DAYS, etDayEnd, linesInterval, pricedForPacing, reservedToday } from "./cadence.ts";
 import {
-  allowedMarkets,
+  COST,
+  DAILY_CAP,
+  IDLE_INTERVAL,
+  LINES_CAP,
+  MARKETS,
+  PROP_CAP,
+  PROP_COST,
+  PROP_MARKETS,
+  SCHEDULE_DAYS,
+  etDayEnd,
+  linesInterval,
+  pricedForPacing,
+  propCreditsToday,
+  prunePropCache,
+  reservedToday,
+  soccerPropsDue,
+  spendPropCredits,
+} from "./cadence.ts";
+import {
   dates,
   gameForEvent,
   normalizeMarkets,
@@ -332,12 +349,15 @@ Deno.serve(async (req: Request) => {
         return q.data?.[0]?.game_id ?? null;
       });
       if (pacingError) errors.push("cadence: " + pacingError);
+      // Soccer lines pace against their own 20 of the day's 40 credits; props spend the other 20.
+      const propSpent =
+        sport === "soccer" ? propCreditsToday({ ...settings.prop_fetched }, now) : 0;
       const interval = linesInterval({
         now,
         games: todays,
         priced,
-        cap: DAILY_CAP[sport],
-        reserved: reservedToday(settings, now),
+        cap: LINES_CAP[sport] ?? DAILY_CAP[sport],
+        reserved: Math.max(0, reservedToday(settings, now) - propSpent),
         cost: COST[sport],
         idle: IDLE_INTERVAL[sport],
       });
@@ -386,57 +406,72 @@ Deno.serve(async (req: Request) => {
         });
       }
       if (
-        sport === "nhl" &&
+        (sport === "nhl" || sport === "soccer") &&
         games.length > 0 &&
         settings.props_enabled &&
         budget
       ) {
-        const cache = { ...settings.prop_fetched };
+        const cache: Record<string, any> =
+          sport === "soccer"
+            ? prunePropCache({ ...settings.prop_fetched }, now)
+            : { ...settings.prop_fetched };
         const list = await read(
           `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events?apiKey=${encodeURIComponent(key)}`,
         );
         let checked = 0;
         for (const e of Array.isArray(list.data) ? list.data : []) {
           const start = Date.parse(e.commence_time);
-          if (
-            !gameForEvent(e, games) ||
-            !(start > now && start < now + 6 * 3600000) ||
-            !/^[a-zA-Z0-9_-]+$/.test(e.id) ||
-            now - Date.parse(cache[e.id] || "1970-01-01") <
-              (start - now <= 2 * 3600000 ? 25 * 60000 : 2 * 3600000)
-          )
+          const last = cache[e.id] ? Date.parse(cache[e.id]) : null;
+          const due =
+            sport === "soccer"
+              ? soccerPropsDue(start, now, last)
+              : start > now &&
+                start < now + 6 * 3600000 &&
+                now - (last ?? 0) >=
+                  (start - now <= 2 * 3600000 ? 25 * 60000 : 2 * 3600000);
+          if (!gameForEvent(e, games) || !due || !/^[a-zA-Z0-9_-]+$/.test(e.id))
             continue;
           if (checked++ >= settings.max_prop_events) break;
           try {
-            const markets = (allowedMarkets.nhl as readonly string[])
-              .filter((x) => x.startsWith("player_"))
-              .join(",");
+            const markets = PROP_MARKETS[sport];
+            const cost = PROP_COST[sport];
+            if (
+              sport === "soccer" &&
+              propCreditsToday(cache, now) + cost > PROP_CAP.soccer
+            ) {
+              errors.push("Daily soccer prop budget reached");
+              break;
+            }
             if (
               (await rpc("sports_reserve_credits", {
                 p_sport: sport,
-                p_cost: 3,
+                p_cost: cost,
               })) !== true
             ) {
               errors.push("Daily prop credit cap or reserve reached");
               break;
             }
+            if (sport === "soccer") spendPropCredits(cache, now, cost);
             const r = await read(
               `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=${BOOKMAKERS}&markets=${markets}&oddsFormat=american`,
             );
-            await rpc("ingest_sports", {
-              p: {
-                sport,
-                source: r.source,
-                markets: normalizeMarkets(
-                  r.data,
+            // FanDuel posts no Premier League player markets, so soccer props are other books only
+            // (sports_book_quotes); sports_markets keeps soccer to FanDuel's match markets.
+            if (sport !== "soccer")
+              await rpc("ingest_sports", {
+                p: {
                   sport,
-                  games,
-                  r.source,
-                  Date.now(),
-                ),
-                details: { prop_event: e.id, credits_remaining: r.remaining },
-              },
-            });
+                  source: r.source,
+                  markets: normalizeMarkets(
+                    r.data,
+                    sport,
+                    games,
+                    r.source,
+                    Date.now(),
+                  ),
+                  details: { prop_event: e.id, credits_remaining: r.remaining },
+                },
+              });
             await books(sport, r.data, games, r.source, markets, errors);
             cache[e.id] = new Date(now).toISOString();
             await rpc("sports_feed_checkpoint", {

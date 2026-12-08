@@ -1,4 +1,11 @@
 import type { SportGame, SportMarket, SportPage } from "./sport-contract";
+import {
+  bestPrice,
+  bookQuotes,
+  playerKey,
+  type BookQuote,
+  type QuoteRow,
+} from "./best-price";
 
 /** Premier League desk: fixtures, results and FanDuel's three-way result and goals total. */
 export type ThreeWay = {
@@ -174,4 +181,90 @@ export function byDay(matches: SoccerMatch[]) {
     else out.push({ day: d, matches: [m] });
   }
   return out;
+}
+
+/**
+ * Player props (Mike, Dec 8). FanDuel posts no Premier League player markets, so these are the other
+ * books' quotes from sports_book_quotes: anytime goalscorer (BetMGM, Caesars, BetRivers, Fanatics)
+ * and shots on target (BetRivers). Pulled twice per match (inside 24 hours and inside 3 hours of
+ * kickoff), so a quote can be up to a day old; the time it was taken is always shown.
+ */
+export const PROPS_MAX_AGE = 24 * 60 * 60_000;
+export const PROP_MARKETS = [
+  "player_goal_scorer_anytime",
+  "player_shots_on_target",
+] as const;
+export type PropRow = {
+  player: string;
+  /** Shots-on-target line (0.5 = 1+ shots); null for anytime scorer. */
+  line: number | null;
+  best: BookQuote;
+  /** Every book quoting this exact selection, best first. */
+  quotes: BookQuote[];
+  /** Chance the best price implies (margin included). */
+  implied: number;
+};
+export type MatchProps = {
+  scorers: PropRow[];
+  shots: PropRow[];
+  observedAt: string | null;
+};
+
+export function matchProps(
+  rows: QuoteRow[],
+  gameId: string,
+  now: number,
+): MatchProps {
+  const mine = rows.filter(
+    (r) =>
+      r.game_id === gameId &&
+      (PROP_MARKETS as readonly string[]).includes(r.payload?.market || ""),
+  );
+  const quotes = bookQuotes(mine, now, PROPS_MAX_AGE);
+  // Display names: bookQuotes keys players by a folded name, so keep the first spelling seen.
+  const names = new Map<string, string>();
+  for (const r of mine)
+    for (const o of r.payload?.outcomes || [])
+      if (o?.description && !names.has(playerKey(o.description)))
+        names.set(playerKey(o.description), o.description.trim());
+  const scorers: PropRow[] = [],
+    shots: PropRow[] = [];
+  let newest = -Infinity;
+  for (const [key] of quotes) {
+    const [, market, player, side, point] = JSON.parse(key) as [
+      string,
+      string,
+      string,
+      string,
+      number | null,
+    ];
+    const b = bestPrice(quotes, key, 1);
+    if (!b || !player) continue;
+    const row: PropRow = {
+      player: names.get(player) || player,
+      line: point,
+      best: b.best,
+      quotes: b.quotes,
+      implied: implied(b.best.price),
+    };
+    for (const q of b.quotes) newest = Math.max(newest, Date.parse(q.observedAt));
+    if (market === "player_goal_scorer_anytime" && side === "yes" && point === null)
+      scorers.push(row);
+    else if (
+      market === "player_shots_on_target" &&
+      side === "over" &&
+      typeof point === "number" &&
+      point > 0 &&
+      Number.isInteger(point * 2) &&
+      !Number.isInteger(point)
+    )
+      shots.push(row);
+  }
+  const order = (a: PropRow, b: PropRow) =>
+    b.implied - a.implied || a.player.localeCompare(b.player);
+  return {
+    scorers: scorers.sort(order),
+    shots: shots.sort(order),
+    observedAt: Number.isFinite(newest) ? new Date(newest).toISOString() : null,
+  };
 }
