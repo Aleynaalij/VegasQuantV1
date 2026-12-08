@@ -9,6 +9,7 @@
 import {
   nameKey,
   restDays,
+  type BookMarket,
   type BookQuote,
   type GameStat,
   type Market,
@@ -31,13 +32,18 @@ export const STATS: {
   label: string;
   short: string;
   /** The book market collected for this stat, when there is one. */
-  market: Market | null;
+  market: BookMarket | null;
 }[] = [
   { key: "pts", label: "Points", short: "PTS", market: "player_points" },
   { key: "reb", label: "Rebounds", short: "REB", market: "player_rebounds" },
-  { key: "ast", label: "Assists", short: "AST", market: null },
-  { key: "tpm", label: "Threes", short: "3PM", market: null },
-  { key: "pra", label: "Pts+Reb+Ast", short: "PRA", market: null },
+  { key: "ast", label: "Assists", short: "AST", market: "player_assists" },
+  { key: "tpm", label: "Threes", short: "3PM", market: "player_threes" },
+  {
+    key: "pra",
+    label: "Pts+Reb+Ast",
+    short: "PRA",
+    market: "player_points_rebounds_assists",
+  },
   { key: "pr", label: "Pts+Reb", short: "P+R", market: null },
   { key: "pa", label: "Pts+Ast", short: "P+A", market: null },
   { key: "ra", label: "Reb+Ast", short: "R+A", market: null },
@@ -201,9 +207,9 @@ export type Consensus = {
 
 /** The market's view of the over at this exact line: no-vig per book, averaged. */
 export function consensus(
-  quotes: BookQuote[],
+  quotes: BookQuote<BookMarket>[],
   player: string,
-  market: Market,
+  market: BookMarket,
   line: number,
 ): Consensus | null {
   const fairs = quotes
@@ -217,6 +223,28 @@ export function consensus(
     .filter((f): f is number => f != null);
   if (!fairs.length) return null;
   return { fair: Math.round(mean(fairs)), books: fairs.length };
+}
+
+/**
+ * The line to open on for a market with no FanDuel trend row: FanDuel's quote when it has one,
+ * else the line the most books quote (the lower one on a tie), from whichever book quotes it first
+ * alphabetically. Null when no book quotes him in this market.
+ */
+export function mainQuote(
+  quotes: BookQuote<BookMarket>[],
+  player: string,
+  market: BookMarket,
+): BookQuote<BookMarket> | null {
+  const mine = quotes
+    .filter((q) => q.market === market && nameKey(q.player) === nameKey(player))
+    .sort((a, b) => a.book.localeCompare(b.book) || a.line - b.line);
+  if (!mine.length) return null;
+  const fanduel = mine.find((q) => q.book === "FanDuel");
+  if (fanduel) return fanduel;
+  const counts = new Map<number, number>();
+  for (const q of mine) counts.set(q.line, (counts.get(q.line) || 0) + 1);
+  const line = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  return mine.find((q) => q.line === line)!;
 }
 
 /** Fewer games than this and a hit rate is labelled a small sample. */

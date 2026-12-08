@@ -15,7 +15,9 @@ import {
   trendNote,
   windowGames,
   type ChartGame,
+  mainQuote,
 } from "../src/lib/nba-player-prop";
+import { allBookQuotes } from "../src/lib/nba-research-tab";
 import { teammateSplitsBy } from "../src/lib/nba-teammate";
 import type {
   BookQuote,
@@ -292,4 +294,62 @@ test("the 1Q tab reads first quarters only, leaves unrecorded games out and neve
   assert.equal(firstQuarterLine(jokic, []).games.length, 0);
   assert.ok(!scopeStats("q1").some((s) => s.key === "tpm"));
   assert.ok(scopeStats("game").some((s) => s.key === "tpm"));
+});
+
+test("assists, threes and PRA: FanDuel's line first, else the line most books quote", () => {
+  const b = (book: string, market: string, line: number) => ({
+    book,
+    player: "Sample Guard",
+    market: market as "player_assists",
+    line,
+    over: -110,
+    under: -110,
+  });
+  const qs = [
+    b("DraftKings", "player_assists", 6.5),
+    b("BetMGM", "player_assists", 6.5),
+    b("Caesars", "player_assists", 5.5),
+    b("FanDuel", "player_threes", 2.5),
+    b("BetMGM", "player_threes", 3.5),
+  ];
+  assert.equal(mainQuote(qs, "sample guard", "player_assists")?.line, 6.5);
+  assert.equal(mainQuote(qs, "Sample Guard", "player_assists")?.book, "BetMGM");
+  assert.equal(mainQuote(qs, "Sample Guard", "player_threes")?.book, "FanDuel");
+  assert.equal(
+    mainQuote(qs, "Sample Guard", "player_points_rebounds_assists"),
+    null,
+  );
+  // A tie goes to the lower line.
+  assert.equal(
+    mainQuote(qs.slice(1), "Sample Guard", "player_assists")?.line,
+    5.5,
+  );
+});
+
+test("extra markets load only when asked for; points and rebounds stay the default", () => {
+  const now = Date.parse("2027-01-10T00:00:00Z");
+  const snap = (market: string, point: number) => ({
+    recorded_at: "2027-01-09T23:50:00Z",
+    observed_at: "2027-01-09T23:50:00Z",
+    payload: {
+      book: "FanDuel",
+      market,
+      outcomes: [
+        { name: "Over", description: "Sample Guard", point, price: -110 },
+        { name: "Under", description: "Sample Guard", point, price: -110 },
+      ],
+    },
+  });
+  const rows = [snap("player_points", 20.5), snap("player_assists", 6.5)];
+  assert.deepEqual(
+    allBookQuotes(rows, now).map((q) => q.market),
+    ["player_points"],
+  );
+  assert.deepEqual(
+    allBookQuotes(rows, now, 3600000, ["player_assists"]).map((q) => [
+      q.market,
+      q.line,
+    ]),
+    [["player_assists", 6.5]],
+  );
 });
