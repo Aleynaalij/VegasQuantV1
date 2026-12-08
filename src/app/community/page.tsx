@@ -4,7 +4,12 @@ import { Suspense } from "react";
 import Zone2Experience from "@/components/zone2/zone2-experience";
 import { consumerExperienceEnabled } from "@/lib/consumer-experience";
 import CommunityFeed from "@/components/community-feed";
-import { productionOwnerPreviewConfigured } from "@/lib/production-owner-server";
+import { BurgundyOwnerVariant } from "@/components/burgundy-owner-boundary";
+import { burgundyOwnerConfigured } from "@/lib/burgundy-owner-policy";
+import {
+  productionOwnerEnvironment,
+  productionOwnerPreviewConfigured,
+} from "@/lib/production-owner-server";
 export const metadata = {
   title: "The Zone | Vegas Quant",
   description: "Member slips, game discussion and transparent results.",
@@ -31,6 +36,11 @@ export default async function Page({
         // Production: the new Zone for everyone, rendered by the server, so the classic feed never
         // flashes first (Mike, 2026-11-28). Unsetting HOME2_PRODUCTION restores the classic feed.
         <Zone2Experience basePath="/community" />
+      ) : burgundyOwnerConfigured(productionOwnerEnvironment()) ? (
+        <BurgundyOwnerVariant
+          ordinary={<CommunityFeed />}
+          preview={<Zone2Experience basePath="/community" />}
+        />
       ) : (
         <CommunityFeed />
       )}

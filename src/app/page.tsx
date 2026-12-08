@@ -4,7 +4,12 @@ import { getDeskOrEmpty } from "@/lib/data";
 import HomeExperience from "@/components/consumer/home-experience";
 import { consumerExperienceEnabled } from "@/lib/consumer-experience";
 import VqLobby from "@/components/vq-lobby";
-import { productionOwnerPreviewConfigured } from "@/lib/production-owner-server";
+import { BurgundyOwnerVariant } from "@/components/burgundy-owner-boundary";
+import { burgundyOwnerConfigured } from "@/lib/burgundy-owner-policy";
+import {
+  productionOwnerEnvironment,
+  productionOwnerPreviewConfigured,
+} from "@/lib/production-owner-server";
 import Home3Experience from "@/components/consumer/home3-experience";
 import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
 export const dynamic = "force-dynamic";
@@ -72,7 +77,21 @@ export default async function Home({
         nflUnavailable={Boolean(desk.unavailable)}
       />
     );
-  return (
+  const ordinary = (
     <VqLobby nflGames={desk.games} nflUnavailable={Boolean(desk.unavailable)} />
+  );
+  return burgundyOwnerConfigured(productionOwnerEnvironment()) ? (
+    <BurgundyOwnerVariant
+      ordinary={ordinary}
+      preview={
+        <Home3Experience
+          burgundyPreview
+          nflGames={desk.games}
+          nflUnavailable={Boolean(desk.unavailable)}
+        />
+      }
+    />
+  ) : (
+    ordinary
   );
 }

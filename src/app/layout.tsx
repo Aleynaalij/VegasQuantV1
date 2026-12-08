@@ -33,6 +33,9 @@ import "./sport.css";
 import "./glass.css";
 import "./burgundy-preview.css";
 import { burgundyPreviewEnabled } from "@/lib/burgundy-preview-policy";
+import BurgundyOwnerBoundary from "@/components/burgundy-owner-boundary";
+import { burgundyOwnerConfigured } from "@/lib/burgundy-owner-policy";
+import { productionOwnerEnvironment } from "@/lib/production-owner-server";
 import NotificationBootstrap from "@/components/notification-bootstrap";
 import ProfileSetupGate from "@/components/profile-setup-gate";
 import PhoneContactPrompt from "@/components/phone-contact-prompt";
@@ -91,6 +94,7 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const ownerOnly = burgundyOwnerConfigured(productionOwnerEnvironment());
   return (
     <html
       lang="en"
@@ -127,7 +131,11 @@ export default function RootLayout({
                 </>
               }
             >
-              {children}
+              {ownerOnly ? (
+                <BurgundyOwnerBoundary>{children}</BurgundyOwnerBoundary>
+              ) : (
+                children
+              )}
             </AgeAccessBoundary>
           </NotificationProvider>
         </StagingAccessShell>
