@@ -1,13 +1,15 @@
 "use client";
 /**
- * Player prop page (admin preview): one player tonight, every recorded game against a line, with
- * window hit rates, the market's no-vig view across books, teammate-out splits and teammate
- * correlations. Research, not picks. Members-only data; the page itself is admin-only for now.
+ * Player prop page: one player tonight, every recorded game against a line, with window hit
+ * rates, the market's no-vig view across books, teammate-out splits and teammate correlations.
+ * Research, not picks. Members only, gated by membership_status like the Prop Finder.
  */
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useIsAdmin } from "@/lib/use-admin";
+import { supabase } from "@/lib/supabase";
+import { onUserChange } from "@/lib/auth-user";
+import { noAccess, type Access } from "@/lib/membership";
 import { loadFirstQuarters, loadSlate, type Slate } from "@/lib/nba-tonight";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { buildPropRows } from "@/lib/nba-props";
@@ -50,16 +52,40 @@ const time = (iso: string) =>
 
 export default function NbaPlayerProp() {
   const params = useSearchParams();
-  const admin = useIsAdmin();
   const gameId = params.get("game");
   const athlete = params.get("athlete");
+  // membership_status, as the Prop Finder reads it: null while checking.
+  const [access, setAccess] = useState<Access | null>(null);
   const [slate, setSlate] = useState<Slate | null>(null);
   const [error, setError] = useState("");
   // His recorded first quarters: null while loading, [] when none are recorded yet.
   const [quarters, setQuarters] = useState<PeriodRow[] | null>(null);
+  const allowed = access?.allowed === true || access?.admin === true;
 
   useEffect(() => {
-    if (!admin || !athlete) return;
+    let live = true;
+    const check = () =>
+      supabase
+        .rpc("membership_status")
+        .then(
+          (a) => live && setAccess(a.error ? noAccess : (a.data as Access)),
+        );
+    void check();
+    // A sign-in or sign-out drops everything shown for the previous account and checks again.
+    const stop = onUserChange(() => {
+      setAccess(null);
+      setSlate(null);
+      setQuarters(null);
+      void check();
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!allowed || !athlete) return;
     let live = true;
     setQuarters(null);
     loadFirstQuarters(athlete)
@@ -68,10 +94,10 @@ export default function NbaPlayerProp() {
     return () => {
       live = false;
     };
-  }, [admin, athlete]);
+  }, [allowed, athlete]);
 
   useEffect(() => {
-    if (!admin) return;
+    if (!allowed) return;
     let live = true;
     setError("");
     loadSlate(true, gameId || undefined)
@@ -84,15 +110,23 @@ export default function NbaPlayerProp() {
     return () => {
       live = false;
     };
-  }, [admin, gameId]);
+  }, [allowed, gameId]);
 
-  if (admin === null) return <p role="status">Checking access…</p>;
-  if (!admin)
+  if (access === null) return <p role="status">Checking access…</p>;
+  if (!allowed)
     return (
-      <p className="notice">
-        The player prop page is an internal preview and isn’t open to members
-        yet.
-      </p>
+      <div className="pp">
+        <Link className="pp-back" href="/nba/props">
+          ← Prop Finder
+        </Link>
+        <p className="notice">
+          Player pages are for members: every recorded game against the line,
+          hit rates by window, first quarters and the books&rsquo; prices.
+        </p>
+        <Link className="vq-btn" href="/membership">
+          See membership
+        </Link>
+      </div>
     );
   if (error) return <p className="notice">{error}</p>;
   if (!slate) return <p role="status">Loading tonight’s slate…</p>;
@@ -250,7 +284,7 @@ export function PlayerPropView({
       <header className="pp-head">
         <Headshot id={v.player.athlete_id} name={v.player.player} />
         <div>
-          <p className="pp-kicker">Admin preview · research, not picks</p>
+          <p className="pp-kicker">Research, not picks</p>
           <h1>{v.player.player}</h1>
           <small>
             {nbaNickname(v.player.team)}
@@ -567,7 +601,7 @@ function Picker({ slate }: { slate: Slate }) {
       <Link className="pp-back" href="/nba/props">
         ← Prop Finder
       </Link>
-      <p className="pp-kicker">Admin preview</p>
+      <p className="pp-kicker">Research, not picks</p>
       <h1>Player props</h1>
       {slate.games.map((g) => {
         const seen = new Set<string>();

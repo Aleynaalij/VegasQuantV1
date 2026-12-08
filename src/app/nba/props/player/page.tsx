@@ -4,7 +4,7 @@ import NbaPlayerProp from "@/components/nba-player-prop";
 import { Shell } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Player props · internal preview | Vegas Quant",
+  title: "Player props | Vegas Quant",
   robots: { index: false, follow: false },
 };
 

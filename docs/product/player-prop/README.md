@@ -1,8 +1,8 @@
-# Player prop page (Phase 1, admin preview)
+# Player prop page
 
-Route: `/nba/props/player?game=<nba_games id>&athlete=<ESPN athlete id>&stat=pts`. Admin-only
-(`is_admin`, MFA session), like the Simulator. Admins also get a "Player page" link in each
-Prop Finder sheet. Without a player in the link, the page lists tonight's players with a line.
+Route: `/nba/props/player?game=<nba_games id>&athlete=<ESPN athlete id>&stat=pts`. Members only,
+gated by `membership_status` exactly like the Prop Finder (admins too); everyone else sees a
+membership prompt and loads no slate. Each Prop Finder sheet links to it. Without a player in the link, the page lists tonight's players with a line.
 
 What it shows, from data we already store (no new sources, no provider calls):
 

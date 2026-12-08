@@ -26,7 +26,6 @@ import NbaPropCard from "./nba-prop-card";
 import { availabilityNote } from "@/lib/nba-availability";
 import { gameHubPath } from "@/lib/game-hub-path";
 import { loadLastOpponent } from "@/lib/nba-last-opponent";
-import { useIsAdmin } from "@/lib/use-admin";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
 // Builder rows and the slip dock: every route that renders the board in builder mode needs these.
@@ -376,7 +375,6 @@ export function PropSheet({
   onClose: () => void;
 }) {
   const close = useRef<HTMLButtonElement>(null);
-  const admin = useIsAdmin();
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -409,14 +407,12 @@ export function PropSheet({
             <Link className="pf-hub-link" href={gameHubPath("nba", r.game.id, "live")}>
               Game hub: live box &amp; reads →
             </Link>
-            {admin && (
-              <Link
-                className="pf-hub-link"
-                href={`/nba/props/player?game=${r.game.id}&athlete=${r.player.athlete_id}&stat=${r.trend.market === "player_points" ? "pts" : "reb"}`}
-              >
-                Player page (admin preview) →
-              </Link>
-            )}
+            <Link
+              className="pf-hub-link"
+              href={`/nba/props/player?game=${r.game.id}&athlete=${r.player.athlete_id}&stat=${r.trend.market === "player_points" ? "pts" : "reb"}`}
+            >
+              Player page: every game, 1st quarters →
+            </Link>
           </div>
           <button
             ref={close}
