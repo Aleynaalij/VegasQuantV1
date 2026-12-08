@@ -138,9 +138,17 @@ export function doubleDoubleWatch(
 }
 
 export type Market = "player_points" | "player_rebounds";
-export type PropQuote = {
+/** Markets collected for the player page only: book lines and the market's view, no Prop Finder rows. */
+export const EXTRA_MARKETS = [
+  "player_assists",
+  "player_threes",
+  "player_points_rebounds_assists",
+] as const;
+export type BookMarket = Market | (typeof EXTRA_MARKETS)[number];
+const CORE_MARKETS: readonly Market[] = ["player_points", "player_rebounds"];
+export type PropQuote<M extends BookMarket = Market> = {
   player: string;
-  market: Market;
+  market: M;
   line: number;
   over: number | null;
   under: number | null;
@@ -160,27 +168,24 @@ type PropPayload = {
 };
 
 /** Half-point Over/Under lines from FanDuel snapshots; the newest snapshot per market wins. */
-export function propQuotes(
+export function propQuotes<M extends BookMarket = Market>(
   snapshots: {
     recorded_at: string;
     observed_at?: string | null;
     payload: PropPayload;
   }[],
   book = "FanDuel",
-): PropQuote[] {
+  markets: readonly M[] = CORE_MARKETS as readonly M[],
+): PropQuote<M>[] {
   const newest = new Map<string, (typeof snapshots)[number]>();
   for (const s of snapshots) {
     const m = s.payload?.market;
-    if (
-      s.payload?.book !== book ||
-      (m !== "player_points" && m !== "player_rebounds")
-    )
-      continue;
+    if (s.payload?.book !== book || !m || !markets.includes(m as M)) continue;
     const prev = newest.get(m);
     if (!prev || Date.parse(s.recorded_at) > Date.parse(prev.recorded_at))
       newest.set(m, s);
   }
-  const quotes = new Map<string, PropQuote>();
+  const quotes = new Map<string, PropQuote<M>>();
   for (const s of newest.values()) {
     for (const o of s.payload.outcomes || []) {
       const player = (o.description || "").trim();
@@ -192,7 +197,7 @@ export function propQuotes(
       )
         continue;
       if (o.name !== "Over" && o.name !== "Under") continue;
-      const market = s.payload.market as Market;
+      const market = s.payload.market as M;
       const key = `${market}|${player}|${o.point}`;
       const q = quotes.get(key) || {
         player,
@@ -210,7 +215,9 @@ export function propQuotes(
   return [...quotes.values()];
 }
 
-export type BookQuote = PropQuote & { book: string };
+export type BookQuote<M extends BookMarket = Market> = PropQuote<M> & {
+  book: string;
+};
 /** Observed by the provider within maxAgeMs of now (an hour by default) and not from the future. */
 export function quoteIsFresh(
   observedAt: string | null | undefined,
@@ -225,7 +232,7 @@ export function quoteIsFresh(
  * Like best-price.ts, a snapshot counts only when the provider observed it within maxAgeMs (default
  * an hour): a book that stopped refreshing must not show an old price as the best one.
  */
-export function allBookQuotes(
+export function allBookQuotes<M extends BookMarket = Market>(
   snapshots: {
     recorded_at: string;
     observed_at?: string | null;
@@ -233,7 +240,8 @@ export function allBookQuotes(
   }[],
   now: number,
   maxAgeMs = 60 * 60000,
-): BookQuote[] {
+  markets: readonly M[] = CORE_MARKETS as readonly M[],
+): BookQuote<M>[] {
   const fresh = snapshots.filter((s) => {
     return quoteIsFresh(
       s.observed_at || s.payload?.provider_updated_at || null,
@@ -243,7 +251,7 @@ export function allBookQuotes(
   });
   const books = new Set(fresh.map((s) => s.payload?.book).filter(Boolean));
   return [...books].flatMap((book) =>
-    propQuotes(fresh, book as string).map((q) => ({
+    propQuotes(fresh, book as string, markets).map((q) => ({
       ...q,
       book: book as string,
     })),

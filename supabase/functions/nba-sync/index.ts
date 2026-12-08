@@ -17,7 +17,7 @@ import {
   mergeScoreboards,
   type OddsEvent,
 } from "./normalize.ts";
-import { linesDue, propEventDue, PROPS_HORIZON, eventFetchCache } from "./cadence.ts";
+import { linesDue, propEventDue, PROPS_HORIZON, eventFetchCache, lateEventDue, lateMarkets } from "./cadence.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -138,6 +138,27 @@ Deno.serve(async (req: Request) => {
       const attemptedEvents = dueEvents.slice(0, limit);
       const budgetDeferred = dueEvents.length - attemptedEvents.length;
       let failed = 0, empty = 0;
+      // Assists, threes and PRA: a separate, cheaper schedule close to tip (see cadence.ts).
+      const lateKey = "late";
+      const lateFetched = eventFetchCache({ market_key: last.details?.late_market_key, event_fetched_at: last.details?.late_fetched_at }, lateKey, now);
+      let lateAttempted = 0, lateFailed = 0, lateSkipped = 0, lateUsed: string[] = [];
+      for (const e of eligible.slice(0, limit)) {
+        if (!lateEventDue(Date.parse(e.commence_time), lateFetched[e.id] ? Date.parse(lateFetched[e.id]) : null, now)) continue;
+        const late = lateMarkets(markets, credits.remaining);
+        if (!late.length) { lateSkipped++; continue; }
+        lateUsed = late;
+        lateAttempted++;
+        try {
+          const data: OddsEvent = await json(
+            `https://api.the-odds-api.com/v4/sports/basketball_nba/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&markets=${late.join(",")}&bookmakers=${BOOKMAKERS.join(",")}&oddsFormat=american`,
+          );
+          const observations = await fingerprint(priceObservations([data], fixtures, "prop", late, Date.now()));
+          propQuotes += (await ingest({ provider: "The Odds API NBA props", observations })).inserted;
+          lateFetched[e.id] = new Date(now).toISOString();
+        } catch {
+          lateFailed++;
+        }
+      }
       for (const e of attemptedEvents) {
         try {
           const data: OddsEvent = await json(
@@ -159,6 +180,8 @@ Deno.serve(async (req: Request) => {
         attempted_events: attemptedEvents.length, fetched_events: attemptedEvents.length - failed,
         budget_deferred_events: budgetDeferred, failed, empty,
         inserted_quotes: propQuotes, event_fetched_at: fetched, horizon_hours: PROPS_HORIZON / 3600000,
+        late_markets: lateUsed, late_market_key: lateKey, late_fetched_at: lateFetched,
+        late_attempted_events: lateAttempted, late_failed: lateFailed, late_skipped_low_credits: lateSkipped,
         fetched_at: attemptedEvents.length ? new Date(now).toISOString() : last.details?.fetched_at ?? null,
         credits_remaining: credits.remaining, credits_used: credits.used,
       });

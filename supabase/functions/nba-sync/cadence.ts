@@ -32,3 +32,19 @@ export function eventFetchCache(details: Record<string, unknown> | undefined, ma
     ),
   ) as Record<string, string>;
 }
+
+/** Assists, threes and PRA for the player page: fetched only close to tip-off, where lines settle. */
+export const LATE_PROP_MARKETS = ["player_assists", "player_threes", "player_points_rebounds_assists"];
+export const LATE_HORIZON = 3 * HOUR;
+/** Below this many credits left this month, the late markets stop so game lines and points/rebounds keep running. */
+export const LATE_CREDIT_FLOOR = 2000;
+/** Late markets for one event: within 3 hours of tip, at most every 90 minutes (two fetches a game). */
+export function lateEventDue(tipoff: number, last: number | null, now: number) {
+  const ahead = tipoff - now;
+  return Number.isFinite(tipoff) && ahead > 0 && ahead <= LATE_HORIZON && due(last, now, 90 * MIN);
+}
+/** Late markets not already in the main fetch, and only while the account's credits stay above the floor. */
+export function lateMarkets(main: string[], remaining: number | null) {
+  if (remaining === null || remaining < LATE_CREDIT_FLOOR) return [];
+  return LATE_PROP_MARKETS.filter((m) => !main.includes(m));
+}

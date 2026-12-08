@@ -3,6 +3,7 @@ import { Shell } from "@/components/ui";
 import { PlayerPropView } from "@/components/nba-player-prop";
 import {
   propTrends,
+  type BookMarket,
   type BookQuote,
   type GameStat,
   type PlayerLine,
@@ -106,6 +107,25 @@ const quotes: BookQuote[] = [
 ];
 const lines = [center, guard, wing];
 const fanduel = quotes.filter((x) => x.book === "FanDuel");
+// Assists, threes and PRA: no FanDuel quote for the center's assists, so the main line is DraftKings'.
+const EXTRA: BookQuote<BookMarket>[] = [
+  {
+    ...q("DraftKings", "Sample Center", "player_points", 9.5, -115, -105),
+    market: "player_assists",
+  },
+  {
+    ...q("BetMGM", "Sample Center", "player_points", 9.5, -120, -110),
+    market: "player_assists",
+  },
+  {
+    ...q("FanDuel", "Sample Center", "player_points", 45.5, -110, -110),
+    market: "player_points_rebounds_assists",
+  },
+  {
+    ...q("FanDuel", "Sample Guard", "player_points", 2.5, 120, -150),
+    market: "player_threes",
+  },
+];
 
 export const FIXTURE: Slate = {
   games: [
@@ -132,6 +152,7 @@ export const FIXTURE: Slate = {
   defense: [],
   quotes: new Map([["syn-tonight", quotes]]),
   moves: new Map(),
+  extraQuotes: new Map([["syn-tonight", EXTRA]]),
   scratches: new Map(),
 };
 

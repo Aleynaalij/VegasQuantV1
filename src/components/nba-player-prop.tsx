@@ -13,7 +13,11 @@ import { noAccess, type Access } from "@/lib/membership";
 import { loadFirstQuarters, loadSlate, type Slate } from "@/lib/nba-tonight";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { buildPropRows } from "@/lib/nba-props";
-import { nameKey } from "@/lib/nba-research-tab";
+import {
+  nameKey,
+  type BookMarket,
+  type BookQuote,
+} from "@/lib/nba-research-tab";
 import { teammateSplitsBy, rate } from "@/lib/nba-teammate";
 import {
   SCOPES,
@@ -26,6 +30,7 @@ import {
   firstQuarterLine,
   isScope,
   isStat,
+  mainQuote,
   rateOf,
   referenceLine,
   seasonAverage,
@@ -195,14 +200,23 @@ export function PlayerPropView({
           (t) => t.athlete_id === player.athlete_id && t.market === market,
         ) || null
       : null;
+    const quotes: BookQuote<BookMarket>[] =
+      (trend || market === "player_points" || market === "player_rebounds"
+        ? slate.quotes.get(game.id)
+        : slate.extraQuotes?.get(game.id)) || [];
+    // The book line he opens on: FanDuel's trend row for points and rebounds, else the main quote.
+    const main: BookQuote<BookMarket> | null = trend
+      ? { ...trend, book: "FanDuel" }
+      : market
+        ? mainQuote(quotes, player.player, market)
+        : null;
     const reference = referenceLine(chartGames(player, stat, 0));
-    const line = moved[key] ?? trend?.line ?? reference ?? 0.5;
-    const atBook = trend != null && line === trend.line;
+    const line = moved[key] ?? main?.line ?? reference ?? 0.5;
+    const atBook = main != null && line === main.line;
     const games = chartGames(player, stat, line);
     const rates = Object.fromEntries(
       WINDOWS.map((w) => [w.key, rateOf(windowGames(games, w.key, opponent))]),
     ) as Record<Window, ReturnType<typeof rateOf>>;
-    const quotes = slate.quotes.get(game.id) || [];
     const fair = market ? consensus(quotes, player.player, market, line) : null;
     const books = market
       ? quotes
@@ -214,15 +228,16 @@ export function PlayerPropView({
           )
           .sort((a, b) => a.book.localeCompare(b.book))
       : [];
-    const row = atBook
-      ? buildPropRows(slate, now).find(
-          (r) =>
-            r.player.athlete_id === player.athlete_id &&
-            r.trend.market === market &&
-            r.trend.line === line &&
-            r.game.id === game.id,
-        ) || null
-      : null;
+    const row =
+      atBook && trend
+        ? buildPropRows(slate, now).find(
+            (r) =>
+              r.player.athlete_id === player.athlete_id &&
+              r.trend.market === market &&
+              r.trend.line === line &&
+              r.game.id === game.id,
+          ) || null
+        : null;
     return {
       game,
       player,
@@ -231,6 +246,7 @@ export function PlayerPropView({
       info,
       market,
       trend,
+      main,
       reference,
       line,
       atBook,
@@ -328,7 +344,7 @@ export function PlayerPropView({
           <span>{v.games.length} games</span>
         </div>
         <div>
-          <small>{v.atBook ? "FanDuel line" : "Reference line"}</small>
+          <small>{v.atBook ? `${v.main!.book} line` : "Reference line"}</small>
           <span className="pp-line">
             <button
               type="button"
@@ -348,8 +364,8 @@ export function PlayerPropView({
           </span>
           <span>
             {v.atBook ? (
-              `O ${odds(v.trend!.over)} / U ${odds(v.trend!.under)}`
-            ) : v.trend ? (
+              `O ${odds(v.main!.over)} / U ${odds(v.main!.under)}`
+            ) : v.main ? (
               <button
                 type="button"
                 className="pp-reset"
@@ -361,7 +377,7 @@ export function PlayerPropView({
                   })
                 }
               >
-                Back to FanDuel {v.trend.line}
+                Back to {v.main.book} {v.main.line}
               </button>
             ) : v.market ? (
               "No line collected tonight"
@@ -583,7 +599,8 @@ export function PlayerPropView({
       <p className="pf-note">
         Recorded box scores this season and stored book quotes only. Hit rates
         describe the past; they are not win chances. Book lines are collected
-        for points and rebounds; other stats use a reference line you can move.
+        for points, rebounds, assists, threes and PRA (assists, threes and PRA
+        close to tip-off only); other stats use a reference line you can move.
         {q1
           ? " First quarters come from ESPN play-by-play, kept only when every quarter adds up to the box score; no first-quarter book lines are collected."
           : ""}

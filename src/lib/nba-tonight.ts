@@ -12,10 +12,12 @@ import {
 } from "./nba-court";
 import {
   allBookQuotes,
+  EXTRA_MARKETS,
   latestInjuries,
   propQuotes,
   propTrends,
   seasonLines,
+  type BookMarket,
   type BookQuote,
   type BoxRow,
   type DefenseRow,
@@ -51,6 +53,8 @@ export type Slate = {
   defense: DefenseRow[];
   /** Every book's latest points/rebounds quotes per game, for line shopping; members only. */
   quotes: Map<string, BookQuote[]>;
+  /** Every book's latest assists, threes and PRA quotes per game, for the player page; members only. */
+  extraQuotes: Map<string, BookQuote<BookMarket>[]>;
   /** FanDuel line movement per game: `${market}|${player}` → open, now and each change. Members only. */
   moves: Map<string, Map<string, LineMove>>;
   /** Per game: rotation players FanDuel pulled while the injury report still lists them available. */
@@ -137,6 +141,7 @@ export async function loadSlate(
       propsAt: null,
       defense: [],
       quotes: new Map(),
+      extraQuotes: new Map(),
       moves: new Map(),
       scratches: new Map(),
     };
@@ -279,6 +284,7 @@ export async function loadSlate(
   const trends = new Map<string, PropTrend[]>();
   let propsAt: string | null = null;
   const quotes = new Map<string, BookQuote[]>();
+  const extraQuotes = new Map<string, BookQuote<BookMarket>[]>();
   const moves = new Map<string, Map<string, LineMove>>();
   const scratches = new Map<string, LateScratch[]>();
   if (member) {
@@ -329,6 +335,19 @@ export async function loadSlate(
           Date.now(),
         ),
       );
+      extraQuotes.set(
+        g.id,
+        allBookQuotes<BookMarket>(
+          rows.filter((r) => r.kind === "prop" && r.game_id === g.id) as {
+            recorded_at: string;
+            observed_at: string | null;
+            payload: Parameters<typeof propQuotes>[0][number]["payload"];
+          }[],
+          Date.now(),
+          60 * 60000,
+          EXTRA_MARKETS,
+        ),
+      );
       moves.set(g.id, lineMoves(props as Parameters<typeof lineMoves>[0]));
       scratches.set(
         g.id,
@@ -364,6 +383,7 @@ export async function loadSlate(
     propsAt,
     defense,
     quotes,
+    extraQuotes,
     moves,
     scratches,
   };
