@@ -38,7 +38,10 @@ async function sha256(s: string) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 async function espn(path: string) {
-  const r = await fetch(`${ESPN}/${path}`, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+  const r = await fetch(`${ESPN}/${path}`, {
+    headers: { "User-Agent": "VegasQuant/1.0 (sports research; vegasquant.app)", Accept: "application/json" },
+    signal: AbortSignal.timeout(15000),
+  });
   if (!r.ok) throw Error(`ESPN ${r.status}`);
   return r.json();
 }
