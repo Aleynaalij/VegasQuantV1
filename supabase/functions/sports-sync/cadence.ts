@@ -7,6 +7,11 @@ export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50, soccer: 
  *  a busy lines morning can never starve the pre-kickoff prop pulls, or the other way round. */
 export const LINES_CAP: Record<string, number> = { soccer: 20 };
 export const PROP_CAP: Record<string, number> = { soccer: 20 };
+/** Whether a lines refresh fits the sport's lines share (sports without a split use the daily cap). */
+export function linesAllowed(sport: string, linesReserved: number, cost: number) {
+  const cap = LINES_CAP[sport];
+  return cap === undefined || linesReserved + cost <= cap;
+}
 /** Player markets per event pull. The Odds API bills one credit per market returned. FanDuel posts
  *  no Premier League player markets; DraftKings neither. BetMGM, Caesars, BetRivers and Fanatics
  *  price anytime scorers; BetRivers prices shots on target (probe, Dec 8). */

@@ -11,6 +11,7 @@ import {
 import {
   DAILY_CAP,
   LINES_CAP,
+  linesAllowed,
   linesInterval,
   PROP_CAP,
   PROP_COST,
@@ -436,6 +437,16 @@ test("Soccer's 40 credits split 20 lines and 20 props, with the props ledger res
   const src = readFileSync("supabase/functions/sports-sync/index.ts", "utf8");
   assert.match(src, /cap: LINES_CAP\[sport\] \?\? DAILY_CAP\[sport\]/);
   assert.match(src, /reservedToday\(settings, now\) - propSpent/);
+  // Lines stop at their share; pacing alone would only slow them (Codex, PR #370).
+  assert.equal(linesAllowed("soccer", 18, 2), true);
+  assert.equal(linesAllowed("soccer", 19, 2), false);
+  assert.equal(linesAllowed("nhl", 148, 2), true, "no split for hockey: the daily cap applies");
+  assert.match(src, /linesAllowed\(sport, linesReserved, COST\[sport\]\) &&/);
+  // The props ledger is saved with the reservation, before the paid request can fail.
+  const spend = src.indexOf("spendPropCredits(cache, now, cost);");
+  const save = src.indexOf('p: { prop_fetched: cache }', spend);
+  const call = src.indexOf("/events/${e.id}/odds", spend);
+  assert.ok(spend > 0 && save > spend && save < call, "ledger saved before the paid call");
   // Soccer props never enter sports_markets (FanDuel-only, graded); they live in book quotes.
   assert.match(src, /if \(sport !== "soccer"\)\s*await rpc\("ingest_sports"/);
 });

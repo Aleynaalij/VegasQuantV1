@@ -16,6 +16,7 @@ import {
   propCreditsToday,
   prunePropCache,
   reservedToday,
+  linesAllowed,
   soccerPropsDue,
   spendPropCredits,
 } from "./cadence.ts";
@@ -352,18 +353,21 @@ Deno.serve(async (req: Request) => {
       // Soccer lines pace against their own 20 of the day's 40 credits; props spend the other 20.
       const propSpent =
         sport === "soccer" ? propCreditsToday({ ...settings.prop_fetched }, now) : 0;
+      const linesReserved = Math.max(0, reservedToday(settings, now) - propSpent);
       const interval = linesInterval({
         now,
         games: todays,
         priced,
         cap: LINES_CAP[sport] ?? DAILY_CAP[sport],
-        reserved: Math.max(0, reservedToday(settings, now) - propSpent),
+        reserved: linesReserved,
         cost: COST[sport],
         idle: IDLE_INTERVAL[sport],
       });
       if (
         settings.lines_enabled &&
         games.length &&
+        // Pacing only spaces refreshes out; this stops lines at their own share (soccer: 20 of 40).
+        linesAllowed(sport, linesReserved, COST[sport]) &&
         (!settings.last_lines_at ||
           now - Date.parse(settings.last_lines_at) >= interval)
       ) {
@@ -451,7 +455,15 @@ Deno.serve(async (req: Request) => {
               errors.push("Daily prop credit cap or reserve reached");
               break;
             }
-            if (sport === "soccer") spendPropCredits(cache, now, cost);
+            if (sport === "soccer") {
+              // Save the spend with the reservation, before the paid call: a failed request still
+              // counts against props, never against lines.
+              spendPropCredits(cache, now, cost);
+              await rpc("sports_feed_checkpoint", {
+                p_sport: sport,
+                p: { prop_fetched: cache },
+              });
+            }
             const r = await read(
               `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=${BOOKMAKERS}&markets=${markets}&oddsFormat=american`,
             );
