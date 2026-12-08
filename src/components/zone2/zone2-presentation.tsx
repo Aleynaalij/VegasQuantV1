@@ -44,15 +44,17 @@ export function Zone2Tools({
           Research publications only
         </label>
       </div>
-      <p className="zone2-scope" role="status">
-        {count} matching items in the loaded feed. Search is not a full
-        historical archive.
-      </p>
-      <nav aria-label="Your research tools">
-        <Link href="/research">Full research library</Link>
-        <Link href="/saved">Saved picks</Link>
-        <Link href="/parlays">My Lays / Build a Lay</Link>
-      </nav>
+      <div className="zone2-discovery-foot">
+        <p className="zone2-scope" role="status">
+          {count} matching items in the loaded feed. Search is not a full
+          historical archive.
+        </p>
+        <nav aria-label="Your research tools">
+          <Link href="/research">Full research library</Link>
+          <Link href="/saved">Saved picks</Link>
+          <Link href="/parlays">My Lays / Build a Lay</Link>
+        </nav>
+      </div>
     </section>
   );
 }

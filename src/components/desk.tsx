@@ -57,6 +57,7 @@ import ExploreCards from "./explore-cards";
 import ResearchPulse from "./research-pulse";
 import SourceStatus from "./source-status";
 import ResearchNotebook from "./research-notebook";
+import BurgundyDeskIndex from "./burgundy-desk-index";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
 const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(2)}%`);
@@ -66,10 +67,12 @@ export default function DeskApp({
   initial,
   page,
   gameSlug,
+  burgundyPreview = false,
 }: {
   initial: Desk;
   page: "home" | "game" | "history" | "performance";
   gameSlug?: string;
+  burgundyPreview?: boolean;
 }) {
   // Records (published record, performance, tailed-pick history) are for the admin only.
   const admin = useIsAdmin();
@@ -330,6 +333,7 @@ export default function DeskApp({
       }
     >
       <Shell active={page} sport="nfl">
+        {burgundyPreview && page === "home" && <BurgundyDeskIndex desk="nfl" />}
         {access.allowed && !access.admin && (
           <div className="member-stamp">
             VEGAS QUANT · {access.member_code} · Personal access

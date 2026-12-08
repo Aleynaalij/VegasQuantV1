@@ -1,0 +1,75 @@
+Route pattern,Source file at baseline,Workstream,Current verification
+/about,src/app/about/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/account/recovery,src/app/account/recovery/page.tsx,Account and age verification,Account styling started; real authentication and account actions pending
+/account/verify-age,src/app/account/verify-age/page.tsx,Account and age verification,Account styling started; real authentication and account actions pending
+/admin/accounts,src/app/admin/accounts/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/contract-intelligence,src/app/admin/contract-intelligence/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/engagement,src/app/admin/engagement/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/feeds,src/app/admin/feeds/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/intelligence,src/app/admin/intelligence/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/matchups,src/app/admin/matchups/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/nhl-feedback,src/app/admin/nhl-feedback/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/operations,src/app/admin/operations/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin,src/app/admin/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/admin/soccer-paper,src/app/admin/soccer-paper/page.tsx,"Admin: data, accounts, publishing and operations",Inventory only; do not click mutating controls on production
+/community/[username],src/app/community/[username]/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/community,src/app/community/page.tsx,Home and Zone,Redesign started; evidence in audit notes
+/design-preview/home,src/app/design-preview/home/page.tsx,Existing design fixture,Fixture only
+/design-preview/lays,src/app/design-preview/lays/page.tsx,Existing design fixture,Fixture only
+/design-preview/player-prop,src/app/design-preview/player-prop/page.tsx,Existing design fixture,Fixture only
+/faq,src/app/faq/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/feed,src/app/feed/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/game/[sport]/[slug],src/app/game/[sport]/[slug]/page.tsx,Game Rooms and deep links,Shared Game Hub redesigned; verify exact route and fixture separately
+/games/[slug],src/app/games/[slug]/page.tsx,Game Rooms and deep links,Shared Game Hub redesigned; verify exact route and fixture separately
+/games,src/app/games/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/history,src/app/history/page.tsx,Records and tracking,Records dashboard styling started; entitlement checks pending
+/matchups/[slug],src/app/matchups/[slug]/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/matchups/[slug]/picks,src/app/matchups/[slug]/picks/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/matchups/game/[id],src/app/matchups/game/[id]/page.tsx,Game Rooms and deep links,Shared Game Hub redesigned; verify exact route and fixture separately
+/matchups,src/app/matchups/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/membership,src/app/membership/page.tsx,Account and age verification,Account styling started; real authentication and account actions pending
+/methodology,src/app/methodology/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/nba-research,src/app/nba-research/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/nba/analysis,src/app/nba/analysis/page.tsx,Secondary consumer surfaces,Board address confirmed; disconnected backend shows unavailable
+/nba/games/[slug],src/app/nba/games/[slug]/page.tsx,Game Rooms and deep links,Shared Game Hub redesigned; verify exact route and fixture separately
+/nba/matchup-sheet/[id],src/app/nba/matchup-sheet/[id]/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/nba,src/app/nba/page.tsx,Sport desks,Desk rendered; board reached with disconnected data notice
+/nba/props,src/app/nba/props/page.tsx,Player and prop research,Shared tokens only; route-specific redesign and QA pending
+/nba/props/player,src/app/nba/props/player/page.tsx,Player and prop research,Shared tokens only; route-specific redesign and QA pending
+/nba/records,src/app/nba/records/page.tsx,Records and tracking,Records dashboard styling started; entitlement checks pending
+/nba/rules,src/app/nba/rules/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/nba/zone,src/app/nba/zone/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/ncaab/games/[slug],src/app/ncaab/games/[slug]/page.tsx,Game Rooms and deep links,Shared Game Hub redesigned; verify exact route and fixture separately
+/ncaab,src/app/ncaab/page.tsx,Sport desks,Desk rendered; slate shortcut clicked
+/ncaab/records,src/app/ncaab/records/page.tsx,Records and tracking,Records dashboard styling started; entitlement checks pending
+/nfl,src/app/nfl/page.tsx,Sport desks,Desk header rendered in local Chrome; data and all controls pending
+/nhl/games/[slug],src/app/nhl/games/[slug]/page.tsx,Game Rooms and deep links,Shared Game Hub redesigned; verify exact route and fixture separately
+/nhl,src/app/nhl/page.tsx,Sport desks,Desk rendered; slate and signed-out scorer boundary clicked
+/nhl/records,src/app/nhl/records/page.tsx,Records and tracking,Records dashboard styling started; entitlement checks pending
+/nhl/scorers,src/app/nhl/scorers/page.tsx,Player and prop research,Shared tokens only; route-specific redesign and QA pending
+/notifications,src/app/notifications/page.tsx,Secondary consumer surfaces,Signed-out Burgundy notice verified; member inbox/settings pending
+/,src/app/page.tsx,Home and Zone,Redesign started; evidence in audit notes
+/parlays,src/app/parlays/page.tsx,Lays and Save,Builder styling started; signed-in staging pending
+/parlays/tailed,src/app/parlays/tailed/page.tsx,Lays and Save,Builder styling started; signed-in staging pending
+/performance,src/app/performance/page.tsx,Records and tracking,Records dashboard styling started; entitlement checks pending
+/picks/[id]/share,src/app/picks/[id]/share/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/privacy,src/app/privacy/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/replays,src/app/replays/page.tsx,Secondary consumer surfaces,Burgundy styling added; browser access check unresolved without isolated account
+/research,src/app/research/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/responsible-play,src/app/responsible-play/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/saved,src/app/saved/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/simulator,src/app/simulator/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/simulator/replay/[gameId],src/app/simulator/replay/[gameId]/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/simulator/replay/nba/[gameId],src/app/simulator/replay/nba/[gameId]/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/slots,src/app/slots/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/soccer,src/app/soccer/page.tsx,Sport desks,Desk rendered; fixtures anchor clicked
+/staging/discovery/access-denied,src/app/staging/discovery/access-denied/page.tsx,Restricted staging,Inventory only; use reviewed isolated staging
+/staging/discovery/home,src/app/staging/discovery/home/page.tsx,Restricted staging,Inventory only; use reviewed isolated staging
+/staging/discovery,src/app/staging/discovery/page.tsx,Restricted staging,Inventory only; use reviewed isolated staging
+/staging/discovery/rooms/[sport]/[id],src/app/staging/discovery/rooms/[sport]/[id]/page.tsx,Restricted staging,Inventory only; use reviewed isolated staging
+/staging/discovery/zone,src/app/staging/discovery/zone/page.tsx,Restricted staging,Inventory only; use reviewed isolated staging
+/support,src/app/support/page.tsx,Secondary consumer surfaces,Burgundy support entry rendered; no report submitted
+/support/report,src/app/support/report/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/sweat/[id],src/app/sweat/[id]/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/terms,src/app/terms/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending
+/vegas-fear,src/app/vegas-fear/page.tsx,Secondary consumer surfaces,Route-specific redesign and QA pending

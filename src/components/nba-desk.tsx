@@ -1,6 +1,7 @@
 import { NbaLineupsProvider } from "./nba-lineups";
 import NbaResearchFeed from "./nba-research-feed";
 import NbaGameBoard from "./nba-game-board";
+import BurgundyDeskIndex from "./burgundy-desk-index";
 import NbaHome from "./nba-home";
 import { ShieldCheck } from "lucide-react";
 import KickoffCountdown from "./kickoff-countdown";
@@ -48,10 +49,17 @@ const priorities = [
 ];
 /** Regular season opens October 20, 2026 (The NBA Betting Bible, Part III). Midnight ET. */
 const openingDay = "2026-10-20T04:00:00Z";
-function NbaDeskContent({ view = "home" }: { view?: NbaView }) {
+function NbaDeskContent({
+  view = "home",
+  burgundyPreview = false,
+}: {
+  view?: NbaView;
+  burgundyPreview?: boolean;
+}) {
   if (view === "home")
     return (
       <Shell active="home" sport="nba">
+        {burgundyPreview && <BurgundyDeskIndex desk="nba" />}
         <NbaHome />
       </Shell>
     );
@@ -118,7 +126,10 @@ function NbaDeskContent({ view = "home" }: { view?: NbaView }) {
   );
 }
 
-export default function NbaDesk(props: { view?: NbaView }) {
+export default function NbaDesk(props: {
+  view?: NbaView;
+  burgundyPreview?: boolean;
+}) {
   return (
     <NbaLineupsProvider>
       <NbaDeskContent {...props} />

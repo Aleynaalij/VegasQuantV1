@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { burgundyDesks } from "../src/components/burgundy-desk-index";
+
+const fromRepo = (file: string) =>
+  readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+
+test("five opt-in desk indexes preserve real destinations without linking into staff tools", () => {
+  assert.deepEqual(Object.keys(burgundyDesks), [
+    "nfl",
+    "nba",
+    "nhl",
+    "ncaab",
+    "soccer",
+  ]);
+  const inventory = fromRepo("docs/design/burgundy/route-inventory.csv");
+  for (const [sport, desk] of Object.entries(burgundyDesks)) {
+    assert.match(
+      fromRepo(`src/app/${sport}/page.tsx`),
+      /burgundyPreviewEnabled\(\)/,
+    );
+    for (const [, href] of desk.links) {
+      assert.doesNotMatch(href, /^(?:\/admin|\/staging|https?:)/);
+      if (href.startsWith("/")) {
+        const pathname = new URL(href, "https://example.invalid").pathname;
+        assert.ok(
+          inventory.split("\n").some((r) => r.startsWith(pathname + ",")),
+          href,
+        );
+      }
+    }
+  }
+  assert.match(fromRepo("src/components/nba-desk.tsx"), /id="nba-slate"/);
+  assert.match(
+    fromRepo("src/components/sport/sport-slate.tsx"),
+    /id="sport-games"/,
+  );
+  assert.match(
+    fromRepo("src/components/sport/soccer-desk.tsx"),
+    /id="soccer-desk-title"/,
+  );
+  assert.ok(
+    burgundyDesks.soccer.links.every(
+      ([, href]) => !href.includes("sport=soccer"),
+    ),
+  );
+});
+
+test("the support action is front-loaded only in opt-in Burgundy without a duplicate link", () => {
+  const policy = fromRepo("src/components/product-page.tsx");
+  assert.match(policy, /kind === "support" && burgundyPreviewEnabled\(\)/);
+  assert.match(policy, /kind === "support" && !supportPreview/);
+  assert.match(policy, /Sign in is required to submit a report/);
+});
+
+test("signed-out Burgundy notifications do not show a misleading empty inbox count", () => {
+  const center = fromRepo("src/components/notification-center.tsx");
+  assert.match(center, /burgundyPreview && !uid/);
+  assert.match(center, /Your activity and alert settings appear after sign-in/);
+  assert.match(center, /combinedViewer && !viewer.capabilities.notifications/);
+});
