@@ -21,7 +21,7 @@ export const allowedMarkets = {
     "player_goals",
     "player_goal_scorer_anytime",
   ],
-  ncaab: ["h2h", "spreads"],
+  ncaab: ["h2h", "spreads", "totals"],
 } as const;
 export const sha256 = async (s: string) =>
   Array.from(
@@ -255,7 +255,9 @@ export function normalizeMarkets(
               ? "Player must appear on ice; overtime counts, shootout goals excluded. Points = goals + assists."
               : sport === "nhl"
                 ? "Full game including overtime and shootout; final official score."
-                : "Full game including overtime; exact spread ties push.",
+                : m.key === "totals"
+                  ? "Full game including overtime; a total landing exactly on the line pushes."
+                  : "Full game including overtime; exact spread ties push.",
             source: meta(source),
           });
         }
