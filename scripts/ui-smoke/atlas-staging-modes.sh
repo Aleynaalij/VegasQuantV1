@@ -105,9 +105,10 @@ expect 200 /staging/discovery/read/research --cookie "__Host-vq-private-access=f
 expect 400 "/staging/discovery/read/research?url=https://vegasquant.app" --cookie "__Host-vq-private-access=fixture.owner.token"
 expect 303 /community
 expect 403 /community --cookie '__Host-vq-private-access=fixture.member.token'
-for path in / /community /research /nba/props /staging/discovery /staging/discovery/rooms/nba/fixture-nba /membership /notifications /slots /vegas-fear /privacy /terms /faq /responsible-play /about /methodology /support /support/report /account/recovery /account/verify-age; do
+for path in / /community /research /nba/props /staging/discovery /staging/discovery/rooms/nba/fixture-nba /membership /notifications /vegas-fear /privacy /terms /faq /responsible-play /about /methodology /support /support/report /account/recovery /account/verify-age; do
   expect 200 "$path" --cookie "$owner"
 done
+expect 307 /slots --cookie "$owner"
 expect 308 '/?game=legacy' --cookie "$owner"
 for path in /api/checkout /api/stripe/webhook /api/notifications/dispatch /api/nba/threes-card/2026-11-17; do
   expect 404 "$path" --cookie "$owner"
@@ -128,6 +129,7 @@ serve
 expect 404 /staging/discovery --cookie "$owner"
 expect 200 /community --cookie "$owner"
 expect 200 /research --cookie "$owner"
+expect 307 /slots --cookie "$owner"
 expect 308 '/?game=legacy' --cookie "$owner"
 stop
 

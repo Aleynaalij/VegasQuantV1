@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  Dices,
   Flame,
   Gauge,
   Lock,
@@ -828,7 +827,6 @@ const TOOLS: {
   // Prop Finder is Build a Lay: the same ranked rows, with add-to-slip (Mike, Dec 4).
   { href: "/parlays", label: "Prop Finder", icon: Target, hot: true },
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
-  { href: "/slots", label: "VQ Slots", icon: Dices },
 ];
 
 function SportChips() {
