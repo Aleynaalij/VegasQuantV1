@@ -121,6 +121,4 @@ test("contributor authors open stable member profiles while slip links stay sepa
   assert.match(feed, /href=\{memberProfileLink\(lay.user_id\)\}/);
   assert.match(feed, /href=\{memberProfileLink\(p.user_id\)\}/);
   assert.match(feed, /className="zone-open" href=\{href\}/);
-  const stories = readFileSync("src/components/story-viewer.tsx", "utf8");
-  assert.match(stories, /href=\{memberProfileLink\(post.user_id\)\}/);
 });

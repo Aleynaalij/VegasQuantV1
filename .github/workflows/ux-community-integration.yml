@@ -44,7 +44,6 @@ jobs:
         run: |
           node scripts/ui-smoke/journey-contracts.mjs
           node scripts/ui-smoke/journey-walkthrough.mjs /tmp/ux-evidence/positive
-          node scripts/ui-smoke/story-viewer.mjs
           node scripts/ui-smoke/zone-entry.mjs
           node scripts/ui-smoke/vq-tonight.mjs
           node scripts/ui-smoke/reactions.mjs
@@ -67,7 +66,6 @@ jobs:
           negative drop-game journey-walkthrough 'With two games open, Back from game A|remembered game'
           negative no-save-id journey-walkthrough 'no usable ID'
           negative overflow journey-walkthrough 'Sideways scroll'
-          negative read-on-tap story-viewer 'could not be shown was marked read|failed to load was marked read'
           negative visitor-fetch zone-entry 'visitor page requested member data'
           negative day-ahead vq-tonight 'day label is not Oct 13 ET|game is not listed for today'
           negative wrong-post reactions 'Celebrate not shown as selected after saving'

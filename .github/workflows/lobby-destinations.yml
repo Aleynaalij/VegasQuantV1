@@ -6,7 +6,6 @@ on:
       - 'scripts/ui-smoke/lobby-destinations.mjs'
       - 'scripts/ui-smoke/tailed-lays.mjs'
       - 'scripts/ui-smoke/lobby-mobile.mjs'
-      - 'scripts/ui-smoke/lobby-stories.mjs'
       - 'scripts/ui-smoke/lobby-arena-decor.mjs'
       - 'scripts/ui-smoke/save-share-recovery.mjs'
       - 'public/lobby/**'
@@ -44,7 +43,6 @@ jobs:
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
           node scripts/ui-smoke/tailed-lays.mjs
           node scripts/ui-smoke/lobby-mobile.mjs
-          node scripts/ui-smoke/lobby-stories.mjs
           node scripts/ui-smoke/lobby-arena-decor.mjs
           if UI_SMOKE_NEGATIVE=overlap node scripts/ui-smoke/lobby-arena-decor.mjs > /tmp/lobby-decor-negative.log 2>&1; then
             cat /tmp/lobby-decor-negative.log

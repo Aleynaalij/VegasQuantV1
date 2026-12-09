@@ -8,7 +8,6 @@ import LetsSweat from "./lets-sweat";
 import AccountLink from "./account-link";
 import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
-import CommunityStories from "./community-stories";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
 import FrankNhlFeedback from "./frank-nhl-feedback";
@@ -211,7 +210,8 @@ export function Shell({
             <AccountLink />
           </div>
         </header>
-        {!lobby && (
+        {/* The Zone filters by sport inside its own feed, so it carries no second sport row. */}
+        {!lobby && active !== "community" && (
           <nav
             className="sport-switch sports-rail"
             aria-label="Sport selection"
@@ -238,9 +238,7 @@ export function Shell({
                 chip
               );
             })}
-            {active === "home" || active === "community" ? (
-              <CommunityStories />
-            ) : sport === "nba" ? (
+            {sport === "nba" && active !== "home" ? (
               <span>{active === "feed" ? "Legs we like" : "NBA research"}</span>
             ) : null}
           </nav>

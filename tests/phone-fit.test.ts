@@ -21,3 +21,8 @@ test("no page can scroll or zoom sideways past the phone width", () => {
   const base = readFileSync("src/app/base.css", "utf8");
   assert.match(base, /html,\s*body \{\s*overflow-x: clip;\s*\}/);
 });
+
+test("Zone posts keep research cards inside the screen", () => {
+  const css = readFileSync("src/components/zone2/zone-x.css", "utf8");
+  assert.match(css, /grid-template-columns: minmax\(0, 1fr\) !important;/);
+});
