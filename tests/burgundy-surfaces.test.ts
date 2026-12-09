@@ -60,3 +60,13 @@ test("signed-out Burgundy notifications do not show a misleading empty inbox cou
   assert.match(center, /Your activity and alert settings appear after sign-in/);
   assert.match(center, /combinedViewer && !viewer.capabilities.notifications/);
 });
+
+test("desk shortcuts use distinct action labels and preserve the NFL records surfaces", () => {
+  assert.deepEqual(Object.values(burgundyDesks).map((desk) => desk.links[0][0]), [
+    "NFL matchups", "NBA games", "NHL games", "College games", "Upcoming matches",
+  ]);
+  const desk = fromRepo("src/components/desk.tsx");
+  assert.doesNotMatch(desk, /HomeRecordCard/);
+  assert.match(desk, /<RecordsDashboard\b/);
+  assert.match(fromRepo("src/components/vq-lobby.tsx"), /<HomeRecordCard\b/);
+});
