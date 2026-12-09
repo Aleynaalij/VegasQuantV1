@@ -37,6 +37,7 @@ import {
   Copy,
   Gem,
   ImagePlus,
+  Layers,
   Heart,
   MessageCircle,
   MoreHorizontal,
@@ -61,6 +62,7 @@ import ReactionPicker, {
 import { nextReaction } from "@/lib/community-reaction-contracts";
 import "@/app/reaction-picker.css";
 import "@/app/zone-entry.css";
+import "./zone2/zone-x.css";
 import { PollComposer, ZonePoll, useZonePolls } from "./zone-poll";
 import {
   emptyPoll,
@@ -498,6 +500,30 @@ function LayComments({
   );
 }
 type Person = { avatar: string | null; staff: boolean };
+/** Loads the next page as the reader nears the end, so the feed scrolls without a button stop. */
+function AutoMore({ onMore }: { onMore: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const more = useRef(onMore);
+  useEffect(() => {
+    more.current = onMore;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          more.current();
+        }
+      },
+      { rootMargin: "900px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <div ref={ref} className="zx-sentinel" aria-hidden="true" />;
+}
 function Avatar({
   name,
   avatar,
@@ -1543,6 +1569,40 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       </button>
     </div>
   );
+  const sportChips = (
+liveSports().length > 1 ? (
+              <div className="zone-sports" role="group" aria-label="Sport">
+                {(["all", ...liveSports()] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={sport === key}
+                    className={sport === key ? "is-active" : ""}
+                    onClick={() => {
+                      if (key !== sport) {
+                        epoch.current++;
+                        setRows([]);
+                        setLays([]);
+                        setFeedError("");
+                      }
+                      setSport(key);
+                      if (key !== "all") setPostSport(key);
+                      setLimit(20);
+                      const q = new URLSearchParams(searchParams.toString());
+                      if (key === "all") q.delete("sport");
+                      else q.set("sport", key);
+                      q.delete("post");
+                      router.replace(`${basePath}${q.size ? `?${q}` : ""}`, {
+                        scroll: false,
+                      });
+                    }}
+                  >
+                    {key === "all" ? "All" : SPORTS[key].label}
+                  </button>
+                ))}
+              </div>
+            ) : null
+  );
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
   );
@@ -1551,10 +1611,14 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
-        <header className="zone-head">
-          <h1>The Zone</h1>
-          <p>{zone2 ? "Research first. Conversation in context." : "Takes, lays and research from the Vegas Quant floor."}</p>
-        </header>
+        {zone2 ? (
+          <h1 className="sr-only">The Zone</h1>
+        ) : (
+          <header className="zone-head">
+            <h1>The Zone</h1>
+            <p>Takes, lays and research from the Vegas Quant floor.</p>
+          </header>
+        )}
         {blocked.length ? (
           <details>
             <summary>Blocked members · {blocked.length}</summary>
@@ -1614,7 +1678,12 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
           </section>
         ) : (
           <>
-            {zone2 && feedTabs}
+            {zone2 && (
+              <div className="zx-top">
+                {feedTabs}
+                {sportChips}
+              </div>
+            )}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
@@ -1627,7 +1696,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
                     maxLength={2000}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder="Share a take, a lay or a photo…"
+                    placeholder={zone2 ? "What’s your read?" : "Share a take, a lay or a photo…"}
                     rows={body ? 3 : 1}
                   />
                 </div>
@@ -1713,9 +1782,16 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
                       </select>
                     </label>
                   ) : null}
-                  <Link className="zone-profile-link" href="/membership">
-                    Profile
-                  </Link>
+                  {zone2 ? (
+                    <Link className="zone-icon-button" href="/parlays" title="My lays">
+                      <Layers size={20} aria-hidden="true" />
+                      <span>My lays</span>
+                    </Link>
+                  ) : (
+                    <Link className="zone-profile-link" href="/membership">
+                      Profile
+                    </Link>
+                  )}
                   <button
                     className="zone-post-button"
                     disabled={busy || (!body.trim() && !photo && !poll)}
@@ -1731,44 +1807,15 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
               </fieldset>
             </form>
             {/* The member's saved lays and lay in progress live on /parlays. */}
-            <p style={{ margin: "4px 0 8px" }}>
-              <Link className="zone-profile-link" href="/parlays">
-                My lays · saved and in progress →
-              </Link>
-            </p>
+            {zone2 ? null : (
+              <p style={{ margin: "4px 0 8px" }}>
+                <Link className="zone-profile-link" href="/parlays">
+                  My lays · saved and in progress →
+                </Link>
+              </p>
+            )}
             {!zone2 && feedTabs}
-            {liveSports().length > 1 ? (
-              <div className="zone-sports" role="group" aria-label="Sport">
-                {(["all", ...liveSports()] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={sport === key}
-                    className={sport === key ? "is-active" : ""}
-                    onClick={() => {
-                      if (key !== sport) {
-                        epoch.current++;
-                        setRows([]);
-                        setLays([]);
-                        setFeedError("");
-                      }
-                      setSport(key);
-                      if (key !== "all") setPostSport(key);
-                      setLimit(20);
-                      const q = new URLSearchParams(searchParams.toString());
-                      if (key === "all") q.delete("sport");
-                      else q.set("sport", key);
-                      q.delete("post");
-                      router.replace(`${basePath}${q.size ? `?${q}` : ""}`, {
-                        scroll: false,
-                      });
-                    }}
-                  >
-                    {key === "all" ? "All" : SPORTS[key].label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            {!zone2 && sportChips}
             {dealerOnly ? (
               <p className="zone-status">
                 TheDealer’s cheat sheets, matchup charts and published plays.
@@ -1874,7 +1921,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
                               ) : null}
                             </b>
                             <small>
-                              @{p.author_name} ·{" "}
+                              {zone2 ? "· " : `@${p.author_name} · `}
                               <time
                                 dateTime={p.created_at}
                                 title={time(p.created_at)}
@@ -1884,7 +1931,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
                             </small>
                           </span>
                         </Link>
-                        {p.user_id !== uid ? (
+                        {p.user_id !== uid && !(zone2 && p.following) ? (
                           <button
                             className={`zone-follow ${p.following ? "is-on" : ""}`}
                             disabled={busy}
@@ -2213,12 +2260,20 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
             )}
             {(rows.length >= limit || fetched >= limit || lays.length >= limit) &&
             limit < 100 ? (
-              <button
-                className="secondary"
-                onClick={() => setLimit((n) => n + 20)}
-              >
-                Load more posts
-              </button>
+              <>
+                {zone2 && !loading && !feedError ? (
+                  <AutoMore onMore={() => setLimit((n) => n + 20)} />
+                ) : null}
+                <button
+                  className="secondary zone-more-posts"
+                  disabled={loading}
+                  onClick={() => setLimit((n) => n + 20)}
+                >
+                  {loading ? "Loading…" : "Load more posts"}
+                </button>
+              </>
+            ) : zone2 && feed.length > 0 && !loading ? (
+              <p className="zx-end">You’re all caught up</p>
             ) : null}
             {admin && reports.length ? (
               <details className="community-composer">

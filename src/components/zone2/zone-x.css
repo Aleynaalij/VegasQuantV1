@@ -1,0 +1,298 @@
+/* The Zone as a feed: one centered column, hairline dividers instead of cards, the avatar in a
+   left gutter, actions spread under the text, and a sticky bar for the filters. Selectors repeat
+   the theme attribute and class on purpose: they must outrank the older card styles, several of
+   which are themed with long selectors, and over glass.css's !important Zone panels. */
+
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience {
+  --zx-line: rgb(255 255 255 / 9%) !important;
+  --zx-muted: #b5a3ae !important;
+  --zx-text: #fff5ee !important;
+  --zx-gold: #efd39e !important;
+  max-width: 620px !important;
+  margin-inline: auto !important;
+  gap: 0 !important;
+  padding-bottom: 96px !important;
+}
+
+/* ---------- Sticky top: feed filters, then sport chips ---------- */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top {
+  position: sticky !important;
+  top: var(--zx-sticky, 64px) !important;
+  z-index: 15 !important;
+  margin: 0 -16px !important;
+  padding: 0 16px !important;
+  background: rgb(19 15 22 / 86%) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid var(--zx-line) !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-tabs {
+  margin: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-tabs button {
+  min-height: 50px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  color: var(--zx-muted) !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-tabs button[aria-pressed="true"] {
+  color: var(--zx-text) !important;
+  background: none !important;
+  border: 0 !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-tabs button[aria-pressed="true"]::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 50% !important;
+  bottom: 0 !important;
+  width: 46px !important;
+  height: 4px !important;
+  border-radius: 4px !important;
+  transform: translateX(-50%) !important;
+  background: var(--zx-gold) !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports {
+  margin: 0 !important;
+  padding: 2px 0 10px !important;
+  gap: 6px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports button[aria-pressed] {
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  font-size: 0.8rem !important;
+}
+
+/* ---------- Composer: one quiet line that grows when used ---------- */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer {
+  margin: 0 -16px !important;
+  padding: 12px 16px 6px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--zx-line) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer fieldset {
+  border: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  gap: 6px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-row {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer textarea {
+  min-height: 44px !important;
+  padding: 10px 0 !important;
+  border: 0 !important;
+  background: none !important;
+  color: var(--zx-text) !important;
+  font-size: 1.1rem !important;
+  resize: none !important;
+  box-shadow: none !important;
+  outline-offset: 2px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding-left: 52px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar .zone-icon-button {
+  min-height: 40px !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: none !important;
+  color: var(--zx-gold) !important;
+  text-decoration: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar .zone-icon-button span {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-button {
+  margin-left: auto !important;
+  min-height: 38px !important;
+  padding: 0 20px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: var(--zx-gold) !important;
+  color: #2b1922 !important;
+  font-weight: 800 !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-button:disabled {
+  opacity: 0.5 !important;
+}
+
+/* ---------- Posts: avatar gutter, no card ---------- */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post,
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:not(.zone-lay),
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:has(.zone2-publication) {
+  position: relative !important;
+  display: grid !important;
+  gap: 6px !important;
+  margin: 0 -16px !important;
+  padding: 12px 16px 2px 72px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--zx-line) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post.linked-post {
+  background: rgb(239 211 158 / 5%) !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-head {
+  min-height: 22px !important;
+  gap: 8px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author {
+  position: static !important;
+  gap: 0 !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author > .zone-avatar {
+  position: absolute !important;
+  left: 16px !important;
+  top: 12px !important;
+  width: 44px !important;
+  height: 44px !important;
+}
+/* Name, handle and time on one line, as in every feed reader knows. */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author > span {
+  display: flex !important;
+  align-items: baseline !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author b {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  font-size: 0.97rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author small {
+  min-width: 0 !important;
+  font-size: 0.9rem !important;
+  color: var(--zx-muted) !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-follow {
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  font-size: 0.8rem !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-tags {
+  gap: 4px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-tags span {
+  padding: 1px 7px !important;
+  font-size: 0.66rem !important;
+  border: 0 !important;
+  background: rgb(239 211 158 / 10%) !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-title {
+  margin: 0 !important;
+  font-family: var(--font-body), system-ui, sans-serif !important;
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  color: var(--zx-text) !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-body {
+  font-size: 0.97rem !important;
+  line-height: 1.45 !important;
+  color: #f1e4ea !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone2-publication {
+  padding: 0 !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-media {
+  margin: 4px 0 0 !important;
+  border: 1px solid var(--zx-line) !important;
+  border-radius: 16px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-media img {
+  max-height: 520px !important;
+  object-fit: cover !important;
+}
+
+/* Actions spread under the text with the counts beside each icon. */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions {
+  justify-content: space-between !important;
+  max-width: 440px !important;
+  margin: 0 0 0 -10px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more {
+  margin-left: 0 !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:has(.zone-more[open]) {
+  max-width: none !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > button,
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more > summary {
+  min-height: 40px !important;
+  color: var(--zx-muted) !important;
+  font-size: 0.82rem !important;
+}
+/* The comment icon opens the thread; the extra "Add a comment" row is noise in a feed. */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:not(.zone-lay) > .zone-comment-peek {
+  display: none !important;
+}
+
+/* ---------- Feed end ---------- */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-sentinel {
+  height: 1px !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-more-posts {
+  justify-self: center !important;
+  margin: 18px auto 0 !important;
+  display: block !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-end {
+  margin: 28px 0 0 !important;
+  text-align: center !important;
+  color: var(--zx-muted) !important;
+  font-size: 0.85rem !important;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-status {
+  margin: 12px 0 !important;
+}
+
+@media (min-width: 700px) {
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top,
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer,
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post,
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:not(.zone-lay) {
+    margin-inline: 0 !important;
+    border-inline: 1px solid var(--zx-line) !important;
+  }
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author > .zone-avatar-initials {
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 50% !important;
+  background: #5f203f !important;
+  color: #efd39e !important;
+  font-size: 0.9rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+}
