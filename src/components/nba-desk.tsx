@@ -58,7 +58,10 @@ function NbaDeskContent({
   if (view === "home")
     return (
       <Shell active="home" sport="nba">
-        <NbaHome framed={burgundyPreview} />
+        <NbaHome
+          framed={burgundyPreview}
+          showPropFinderPromo={!burgundyPreview}
+        />
       </Shell>
     );
   const copy = views[view];

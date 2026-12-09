@@ -36,7 +36,7 @@ test("every sport desk opens as the tabbed frame under the Burgundy presentation
     );
   assert.match(
     read("src/components/nba-desk.tsx"),
-    /<NbaHome framed=\{burgundyPreview\} \/>/,
+    /<NbaHome\s+framed=\{burgundyPreview\}\s+showPropFinderPromo=\{!burgundyPreview\}\s*\/>/,
   );
   assert.match(
     read("src/components/desk.tsx"),
