@@ -60,7 +60,7 @@ function NbaDeskContent({
     return (
       <Shell active="home" sport="nba">
         {burgundyPreview && <BurgundyDeskIndex desk="nba" />}
-        <NbaHome />
+        <NbaHome showPropFinderPromo={!burgundyPreview} />
       </Shell>
     );
   const copy = views[view];

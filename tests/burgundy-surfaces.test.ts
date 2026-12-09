@@ -70,3 +70,14 @@ test("desk shortcuts use distinct action labels and preserve the NFL records sur
   assert.match(desk, /<RecordsDashboard\b/);
   assert.match(fromRepo("src/components/vq-lobby.tsx"), /<HomeRecordCard\b/);
 });
+
+test("NBA keeps the top Prop Finder shortcut and omits the duplicate promo when the shortcut is present", () => {
+  assert.deepEqual(burgundyDesks.nba.links.find(([label]) => label === "Prop Finder"), ["Prop Finder", "/nba/props"]);
+  const desk = fromRepo("src/components/nba-desk.tsx");
+  const home = fromRepo("src/components/nba-home.tsx");
+  assert.match(desk, /burgundyPreview && <BurgundyDeskIndex desk="nba" \/>/);
+  assert.match(desk, /<NbaHome showPropFinderPromo=\{!burgundyPreview\} \/>/);
+  assert.match(home, /showPropFinderPromo = true/);
+  assert.match(home, /\{showPropFinderPromo && <PropFinderLink \/>\}/);
+  assert.match(home, /<LiveNow sport="nba" \/>/);
+});

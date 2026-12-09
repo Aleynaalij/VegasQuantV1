@@ -46,7 +46,11 @@ const Best = ({ q }: { q: BookQuote | null }) =>
   ) : null;
 
 /** NBA Home in the NFL layout: the next tip-off, then the week's games with their markets inside. */
-export default function NbaHome() {
+export default function NbaHome({
+  showPropFinderPromo = true,
+}: {
+  showPropFinderPromo?: boolean;
+}) {
   const [games, setGames] = useState<SlateGame[]>([]),
     [researchGames, setResearchGames] = useState<NbaGame[]>([]),
     [researchAllowed, setResearchAllowed] = useState(false),
@@ -190,7 +194,7 @@ export default function NbaHome() {
         action="Choose player props"
         emptyTitle={loaded ? "No NBA games this week." : "Loading the slate."}
       />
-      <PropFinderLink />
+      {showPropFinderPromo && <PropFinderLink />}
       <LiveNow sport="nba" />
       <ReplaysEntry sport="nba" />
       {error ? (
