@@ -42,7 +42,6 @@ import BeatTheClose from "./beat-the-close";
 import MyTailRecord from "./my-tail-record";
 import RubyHub from "./ruby-cards";
 import HomeBrief from "./home-brief";
-import HomeRecordCard from "./home-record";
 import HomeGameList from "./home-game-list";
 import LiveNow from "./sport/live-now";
 import GamePicksShortcut from "./game-picks-shortcut";
@@ -299,7 +298,7 @@ export default function DeskApp({
     URL.revokeObjectURL(url);
   }
   const access = (d as Desk & { access?: Access }).access || noAccess;
-  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Record / Research / Replays.
+  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Results / Research / Replays.
   const framedHome = burgundyPreview && page === "home";
   const nflStats = deskStats(d.games.map((g) => ({ start: g.kickoff })));
   const nflGamesPanel = (
@@ -332,18 +331,13 @@ export default function DeskApp({
       panel: nflGamesPanel,
     },
     {
-      id: "record",
-      label: "Record",
+      id: "results",
+      label: "Results",
       icon: BarChart3,
       panel: (
-        <>
-          <SectionBoundary name="Track record">
-            <HomeRecordCard />
-          </SectionBoundary>
-          <SectionBoundary name="Past contributor results">
-            <RubyHub resultsOnly />
-          </SectionBoundary>
-        </>
+        <SectionBoundary name="Past contributor results">
+          <RubyHub resultsOnly />
+        </SectionBoundary>
       ),
     },
     {
@@ -482,9 +476,6 @@ export default function DeskApp({
         )}
         {page === "home" && !framedHome && (
           <>
-            <SectionBoundary name="Track record">
-              <HomeRecordCard />
-            </SectionBoundary>
             <SectionBoundary name="Past contributor results">
               <RubyHub resultsOnly />
             </SectionBoundary>
