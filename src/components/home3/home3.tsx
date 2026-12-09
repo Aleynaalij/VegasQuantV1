@@ -20,7 +20,7 @@ import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import { createHomeReadGate } from "@/lib/home3-read-gate";
 import { useReplayAccess } from "@/lib/use-replay-access";
-import { burgundyPropHref, recentBurgundyScore } from "@/lib/burgundy-preview";
+import { burgundyPropHref } from "@/lib/burgundy-preview";
 import { SPORTS, liveSports, type Sport } from "@/lib/sports";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
@@ -561,32 +561,16 @@ function Headliner({
   scoreTimes: Partial<Record<Sport, number>>;
 }) {
   const choice = useMemo(
-    () => selectHeadliner(edges.member ? edges.rows : [], rows, now),
-    [edges.member, edges.rows, rows, now],
+    () =>
+      selectHeadliner(
+        edges.member ? edges.rows : [],
+        rows,
+        now,
+        burgundyPreview ? scoreTimes : undefined,
+      ),
+    [edges.member, edges.rows, rows, now, burgundyPreview, scoreTimes],
   );
-  const observedGame = (phase: "live" | "final") =>
-    rows.find(
-      (row) =>
-        row.phase === phase &&
-        (phase !== "live" || recentBurgundyScore(scoreTimes[row.sport], now)) &&
-        row.live?.state === (phase === "live" ? "in" : "post") &&
-        Number.isFinite(row.live.away.score) &&
-        Number.isFinite(row.live.home.score),
-    );
-  const shownGame = burgundyPreview
-    ? (observedGame("live") ??
-      (!rows.some((row) => row.phase === "upcoming" || row.phase === "live")
-        ? [...rows]
-            .sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
-            .find(
-              (row) =>
-                row.phase === "final" &&
-                row.live?.state === "post" &&
-                Number.isFinite(row.live.away.score) &&
-                Number.isFinite(row.live.home.score),
-            )
-        : undefined))
-    : undefined;
+  const shownGame = choice.kind === "score" ? choice.matchup : null;
   if (shownGame?.live) {
     const live = shownGame.phase === "live";
     const retrieval = scoreTimes[shownGame.sport];
