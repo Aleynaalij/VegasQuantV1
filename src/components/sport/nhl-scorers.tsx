@@ -7,12 +7,17 @@ import { onUserChange } from "@/lib/auth-user";
 import { noAccess, type Access } from "@/lib/membership";
 import {
   byGame,
-  scorerReads,
+  receiveScorerBoard,
+  scorerQuoteDeadline,
+  type ScorerBoardState,
   SMALL,
   type ScorerRead,
   type ScorerRow,
 } from "@/lib/nhl-scorers";
 import "@/app/nba-player-prop.css";
+
+const EMPTY_BOARD: ScorerBoardState = { rows: null, failed: false };
+const REFRESH_MS = 60_000;
 
 const odds = (p: number) => (p > 0 ? `+${p}` : `${p}`);
 const time = (iso: string) =>
@@ -30,21 +35,28 @@ export default function NhlScorers({
   embedded?: boolean;
 } = {}) {
   const [access, setAccess] = useState<Access | null>(null);
-  const [rows, setRows] = useState<ScorerRead[] | null>(null);
-  const [error, setError] = useState("");
+  const [board, setBoard] = useState(EMPTY_BOARD);
+  const [now, setNow] = useState(Date.now);
+  const { rows, failed } = board;
   const allowed = access?.allowed === true || access?.admin === true;
   useEffect(() => {
     let live = true;
-    const check = () =>
-      supabase
+    let version = 0;
+    const check = () => {
+      const requested = ++version;
+      return supabase
         .rpc("membership_status")
         .then(
-          (a) => live && setAccess(a.error ? noAccess : (a.data as Access)),
+          (a) =>
+            live &&
+            requested === version &&
+            setAccess(a.error ? noAccess : (a.data as Access)),
         );
+    };
     void check();
     const stop = onUserChange(() => {
       setAccess(null);
-      setRows(null);
+      setBoard(EMPTY_BOARD);
       void check();
     });
     return () => {
@@ -55,15 +67,50 @@ export default function NhlScorers({
   useEffect(() => {
     if (!allowed) return;
     let live = true;
-    supabase.rpc("nhl_scorer_board", { p_hours: 36 }).then((r) => {
+    let pending = false;
+    const refresh = async () => {
+      setNow(Date.now());
+      if (pending) return;
+      pending = true;
+      let received: ScorerRow[] | null = null;
+      try {
+        const result = await supabase.rpc("nhl_scorer_board", { p_hours: 36 });
+        if (!result.error && Array.isArray(result.data))
+          received = result.data as ScorerRow[];
+      } catch {
+        // The read state below also covers transport failures.
+      } finally {
+        pending = false;
+      }
       if (!live) return;
-      if (r.error) setError("Goal scorer prices could not load. Retry soon.");
-      else setRows(scorerReads((r.data || []) as ScorerRow[]));
-    });
+      setNow(Date.now());
+      setBoard((previous) => receiveScorerBoard(previous, received));
+    };
+    void refresh();
+    const poll = window.setInterval(() => void refresh(), REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       live = false;
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [allowed]);
+  }, [access, allowed]);
+
+  useEffect(() => {
+    if (!allowed || failed || !rows?.length) return;
+    const deadline = rows.reduce((next, row) => {
+      return Math.min(next, scorerQuoteDeadline(row, now) ?? Infinity);
+    }, Infinity);
+    if (!Number.isFinite(deadline)) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, deadline - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [allowed, failed, rows, now]);
 
   if (access === null) return <p role="status">Checking access…</p>;
   if (!allowed)
@@ -81,6 +128,9 @@ export default function NhlScorers({
         </Link>
       </div>
     );
+  const anyFresh =
+    !failed &&
+    (rows?.some((row) => scorerQuoteDeadline(row, now) !== null) ?? false);
   return (
     <div className="pp">
       {embedded ? null : (
@@ -92,35 +142,44 @@ export default function NhlScorers({
           <h1>Anytime goal scorers</h1>
         </>
       )}
-      {error ? (
-        <p className="notice">{error}</p>
+      {failed ? (
+        <p role="status" className="notice">
+          Goal scorer prices could not refresh. Retrying automatically.
+        </p>
       ) : rows == null ? (
         <p role="status">Loading prices…</p>
       ) : !rows.length ? (
         <p className="notice">
-          No anytime goal prices stored for games in the next 36 hours yet. We
-          check FanDuel from the morning of game day and again in the hours
-          before puck drop.
+          No FanDuel anytime goal prices are recorded for upcoming games.
         </p>
-      ) : (
-        byGame(rows).map((game) => (
-          <section key={game[0].game_id} className="pp-card">
-            <h2>
-              {game[0].away} @ {game[0].home} · {time(game[0].start_time)} ET
-            </h2>
-            <div className="nhl-scorers">
-              <span />
-              <b>FanDuel</b>
-              <b>Implied</b>
-              <b>Scored in</b>
-              <b>L10</b>
-              {game.map((r) => (
-                <Row key={r.player} r={r} />
-              ))}
-            </div>
-          </section>
-        ))
-      )}
+      ) : !anyFresh ? (
+        <p className="notice">
+          No current FanDuel prices. Recorded scoring history is shown below.
+        </p>
+      ) : null}
+      {rows?.length
+        ? byGame(rows).map((game) => (
+            <section key={game[0].game_id} className="pp-card">
+              <h2>
+                {game[0].away} @ {game[0].home} · {time(game[0].start_time)} ET
+              </h2>
+              <div className="nhl-scorers">
+                <span />
+                <b>FanDuel</b>
+                <b>Implied</b>
+                <b>Scored in</b>
+                <b>L10</b>
+                {game.map((r) => (
+                  <Row
+                    key={r.player}
+                    r={r}
+                    current={!failed && scorerQuoteDeadline(r, now) !== null}
+                  />
+                ))}
+              </div>
+            </section>
+          ))
+        : null}
       <p className="pf-note">
         FanDuel quotes only &ldquo;yes&rdquo;, so its implied chance includes
         the book&rsquo;s margin and runs high. &ldquo;Scored in&rdquo; counts
@@ -132,7 +191,7 @@ export default function NhlScorers({
   );
 }
 
-function Row({ r }: { r: ScorerRead }) {
+function Row({ r, current }: { r: ScorerRead; current: boolean }) {
   return (
     <>
       <span>
@@ -140,9 +199,13 @@ function Row({ r }: { r: ScorerRead }) {
         {r.team_abbr ? <small> · {r.team_abbr}</small> : null}
         {r.toi != null ? <small> · {r.toi} min</small> : null}
       </span>
-      <b>{odds(r.odds)}</b>
-      <b>{r.implied}%</b>
-      <b className={r.gap == null ? "" : r.gap >= 0 ? "pp-up" : "pp-down"}>
+      <b>{current ? odds(r.odds) : "—"}</b>
+      <b>{current ? `${r.implied}%` : "—"}</b>
+      <b
+        className={
+          !current || r.gap == null ? "" : r.gap >= 0 ? "pp-up" : "pp-down"
+        }
+      >
         {r.rate == null
           ? "—"
           : `${r.rate}% (${r.scored}/${r.gp})${r.small ? "*" : ""}`}
