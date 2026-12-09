@@ -426,9 +426,24 @@ html[data-vq-burgundy] .burgundy-desk-index a {
   border: 1px solid #94617e;
   border-radius: 7px;
   background: #291b27;
-  color: #fff5ee;
+  /* The shared dark shell applies an important link color; keep desk labels legible. */
+  color: #fff5ee !important;
 }
-html[data-vq-burgundy] .burgundy-desk-index li:first-child a,
+html[data-vq-burgundy] .burgundy-desk-index li:first-child a {
+  background: #653047;
+  border-color: #c2829f;
+  font-weight: 700;
+}
+html[data-vq-burgundy] .burgundy-desk-index a:hover {
+  background: #422538;
+}
+html[data-vq-burgundy] .burgundy-desk-index li:first-child a:hover {
+  background: #763952;
+}
+html[data-vq-burgundy] .burgundy-desk-index a:focus-visible {
+  outline: 2px solid #ffe4ef;
+  outline-offset: 2px;
+}
 html[data-vq-burgundy] .burgundy-support-entry a {
   background: #efd39e;
   color: #2b1922;

@@ -38,7 +38,6 @@ import BeatTheClose from "./beat-the-close";
 import MyTailRecord from "./my-tail-record";
 import RubyHub from "./ruby-cards";
 import HomeBrief from "./home-brief";
-import HomeRecordCard from "./home-record";
 import HomeGameList from "./home-game-list";
 import LiveNow from "./sport/live-now";
 import GamePicksShortcut from "./game-picks-shortcut";
@@ -392,9 +391,6 @@ export default function DeskApp({
         )}
         {page === "home" && (
           <>
-            <SectionBoundary name="Track record">
-              <HomeRecordCard />
-            </SectionBoundary>
             <SectionBoundary name="Past contributor results">
               <RubyHub resultsOnly />
             </SectionBoundary>
