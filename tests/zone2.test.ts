@@ -110,7 +110,7 @@ test("Zone2 opens on All / Dealer / Members / Following filters with no search b
   assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
   assert.match(source, /\["Members", membersOnly, "members"\]/);
   // Filters lead the signed-in Zone2 page, ahead of the composer; legacy keeps its old spot.
-  assert.match(source, /\{zone2 && feedTabs\}\n\s*<form className="zone-composer"/);
+  assert.match(source, /<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
   assert.match(source, /\{!zone2 && feedTabs\}/);
   // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
   assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
@@ -118,4 +118,17 @@ test("Zone2 opens on All / Dealer / Members / Following filters with no search b
   // Paging counts what the server returned, so hiding Dealer posts never removes "Load more".
   assert.match(source, /setFetched\(\(\(r\.data \|\| \[\]\) as Post\[\]\)\.length\)/);
   assert.match(source, /rows\.length >= limit \|\| fetched >= limit/);
+});
+
+test("Zone2 reads like a feed: sticky filters, avatar gutter, next page loads on scroll", () => {
+  const source = readFileSync("src/components/community-feed.tsx", "utf8");
+  const css = readFileSync("src/components/zone2/zone-x.css", "utf8");
+  assert.match(source, /import "\.\/zone2\/zone-x\.css";/);
+  // Infinite scroll only in Zone2, and the button stays as a fallback for every reader.
+  assert.match(source, /zone2 && !loading && !feedError \? \(\s*<AutoMore onMore=\{\(\) => setLimit\(\(n\) => n \+ 20\)\} \/>/);
+  assert.match(source, /new IntersectionObserver/);
+  assert.match(source, /Load more posts/);
+  assert.match(css, /\.zx-top \{[^}]*position: sticky/);
+  // The lay cards keep their own comment starter.
+  assert.match(css, /\.zone-post:not\(\.zone-lay\) > \.zone-comment-peek/);
 });
