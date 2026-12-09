@@ -803,6 +803,133 @@ html[data-theme] body:has(.home3)::before {
   border: 1px solid var(--line);
 }
 
+/* Dealer publications as swipeable visual cards (Mike, Dec 9: no text walls on Home). */
+.h3-dealer > .h3-dl {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.h3-dl-rail {
+  padding-top: 2px;
+}
+.h3-dl-tile {
+  --dl-a: #5b2a4c;
+  --dl-b: #2a1838;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 10px;
+  width: min(78vw, 300px);
+  min-height: 210px;
+  padding: 16px;
+  border-radius: 24px;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--dl-a) 70%, transparent), transparent 62%),
+    radial-gradient(120% 90% at 100% 100%, color-mix(in srgb, var(--dl-b) 70%, transparent), transparent 62%),
+    linear-gradient(160deg, #24152c, #140c19);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 34%);
+}
+.h3-dl-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent 45%, rgb(10 6 14 / 55%));
+}
+.h3-dl-nhl { --dl-a: #1f4f6e; --dl-b: #18283f; }
+.h3-dl-nba { --dl-a: #8a3b1c; --dl-b: #2c1a3d; }
+.h3-dl-ncaab { --dl-a: #1d5a43; --dl-b: #1f2340; }
+.h3-dl-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.h3-dl-kind {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgb(232 196 106 / 16%);
+  color: #f1d38a;
+  font: 800 11px/1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.h3-dl-sport {
+  flex: none;
+  color: rgb(255 255 255 / 70%);
+  font: 800 11px var(--font-body);
+  letter-spacing: 0.14em;
+}
+.h3-dl-match {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 64px;
+}
+.h3-dl-match .team-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 45%));
+}
+.h3-dl-at {
+  color: rgb(255 255 255 / 55%);
+  font: 700 18px var(--font-body);
+}
+.h3-dl-mono,
+.h3-dl-match .team-logo-fallback {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(255 255 255 / 18%);
+  color: var(--text);
+  font: 800 15px var(--font-body);
+  letter-spacing: 0.04em;
+}
+.h3-dl-title {
+  font: 800 19px/1.2 var(--font-body);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.h3-dl-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: rgb(255 255 255 / 68%);
+  font: 600 13px var(--font-body);
+}
+.h3-dl-foot > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #f1d38a;
+}
+.h3-dl-ghost {
+  background: linear-gradient(110deg, rgb(255 255 255 / 5%) 30%, rgb(255 255 255 / 10%) 50%, rgb(255 255 255 / 5%) 70%);
+  background-size: 200% 100%;
+  animation: h3-dl-shine 1.4s linear infinite;
+}
+@keyframes h3-dl-shine { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .h3-dl-ghost { animation: none; } }
+.h3-dl-note {
+  margin: 0;
+  color: var(--faint);
+}
+
 /* ---------- Board ---------- */
 .h3-chips {
   gap: 8px;

@@ -66,7 +66,6 @@ test("Zone2 opts into existing social engine without changing legacy defaults", 
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.match(source, /experience = "legacy"/);
   assert.match(source, /router.push\(`\$\{basePath\}/);
-  assert.match(source, /hasTargetPost \|\| targetLay \? "" : researchQuery/);
   assert.match(
     source,
     /Zone2Publication enabled=\{zone2 && zone2Publication\(p\)\}/,
@@ -103,4 +102,17 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
     source,
     /className="zone-sports" role="group" aria-label="Sport"/,
   );
+});
+
+test("Zone2 opens on All / Dealer / Members / Following filters with no search box", () => {
+  const source = readFileSync("src/components/community-feed.tsx", "utf8");
+  assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
+  assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
+  assert.match(source, /\["Members", membersOnly, "members"\]/);
+  // Filters lead the signed-in Zone2 page, ahead of the composer; legacy keeps its old spot.
+  assert.match(source, /\{zone2 && feedTabs\}\n\s*<form className="zone-composer"/);
+  assert.match(source, /\{!zone2 && feedTabs\}/);
+  // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
+  assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
+  assert.match(source, /p\.user_id !== dealerId/);
 });

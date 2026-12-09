@@ -11,8 +11,8 @@ import {
 } from "react";
 import Link from "next/link";
 import RubyHub from "./ruby-cards";
-import { Zone2Faces, Zone2Publication, Zone2Tools } from "./zone2/zone2-presentation";
-import { filterZone2Feed, zone2Publication } from "@/lib/zone2";
+import { Zone2Faces, Zone2Publication } from "./zone2/zone2-presentation";
+import { zone2Publication } from "@/lib/zone2";
 import NhlChartPreview from "./nhl-chart-preview";
 import { nhlChartRef } from "@/lib/nhl-chart-package";
 import { memberProfileLink } from "@/lib/member-profile";
@@ -786,8 +786,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   const socialReady = !combinedViewer || viewer.capabilities.social;
   const zone2 = experience === "zone2";
   const [contributorError, setContributorError] = useState(false);
-  const [researchQuery, setResearchQuery] = useState("");
-  const [researchOnly, setResearchOnly] = useState(true);
   const searchParams = useSearchParams();
   const router = useRouter();
   const routeSport = searchParams.get("sport");
@@ -805,6 +803,9 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     (routeView === "dealer" || routeView === "vip");
   const routeFollowing =
     !hasTargetPost && !targetLay && routeView === "following";
+  // Zone2 only: everyone's posts except the Dealer's publications.
+  const routeMembers =
+    zone2 && !hasTargetPost && !targetLay && routeView === "members";
   const targetComment = /^[0-9a-f-]{36}$/i.test(
     searchParams.get("comment") || "",
   )
@@ -817,6 +818,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     [postSport, setPostSport] = useState<Sport>("nfl"),
     [followingOnly, setFollowingOnly] = useState(routeFollowing),
     [dealerOnly, setDealerOnly] = useState(routeDealer),
+    [membersOnly, setMembersOnly] = useState(routeMembers),
     [lays, setLays] = useState<RubySlip[]>([]),
     [avatars, setAvatars] = useState<Record<string, Person>>({}),
     [me, setMe] = useState<{ username: string; avatar: string | null }>({
@@ -875,7 +877,13 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   useEffect(() => {
     const nextDealer = routeDealer;
     const nextFollowing = routeFollowing;
-    if (nextDealer === dealerOnly && nextFollowing === followingOnly) return;
+    const nextMembers = routeMembers;
+    if (
+      nextDealer === dealerOnly &&
+      nextFollowing === followingOnly &&
+      nextMembers === membersOnly
+    )
+      return;
     epoch.current++;
     setRows([]);
     setLays([]);
@@ -885,7 +893,15 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     setLimit(20);
     setDealerOnly(nextDealer);
     setFollowingOnly(nextFollowing);
-  }, [routeDealer, routeFollowing, dealerOnly, followingOnly]);
+    setMembersOnly(nextMembers);
+  }, [
+    routeDealer,
+    routeFollowing,
+    routeMembers,
+    dealerOnly,
+    followingOnly,
+    membersOnly,
+  ]);
   useEffect(() => {
     if (uid && routePost && targetComment) setOpenComments(routePost);
   }, [uid, routePost, targetComment]);
@@ -935,7 +951,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
-    const [r, a, target] = await Promise.all([
+    const [r, a, target, dealer] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
             p_sport: sport,
@@ -950,6 +966,10 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       targetPost && !dealerOnly
         ? supabase.rpc("community_post", { p_id: targetPost })
         : Promise.resolve({ data: null, error: null }),
+      // Members view: the verified Dealer feed names the publisher whose posts are left out.
+      membersOnly
+        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: 1 })
+        : Promise.resolve({ data: null, error: null }),
     ]);
     if (n !== epoch.current) return;
     setLoading(false);
@@ -962,8 +982,17 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       );
       return;
     }
+    if (membersOnly && dealer.error) {
+      setFeedError("Member posts could not refresh. Please retry.");
+      return;
+    }
     setFeedError("");
-    const posts: Post[] = r.data || [];
+    const dealerId: string | undefined = membersOnly
+      ? (dealer.data as { user_id?: string }[] | null)?.[0]?.user_id
+      : undefined;
+    const posts: Post[] = ((r.data || []) as Post[]).filter(
+      (p) => !dealerId || p.user_id !== dealerId,
+    );
     if (targetPost && target.error) {
       setNotice("That post could not load. Please refresh to try again.");
       setTargetMissing(false);
@@ -1022,7 +1051,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
         .limit(50);
       if (n === epoch.current) setReports(flags.data || []);
     }
-  }, [uid, sport, limit, followingOnly, dealerOnly, targetPost]);
+  }, [uid, sport, limit, followingOnly, dealerOnly, membersOnly, targetPost]);
   useEffect(() => {
     if (
       !targetPost ||
@@ -1447,7 +1476,70 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     rows,
     dealerOnly ? [] : lays.filter((lay) => lay.id !== targetLay),
   );
-  const visibleFeed = zone2 ? filterZone2Feed(feed, { query: hasTargetPost || targetLay ? "" : researchQuery, researchOnly: researchOnly && !hasTargetPost && !targetLay && !followingOnly }) : feed;
+  const visibleFeed = feed;
+  // Zone2 uses native toggle filters, not a tab widget: refresh is an independent action and
+  // every filter remains keyboard reachable. Zone2 leads with them (Mike, Dec 9: no search box).
+  const feedTabs = (
+    <div className="zone-tabs" role={zone2 ? "group" : "tablist"} aria-label="Feed">
+      {(zone2
+        ? ([
+            ["All", !followingOnly && !dealerOnly && !membersOnly, "all"],
+            ["Dealer", dealerOnly, "dealer"],
+            ["Members", membersOnly, "members"],
+            ["Following", followingOnly, "following"],
+          ] as const)
+        : ([
+            ["For you", !followingOnly && !dealerOnly, "all"],
+            ["Following", followingOnly, "following"],
+            ["Dealer only", dealerOnly, "dealer"],
+          ] as const)
+      ).map(([label, on, view]) => (
+        <button
+          key={label}
+          role={zone2 ? undefined : "tab"}
+          aria-selected={zone2 ? undefined : on}
+          aria-pressed={zone2 ? on : undefined}
+          className={on ? "is-active" : ""}
+          onClick={() => {
+            if (on) {
+              void refresh();
+              return;
+            }
+            epoch.current++;
+            setRows([]);
+            setLays([]);
+            setNotice("");
+            setFeedError("");
+            setTargetMissing(false);
+            setLimit(20);
+            const q = new URLSearchParams(searchParams.toString());
+            if (view === "all") q.delete("view");
+            else q.set("view", view);
+            q.delete("post");
+            q.delete("comment");
+            q.delete("ruby");
+            router.push(`${basePath}${q.size ? `?${q}` : ""}`, {
+              scroll: false,
+            });
+          }}
+        >
+          {label}
+        </button>
+      ))}
+      <button
+        className="zone-refresh"
+        aria-label="Refresh"
+        disabled={loading}
+        onClick={() => void refresh()}
+      >
+        <RefreshCw
+          size={17}
+          className={loading ? "is-spinning" : ""}
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+  );
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
   );
@@ -1460,7 +1552,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
           <h1>The Zone</h1>
           <p>{zone2 ? "Research first. Conversation in context." : "Takes, lays and research from the Vegas Quant floor."}</p>
         </header>
-        {zone2 && uid ? <Zone2Tools query={researchQuery} onQuery={setResearchQuery} researchOnly={researchOnly} onResearchOnly={setResearchOnly} count={visibleFeed.length} /> : null}
         {blocked.length ? (
           <details>
             <summary>Blocked members · {blocked.length}</summary>
@@ -1520,6 +1611,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
           </section>
         ) : (
           <>
+            {zone2 && feedTabs}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
@@ -1641,62 +1733,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
                 My lays · saved and in progress →
               </Link>
             </p>
-            {/* Zone2 uses native toggle filters, not a tab widget: refresh is
-                an independent action and every filter remains keyboard reachable. */}
-            <div className="zone-tabs" role={zone2 ? "group" : "tablist"} aria-label="Feed">
-              {(
-                [
-                  [zone2 ? "Community" : "For you", !followingOnly && !dealerOnly, "all"],
-                  ["Following", followingOnly, "following"],
-                  ["Dealer only", dealerOnly, "dealer"],
-                ] as const
-              ).map(([label, on, view]) => (
-                <button
-                  key={label}
-                  role={zone2 ? undefined : "tab"}
-                  aria-selected={zone2 ? undefined : on}
-                  aria-pressed={zone2 ? on : undefined}
-                  className={on ? "is-active" : ""}
-                  onClick={() => {
-                    if (zone2 && view !== "dealer") setResearchOnly(false);
-                    if (on) {
-                      void refresh();
-                      return;
-                    }
-                    epoch.current++;
-                    setRows([]);
-                    setLays([]);
-                    setNotice("");
-                    setFeedError("");
-                    setTargetMissing(false);
-                    setLimit(20);
-                    const q = new URLSearchParams(searchParams.toString());
-                    if (view === "all") q.delete("view");
-                    else q.set("view", view);
-                    q.delete("post");
-                    q.delete("comment");
-                    q.delete("ruby");
-                    router.push(`${basePath}${q.size ? `?${q}` : ""}`, {
-                      scroll: false,
-                    });
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                className="zone-refresh"
-                aria-label="Refresh"
-                disabled={loading}
-                onClick={() => void refresh()}
-              >
-                <RefreshCw
-                  size={17}
-                  className={loading ? "is-spinning" : ""}
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
+            {!zone2 && feedTabs}
             {liveSports().length > 1 ? (
               <div className="zone-sports" role="group" aria-label="Sport">
                 {(["all", ...liveSports()] as const).map((key) => (

@@ -277,9 +277,6 @@ try {
       await reference.getAttribute("href"),
       `/community?post=${postId}#post-${postId}`,
     );
-    const search = page.getByRole("searchbox", {
-      name: "Search loaded content",
-    });
     // An incomplete fixture profile legitimately opens a focus-trapping setup dialog.
     // Do not dismiss or disable that production behavior to make this test pass.
     await page
@@ -293,61 +290,29 @@ try {
     assert.equal(
       await page.locator("dialog[open]").count(),
       0,
-      "Search must not run behind a focus-trapping modal",
+      "The feed must not open behind a focus-trapping modal",
     );
-    // Feed choices are native toggle filters, not tabs containing an action.
+    // The Zone opens on its quick filters (no search box), ahead of the composer and posts.
+    assert.equal(await page.getByRole("searchbox").count(), 0);
     const feedFilters = page.getByRole("group", { name: "Feed", exact: true });
-    assert.equal(await feedFilters.getByRole("button").count(), 4);
+    assert.equal(await feedFilters.getByRole("button").count(), 5);
     assert.equal(await feedFilters.locator('[aria-pressed="true"]').count(), 1);
+    assert(
+      await page.evaluate(() => {
+        const tabs = document.querySelector(".zone-tabs");
+        const composer = document.querySelector(".zone-composer");
+        return Boolean(tabs && composer && tabs.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING);
+      }),
+      "Feed filters sit above the composer",
+    );
     await feedFilters.locator("button.zone-refresh:not(:disabled)").waitFor();
-    await feedFilters.getByRole("button", { name: "Community", exact: true }).focus();
-    for (const [index, name] of ["Community", "Following", "Dealer only", "Refresh"].entries()) {
+    await feedFilters.getByRole("button", { name: "All", exact: true }).focus();
+    for (const [index, name] of ["All", "Dealer", "Members", "Following", "Refresh"].entries()) {
       const control = feedFilters.getByRole("button", { name, exact: true });
       if (index > 0) await page.keyboard.press("Tab");
       assert(await control.evaluate((el) => el === document.activeElement));
     }
     assert.equal(await page.getByRole("group", { name: "Sport", exact: true }).count(), 1);
-    await diagnostic("before-search");
-    assert.equal(
-      new URL(page.url()).searchParams.get("post"),
-      null,
-      "Search audit must not be in the intentional deep-link filter bypass",
-    );
-    assert.equal(new URL(page.url()).searchParams.get("ruby"), null);
-    assert.equal(await search.count(), 1);
-    await page.evaluate(() => {
-      window.__zoneTestEvents = [];
-      for (const name of ["input", "change"])
-        document.addEventListener(
-          name,
-          (e) => {
-            if (
-              e.target instanceof HTMLInputElement &&
-              e.target.type === "search"
-            )
-              window.__zoneTestEvents.push({
-                type: e.type,
-                value: e.target.value,
-                trusted: e.isTrusted,
-              });
-          },
-          true,
-        );
-    });
-    await search.fill("NO SUCH SYNTHETIC PUBLICATION");
-    assert.equal(
-      await search.inputValue(),
-      "NO SUCH SYNTHETIC PUBLICATION",
-      "Search must receive the intended input before asserting filtering",
-    );
-    await diagnostic("after-search-fill");
-    try {
-      await item.waitFor({ state: "hidden" });
-    } catch (error) {
-      await diagnostic("search-timeout");
-      throw error;
-    }
-    await search.fill("");
     await item.waitFor();
     await audit("compact-signed-in");
     await compact.locator(".zone2-full-research").waitFor();
