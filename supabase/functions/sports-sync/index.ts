@@ -9,6 +9,7 @@ import {
   PROP_CAP,
   PROP_COST,
   PROP_MARKETS,
+  nhlPropsDue,
   SCHEDULE_DAYS,
   etDayEnd,
   linesInterval,
@@ -429,10 +430,7 @@ Deno.serve(async (req: Request) => {
           const due =
             sport === "soccer"
               ? soccerPropsDue(start, now, last)
-              : start > now &&
-                start < now + 6 * 3600000 &&
-                now - (last ?? 0) >=
-                  (start - now <= 2 * 3600000 ? 25 * 60000 : 2 * 3600000);
+              : nhlPropsDue(start, now, last);
           if (!gameForEvent(e, games) || !due || !/^[a-zA-Z0-9_-]+$/.test(e.id))
             continue;
           if (checked++ >= settings.max_prop_events) break;

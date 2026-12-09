@@ -23,7 +23,7 @@ for (const width of [390, 1280]) {
     return r.fulfill({ json: (r.request().headers().accept || "").includes("vnd.pgrst.object") ? row : [row] });
   });
   const p = await ctx.newPage();
-  for (const path of ["/", "/community", "/nhl"]) {
+  for (const path of ["/", "/community", "/nhl", "/soccer"]) {
     await p.goto(base + path, { waitUntil: "networkidle" });
     // Past the 21+ check, so the absence checks below are about the real page.
     await p.locator(path === "/community" ? ".zone-feed" : "main .vq-footer").first().waitFor({ timeout: 15000 });
@@ -33,6 +33,13 @@ for (const width of [390, 1280]) {
     assert.equal(await p.getByRole("region", { name: "Recent member stories" }).count(), 0, `no story strip ${label}`);
     if (path === "/community") assert.equal(await p.locator(sportRow).count(), 0, `the Zone has no second sport row ${label}`);
     if (path === "/nhl") assert.equal(await p.locator(sportRow).count(), 1, `sport desks keep their sport row ${label}`);
+    // Soccer rides in every desk's sport row, and selects itself on its own desk (Mike, Dec 9).
+    if (path === "/nhl" || path === "/soccer") {
+      const soccerChip = p.locator(`${sportRow} a[data-sport="soccer"]`);
+      assert.equal(await soccerChip.count(), 1, `Soccer chip in the sport row ${label}`);
+      assert.equal(await soccerChip.getAttribute("aria-current"), path === "/soccer" ? "page" : null, `Soccer chip selection ${label}`);
+      if (path === "/soccer") assert.equal(await p.locator(`${sportRow} a[aria-current="page"]`).count(), 1, `only Soccer is selected ${label}`);
+    }
     // Measured with the html/body overflow clip lifted, so content the safety net would cut off still fails.
     const { sw, cw } = await p.evaluate(() => {
       const roots = [document.documentElement, document.body];
