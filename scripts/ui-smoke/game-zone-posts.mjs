@@ -102,7 +102,7 @@ for (const t of pages)
     );
     await items.nth(1).locator("summary").click();
     assert.match(await items.nth(1).innerText(), /Sample Receiver \(AAA\) vs BBB/, "plain posts show their text");
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `${t.sport} @${width}: no sideways scroll`);
+    assert.equal(await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1), true, `${t.sport} @${width}: no sideways scroll`);
     for (const h of await section.locator("summary, .game-zone-foot a").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))
       assert.ok(h >= 44, `${t.sport}: touch target ${Math.round(h)}px`);
     if (width === 390) {
@@ -124,17 +124,19 @@ for (const t of pages)
   await ctx.close();
 }
 
-// The Zone's NFL chip: from the all-sports Zone it must filter to NFL (it used to link to the page itself).
+// The Zone's NFL filter: from the all-sports Zone it must filter to NFL. The Zone filters inside its
+// feed and has no second sport row above it (Mike, Dec 9).
 for (const width of [390, 1280]) {
   const { ctx, page } = await open({ width, mode: "nfl" });
   await page.goto(base + "/community");
-  const chip = page.locator('nav.sport-switch a[data-sport="nfl"]');
+  await page.locator(".zone-feed").waitFor();
+  assert.equal(await page.locator("nav.sport-switch").count(), 0, "no second sport row on the Zone");
+  const chip = page.locator(".zone-sports button", { hasText: /^NFL$/ });
   await chip.waitFor({ state: "visible" });
-  assert.equal(await chip.getAttribute("href"), "/community?sport=nfl");
-  assert.equal(await chip.getAttribute("aria-current"), null, "no sport is selected in the all-sports Zone");
+  assert.equal(await chip.getAttribute("aria-pressed"), "false", "no sport is selected in the all-sports Zone");
   await chip.click();
   await page.waitForURL((u) => u.pathname === "/community" && u.searchParams.get("sport") === "nfl");
-  await page.locator('nav.sport-switch a[data-sport="nfl"][aria-current="page"]').waitFor();
+  await page.locator('.zone-sports button[aria-pressed="true"]', { hasText: /^NFL$/ }).waitFor();
   console.log(`ok   Zone NFL chip filters to NFL @${width}`);
   await ctx.close();
 }

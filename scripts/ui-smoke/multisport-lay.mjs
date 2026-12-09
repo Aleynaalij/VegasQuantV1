@@ -309,7 +309,7 @@ try {
     );
     assert.ok(
       await p.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= window.innerWidth,
       ),
     );
     await ctx.close();

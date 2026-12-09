@@ -36,7 +36,7 @@ for (const width of [360, 390, 1280]) {
     if ((await research.getAttribute("href")) !== "/matchups") fail("research link does not go to /matchups");
     const box = await research.boundingBox();
     if (!box || box.height < 44) fail(`research link touch target is ${box?.height ?? 0}px tall`);
-    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail("sideways scroll");
+    if (await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1)) fail("sideways scroll");
   } catch (e) {
     fail(`threw · ${String(e).split("\n")[0].slice(0, 200)}`);
   }

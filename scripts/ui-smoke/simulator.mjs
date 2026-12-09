@@ -149,7 +149,7 @@ for (const [width, height] of [
         fullPage: true,
       });
     const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - innerWidth,
+      () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth,
     );
     assert.ok(overflow <= 1, `scrolls sideways by ${overflow}px at ${width}`);
     assert.deepEqual(errors, []);

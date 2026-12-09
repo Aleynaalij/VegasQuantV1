@@ -96,7 +96,7 @@ async function open(name, { uid = A, tails = null, failFirst = 0, noAccess = fal
       await prompt.waitFor({ state: "hidden" });
     }
     await run({ page, fail });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    const overflow = await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > window.innerWidth + 1);
     if (overflow) fail("horizontal overflow");
   } catch (e) {
     fail(`threw · ${String(e).split("\n")[0].slice(0, 200)}`);

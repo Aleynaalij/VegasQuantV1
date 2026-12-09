@@ -329,7 +329,7 @@ try {
     );
     assert.ok(
       await p.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1,
       ),
     );
     const sheet = p.locator(`#post-${sheetPost.id}`);
@@ -347,7 +347,7 @@ try {
       fixtureSheetSvg,
       "the feed must display the complete sheet returned by the protected endpoint",
     );
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.ok(await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1));
     await preview.screenshot({ path: `${out}/${width}-matchup-preview.png` });
     await preview.click();
     const board = p.locator(".nba-sheet-scroll img");
@@ -360,7 +360,7 @@ try {
     assert.equal(await p.getByRole("link", {name:"NBA injury report ↗"}).getAttribute("href"), "https://official.nba.com/");
     await p.getByRole("button", {name:"Zoom to read"}).click();
     assert.ok((await board.boundingBox()).width >= 1200);
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.ok(await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1));
     const sheetDownload = p.waitForEvent("download");
     await p.getByRole("link", {name:"Download PNG"}).click();
     const sheetBytes = readFileSync(await (await sheetDownload).path());

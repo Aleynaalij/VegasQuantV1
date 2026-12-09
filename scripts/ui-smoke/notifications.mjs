@@ -244,7 +244,7 @@ for (const width of [390, 1280]) {
   assert.ok(prefs.disabled_types.includes("like"));
   assert.equal(
     await page.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth,
+      () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth,
     ),
     false,
   );

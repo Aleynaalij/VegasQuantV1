@@ -202,7 +202,7 @@ for (const width of [360, 390, 1280])
         fail(`shared source should load once per refresh, got ${calls()}`);
       if (
         await page.evaluate(
-          () => document.documentElement.scrollWidth > innerWidth + 1,
+          () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
         )
       )
         fail("lineup causes horizontal overflow");
@@ -248,7 +248,7 @@ for (const width of [390, 1280])
         fail("Analysis confirmed lineups missing");
       if (
         await page.evaluate(
-          () => document.documentElement.scrollWidth > innerWidth + 1,
+          () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
         )
       )
         fail("Analysis horizontal overflow");

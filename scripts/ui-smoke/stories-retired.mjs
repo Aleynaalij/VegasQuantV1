@@ -33,7 +33,14 @@ for (const width of [390, 1280]) {
     assert.equal(await p.getByRole("region", { name: "Recent member stories" }).count(), 0, `no story strip ${label}`);
     if (path === "/community") assert.equal(await p.locator(sportRow).count(), 0, `the Zone has no second sport row ${label}`);
     if (path === "/nhl") assert.equal(await p.locator(sportRow).count(), 1, `sport desks keep their sport row ${label}`);
-    const { sw, cw } = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    // Measured with the html/body overflow clip lifted, so content the safety net would cut off still fails.
+    const { sw, cw } = await p.evaluate(() => {
+      const roots = [document.documentElement, document.body];
+      roots.forEach((e) => (e.style.overflowX = "visible"));
+      const r = { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+      roots.forEach((e) => (e.style.overflowX = ""));
+      return r;
+    });
     assert.ok(sw <= cw, `page fits the screen ${label}: ${sw} > ${cw}`);
   }
   await ctx.close();

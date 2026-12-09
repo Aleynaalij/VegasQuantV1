@@ -104,7 +104,16 @@ async function inventory(page) {
       headings: [...main.querySelectorAll("h1,h2")].filter(vis).map(label).filter(Boolean).slice(0, 12),
       actions: [...main.querySelectorAll("a[href],button")].filter(vis).map((e) => `${e.tagName === "A" ? "link" : "button"}: ${label(e)}${e.tagName === "A" ? " → " + e.getAttribute("href") : ""}`).filter((s) => !/: $|→ https?:/.test(s)).slice(0, 40),
       status: [...document.querySelectorAll("[role=status],[role=alert]")].filter(vis).map(label).filter(Boolean),
-      overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+      // html/body clip sideways overflow as a safety net; measure the real width with it lifted
+      // so a too-wide element is still reported rather than silently cut off.
+      overflowX: (() => {
+        const roots = [document.documentElement, document.body];
+        const saved = roots.map((e) => e.style.overflowX);
+        roots.forEach((e) => (e.style.overflowX = "visible"));
+        const wide = document.documentElement.scrollWidth > innerWidth + 1;
+        roots.forEach((e, i) => (e.style.overflowX = saved[i]));
+        return wide;
+      })(),
     };
   });
 }

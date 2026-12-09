@@ -509,7 +509,7 @@ for (const width of [390, 1280]) {
     "sign-out must clear research without another protected read",
   );
   assert.equal(
-    await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+    await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth),
     false,
   );
   await ctx.close();

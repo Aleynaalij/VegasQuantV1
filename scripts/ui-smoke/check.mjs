@@ -148,7 +148,7 @@ for (const [list, auth, isAdmin] of [
         await page.locator(".ruby-home-details").evaluateAll(nodes => nodes.forEach(node => node.open = true));
       }
       const state = await page.evaluate(() => ({
-        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        overflow: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - window.innerWidth,
         text: document.body.innerText,
         fatal: document.body.innerText.includes("The desk hit a snag"),
       }));

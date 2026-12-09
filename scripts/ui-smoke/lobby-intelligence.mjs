@@ -50,7 +50,7 @@ for (const width of [360, 390, 1280]) {
         simulatorActions: cards[0]?.querySelectorAll("a, button, [role=button], [role=link], [tabindex]:not([tabindex='-1'])").length,
         actions: [...sec.querySelectorAll("a, button, [role=button], [role=link], [tabindex]:not([tabindex='-1'])")].map((action) => action.getAttribute("href")),
         afterNextMove: next ? Boolean(next.compareDocumentPosition(sec) & Node.DOCUMENT_POSITION_FOLLOWING) : null,
-        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        overflow: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
       };
     });
     if (!r) fail("section not rendered");
