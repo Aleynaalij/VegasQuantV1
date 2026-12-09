@@ -4,43 +4,43 @@ import Link from "next/link";
 export const burgundyDesks = {
   nfl: {
     name: "NFL",
-    cue: "Matchups, film and research",
+    cue: "See the schedule and read game breakdowns.",
     links: [
-      ["Matchups", "/matchups"],
-      ["Published research", "/feed"],
+      ["NFL matchups", "/matchups"],
+      ["Read research", "/feed"],
     ],
   },
   nba: {
     name: "NBA",
-    cue: "The slate, player markets and research",
+    cue: "Find tonight’s games, player props, and research.",
     links: [
-      ["Game board", "/nba/analysis#nba-slate"],
+      ["NBA games", "/nba/analysis#nba-slate"],
       ["Prop Finder", "/nba/props"],
       ["NBA research", "/nba-research"],
     ],
   },
   nhl: {
     name: "NHL",
-    cue: "The slate, skater research and game rooms",
+    cue: "Find hockey games, goal scorers, and research.",
     links: [
-      ["Game slate", "#sport-games"],
+      ["NHL games", "#sport-games"],
       ["Anytime scorers", "/nhl/scorers"],
-      ["NHL research in The Zone", "/community?sport=nhl"],
+      ["NHL research", "/community?sport=nhl"],
     ],
   },
   ncaab: {
     name: "College hoops",
-    cue: "Matchups and available game markets",
+    cue: "See men’s college basketball games, spreads, and moneylines.",
     links: [
-      ["Game slate", "#sport-games"],
-      ["College research in The Zone", "/community?sport=ncaab"],
+      ["College games", "#sport-games"],
+      ["College research", "/community?sport=ncaab"],
     ],
   },
   soccer: {
     name: "Premier League",
-    cue: "Fixtures and available regulation markets",
+    cue: "See upcoming matches and available lines.",
     links: [
-      ["Fixtures", "#soccer-desk-title"],
+      ["Upcoming matches", "#soccer-desk-title"],
       ["The Zone", "/community"],
     ],
   },

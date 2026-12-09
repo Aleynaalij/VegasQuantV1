@@ -346,3 +346,38 @@ test("last recorded lines keep only dated upcoming markets and the newest per po
   const selected = selectHeadliner([recent, fresh], [], NOW);
   assert.equal(selected.kind === "prop" && selected.row.key, fresh.key);
 });
+
+test("Burgundy Headliner keeps fresh and dated player cards ahead of live game scores", () => {
+  const matchup = game("nhl", "Stars", "Golden Knights", -1);
+  const games = board([matchup], {
+    nhl: [live("Dallas Stars", "Vegas Golden Knights", -1, "in")],
+  });
+  const times = { nhl: NOW };
+  const fresh = row({ id: "player", gap: 4 });
+  const stale = { ...fresh, stale: true, trend: { ...fresh.trend, observedAt: tip(-2) } };
+  assert.equal(selectHeadliner([fresh], games, NOW, times).kind, "prop");
+  assert.equal(selectHeadliner([stale], games, NOW, times).kind, "snapshot");
+  assert.equal(selectHeadliner([], games, NOW, times).kind, "score");
+});
+
+test("College games stay on the board but never fill the Home Headliner", () => {
+  const upcoming = board([game("ncaab", "Binghamton", "Delaware St", 1)], {});
+  const started = game("ncaab", "Gators", "Mountaineers", -1);
+  const collegeLive = board([started], {
+    ncaab: [live("Gators", "Mountaineers", -1, "in")],
+  });
+  assert.equal(collegeLive[0]?.phase, "live");
+  assert.equal(upcoming[0]?.phase, "upcoming");
+  const collegeFinal = [{ ...collegeLive[0], phase: "final" as const,
+    live: live("Gators", "Mountaineers", -1, "post") }];
+  for (const rows of [upcoming, collegeLive, collegeFinal]) {
+    assert.equal(tally(rows).bySport.ncaab, 1);
+    assert.equal(selectHeadliner([], rows, NOW).kind, "research");
+    assert.equal(selectHeadliner([], rows, NOW, { ncaab: NOW }).kind, "research");
+  }
+  const pro = board([game("nhl", "Stars", "Golden Knights", 2)], {})[0];
+  assert.deepEqual(selectHeadliner([], [...upcoming, pro], NOW, {}), {
+    kind: "game",
+    matchup: pro,
+  });
+});

@@ -2,6 +2,7 @@
  * Home 3 (the production owner-preview Home): pure helpers for the arena layout. The component does
  * the reads; everything here is deterministic so it can be tested without a network.
  */
+import { recentBurgundyScore } from "./burgundy-preview";
 import type { LiveGame, LiveSport } from "./live-scores";
 import { sameGame } from "./live-scores";
 import { statusLabel } from "./vq-tonight";
@@ -197,6 +198,7 @@ export function selectHeadliner(
   props: PropRow[],
   games: BoardRow[],
   now: number,
+  scoreTimes?: Partial<Record<Sport, number>>,
 ) {
   for (const row of topGaps(props, now, props.length)) {
     const story = headline(row);
@@ -204,9 +206,30 @@ export function selectHeadliner(
   }
   const snapshot = playerLineSnapshots(props, now, 1)[0];
   if (snapshot) return { kind: "snapshot", ...snapshot } as const;
+  // College matchups stay on the board and sport desk, never in the lead slot.
+  const heroGames = games.filter((game) => game.sport !== "ncaab");
+  if (scoreTimes) {
+    const hasScores = (game: BoardRow, state: "in" | "post") =>
+      game.live?.state === state &&
+      Number.isFinite(game.live.away.score) &&
+      Number.isFinite(game.live.home.score);
+    const scored =
+      heroGames.find(
+        (game) =>
+          game.phase === "live" &&
+          recentBurgundyScore(scoreTimes[game.sport], now) &&
+          hasScores(game, "in"),
+      ) ??
+      (!heroGames.some((game) => game.phase === "upcoming" || game.phase === "live")
+        ? [...heroGames]
+            .sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
+            .find((game) => game.phase === "final" && hasScores(game, "post"))
+        : undefined);
+    if (scored) return { kind: "score", matchup: scored } as const;
+  }
   const matchup =
-    games.find((game) => game.phase === "live") ??
-    games.find(
+    heroGames.find((game) => game.phase === "live") ??
+    heroGames.find(
       (game) =>
         game.phase === "upcoming" && (game.tbd || Date.parse(game.start) > now),
     );
