@@ -16,7 +16,8 @@
       "codex/atlas-production-owner-preview": false,
       "elo/multisport-release-candidate": false,
       "elo/burgundy-consumer-audit": false,
-      "elo/burgundy-public-rollout": false
+      "elo/burgundy-public-rollout": false,
+      "elo/headliner-player-first": false
     }
   },
   "headers": [
