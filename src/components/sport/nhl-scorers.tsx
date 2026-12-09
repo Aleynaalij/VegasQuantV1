@@ -23,7 +23,12 @@ const time = (iso: string) =>
     minute: "2-digit",
   });
 
-export default function NhlScorers() {
+export default function NhlScorers({
+  embedded = false,
+}: {
+  /** Inside the NHL desk's tab: no back link or page title. */
+  embedded?: boolean;
+} = {}) {
   const [access, setAccess] = useState<Access | null>(null);
   const [rows, setRows] = useState<ScorerRead[] | null>(null);
   const [error, setError] = useState("");
@@ -78,11 +83,15 @@ export default function NhlScorers() {
     );
   return (
     <div className="pp">
-      <Link className="pp-back" href="/nhl">
-        ← NHL
-      </Link>
-      <p className="pp-kicker">Research, not picks</p>
-      <h1>Anytime goal scorers</h1>
+      {embedded ? null : (
+        <>
+          <Link className="pp-back" href="/nhl">
+            ← NHL
+          </Link>
+          <p className="pp-kicker">Research, not picks</p>
+          <h1>Anytime goal scorers</h1>
+        </>
+      )}
       {error ? (
         <p className="notice">{error}</p>
       ) : rows == null ? (

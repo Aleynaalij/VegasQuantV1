@@ -426,12 +426,13 @@ html[data-vq-burgundy] .burgundy-desk-index a {
   border: 1px solid #94617e;
   border-radius: 7px;
   background: #291b27;
-  color: #fff5ee;
+  /* The dark theme paints every link gold with !important; these are buttons. */
+  color: #fff5ee !important;
 }
 html[data-vq-burgundy] .burgundy-desk-index li:first-child a,
 html[data-vq-burgundy] .burgundy-support-entry a {
   background: #efd39e;
-  color: #2b1922;
+  color: #2b1922 !important;
   border-color: #efd39e;
   font-weight: 700;
 }

@@ -17,6 +17,10 @@ import {
   type SoccerMatch,
 } from "@/lib/soccer-desk";
 import "./soccer-desk.css";
+import { CalendarDays, Sparkles } from "lucide-react";
+import { DeskHero, DeskTabs } from "./desk-frame";
+import DeskResearch from "./desk-research";
+import { deskStats } from "@/lib/desk-stats";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -34,7 +38,12 @@ const quotedAt = new Intl.DateTimeFormat("en-US", {
 const SHOWN = 6;
 
 /** Premier League desk on the shared sports_home contract (sport "soccer"). */
-export default function SoccerDesk() {
+export default function SoccerDesk({
+  framed = false,
+}: {
+  /** The tabbed desk: a pitch hero, then Fixtures / Research. */
+  framed?: boolean;
+} = {}) {
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
@@ -94,19 +103,19 @@ export default function SoccerDesk() {
     () => (page ? byDay(soccerDesk(page, now)) : []),
     [page, now],
   );
-  return (
-    <section className="soccer-desk" aria-labelledby="soccer-desk-title">
-      <header>
-        <p className="soccer-desk-kicker">Soccer</p>
-        <h1 id="soccer-desk-title">Premier League</h1>
-        <p>
-          This week’s fixtures with FanDuel’s match result and goals line, plus
-          the best player prices across BetMGM, Caesars, BetRivers and Fanatics.
-          These are sportsbook prices, not Vegas Quant picks. Match percentages
-          are the chances the prices imply once FanDuel’s margin is removed.
-          Everything settles on 90 minutes plus stoppage time.
-        </p>
-      </header>
+  const stats = useMemo(
+    () =>
+      deskStats(
+        (page?.games || []).map((g) => ({
+          start: g.start_time,
+          status: g.completed ? "STATUS_FINAL" : g.status,
+        })),
+        now,
+      ),
+    [page, now],
+  );
+  const fixtures = (
+    <>
       {error ? (
         <p role="status" className="soccer-desk-note">
           The Premier League schedule could not load.{" "}
@@ -147,6 +156,70 @@ export default function SoccerDesk() {
           ))}
         </>
       )}
+    </>
+  );
+  if (framed)
+    return (
+      <section className="soccer-desk" aria-labelledby="soccer-desk-title">
+        <DeskHero
+          sport="soccer"
+          headingId="soccer-desk-title"
+          stats={[
+            { label: "Today", value: page ? stats.today : null },
+            {
+              label: "Live",
+              value: page ? stats.live : null,
+              live: stats.live > 0,
+            },
+            {
+              label: "Next 10 days",
+              value: page ? stats.ahead + stats.live : null,
+            },
+          ]}
+        />
+        <DeskTabs
+          sport="soccer"
+          label="Premier League desk"
+          tabs={[
+            {
+              id: "fixtures",
+              label: "Fixtures",
+              icon: CalendarDays,
+              count: page ? stats.today : null,
+              panel: (
+                <>
+                  {fixtures}
+                  <p className="desk-fine">
+                    Sportsbook prices, not picks · % = no-vig chance · 90 min +
+                    stoppage
+                  </p>
+                </>
+              ),
+            },
+            {
+              id: "research",
+              label: "Research",
+              icon: Sparkles,
+              panel: <DeskResearch sport="soccer" />,
+            },
+          ]}
+        />
+      </section>
+    );
+  return (
+    <section className="soccer-desk" aria-labelledby="soccer-desk-title">
+      <header>
+        <p className="soccer-desk-kicker">Soccer</p>
+        <h1 id="soccer-desk-title">Premier League</h1>
+        <p>
+          This week’s fixtures with FanDuel’s match result and goals line, plus
+          the best player prices across BetMGM, Caesars, BetRivers and Fanatics.
+          These are sportsbook prices, not Vegas Quant picks. Match percentages
+          are the chances the prices imply once FanDuel’s margin is removed.
+          Everything settles on 90 minutes plus stoppage time.
+        </p>
+      </header>
+      {fixtures}
     </section>
   );
 }

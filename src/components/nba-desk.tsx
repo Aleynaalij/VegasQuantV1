@@ -1,7 +1,6 @@
 import { NbaLineupsProvider } from "./nba-lineups";
 import NbaResearchFeed from "./nba-research-feed";
 import NbaGameBoard from "./nba-game-board";
-import BurgundyDeskIndex from "./burgundy-desk-index";
 import NbaHome from "./nba-home";
 import { ShieldCheck } from "lucide-react";
 import KickoffCountdown from "./kickoff-countdown";
@@ -59,8 +58,7 @@ function NbaDeskContent({
   if (view === "home")
     return (
       <Shell active="home" sport="nba">
-        {burgundyPreview && <BurgundyDeskIndex desk="nba" />}
-        <NbaHome />
+        <NbaHome framed={burgundyPreview} />
       </Shell>
     );
   const copy = views[view];

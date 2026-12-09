@@ -1,4 +1,5 @@
 "use client";
+import "./home-dealer-tiles.css";
 import { viewerAuth } from "@/lib/viewer-auth";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";

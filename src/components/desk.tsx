@@ -7,6 +7,10 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowRight,
+  BarChart3,
+  CalendarDays,
+  Clapperboard,
+  Sparkles,
   Check,
   Clock3,
   Download,
@@ -57,7 +61,9 @@ import ExploreCards from "./explore-cards";
 import ResearchPulse from "./research-pulse";
 import SourceStatus from "./source-status";
 import ResearchNotebook from "./research-notebook";
-import BurgundyDeskIndex from "./burgundy-desk-index";
+import DeskResearch from "./sport/desk-research";
+import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
+import { deskStats } from "@/lib/desk-stats";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
 const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(2)}%`);
@@ -293,6 +299,77 @@ export default function DeskApp({
     URL.revokeObjectURL(url);
   }
   const access = (d as Desk & { access?: Access }).access || noAccess;
+  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Record / Research / Replays.
+  const framedHome = burgundyPreview && page === "home";
+  const nflStats = deskStats(d.games.map((g) => ({ start: g.kickoff })));
+  const nflGamesPanel = (
+    <>
+      <SectionBoundary name="Next kickoff">
+        <HomeBrief games={d.games} />
+      </SectionBoundary>
+      <SectionBoundary name="Live scores">
+        <LiveNow
+          sport="nfl"
+          ours={d.games.map((g) => ({
+            away: g.away_team,
+            home: g.home_team,
+            start: g.kickoff,
+            href: `/matchups/${g.slug}`,
+          }))}
+        />
+      </SectionBoundary>
+      <SectionBoundary name="Game props">
+        <HomeGameList games={d.games} />
+      </SectionBoundary>
+    </>
+  );
+  const nflTabs: DeskTab[] = [
+    {
+      id: "games",
+      label: "Games",
+      icon: CalendarDays,
+      count: nflStats.today,
+      panel: nflGamesPanel,
+    },
+    {
+      id: "record",
+      label: "Record",
+      icon: BarChart3,
+      panel: (
+        <>
+          <SectionBoundary name="Track record">
+            <HomeRecordCard />
+          </SectionBoundary>
+          <SectionBoundary name="Past contributor results">
+            <RubyHub resultsOnly />
+          </SectionBoundary>
+        </>
+      ),
+    },
+    {
+      id: "research",
+      label: "Research",
+      icon: Sparkles,
+      panel: (
+        <DeskResearch sport="nfl">
+          {access.admin ? (
+            <DeskLink
+              href="/admin/intelligence"
+              icon={ShieldCheck}
+              title="Data Intelligence"
+              note="Private · admin"
+            />
+          ) : null}
+        </DeskResearch>
+      ),
+    },
+    {
+      id: "replays",
+      label: "Replays",
+      icon: Clapperboard,
+      panel: <ReplaysEntry sport="nfl" />,
+    },
+  ];
   if ((page === "history" || page === "performance") && admin !== true)
     return (
       <Shell active="home" sport="nfl">
@@ -333,56 +410,57 @@ export default function DeskApp({
       }
     >
       <Shell active={page} sport="nfl">
-        {burgundyPreview && page === "home" && <BurgundyDeskIndex desk="nfl" />}
         {access.allowed && !access.admin && (
           <div className="member-stamp">
             VEGAS QUANT · {access.member_code} · Personal access
           </div>
         )}
-        <div
-          className={`heading ${page === "home" ? `home-heading ${d.challenges.length <= 1 ? "single-challenge" : ""}` : ""}`}
-        >
-          <div>
-            <div className="eyebrow">
-              {page === "home"
-                ? "THE VEGAS QUANT PROJECT"
-                : page === "game"
-                  ? "VEGAS QUANT ULTRA / RESEARCH"
-                  : "EVERY DECISION. ON THE RECORD."}
+        {framedHome ? null : (
+          <div
+            className={`heading ${page === "home" ? `home-heading ${d.challenges.length <= 1 ? "single-challenge" : ""}` : ""}`}
+          >
+            <div>
+              <div className="eyebrow">
+                {page === "home"
+                  ? "THE VEGAS QUANT PROJECT"
+                  : page === "game"
+                    ? "VEGAS QUANT ULTRA / RESEARCH"
+                    : "EVERY DECISION. ON THE RECORD."}
+              </div>
+              <h1>
+                {page === "home"
+                  ? "Vegas Quant"
+                  : page === "performance"
+                    ? "Performance & process"
+                    : page === "history"
+                      ? "The record."
+                      : g
+                        ? `${g.away_team.replace("Pittsburgh ", "").replace("Cleveland ", "")} @ ${g.home_team.replace("Cleveland ", "")}`
+                        : "Matchup desk"}
+              </h1>
+              <p>
+                {page === "home"
+                  ? "Sports research. Picks we like. A community on the record."
+                  : page === "performance"
+                    ? "Measured results. Transparent samples. Every outcome retained."
+                    : page === "history"
+                      ? "Your tailed picks and the Vegas Quant published record."
+                      : "The handicap, the market, and the full history of the read."}
+              </p>
             </div>
-            <h1>
-              {page === "home"
-                ? "Vegas Quant"
-                : page === "performance"
-                  ? "Performance & process"
-                  : page === "history"
-                    ? "The record."
-                    : g
-                      ? `${g.away_team.replace("Pittsburgh ", "").replace("Cleveland ", "")} @ ${g.home_team.replace("Cleveland ", "")}`
-                      : "Matchup desk"}
-            </h1>
-            <p>
-              {page === "home"
-                ? "Sports research. Picks we like. A community on the record."
-                : page === "performance"
-                  ? "Measured results. Transparent samples. Every outcome retained."
-                  : page === "history"
-                    ? "Your tailed picks and the Vegas Quant published record."
-                    : "The handicap, the market, and the full history of the read."}
-            </p>
+            {page === "history" && access.allowed ? (
+              <button className="secondary" onClick={exportLedger}>
+                <Download size={15} />
+                Export ledger
+              </button>
+            ) : (
+              <Link className="secondary" href="/">
+                Home
+                <ArrowRight size={15} />
+              </Link>
+            )}
           </div>
-          {page === "history" && access.allowed ? (
-            <button className="secondary" onClick={exportLedger}>
-              <Download size={15} />
-              Export ledger
-            </button>
-          ) : (
-            <Link className="secondary" href="/">
-              Home
-              <ArrowRight size={15} />
-            </Link>
-          )}
-        </div>
+        )}
         {error && <div className="notice">{error}</div>}
         {d.unavailable && !error && (
           <p className="vq-soft-notice" role="status">
@@ -390,7 +468,19 @@ export default function DeskApp({
             on your account has changed.
           </p>
         )}
-        {page === "home" && (
+        {framedHome && (
+          <>
+            <DeskHero
+              sport="nfl"
+              stats={[
+                { label: "Today", value: nflStats.today },
+                { label: "This week", value: nflStats.ahead },
+              ]}
+            />
+            <DeskTabs sport="nfl" tabs={nflTabs} label="NFL desk" />
+          </>
+        )}
+        {page === "home" && !framedHome && (
           <>
             <SectionBoundary name="Track record">
               <HomeRecordCard />
@@ -419,7 +509,7 @@ export default function DeskApp({
             </SectionBoundary>
           </>
         )}
-        {page === "home" && access.admin && (
+        {page === "home" && !framedHome && access.admin && (
           <Link className="admin-workspace-link" href="/admin/intelligence">
             Private Data Intelligence →
           </Link>
