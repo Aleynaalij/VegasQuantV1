@@ -13,14 +13,29 @@ import CollegeMarketWatch from "./college-market-watch";
 import LiveNow from "./live-now";
 import NhlGameReport from "./nhl-game-report";
 import { FrankAnniversaryFireworks } from "../frank-anniversary";
+import NhlScorers from "./nhl-scorers";
+import { SportRecordsBody } from "./sport-records";
+import DeskResearch from "./desk-research";
+import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
+import { deskStats } from "@/lib/desk-stats";
+import {
+  BarChart3,
+  CalendarDays,
+  Goal,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 
 /** NHL and college basketball Home: NFL's layout over the shared sports_slate contract. */
 export default function SportDesk({
   sport,
   burgundyShortcuts = false,
+  framed = false,
 }: {
   sport: NewSport;
   burgundyShortcuts?: boolean;
+  /** The tabbed desk: a sport hero, then Games / Scorers or Lines / Research / Record tabs. */
+  framed?: boolean;
 }) {
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
@@ -65,6 +80,185 @@ export default function SportDesk({
     [page?.markets, now],
   );
   const info = SPORTS[sport];
+  const stats = useMemo(() => deskStats(games, now), [games, now]);
+  if (framed) {
+    const brief = (
+      <SportBrief
+        sport={sport}
+        games={games}
+        action={sport === "ncaab" ? "See the lines" : "Choose player props"}
+        emptyTitle={
+          page
+            ? `No ${info.name} games this week.`
+            : error
+              ? `The ${info.name} schedule isn’t available right now.`
+              : "Loading the slate."
+        }
+      />
+    );
+    const slate = (
+      <SportSlate
+        games={games}
+        faces={faces}
+        quoteTimes={quoteTimes}
+        empty={
+          page
+            ? `No ${info.name} games scheduled this week.`
+            : error
+              ? "Games will show here once the schedule loads."
+              : "Loading games…"
+        }
+      >
+        {(g) => (
+          <>
+            {page?.access ? (
+              <SportMarkets page={page} gameId={g.id} />
+            ) : (
+              <div className="sport-markets">
+                <p role="status">Sign in to see game markets.</p>
+              </div>
+            )}
+            {sport === "nhl" && page?.access ? (
+              <NhlGameReport gameId={g.id} />
+            ) : null}
+            {g.href ? (
+              <Link
+                prefetch={false}
+                className="vq-btn ghost sport-open"
+                href={g.href}
+              >
+                Open the matchup →
+              </Link>
+            ) : null}
+          </>
+        )}
+      </SportSlate>
+    );
+    const games$: DeskTab = {
+      id: "games",
+      label: "Games",
+      icon: CalendarDays,
+      count: page ? stats.today : null,
+      panel: (
+        <>
+          {brief}
+          <LiveNow sport={sport} />
+          {error ? (
+            <p role="status" className="vq-slate-empty">
+              The {info.name} schedule could not load.{" "}
+              <button type="button" onClick={() => setRetry((n) => n + 1)}>
+                Retry
+              </button>
+            </p>
+          ) : null}
+          {slate}
+          {page?.access ? (
+            <p className="desk-fine">
+              FanDuel lines · market lean, not a model edge
+            </p>
+          ) : null}
+        </>
+      ),
+    };
+    const tabs: DeskTab[] =
+      sport === "nhl"
+        ? [
+            games$,
+            {
+              id: "scorers",
+              label: "Goal scorers",
+              icon: Goal,
+              panel: <NhlScorers embedded />,
+            },
+            {
+              id: "research",
+              label: "Research",
+              icon: Sparkles,
+              panel: (
+                <DeskResearch sport="nhl">
+                  <DeskLink
+                    href="/nhl/scorers"
+                    icon={Goal}
+                    title="Goal scorers"
+                    note="Price vs his season"
+                  />
+                </DeskResearch>
+              ),
+            },
+            {
+              id: "record",
+              label: "Record",
+              icon: BarChart3,
+              panel: <SportRecordsBody sport="nhl" compact />,
+            },
+          ]
+        : [
+            games$,
+            {
+              id: "lines",
+              label: "Lines",
+              icon: TrendingUp,
+              count: page?.access ? Object.keys(faces).length : null,
+              panel: page ? (
+                page.access ? (
+                  <>
+                    <CollegeMarketWatch page={page} now={now} />
+                    <p className="desk-fine">
+                      FanDuel prices · not Vegas Quant picks or projections
+                    </p>
+                  </>
+                ) : (
+                  <p className="vq-slate-empty">
+                    Sign in to see FanDuel lines.
+                  </p>
+                )
+              ) : (
+                <p role="status" className="vq-slate-empty">
+                  Loading lines…
+                </p>
+              ),
+            },
+            {
+              id: "research",
+              label: "Research",
+              icon: Sparkles,
+              panel: <DeskResearch sport="ncaab" />,
+            },
+            {
+              id: "record",
+              label: "Record",
+              icon: BarChart3,
+              panel: <SportRecordsBody sport="ncaab" compact />,
+            },
+          ];
+    return (
+      <div className="sport-home" data-sport={sport}>
+        {sport === "nhl" && page && !error ? (
+          <FrankAnniversaryFireworks />
+        ) : null}
+        <DeskHero
+          sport={sport}
+          stats={[
+            { label: "Today", value: page ? stats.today : null },
+            {
+              label: "Live",
+              value: page ? stats.live : null,
+              live: stats.live > 0,
+            },
+            {
+              label: page && !page.access ? "This week" : "Priced",
+              value: !page
+                ? null
+                : page.access
+                  ? Object.keys(faces).length
+                  : games.length,
+            },
+          ]}
+        />
+        <DeskTabs sport={sport} tabs={tabs} label={`${info.name} desk`} />
+      </div>
+    );
+  }
   return (
     <div className="sport-home" data-sport={sport}>
       {sport === "nhl" && page && !error ? <FrankAnniversaryFireworks /> : null}

@@ -1,7 +1,22 @@
 "use client";
 import PropFinderLink from "./prop-finder-link";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import {
+  BarChart3,
+  BookOpen,
+  CalendarDays,
+  Clapperboard,
+  LineChart,
+  ListChecks,
+  Sparkles,
+  Target,
+} from "lucide-react";
+import NbaPropsBoard from "./nba-props-board";
+import { SportRecordsBody } from "./sport/sport-records";
+import DeskResearch from "./sport/desk-research";
+import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
+import { deskStats } from "@/lib/desk-stats";
 import { supabase } from "@/lib/supabase";
 import { americanPrice, type MoneylineRead } from "@/lib/home-props";
 import {
@@ -47,10 +62,13 @@ const Best = ({ q }: { q: BookQuote | null }) =>
 
 /** NBA Home in the NFL layout: the next tip-off, then the week's games with their markets inside. */
 export default function NbaHome({
+  framed = false,
   showPropFinderPromo = true,
 }: {
+  /** The tabbed desk: a sport hero, then Games / Props / Research / Replays / Record. */
+  framed?: boolean;
   showPropFinderPromo?: boolean;
-}) {
+} = {}) {
   const [games, setGames] = useState<SlateGame[]>([]),
     [researchGames, setResearchGames] = useState<NbaGame[]>([]),
     [researchAllowed, setResearchAllowed] = useState(false),
@@ -186,73 +204,48 @@ export default function NbaHome({
   const faces: Record<string, MoneylineRead> = nbaFaces(rows, games, clock);
   const quotes = latestQuotes(rows, clock);
   const compare = bookQuotes(books, clock, BEST_MAX_AGE_MS);
-  return (
-    <div className="nba-home sport-home">
-      <SportBrief
-        sport="nba"
-        games={games}
-        action="Choose player props"
-        emptyTitle={loaded ? "No NBA games this week." : "Loading the slate."}
-      />
-      {showPropFinderPromo && <PropFinderLink />}
-      <LiveNow sport="nba" />
-      <ReplaysEntry sport="nba" />
-      {error ? (
-        <p role="status" className="vq-slate-empty">
-          The NBA schedule could not load.{" "}
-          <button type="button" onClick={() => setRetry((n) => n + 1)}>
-            Retry
-          </button>
-        </p>
-      ) : null}
-      <SportSlate
-        games={games}
-        summaryExtra={(g) => (
-          <NbaAvailabilitySummary
-            game={{
-              away: g.away.abbreviation,
-              home: g.home.abbreviation,
-              start: g.start,
-              tbd: g.tbd,
-            }}
-          />
-        )}
-        faces={faces}
-        onOpen={() => setOpened(true)}
-        empty={loaded ? "No NBA games scheduled this week." : "Loading games…"}
-      >
-        {(g) => {
-          const open = g.href ? (
-            <Link className="vq-btn ghost sport-open" href={g.href}>
-              Open the matchup →
-            </Link>
-          ) : null;
-          const researchGame = researchGames.find((r) => r.id === g.id);
-          if (notice.startsWith("Sign in"))
-            return (
-              <div className="sport-markets">
-                {researchGame && (
-                  <NbaGameSelections
-                    key={`selections-${researchGame.id}-${accountVersion}`}
-                    game={researchGame}
-                    allowed={researchAllowed}
-                    now={clock}
-                  />
-                )}
-                <NbaLineups
-                  game={{
-                    away: g.away.abbreviation,
-                    home: g.home.abbreviation,
-                    start: g.start,
-                    tbd: g.tbd,
-                  }}
-                />
-                <p role="status">{notice}</p>
-                {open}
-              </div>
-            );
-          const lines = gameLines(quotes[g.id], g);
-          const props = playerLines(quotes[g.id]);
+  const stats = useMemo(() => deskStats(games, clock), [games, clock]);
+  const brief = (
+    <SportBrief
+      sport="nba"
+      games={games}
+      action="Choose player props"
+      emptyTitle={loaded ? "No NBA games this week." : "Loading the slate."}
+    />
+  );
+  const failed = error ? (
+    <p role="status" className="vq-slate-empty">
+      The NBA schedule could not load.{" "}
+      <button type="button" onClick={() => setRetry((n) => n + 1)}>
+        Retry
+      </button>
+    </p>
+  ) : null;
+  const slate = (
+    <SportSlate
+      games={games}
+      summaryExtra={(g) => (
+        <NbaAvailabilitySummary
+          game={{
+            away: g.away.abbreviation,
+            home: g.home.abbreviation,
+            start: g.start,
+            tbd: g.tbd,
+          }}
+        />
+      )}
+      faces={faces}
+      onOpen={() => setOpened(true)}
+      empty={loaded ? "No NBA games scheduled this week." : "Loading games…"}
+    >
+      {(g) => {
+        const open = g.href ? (
+          <Link className="vq-btn ghost sport-open" href={g.href}>
+            Open the matchup →
+          </Link>
+        ) : null;
+        const researchGame = researchGames.find((r) => r.id === g.id);
+        if (notice.startsWith("Sign in"))
           return (
             <div className="sport-markets">
               {researchGame && (
@@ -271,129 +264,247 @@ export default function NbaHome({
                   tbd: g.tbd,
                 }}
               />
-              {notice && (
-                <p role="status">
-                  {notice}{" "}
-                  <button type="button" onClick={() => setRetry((n) => n + 1)}>
-                    Retry markets and selections
-                  </button>
-                </p>
-              )}
-              {researchGame && researchAllowed ? (
-                <NbaGameDetails
-                  key={`${researchGame.id}-${accountVersion}`}
-                  game={researchGame}
-                  now={clock}
-                  defaultOpen
-                  showLineups={false}
-                />
-              ) : (
-                <p role="status">
-                  Game source research requires verified research access.{" "}
-                  <Link href="/membership">Check account access →</Link>
-                </p>
-              )}
-              <h3 className="sport-markets-title">FanDuel lines</h3>
-              {lines.spread.length || lines.total.length ? (
-                <div className="sport-lines">
-                  {lines.spread.map((l) => (
-                    <span key={`s-${l.label}`}>
-                      <small>Spread</small>
-                      {l.label} {signed(l.point)} <b>{price(l.price)}</b>
-                      <Best
-                        q={beats(
-                          compare,
-                          selectionKey(
-                            g.id,
-                            "spreads",
-                            "",
-                            l.name,
-                            l.point ?? null,
-                          ),
-                          l.price,
-                        )}
-                      />
-                    </span>
-                  ))}
-                  {lines.total.map((l) => (
-                    <span key={`t-${l.label}`}>
-                      <small>Total</small>
-                      {l.label} {l.point} <b>{price(l.price)}</b>
-                      <Best
-                        q={beats(
-                          compare,
-                          selectionKey(
-                            g.id,
-                            "totals",
-                            "",
-                            l.name,
-                            l.point ?? null,
-                          ),
-                          l.price,
-                        )}
-                      />
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="sport-empty">No FanDuel game lines yet.</p>
-              )}
-              {props.length ? (
-                <details className="sport-props">
-                  <summary>
-                    FanDuel player points & rebounds · {props.length}
-                  </summary>
-                  <ul>
-                    {props.map((l) => (
-                      <li key={`${l.player}|${l.stat}|${l.point}`}>
-                        <span>
-                          {l.player} <small>{l.stat}</small>
-                        </span>
-                        <span>{l.point}</span>
-                        {(["Over", "Under"] as const).map((side) => {
-                          const shown = side === "Over" ? l.over : l.under;
-                          const market =
-                            l.stat === "PTS"
-                              ? "player_points"
-                              : "player_rebounds";
-                          return (
-                            <span key={side}>
-                              {side[0]} {price(shown)}
-                              <Best
-                                q={beats(
-                                  compare,
-                                  selectionKey(
-                                    g.id,
-                                    market,
-                                    l.player,
-                                    side,
-                                    l.point,
-                                  ),
-                                  shown,
-                                )}
-                              />
-                            </span>
-                          );
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : null}
-              <p className="vq-prop-note">
-                {lines.quotedAt
-                  ? `FanDuel quotes as of ${easternTime(lines.quotedAt, { hour: "numeric", minute: "2-digit" })} ET. `
-                  : ""}
-                &ldquo;Best&rdquo; is the highest price for the identical line
-                across FanDuel, DraftKings, BetMGM, Caesars, BetRivers and
-                Fanatics in the last hour. Prices move and are not guaranteed.
-                Market lines are reference, not selections.
-              </p>
+              <p role="status">{notice}</p>
               {open}
             </div>
           );
-        }}
-      </SportSlate>
+        const lines = gameLines(quotes[g.id], g);
+        const props = playerLines(quotes[g.id]);
+        return (
+          <div className="sport-markets">
+            {researchGame && (
+              <NbaGameSelections
+                key={`selections-${researchGame.id}-${accountVersion}`}
+                game={researchGame}
+                allowed={researchAllowed}
+                now={clock}
+              />
+            )}
+            <NbaLineups
+              game={{
+                away: g.away.abbreviation,
+                home: g.home.abbreviation,
+                start: g.start,
+                tbd: g.tbd,
+              }}
+            />
+            {notice && (
+              <p role="status">
+                {notice}{" "}
+                <button type="button" onClick={() => setRetry((n) => n + 1)}>
+                  Retry markets and selections
+                </button>
+              </p>
+            )}
+            {researchGame && researchAllowed ? (
+              <NbaGameDetails
+                key={`${researchGame.id}-${accountVersion}`}
+                game={researchGame}
+                now={clock}
+                defaultOpen
+                showLineups={false}
+              />
+            ) : (
+              <p role="status">
+                Game source research requires verified research access.{" "}
+                <Link href="/membership">Check account access →</Link>
+              </p>
+            )}
+            <h3 className="sport-markets-title">FanDuel lines</h3>
+            {lines.spread.length || lines.total.length ? (
+              <div className="sport-lines">
+                {lines.spread.map((l) => (
+                  <span key={`s-${l.label}`}>
+                    <small>Spread</small>
+                    {l.label} {signed(l.point)} <b>{price(l.price)}</b>
+                    <Best
+                      q={beats(
+                        compare,
+                        selectionKey(
+                          g.id,
+                          "spreads",
+                          "",
+                          l.name,
+                          l.point ?? null,
+                        ),
+                        l.price,
+                      )}
+                    />
+                  </span>
+                ))}
+                {lines.total.map((l) => (
+                  <span key={`t-${l.label}`}>
+                    <small>Total</small>
+                    {l.label} {l.point} <b>{price(l.price)}</b>
+                    <Best
+                      q={beats(
+                        compare,
+                        selectionKey(
+                          g.id,
+                          "totals",
+                          "",
+                          l.name,
+                          l.point ?? null,
+                        ),
+                        l.price,
+                      )}
+                    />
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="sport-empty">No FanDuel game lines yet.</p>
+            )}
+            {props.length ? (
+              <details className="sport-props">
+                <summary>
+                  FanDuel player points & rebounds · {props.length}
+                </summary>
+                <ul>
+                  {props.map((l) => (
+                    <li key={`${l.player}|${l.stat}|${l.point}`}>
+                      <span>
+                        {l.player} <small>{l.stat}</small>
+                      </span>
+                      <span>{l.point}</span>
+                      {(["Over", "Under"] as const).map((side) => {
+                        const shown = side === "Over" ? l.over : l.under;
+                        const market =
+                          l.stat === "PTS"
+                            ? "player_points"
+                            : "player_rebounds";
+                        return (
+                          <span key={side}>
+                            {side[0]} {price(shown)}
+                            <Best
+                              q={beats(
+                                compare,
+                                selectionKey(
+                                  g.id,
+                                  market,
+                                  l.player,
+                                  side,
+                                  l.point,
+                                ),
+                                shown,
+                              )}
+                            />
+                          </span>
+                        );
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+            <p className="vq-prop-note">
+              {lines.quotedAt
+                ? `FanDuel quotes as of ${easternTime(lines.quotedAt, { hour: "numeric", minute: "2-digit" })} ET. `
+                : ""}
+              &ldquo;Best&rdquo;: top price for the same line across six books
+              in the last hour. Reference, not selections.
+            </p>
+            {open}
+          </div>
+        );
+      }}
+    </SportSlate>
+  );
+  if (framed) {
+    const tabs: DeskTab[] = [
+      {
+        id: "games",
+        label: "Games",
+        icon: CalendarDays,
+        count: loaded ? stats.today : null,
+        panel: (
+          <>
+            {brief}
+            <LiveNow sport="nba" />
+            {failed}
+            {slate}
+          </>
+        ),
+      },
+      {
+        id: "props",
+        label: "Props",
+        icon: Target,
+        panel: (
+          <Suspense fallback={null}>
+            <NbaPropsBoard builder />
+          </Suspense>
+        ),
+      },
+      {
+        id: "research",
+        label: "Research",
+        icon: Sparkles,
+        panel: (
+          <DeskResearch sport="nba">
+            <DeskLink
+              href="/parlays"
+              icon={ListChecks}
+              title="Prop Finder"
+              note="Every prop tonight, ranked"
+            />
+            <DeskLink
+              href="/nba/analysis"
+              icon={LineChart}
+              title="Trends & injuries"
+              note="Season form and lines"
+            />
+            <DeskLink
+              href="/nba/rules"
+              icon={BookOpen}
+              title="Rulebook"
+              note="Minutes, role, opportunity"
+            />
+          </DeskResearch>
+        ),
+      },
+      {
+        id: "replays",
+        label: "Replays",
+        icon: Clapperboard,
+        panel: <ReplaysEntry sport="nba" />,
+      },
+      {
+        id: "record",
+        label: "Record",
+        icon: BarChart3,
+        panel: <SportRecordsBody sport="nba" compact />,
+      },
+    ];
+    return (
+      <div className="nba-home sport-home">
+        <DeskHero
+          sport="nba"
+          stats={[
+            { label: "Today", value: loaded ? stats.today : null },
+            {
+              label: "Live",
+              value: loaded ? stats.live : null,
+              live: stats.live > 0,
+            },
+            {
+              label: "Priced",
+              value: loaded ? Object.keys(faces).length : null,
+            },
+          ]}
+        />
+        <DeskTabs sport="nba" tabs={tabs} label="NBA desk" />
+      </div>
+    );
+  }
+  return (
+    <div className="nba-home sport-home">
+      {brief}
+      {showPropFinderPromo && <PropFinderLink />}
+      <LiveNow sport="nba" />
+      <ReplaysEntry sport="nba" />
+      {failed}
+      {slate}
       <Link className="sport-research-link" href="/parlays">
         NBA Prop Finder · every prop tonight, ranked →
       </Link>

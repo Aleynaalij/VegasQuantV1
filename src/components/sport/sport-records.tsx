@@ -19,6 +19,21 @@ type Counts = {
 
 /** Each sport's published selections, derived from its confirmed-result grader. */
 export default function SportRecords({ sport }: { sport: NewSport | "nba" }) {
+  return (
+    <Shell active="history" sport={sport}>
+      <SportRecordsBody sport={sport} />
+    </Shell>
+  );
+}
+
+/** The record without the page frame, for a desk's Record tab. `compact` drops the page heading. */
+export function SportRecordsBody({
+  sport,
+  compact = false,
+}: {
+  sport: NewSport | "nba";
+  compact?: boolean;
+}) {
   const [counts, setCounts] = useState<Counts | null>(null),
     [error, setError] = useState(false);
   useEffect(() => {
@@ -47,8 +62,8 @@ export default function SportRecords({ sport }: { sport: NewSport | "nba" }) {
   }, [sport]);
   const info = SPORTS[sport];
   return (
-    <Shell active="history" sport={sport}>
-      <div className="sport-game">
+    <div className="sport-game">
+      {compact ? null : (
         <section className="sport-game-head">
           <span className="nba-eyebrow">VEGAS QUANT · {info.label}</span>
           <h1>{info.name} record</h1>
@@ -57,40 +72,40 @@ export default function SportRecords({ sport }: { sport: NewSport | "nba" }) {
             Each sport keeps its own record.
           </p>
         </section>
-        {error ? (
-          <p role="alert" className="vq-slate-empty">
-            The record could not load.
-          </p>
-        ) : !counts ? (
-          <p role="status" className="vq-slate-empty">
-            Loading…
-          </p>
-        ) : counts.selections === 0 ? (
-          <p className="vq-slate-empty">
-            No {info.name} selections have been published yet.
-          </p>
-        ) : (
-          <dl className="sport-record">
-            {(["win", "loss", "push", "void", "pending"] as const).map((k) => (
-              <div key={k}>
-                <dt>
-                  {k === "win"
-                    ? "Won"
-                    : k === "loss"
-                      ? "Lost"
-                      : k[0].toUpperCase() + k.slice(1)}
-                </dt>
-                <dd>
-                  {counts[k]}
-                  {k === "pending" && counts.review ? (
-                    <small> · {counts.review} in review</small>
-                  ) : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-    </Shell>
+      )}
+      {error ? (
+        <p role="alert" className="vq-slate-empty">
+          The record could not load.
+        </p>
+      ) : !counts ? (
+        <p role="status" className="vq-slate-empty">
+          Loading…
+        </p>
+      ) : counts.selections === 0 ? (
+        <p className="vq-slate-empty">
+          No {info.name} selections have been published yet.
+        </p>
+      ) : (
+        <dl className="sport-record">
+          {(["win", "loss", "push", "void", "pending"] as const).map((k) => (
+            <div key={k}>
+              <dt>
+                {k === "win"
+                  ? "Won"
+                  : k === "loss"
+                    ? "Lost"
+                    : k[0].toUpperCase() + k.slice(1)}
+              </dt>
+              <dd>
+                {counts[k]}
+                {k === "pending" && counts.review ? (
+                  <small> · {counts.review} in review</small>
+                ) : null}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }

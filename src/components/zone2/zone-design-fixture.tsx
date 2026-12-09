@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { filterZone2Feed, zone2Publication } from "@/lib/zone2";
-import { Zone2Publication, Zone2Tools } from "./zone2-presentation";
+import { zone2Publication } from "@/lib/zone2";
+import { Zone2Publication } from "./zone2-presentation";
 import "@/app/zone-feed.css";
 
 const posts = [
@@ -25,12 +25,13 @@ const posts = [
 ];
 
 export default function ZoneDesignFixture() {
-  const [query, setQuery] = useState("");
-  const [researchOnly, setResearchOnly] = useState(true);
-  const feed = filterZone2Feed(
-    posts.map((post) => ({ kind: "post" as const, id: post.id, at: post.created_at, post })),
-    { query, researchOnly },
-  );
+  // The live Zone's quick filters, applied to the fictional posts (no data requests).
+  const [view, setView] = useState<"all" | "dealer" | "members">("all");
+  const feed = posts
+    .filter((post) =>
+      view === "all" ? true : (view === "dealer") === zone2Publication(post),
+    )
+    .map((post) => ({ kind: "post" as const, id: post.id, at: post.created_at, post }));
 
   return (
     <main className="community-feed zone-feed zone2-experience zone2-design-fixture">
@@ -39,13 +40,25 @@ export default function ZoneDesignFixture() {
         <h1>The Zone</h1>
         <p>Research first. Conversation in context.</p>
       </header>
-      <Zone2Tools
-        query={query}
-        onQuery={setQuery}
-        researchOnly={researchOnly}
-        onResearchOnly={setResearchOnly}
-        count={feed.length}
-      />
+      <div className="zone-tabs" role="group" aria-label="Feed">
+        {(
+          [
+            ["All", "all"],
+            ["Dealer", "dealer"],
+            ["Members", "members"],
+          ] as const
+        ).map(([label, key]) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={view === key}
+            className={view === key ? "is-active" : ""}
+            onClick={() => setView(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {feed.length === 0 ? <p className="zone-status">No matching items in this demo.</p> : null}
       {feed.map((item) => {
         if (item.kind !== "post") return null;

@@ -446,7 +446,7 @@ html[data-vq-burgundy] .burgundy-desk-index a:focus-visible {
 }
 html[data-vq-burgundy] .burgundy-support-entry a {
   background: #efd39e;
-  color: #2b1922;
+  color: #2b1922 !important;
   border-color: #efd39e;
   font-weight: 700;
 }

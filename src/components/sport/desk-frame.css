@@ -1,0 +1,331 @@
+/* Sport desks: one frame, five identities. Each desk sets its own colors from data-sport;
+   everything else (hero, tabs, link tiles) is shared so the desks feel like one product. */
+
+.desk-hero,
+.desk-tabs {
+  --d-a: #5f203f;
+  --d-b: #211822;
+  --d-hi: #efd39e;
+}
+:is(.desk-hero, .desk-tabs)[data-sport="nfl"] { --d-a: #9c2a3c; --d-b: #15203b; --d-hi: #ffd27a; }
+:is(.desk-hero, .desk-tabs)[data-sport="nba"] { --d-a: #b8562a; --d-b: #33182c; --d-hi: #ffb07a; }
+:is(.desk-hero, .desk-tabs)[data-sport="nhl"] { --d-a: #2d6f9c; --d-b: #13223a; --d-hi: #a6dcff; }
+:is(.desk-hero, .desk-tabs)[data-sport="ncaab"] { --d-a: #5b3592; --d-b: #1d1736; --d-hi: #ffbf75; }
+:is(.desk-hero, .desk-tabs)[data-sport="soccer"] { --d-a: #2c7a45; --d-b: #10261b; --d-hi: #d4f58a; }
+
+/* ---------- Hero ---------- */
+.desk-hero {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  margin: 0 0 6px;
+  padding: 22px 20px 18px;
+  border-radius: 26px;
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 100% 0%, var(--d-a) 0%, transparent 62%),
+    linear-gradient(160deg, var(--d-b) 0%, #120c15 100%);
+  border: 1px solid rgb(255 255 255 / 9%);
+  box-shadow: 0 18px 40px -22px var(--d-a);
+}
+.desk-hero-art {
+  position: absolute;
+  inset: 0 -12% 0 auto;
+  width: 78%;
+  height: 100%;
+  color: var(--d-hi);
+  opacity: 0.16;
+  z-index: -1;
+  mask-image: linear-gradient(to left, #000 35%, transparent 95%);
+  -webkit-mask-image: linear-gradient(to left, #000 35%, transparent 95%);
+}
+.desk-hero-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.desk-hero-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  color: #1a1018;
+  background: var(--d-hi);
+  box-shadow: 0 8px 22px -8px var(--d-hi);
+}
+.desk-hero-mark svg {
+  width: 30px;
+  height: 30px;
+}
+html[data-theme] body .desk-hero h1 {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: clamp(30px, 8vw, 46px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: #fff;
+}
+html[data-theme] body .desk-hero-id p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 650;
+  color: var(--d-hi);
+  letter-spacing: 0.01em;
+}
+.desk-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 8px;
+  margin: 0;
+}
+.desk-hero-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgb(10 6 12 / 42%);
+  border: 1px solid rgb(255 255 255 / 8%);
+  min-width: 0;
+}
+.desk-hero-stats dt {
+  order: 2;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgb(255 255 255 / 66%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-hero-stats dd {
+  order: 1;
+  margin: 0;
+  font-family: var(--font-board), var(--font-display), system-ui, sans-serif;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.desk-hero-stats .is-live dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.desk-hero-stats .is-live dd::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5a6e;
+  box-shadow: 0 0 0 4px rgb(255 90 110 / 22%);
+  animation: desk-pulse 1.6s ease-in-out infinite;
+}
+.desk-hero-wait {
+  display: inline-block;
+  width: 34px;
+  height: 26px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 8%), rgb(255 255 255 / 18%), rgb(255 255 255 / 8%));
+  background-size: 200% 100%;
+  animation: desk-shine 1.3s linear infinite;
+}
+@keyframes desk-pulse { 50% { opacity: 0.35; } }
+@keyframes desk-shine { to { background-position: -200% 0; } }
+
+/* ---------- Tabs ---------- */
+.desk-tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.desk-tabs-bar {
+  position: sticky;
+  top: var(--desk-sticky, 64px);
+  z-index: 20;
+  padding: 6px 0;
+  scroll-margin-top: var(--desk-sticky, 64px);
+}
+/* A floating segmented control: it stays readable over content when stuck, with no full-width band. */
+.desk-tabs-list {
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #543b4c);
+  background: rgb(27 20 30 / 88%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 24px -14px #000;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.desk-tabs-list::-webkit-scrollbar { display: none; }
+html[data-theme] body .desk-tabs-list > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, #dbcbd3);
+  font: 700 14px/1 var(--font-body), system-ui, sans-serif;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  box-shadow: none;
+}
+html[data-theme] body .desk-tabs-list > button:hover {
+  color: var(--text, #fff5ee);
+  background: rgb(255 255 255 / 6%);
+}
+html[data-theme] body .desk-tabs-list > button.is-active {
+  background: var(--d-hi);
+  border-color: var(--d-hi);
+  color: #1a1018;
+}
+.desk-tabs-list > button small {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgb(255 255 255 / 12%);
+  color: inherit;
+}
+html[data-theme] body .desk-tabs-list > button.is-active small {
+  background: #1a1018;
+  color: var(--d-hi);
+}
+.desk-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  animation: desk-in 220ms ease-out;
+}
+.desk-panel[hidden] { display: none; }
+@keyframes desk-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* Inside a desk, the next-game card is the panel's lead, not a second page header. */
+.desk-panel > .home-brief { margin-top: 0; }
+
+/* ---------- Link tiles ---------- */
+.desk-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+html[data-theme] body a.desk-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--line, #543b4c);
+  background: var(--panel, #211822);
+  color: var(--text, #fff5ee) !important;
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+html[data-theme] body a.desk-link:hover {
+  border-color: var(--line-strong, #765267);
+}
+.desk-link-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 7%);
+  color: var(--gold, #efd39e);
+}
+.desk-link-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.desk-link-text b { font-size: 15px; line-height: 1.2; }
+.desk-link-text small {
+  font-size: 12px;
+  color: var(--faint, #c4acba);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.desk-link-go {
+  color: var(--faint, #c4acba);
+  font-size: 18px;
+}
+
+/* A section title inside a panel: a few words, never a paragraph. */
+.desk-subhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 -4px;
+}
+.desk-subhead h2 {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.desk-subhead span {
+  font-size: 12px;
+  color: var(--faint, #c4acba);
+}
+
+@media (min-width: 900px) {
+  .desk-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    padding: 30px 30px 26px;
+  }
+  .desk-hero-stats { min-width: 420px; }
+  .desk-hero-mark { width: 64px; height: 64px; border-radius: 20px; }
+  .desk-hero-mark svg { width: 36px; height: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-panel,
+  .desk-hero-stats .is-live dd::before,
+  .desk-hero-wait { animation: none; }
+}
+
+.desk-fine {
+  margin: -4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--faint, #c4acba);
+  text-align: center;
+}
+
+/* Inside a desk tab the tab already names the section; the long intro becomes the one-line note below. */
+.desk-panel .college-watch > header { display: none; }

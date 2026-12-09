@@ -1200,7 +1200,7 @@ export default function Home3({
       ]}
       dealer={
         <SectionBoundary name="Dealer publications">
-          <HomeDealer sport="all" zoneHref={zoneHref} />
+          <HomeDealer sport="all" zoneHref={zoneHref} variant="tiles" />
         </SectionBoundary>
       }
     />

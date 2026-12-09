@@ -10,55 +10,6 @@ import {
 } from "@/lib/zone-faces";
 import "./zone2.css";
 
-export function Zone2Tools({
-  query,
-  onQuery,
-  researchOnly,
-  onResearchOnly,
-  count,
-}: {
-  query: string;
-  onQuery: (value: string) => void;
-  researchOnly: boolean;
-  onResearchOnly: (value: boolean) => void;
-  count: number;
-}) {
-  return (
-    <section className="zone2-discovery" aria-label="Research discovery">
-      <div className="zone2-controls">
-        <label>
-          Search loaded content
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            placeholder="Team, player or research topic"
-          />
-        </label>
-        <label className="zone2-toggle">
-          <input
-            type="checkbox"
-            checked={researchOnly}
-            onChange={(e) => onResearchOnly(e.target.checked)}
-          />
-          Research publications only
-        </label>
-      </div>
-      <div className="zone2-discovery-foot">
-        <p className="zone2-scope" role="status">
-          {count} matching items in the loaded feed. Search is not a full
-          historical archive.
-        </p>
-        <nav aria-label="Your research tools">
-          <Link href="/research">Full research library</Link>
-          <Link href="/saved">Saved picks</Link>
-          <Link href="/parlays">My Lays / Build a Lay</Link>
-        </nav>
-      </div>
-    </section>
-  );
-}
-
 /**
  * A research publication in the feed: its stat sheet / chart shows inline and loads on its own once
  * the post scrolls near the screen (Mike: stat sheets must populate without a tap), so the feed

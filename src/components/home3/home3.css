@@ -803,6 +803,13 @@ html[data-theme] body:has(.home3)::before {
   border: 1px solid var(--line);
 }
 
+/* Dealer publications as swipeable visual cards (Mike, Dec 9: no text walls on Home). */
+.h3-dealer > .h3-dl {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /* ---------- Board ---------- */
 .h3-chips {
   gap: 8px;
