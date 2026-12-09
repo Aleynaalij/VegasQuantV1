@@ -1,4 +1,10 @@
 /* The Dealer's visual tiles: production Home and every sport desk's Research tab. */
+/* The rail scrolls inside the screen; it must never set the width of its column
+   (a grid column sized to the row of tiles made the whole page ~960px wide on phones). */
+.h3-dl {
+  min-width: 0;
+  max-width: 100%;
+}
 .h3-dl-rail {
   padding-top: 2px;
 }
