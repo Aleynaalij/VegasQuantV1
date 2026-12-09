@@ -970,8 +970,9 @@ html[data-theme] body .zone-feed .zone-post:not(.zone-lay) {
   margin-inline: 0;
   box-shadow: 0 10px 24px #0002;
 }
+/* The title sits on the page's own top padding; the old sport row used to fill this strip. */
 .zone-feed .zone-head {
-  padding: 16px 0 8px;
+  padding: 0 0 8px;
 }
 .zone-feed .zone-tabs {
   background: #12271f;
