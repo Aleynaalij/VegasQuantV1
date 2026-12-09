@@ -63,9 +63,11 @@ const Best = ({ q }: { q: BookQuote | null }) =>
 /** NBA Home in the NFL layout: the next tip-off, then the week's games with their markets inside. */
 export default function NbaHome({
   framed = false,
+  showPropFinderPromo = true,
 }: {
   /** The tabbed desk: a sport hero, then Games / Props / Research / Replays / Record. */
   framed?: boolean;
+  showPropFinderPromo?: boolean;
 } = {}) {
   const [games, setGames] = useState<SlateGame[]>([]),
     [researchGames, setResearchGames] = useState<NbaGame[]>([]),
@@ -498,7 +500,7 @@ export default function NbaHome({
   return (
     <div className="nba-home sport-home">
       {brief}
-      <PropFinderLink />
+      {showPropFinderPromo && <PropFinderLink />}
       <LiveNow sport="nba" />
       <ReplaysEntry sport="nba" />
       {failed}
