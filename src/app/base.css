@@ -196,6 +196,12 @@ footer p {
 html {
   scroll-padding-top: 100px;
 }
+/* An app screen never scrolls or zooms sideways: wide rows scroll inside their own rail.
+   clip (not hidden) keeps position: sticky working. */
+html,
+body {
+  overflow-x: clip;
+}
 body {
   font-size: 15px;
 }

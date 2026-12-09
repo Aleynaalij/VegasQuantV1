@@ -109,7 +109,7 @@ try {
         }),
       );
       const geometry = await page.evaluate(() => ({
-        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        overflow: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
         reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
         moving: [...document.querySelectorAll(".d1 *")].filter((e) => {
           const s = getComputedStyle(e);

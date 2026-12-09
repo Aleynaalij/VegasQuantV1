@@ -355,7 +355,7 @@ for (const width of [390, 1280])
       }
       assert.ok(
         await p.evaluate(
-          () => document.documentElement.scrollWidth - innerWidth <= 1,
+          () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth <= 1,
         ),
         `overflow ${label}`,
       );
@@ -477,7 +477,7 @@ for (const width of [390, 1280]) {
     "the acknowledged update must not reopen during repeated Show more clicks");
   assert.ok(
     await p.evaluate(
-      () => document.documentElement.scrollWidth - innerWidth <= 1,
+      () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth <= 1,
     ),
   );
   await ctx.close();

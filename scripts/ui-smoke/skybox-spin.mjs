@@ -208,7 +208,7 @@ for (const width of [360, 390, 1280]) {
       if (s === "ncaab" && JSON.stringify(hrefs) !== JSON.stringify(["/ncaab/games/sample-college-tonight"])) fail(`NCAAB face: ${hrefs}`);
       await shot(page, `face-${s}-${width}.png`);
     }
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - window.innerWidth);
     if (overflow > 1) fail(`horizontal overflow ${overflow}px`);
     const small = await page.locator(".vq-spin-pick, .vq-spin-arrow, .vq-spin-face[data-front] :is(a, button)").evaluateAll((els) =>
       els.map((e) => e.getBoundingClientRect()).filter((r) => r.width && (r.height < 44 || r.width < 44)).length);
@@ -248,7 +248,7 @@ await open("gestures", { width: 390 }, async (page, { fail }) => {
   await page.mouse.move(b.x + b.width / 2, b.y + 120);
   await page.mouse.down();
   for (const [dx] of steps(-150)) await page.mouse.move(b.x + b.width / 2 + dx, b.y + 120);
-  const midOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const midOverflow = await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - window.innerWidth);
   if (midOverflow > 1) fail(`a turning face must not widen the page (${midOverflow}px)`);
   await page.locator(".vq-spin-stage").dispatchEvent("pointercancel", { pointerId: 1, isPrimary: true, pointerType: "mouse" });
   await page.mouse.up();

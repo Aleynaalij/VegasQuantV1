@@ -180,7 +180,7 @@ try {
       );
     assert.ok(
       await p.evaluate(
-        () => document.documentElement.scrollWidth - innerWidth <= 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth <= 1,
       ),
     );
     assert.deepEqual(errors, []);
@@ -210,7 +210,7 @@ try {
     assert.equal(await ap.locator(".frank-feedback-entry script").count(), 0);
     assert.ok(
       await ap.evaluate(
-        () => document.documentElement.scrollWidth - innerWidth <= 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth <= 1,
       ),
     );
     await a.ctx.close();

@@ -15,7 +15,6 @@ import VqTonight from "./vq-tonight";
 import LobbyIntelligence from "./lobby-intelligence";
 import HomeRecordCard from "./home-record";
 import SectionBoundary from "./section-boundary";
-import CommunityStories from "./community-stories";
 import {
   LOBBY_SKYLINE,
   LobbyArenaPennants,
@@ -97,8 +96,6 @@ export default function VqLobby({
           <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </section>
-
-      <CommunityStories placement="lobby" />
 
       <SectionBoundary name="VQ Tonight">
         <VqTonight

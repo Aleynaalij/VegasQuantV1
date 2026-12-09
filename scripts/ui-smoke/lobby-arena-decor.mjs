@@ -65,7 +65,7 @@ for (const width of [360, 390, 1280]) {
         visible: pennants.every((p) => p.width >= 24 && p.height >= 50),
         overlaps,
         blocked,
-        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        overflow: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
         skylineWithoutSrc: document.querySelectorAll(".vq-arena-skyline:not([style*='url'])").length,
         singleSkyline: document.querySelectorAll(".vq-arena-skyline").length === 1 && backdrop.maskImage.includes("87%"),
         skylineClearsLegal: !!skyline && !!legal && box(skyline).bottom <= box(legal).top,

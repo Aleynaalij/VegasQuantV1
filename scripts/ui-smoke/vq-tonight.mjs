@@ -91,7 +91,7 @@ async function open(name, { width = 390, signedIn = false, draft = null, empty =
     const more = page.locator(".vq-tonight").getByRole("button", { name: /^Show all \d+ games$/ });
     if (await more.count()) await more.click();
     await run({ page, fail });
-    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail("sideways scroll");
+    if (await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1)) fail("sideways scroll");
   } catch (e) {
     if (e !== null) fail(`threw · ${String(e).split("\n")[0].slice(0, 200)}`);
   }

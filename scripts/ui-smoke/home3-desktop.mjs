@@ -79,7 +79,7 @@ try {
         hero: { right: hero.right, top: hero.top, bottom: hero.bottom },
         games: { left: games.left, top: games.top },
         pageWidth: document.documentElement.clientWidth,
-        scrollWidth: document.documentElement.scrollWidth,
+        scrollWidth: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]),
       };
     });
 

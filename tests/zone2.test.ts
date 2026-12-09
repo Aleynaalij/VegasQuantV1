@@ -85,11 +85,12 @@ test("publication source mounts the research only near the screen and keeps the 
   assert.match(source, /Publication time is not source freshness/);
 });
 
-test("Zone stories mount only once through the existing Shell", () => {
-  const feed = readFileSync("src/components/community-feed.tsx", "utf8");
+test("stories are retired and the Zone carries no second sport row", () => {
+  // Mike, Dec 9: remove stories altogether; the Zone filters by sport inside its feed.
+  for (const file of ["src/components/community-feed.tsx", "src/components/ui.tsx", "src/components/home2/home2.tsx", "src/components/vq-lobby.tsx"])
+    assert.doesNotMatch(readFileSync(file, "utf8"), /CommunityStories|community-stories/, file);
   const shell = readFileSync("src/components/ui.tsx", "utf8");
-  assert.doesNotMatch(feed, /<CommunityStories/);
-  assert.match(shell, /<CommunityStories/);
+  assert.match(shell, /\{!lobby && active !== "community" && \(\s*<nav\s+className="sport-switch sports-rail"/);
 });
 
 test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an action", () => {

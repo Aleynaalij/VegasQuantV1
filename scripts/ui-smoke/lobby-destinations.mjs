@@ -82,7 +82,7 @@ async function verifyCombinedRoutes() {
     assert.equal(await page.locator(".leg-model").count(), 0);
     assert.ok(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1,
       ),
       "lobby must not overflow",
     );
@@ -574,7 +574,7 @@ try {
     );
     assert.ok(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1,
       ),
       "no horizontal overflow",
     );

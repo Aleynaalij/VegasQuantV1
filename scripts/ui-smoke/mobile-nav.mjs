@@ -59,7 +59,7 @@ async function open(ctx, path, label) {
 async function layout(page, label, phone) {
   const r = await page.evaluate((phone) => {
     const vw = window.innerWidth;
-    const overflow = document.documentElement.scrollWidth - vw;
+    const overflow = ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - vw;
     let widest = null;
     if (overflow > 1)
       for (const el of document.querySelectorAll("body *")) {

@@ -177,7 +177,7 @@ try {
         role === "frank" ? 1 : 0,
       );
       const overflow = await p.evaluate(
-        () => document.documentElement.scrollWidth > innerWidth + 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
       );
       assert.equal(overflow, false);
       state = "waiting";
@@ -206,7 +206,7 @@ try {
       assert.deepEqual(errors, []);
       assert.ok(
         await p.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth + 1,
+          () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1,
         ),
       );
       await ctx.close();

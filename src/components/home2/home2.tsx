@@ -21,7 +21,6 @@ import {
   stageHomeGames,
 } from "@/lib/home2";
 import SectionBoundary from "@/components/section-boundary";
-import CommunityStories from "@/components/community-stories";
 import HomeDealer from "./home-dealer";
 import "./home2.css";
 
@@ -181,9 +180,6 @@ export default function Home2({
           <span>In development · not available yet</span>
         </div>
       </section>
-      <SectionBoundary name="Stories">
-        <CommunityStories placement="lobby" />
-      </SectionBoundary>
       <section id="home2-games" aria-labelledby="home2-games-title">
         <div className="h2-heading">
           <div>

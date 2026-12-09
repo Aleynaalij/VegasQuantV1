@@ -178,12 +178,10 @@ try {
     const out = process.env.UI_ARTIFACT_DIR || "artifacts/sports-zone-design";
     mkdirSync(out, { recursive: true });
     await p.screenshot({ path: `${out}/${width}-zone.png` });
-    const selected = p.locator('.sports-rail > a[aria-current="page"]');
-    assert.equal(await selected.count(), 0, "Zone must not select NFL by default");
-    for (const link of await p.locator('.sports-rail > a').all()) {
-      const box = await link.boundingBox();
-      assert.ok(box && box.height >= 44, "sport navigation touch height");
-    }
+    // The Zone filters by sport inside its feed (Mike, Dec 9): no second sport row, and the
+    // feed opens on every sport rather than selecting NFL.
+    assert.equal(await p.locator('nav[aria-label="Sport selection"]').count(), 0, "Zone has no second sport row");
+    assert.equal((await p.locator('.zone-sports button[aria-pressed="true"]').innerText()).trim(), "All", "Zone must not select NFL by default");
     const colors = { green: "#8fdbb1", gold: "#f1d58e", black: "#d7c393" };
     for (const sport of ["nfl", "nba", "nhl", "ncaab"]) {
       const card = p.locator(`.zone-publication[data-sport=${sport}]:not([data-research-preview])`);
@@ -331,7 +329,7 @@ try {
     );
     assert.ok(
       await p.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth + 1,
+        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1,
       ),
     );
     const sheet = p.locator(`#post-${sheetPost.id}`);
@@ -349,7 +347,7 @@ try {
       fixtureSheetSvg,
       "the feed must display the complete sheet returned by the protected endpoint",
     );
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.ok(await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1));
     await preview.screenshot({ path: `${out}/${width}-matchup-preview.png` });
     await preview.click();
     const board = p.locator(".nba-sheet-scroll img");
@@ -362,7 +360,7 @@ try {
     assert.equal(await p.getByRole("link", {name:"NBA injury report ↗"}).getAttribute("href"), "https://official.nba.com/");
     await p.getByRole("button", {name:"Zoom to read"}).click();
     assert.ok((await board.boundingBox()).width >= 1200);
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.ok(await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1));
     const sheetDownload = p.waitForEvent("download");
     await p.getByRole("link", {name:"Download PNG"}).click();
     const sheetBytes = readFileSync(await (await sheetDownload).path());

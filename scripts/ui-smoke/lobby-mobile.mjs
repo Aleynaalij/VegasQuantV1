@@ -261,7 +261,7 @@ try {
         board: rect(".vq-tonight-board"),
         firstGame: rect(".vq-tonight-game"),
         navTop,
-        scrollWidth: document.documentElement.scrollWidth,
+        scrollWidth: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]),
       };
     });
     assert.ok(

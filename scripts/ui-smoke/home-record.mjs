@@ -63,7 +63,7 @@ for (const width of [390, 1280])
       });
       assert.ok(order, `record leads ${label}`);
     }
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth <= 1), `overflow ${label}`);
+    assert.ok(await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth <= 1), `overflow ${label}`);
     assert.deepEqual(errors, [], label);
     await ctx.close();
   }

@@ -148,6 +148,8 @@ html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .
 html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:has(.zone2-publication) {
   position: relative !important;
   display: grid !important;
+  /* Wide content (research cards, sheets) shrinks to the post; it never widens the page. */
+  grid-template-columns: minmax(0, 1fr) !important;
   gap: 6px !important;
   margin: 0 -16px !important;
   padding: 12px 16px 2px 72px !important;
