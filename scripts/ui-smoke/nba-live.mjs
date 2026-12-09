@@ -245,10 +245,10 @@ for (const width of [390, 1280]) {
     const readySports = await p.waitForFunction(() => {
       const links = [...document.querySelectorAll('nav[aria-label="Sport selection"] a[data-sport]')];
       const sports = links.map((link) => link.dataset.sport);
-      return JSON.stringify(sports) === JSON.stringify(["nfl", "nba", "nhl", "ncaab"])
+      return JSON.stringify(sports) === JSON.stringify(["nfl", "nba", "nhl", "ncaab", "soccer"])
         && links.every((link) => link.getClientRects().length > 0) ? sports : false;
     }, undefined, { timeout: 10000 });
-    assert.deepEqual(await readySports.jsonValue(), ["nfl", "nba", "nhl", "ncaab"]);
+    assert.deepEqual(await readySports.jsonValue(), ["nfl", "nba", "nhl", "ncaab", "soccer"]);
     assert.equal(await chips.locator('a[aria-current="page"]').getAttribute('data-sport'), 'nba');
     await p.locator(".home-brief[data-sport=nba] .vq-matchup").waitFor();
     assert.match(await p.locator(".home-brief").innerText(), /NEXT TIP-OFF/i);

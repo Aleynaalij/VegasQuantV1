@@ -96,10 +96,13 @@ export function Shell({
   children,
   active = "home",
   sport: requested,
+  soccer = false,
 }: {
   children: ReactNode;
   active?: string;
   sport?: Sport;
+  /** The Premier League desk: not a Sport key yet, but it selects its own chip in the rail. */
+  soccer?: boolean;
 }) {
   // Only a page that names its (live) sport selects that chip and shows its sport-only card;
   // pages without one (the lobby, The Zone across sports, lays, profiles) select no sport.
@@ -238,6 +241,17 @@ export function Shell({
                 chip
               );
             })}
+            {/* Soccer sits beside the sports on every desk, as it does on Home (Mike, Dec 9). */}
+            <Link
+              href="/soccer"
+              aria-current={soccer ? "page" : undefined}
+              aria-label="Premier League"
+              className={soccer ? "selected" : ""}
+              data-sport="soccer"
+            >
+              <SportIcon sport="soccer" className="sports-rail-icon" />
+              Soccer
+            </Link>
             {sport === "nba" && active !== "home" ? (
               <span>{active === "feed" ? "Legs we like" : "NBA research"}</span>
             ) : null}

@@ -9,7 +9,7 @@ export const metadata = {
 };
 export default function Page() {
   return (
-    <Shell active="home">
+    <Shell active="home" soccer>
       <SoccerDesk framed={burgundyPresentationEnabled()} />
     </Shell>
   );

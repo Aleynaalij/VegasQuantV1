@@ -11,6 +11,7 @@ import {
   pricedForPacing,
   MAX_INTERVAL,
   MIN_INTERVAL,
+  nhlPropsDue,
   reservedToday,
 } from "../supabase/functions/sports-sync/cadence";
 
@@ -231,4 +232,23 @@ test("NCAAB totals spend refreshes, not credits: three markets per refresh insid
   const two = linesInterval({ now, games, priced: new Set(["x"]), cap: 50, reserved: 0, cost: 2 });
   const three = linesInterval({ now, games, priced: new Set(["x"]), cap: 50, reserved: 0, cost: COST.ncaab });
   assert.ok(three > two);
+});
+
+// Mike, Dec 9: at 6 am ET the NHL goal scorer board was empty because props only loaded from six
+// hours before puck drop. One morning pull now lands inside 14 hours; the evening cadence is unchanged.
+test("NHL props get one morning pull, then the pre-game cadence", () => {
+  const H = 3600000;
+  const start = Date.parse("2026-12-10T00:00:00Z"); // 7 pm ET
+  assert.equal(nhlPropsDue(start, start - 15 * H, null), false, "too early");
+  assert.equal(nhlPropsDue(start, start - 13 * H, null), true, "morning pull");
+  const morning = start - 13 * H;
+  assert.equal(nhlPropsDue(start, start - 8 * H, morning), false, "one morning pull only");
+  assert.equal(nhlPropsDue(start, start - 6 * H + 1, morning), true, "6-hour window opens");
+  assert.equal(nhlPropsDue(start, start - 5 * H, start - 6 * H), false, "2 hours apart");
+  assert.equal(nhlPropsDue(start, start - 4 * H, start - 6 * H), true);
+  assert.equal(nhlPropsDue(start, start - H, start - H - 20 * 60000), false, "25 minutes apart");
+  assert.equal(nhlPropsDue(start, start - H, start - H - 26 * 60000), true);
+  assert.equal(nhlPropsDue(start, start - 3 * H, null), true, "never pulled");
+  assert.equal(nhlPropsDue(start, start + 60000, null), false, "after puck drop");
+  assert.equal(nhlPropsDue(NaN, start, null), false);
 });

@@ -98,8 +98,9 @@ export default function NhlScorers({
         <p role="status">Loading prices…</p>
       ) : !rows.length ? (
         <p className="notice">
-          No anytime goal prices stored for games in the next 36 hours yet.
-          FanDuel posts them on game day.
+          No anytime goal prices stored for games in the next 36 hours yet. We
+          check FanDuel from the morning of game day and again in the hours
+          before puck drop.
         </p>
       ) : (
         byGame(rows).map((game) => (
