@@ -828,6 +828,8 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     [burst, setBurst] = useState<string | null>(null),
     [limit, setLimit] = useState(20),
     [rows, setRows] = useState<Post[]>([]),
+    // Rows the server returned before the Members view hid Dealer posts: paging keys on this.
+    [fetched, setFetched] = useState(0),
     [blocked, setBlocked] = useState<
       { target_user_id: string; label: string }[]
     >([]),
@@ -987,6 +989,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       return;
     }
     setFeedError("");
+    setFetched(((r.data || []) as Post[]).length);
     const dealerId: string | undefined = membersOnly
       ? (dealer.data as { user_id?: string }[] | null)?.[0]?.user_id
       : undefined;
@@ -2208,7 +2211,8 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
                 })()
               ),
             )}
-            {(rows.length >= limit || lays.length >= limit) && limit < 100 ? (
+            {(rows.length >= limit || fetched >= limit || lays.length >= limit) &&
+            limit < 100 ? (
               <button
                 className="secondary"
                 onClick={() => setLimit((n) => n + 20)}

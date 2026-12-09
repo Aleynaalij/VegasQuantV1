@@ -115,4 +115,7 @@ test("Zone2 opens on All / Dealer / Members / Following filters with no search b
   // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
   assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
   assert.match(source, /p\.user_id !== dealerId/);
+  // Paging counts what the server returned, so hiding Dealer posts never removes "Load more".
+  assert.match(source, /setFetched\(\(\(r\.data \|\| \[\]\) as Post\[\]\)\.length\)/);
+  assert.match(source, /rows\.length >= limit \|\| fetched >= limit/);
 });
