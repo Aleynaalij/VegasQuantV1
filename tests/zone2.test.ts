@@ -131,4 +131,6 @@ test("Zone2 reads like a feed: sticky filters, avatar gutter, next page loads on
   assert.match(css, /\.zx-top \{[^}]*position: sticky/);
   // The lay cards keep their own comment starter.
   assert.match(css, /\.zone-post:not\(\.zone-lay\) > \.zone-comment-peek/);
+  // Posts host popovers (reaction picker, menus); paint containment would clip them.
+  assert.doesNotMatch(css, /content-visibility|contain:\s*(paint|strict|content)/);
 });

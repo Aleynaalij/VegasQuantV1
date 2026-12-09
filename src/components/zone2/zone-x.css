@@ -156,8 +156,6 @@ html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .
   border-radius: 0 !important;
   background: none !important;
   box-shadow: none !important;
-  content-visibility: auto !important;
-  contain-intrinsic-size: auto 320px !important;
 }
 html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post.linked-post {
   background: rgb(239 211 158 / 5%) !important;
