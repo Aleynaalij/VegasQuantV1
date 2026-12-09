@@ -38,7 +38,6 @@ import ProfileSetupGate from "@/components/profile-setup-gate";
 import PhoneContactPrompt from "@/components/phone-contact-prompt";
 import Welcome from "@/components/welcome";
 import ThemePrompt from "@/components/theme-settings";
-import DailyLuck from "@/components/daily-luck";
 import AppRefreshNotice from "@/components/app-refresh-notice";
 import BrandOpening from "@/components/brand-opening";
 import AgeAccessBoundary from "@/components/age-access-boundary";
@@ -123,7 +122,6 @@ export default function RootLayout({
                   <UpdateInbox autoOpenId={RELEASE_ANNOUNCEMENT_ID} />
                   <NotificationBootstrap />
                   <PhoneContactPrompt />
-                  <DailyLuck />
                 </>
               }
             >
