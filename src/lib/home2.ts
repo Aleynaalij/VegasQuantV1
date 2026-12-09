@@ -46,11 +46,6 @@ export const HOME_TOOLS = [
     detail: "Revisit your account’s saved selections",
   },
   {
-    href: "/slots",
-    title: "VQ Slots",
-    detail: "Open the existing entertainment experience",
-  },
-  {
     href: "/vegas-fear",
     title: "Fear Index",
     detail: "NFL and NBA · access rules apply",

@@ -9,6 +9,10 @@ const config: NextConfig = {
   // The local design browser reaches this dev server through the loopback preview proxy.
   ...(localBurgundyPreviewEnabled() && { allowedDevOrigins: ["127.0.0.1"] }),
   env: { VQ_COMBINED_STAGE_BUILD: profile === "combined" ? "1" : "0" },
+  // VQ Slots was retired (Mike, Dec 8): old links get a real HTTP redirect Home.
+  async redirects() {
+    return [{ source: "/slots", destination: "/", permanent: false }];
+  },
   // Next's custom route extensions trace a client manifest that route handlers
   // do not emit. Keep Vercel from packaging that nonexistent file. Page client
   // manifests and the standard build's tracing remain unchanged.

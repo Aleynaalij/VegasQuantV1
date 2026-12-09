@@ -25,7 +25,7 @@ const sabotage = (ctx) => NEGATIVE && ctx.addInitScript((mode) => {
 const SHOTS = process.env.UI_SMOKE_SHOTS || "";
 const routes = [
   "/", "/feed", "/research", "/feed?view=archive", "/feed?view=parlays", "/matchups", "/matchups/sample-sea-den-2026-10-15",
-  "/community", "/membership", "/nba", "/nhl", "/ncaab", "/slots", "/notifications",
+  "/community", "/membership", "/nba", "/nhl", "/ncaab", "/notifications",
   "/faq", "/about", "/responsible-play", "/no-such-page",
 ];
 const widths = [[320, 640], [360, 740], [390, 844], [1280, 900]];
