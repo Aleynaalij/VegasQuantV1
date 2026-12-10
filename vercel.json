@@ -19,7 +19,8 @@
       "elo/burgundy-consumer-audit": false,
       "elo/burgundy-public-rollout": false,
       "elo/headliner-player-first": false,
-      "claude/dvp-inline-averages-refresh": false
+      "claude/dvp-inline-averages-refresh": false,
+      "claude/nba-desk-build-a-lay-label": false
     }
   },
   "headers": [

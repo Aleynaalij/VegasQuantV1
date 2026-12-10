@@ -445,7 +445,7 @@ export default function NbaHome({
             <DeskLink
               href="/parlays"
               icon={ListChecks}
-              title="Prop Finder"
+              title="Build a Lay"
               note="Every prop tonight, ranked"
             />
             <DeskLink
