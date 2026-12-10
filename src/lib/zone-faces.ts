@@ -35,7 +35,11 @@ const NHL_TRICODE: Record<string, string> = {
 
 type Entry = { name: string; src: string };
 let built: Record<FaceSport, Map<string, Entry>> | null = null;
-const title = (key: string) => key.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+/** Display name from a lower-case registry key: "connor mcdavid" → "Connor McDavid". */
+const title = (key: string) =>
+  key
+    .replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    .replace(/\bMc([a-z])/g, (_, c: string) => "Mc" + c.toUpperCase());
 
 function registries() {
   if (built) return built;

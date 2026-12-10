@@ -133,7 +133,11 @@ export default function NhlScorers({
     (rows?.some((row) => scorerQuoteDeadline(row, now) !== null) ?? false);
   return (
     <div className="pp">
-      {embedded ? null : (
+      {embedded ? (
+        <Link className="pp-back" href="/nhl">
+          Browse NHL games
+        </Link>
+      ) : (
         <>
           <Link className="pp-back" href="/nhl">
             ← NHL

@@ -18,6 +18,8 @@ const row = (o: Partial<ScorerRow>): ScorerRow => ({
   player: "Sample Wing",
   odds: 200,
   observed_at: "2026-12-07T20:00:00Z",
+  expires_at: "2026-12-07T20:30:00Z",
+  in_latest_snapshot: true,
   athlete_id: "1",
   team_abbr: "SEA",
   gp: 20,
@@ -71,7 +73,11 @@ test("a stored quote expires in an open board and remains expired on a new load"
   assert.equal(reloaded.rows![0].rate, 40);
 
   const refreshed = receiveScorerBoard(opened, [
-    row({ observed_at: new Date(expires).toISOString(), odds: 220 }),
+    row({
+      observed_at: new Date(expires).toISOString(),
+      expires_at: new Date(expires + SCORER_PRICE_MAX_AGE_MS).toISOString(),
+      odds: 220,
+    }),
   ]);
   assert.ok(scorerQuoteDeadline(refreshed.rows![0], expires + 1));
   assert.equal(refreshed.rows![0].odds, 220);
@@ -104,4 +110,17 @@ test("an empty read is distinct from failure, repeated failures are stable, and 
   const recovered = receiveScorerBoard(failed, [row({ odds: 220 })]);
   assert.equal(recovered.failed, false);
   assert.equal(recovered.rows![0].odds, 220);
+});
+
+test("a withdrawn player has no current quote before its original expiry", () => {
+  const now = Date.parse("2026-12-07T20:11:00Z");
+  assert.ok(scorerQuoteDeadline(row({}), now));
+  assert.equal(
+    scorerQuoteDeadline(row({ in_latest_snapshot: false }), now),
+    null,
+  );
+  assert.equal(
+    scorerQuoteDeadline(row({ in_latest_snapshot: undefined }), now),
+    null,
+  );
 });

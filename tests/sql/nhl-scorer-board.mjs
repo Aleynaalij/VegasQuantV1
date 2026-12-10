@@ -88,3 +88,82 @@ assert.equal(
   true,
 );
 console.log("nhl-scorer-board: ok");
+
+// Keep provider timestamps unchanged across successful pulls. Receipt order alone determines membership.
+await db.exec(`
+ create role service_role;
+ create schema private;
+ create function private.has_membership() returns boolean language sql as $$select true$$;
+ create function private.age_member_allowed() returns boolean language sql as $$select true$$;
+ alter table public.sports_markets add column fingerprint text unique;
+ alter table public.sports_markets add column expires_at timestamptz;
+ create function private.ingest_sports(p jsonb) returns jsonb language plpgsql as $$
+ begin
+   if p->>'test_fail'='true' then raise exception 'fixture ingest failure'; end if;
+   insert into public.sports_markets(game_id,observed_at,expires_at,fingerprint,payload)
+   select (q->>'game_id')::uuid,(q->>'observed_at')::timestamptz,(q->>'expires_at')::timestamptz,
+          encode(sha256(convert_to((q-'id'-'source')::text,'UTF8')),'hex'),q
+   from jsonb_array_elements(p->'markets') q on conflict (fingerprint) do nothing;
+   return '{}'::jsonb;
+ end $$;
+`);
+await db.exec(
+  fs.readFileSync(
+    "supabase/migrations/20261210211000_nhl_scorer_snapshots.sql",
+    "utf8",
+  ),
+);
+const observed = "2026-12-10T14:55:00Z";
+const market = (player) => ({
+  game_id: G(1),
+  market: "player_goal_scorer_anytime",
+  book: "FanDuel",
+  player,
+  odds: 145,
+  observed_at: observed,
+  expires_at: "2026-12-10T15:25:00Z",
+});
+const pull = (minute, markets, test_fail = false) =>
+  db.query("select public.ingest_nhl_scorer_snapshot($1,$2)", [
+    G(1),
+    {
+      sport: "nhl",
+      source: { retrieved_at: `2026-12-10T15:${minute}:00Z` },
+      markets,
+      test_fail,
+    },
+  ]);
+const board = async () =>
+  (await db.query("select public.nhl_scorer_board(36) r")).rows[0].r;
+const currentNames = async () =>
+  (await board())
+    .filter((r) => r.in_latest_snapshot)
+    .map((r) => r.player)
+    .sort();
+const x = market("Sample Wing"),
+  y = market("Sample Center");
+assert.deepEqual(await currentNames(), []);
+await pull("00", [x, y]);
+assert.deepEqual(await currentNames(), ["Sample Center", "Sample Wing"]);
+await pull("10", [x]);
+assert.deepEqual(await currentNames(), ["Sample Wing"]);
+assert.equal((await board()).find((r) => r.player === "Sample Center").gp, 2);
+await assert.rejects(pull("11", [], true), /fixture ingest failure/);
+assert.deepEqual(await currentNames(), ["Sample Wing"]);
+await pull("09", [x, y]);
+assert.deepEqual(await currentNames(), ["Sample Wing"]);
+await pull("12", []);
+assert.deepEqual(await currentNames(), []);
+await pull("13", [x, y]);
+assert.deepEqual(await currentNames(), ["Sample Center", "Sample Wing"]);
+assert.equal(
+  (
+    await db.query(
+      "select has_function_privilege('authenticated','public.ingest_nhl_scorer_snapshot(uuid,jsonb)','execute') a",
+    )
+  ).rows[0].a,
+  false,
+);
+console.log(
+  "nhl-scorer-snapshots: withdrawal, empty, recovery, failure, ordering and privileges passed",
+);

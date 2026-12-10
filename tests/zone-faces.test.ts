@@ -94,3 +94,19 @@ test("faces come from what a post is about: title and legs, not players named in
     1,
   );
 });
+
+// Mike, Dec 9: the Zone labelled McDavid's face "Connor Mcdavid".
+test("Mc names keep their second capital, in every sport", () => {
+  assert.equal(
+    findFaces("Connor McDavid anytime goal", "nhl")[0]?.name,
+    "Connor McDavid",
+  );
+  assert.equal(
+    findFaces("Christian McCaffrey over 85.5 rushing", "nfl")[0]?.name,
+    "Christian McCaffrey",
+  );
+  assert.equal(
+    findFaces("Jack Hughes to score", "nhl")[0]?.name,
+    "Jack Hughes",
+  );
+});
