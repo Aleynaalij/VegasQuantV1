@@ -18,7 +18,8 @@
       "elo/multisport-release-candidate": false,
       "elo/burgundy-consumer-audit": false,
       "elo/burgundy-public-rollout": false,
-      "elo/headliner-player-first": false
+      "elo/headliner-player-first": false,
+      "claude/dvp-inline-averages-refresh": false
     }
   },
   "headers": [
