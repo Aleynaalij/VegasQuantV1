@@ -37,6 +37,29 @@ const member=(await db.query("select public.sports_game('nhl','sample') r")).row
 assert.equal((await db.query("select has_function_privilege('authenticated','public.ingest_sports(jsonb)','execute') p")).rows[0].p,false);
 await db.exec('reset role');
 await assert.rejects(db.exec("update public.sports_markets set fingerprint='x'"),/immutable/);
+// Real immutable ingest: unchanged provider time and quote fingerprint, new response membership.
+await db.exec(readFileSync('supabase/migrations/20261208070000_nhl_scorer_board.sql','utf8'));
+await db.exec(readFileSync('supabase/migrations/20261210211000_nhl_scorer_snapshots.sql','utf8'));
+const scorer = (player) => ({...m, market:'player_goal_scorer_anytime', selection:player,
+ player, side:null, direction:'Yes', odds:145, settlement:'skater_stats_excluding_shootout'});
+const names = async () => (await db.query("select public.nhl_scorer_board(36) r")).rows[0].r
+ .filter(r => r.in_latest_snapshot).map(r => r.player).sort();
+const X = scorer('Alpha'), Y = scorer('Beta');
+await rpc('ingest_sports',{sport:'nhl',source,markets:[X,Y]});
+assert.deepEqual(await names(), [], 'legacy rows fail closed after schema-only rollout');
+const snapshot = (seconds, markets) => db.query('select public.ingest_nhl_scorer_snapshot($1,$2)',[
+ id,{sport:'nhl',source:{...source,retrieved_at:new Date(now+seconds*1000).toISOString()},markets:markets.map(q=>({...q,source:{...q.source,retrieved_at:new Date(now+seconds*1000).toISOString()}}))},
+]);
+await snapshot(1,[X,Y]);
+assert.deepEqual(await names(), ['Alpha','Beta']);
+await snapshot(2,[X]);
+assert.deepEqual(await names(), ['Alpha']);
+await assert.rejects(snapshot(3,[{...Y,odds:10}]), /Invalid or stale sport market/);
+assert.deepEqual(await names(), ['Alpha']);
+await snapshot(4,[]);
+assert.deepEqual(await names(), []);
+await snapshot(5,[X,Y]);
+assert.deepEqual(await names(), ['Alpha','Beta']);
 // A source final is not recorded immediately; an unchanged later read and consistency are mandatory.
 await db.exec("update public.sports_games set start_time=now()-interval '5 hours'");
 const p={sport:'nhl',provider_id:'123',completed:true,status:'STATUS_FINAL',away_score:2,home_score:1,shootout:false,players:[{athlete_id:'1',player:'A1',side:'away',played:true,seconds:1200,goals:2,assists:0,points:2},{athlete_id:'2',player:'B1',side:'home',played:true,seconds:1200,goals:1,assists:0,points:1}],source};

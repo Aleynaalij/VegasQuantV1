@@ -1,3 +1,4 @@
+import { storeEventProps } from "../supabase/functions/sports-sync/event-props";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -449,7 +450,7 @@ test("Soccer's 40 credits split 20 lines and 20 props, with the props ledger res
   const call = src.indexOf("/events/${e.id}/odds", spend);
   assert.ok(spend > 0 && save > spend && save < call, "ledger saved before the paid call");
   // Soccer props never enter sports_markets (FanDuel-only, graded); they live in book quotes.
-  assert.match(src, /if \(sport !== "soccer"\)\s*await rpc\("ingest_sports"/);
+  assert.match(src, /await storeEventProps\(\s*sport,/);
 });
 
 test("Migration allows the two soccer prop markets in book quotes and turns soccer props on", () => {
@@ -536,4 +537,16 @@ test("props preview: due 24 hours before kickoff, matching the feed's first pull
   // The feed's first pull opens at the same moment.
   assert.equal(soccerPropsDue(Date.parse(start), Date.parse("2026-12-12T14:59:00Z"), null), false);
   assert.equal(soccerPropsDue(Date.parse(start), Date.parse("2026-12-12T15:01:00Z"), null), true);
+});
+
+test("event prop writes route Soccer to book quotes and NHL through its snapshot first", async () => {
+  const writes: string[] = [];
+  const snapshot = async () => { writes.push("nhl snapshot"); };
+  const books = async () => { writes.push("book quotes"); };
+  await storeEventProps("soccer", snapshot, books);
+  assert.deepEqual(writes.splice(0), ["book quotes"]);
+  await storeEventProps("nhl", snapshot, books);
+  assert.deepEqual(writes.splice(0), ["nhl snapshot", "book quotes"]);
+  await assert.rejects(storeEventProps("nhl", async () => { throw Error("snapshot failed"); }, books), /snapshot failed/);
+  assert.deepEqual(writes, []);
 });

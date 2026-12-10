@@ -128,13 +128,10 @@ export default function NhlScorers({
         </Link>
       </div>
     );
-  const anyFresh =
-    !failed &&
-    (rows?.some((row) => scorerQuoteDeadline(row, now) !== null) ?? false);
   return (
     <div className="pp">
       {embedded ? (
-        <Link className="pp-back" href="/nhl">
+        <Link className="pp-back" href="/nhl?tab=games">
           Browse NHL games
         </Link>
       ) : (
@@ -156,10 +153,6 @@ export default function NhlScorers({
         <p className="notice">
           No FanDuel anytime goal prices are recorded for upcoming games.
         </p>
-      ) : !anyFresh ? (
-        <p className="notice">
-          No current FanDuel prices. Recorded scoring history is shown below.
-        </p>
       ) : null}
       {rows?.length
         ? byGame(rows).map((game) => (
@@ -167,6 +160,13 @@ export default function NhlScorers({
               <h2>
                 {game[0].away} @ {game[0].home} · {time(game[0].start_time)} ET
               </h2>
+              {!failed &&
+                !game.some((row) => scorerQuoteDeadline(row, now) !== null) && (
+                  <p className="notice">
+                    No current FanDuel prices for this game. Recorded scoring
+                    history is shown below.
+                  </p>
+                )}
               <div className="nhl-scorers">
                 <span />
                 <b>FanDuel</b>

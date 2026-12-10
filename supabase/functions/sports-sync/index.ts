@@ -1,3 +1,4 @@
+import { storeEventProps } from "./event-props.ts";
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
 import {
@@ -481,41 +482,47 @@ Deno.serve(async (req: Request) => {
             );
             // FanDuel posts no Premier League player markets, so soccer props are other books only
             // (sports_book_quotes); sports_markets keeps soccer to FanDuel's match markets.
-            if (sport === "nhl") {
-              if (
-                r.data?.id !== e.id ||
-                r.data?.sport_key !== oddsKeys.nhl ||
-                !Array.isArray(r.data.bookmakers) ||
-                gameForEvent(r.data, games)?.id !== game.id ||
-                r.data.bookmakers.some(
-                  (book: any) =>
-                    book?.key === "fanduel" &&
-                    (!Array.isArray(book.markets) ||
-                      book.markets.some(
-                        (market: any) =>
-                          market?.key === "player_goal_scorer_anytime" &&
-                          !Array.isArray(market.outcomes),
-                      )),
+            await storeEventProps(
+              sport,
+              async () => {
+                if (
+                  r.data?.id !== e.id ||
+                  r.data?.sport_key !== oddsKeys.nhl ||
+                  !Array.isArray(r.data.bookmakers) ||
+                  gameForEvent(r.data, games)?.id !== game.id ||
+                  r.data.bookmakers.some(
+                    (book: any) =>
+                      book?.key === "fanduel" &&
+                      (!Array.isArray(book.markets) ||
+                        book.markets.some(
+                          (market: any) =>
+                            market?.key === "player_goal_scorer_anytime" &&
+                            !Array.isArray(market.outcomes),
+                        )),
+                  )
                 )
-              )
-                throw Error("Invalid NHL event odds response");
-              await rpc("ingest_nhl_scorer_snapshot", {
-                p_game: game.id,
-                p: {
-                  sport,
-                  source: r.source,
-                  markets: normalizeMarkets(
-                    r.data,
+                  throw Error("Invalid NHL event odds response");
+                await rpc("ingest_nhl_scorer_snapshot", {
+                  p_game: game.id,
+                  p: {
                     sport,
-                    games,
-                    r.source,
-                    Date.now(),
-                  ),
-                  details: { prop_event: e.id, credits_remaining: r.remaining },
-                },
-              });
-            }
-            await books(sport, r.data, games, r.source, markets, errors);
+                    source: r.source,
+                    markets: normalizeMarkets(
+                      r.data,
+                      sport,
+                      games,
+                      r.source,
+                      Date.now(),
+                    ),
+                    details: {
+                      prop_event: e.id,
+                      credits_remaining: r.remaining,
+                    },
+                  },
+                });
+              },
+              () => books(sport, r.data, games, r.source, markets, errors),
+            );
             cache[e.id] = new Date(now).toISOString();
             await rpc("sports_feed_checkpoint", {
               p_sport: sport,
