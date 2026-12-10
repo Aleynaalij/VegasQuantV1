@@ -242,8 +242,12 @@ test("NHL props get one morning pull, then the pre-game cadence", () => {
   assert.equal(nhlPropsDue(start, start - 15 * H, null), false, "too early");
   assert.equal(nhlPropsDue(start, start - 13 * H, null), true, "morning pull");
   const morning = start - 13 * H;
-  assert.equal(nhlPropsDue(start, start - 8 * H, morning), false, "one morning pull only");
-  assert.equal(nhlPropsDue(start, start - 6 * H + 1, morning), true, "6-hour window opens");
+  assert.equal(nhlPropsDue(start, start - 10 * H, morning), false, "one morning pull only");
+  assert.equal(nhlPropsDue(start, start - 9 * H, morning), true, "midday pull at 9 hours");
+  const midday = start - 9 * H;
+  assert.equal(nhlPropsDue(start, start - 8 * H, midday), false, "one midday pull only");
+  assert.equal(nhlPropsDue(start, start - 7 * H, start - 8 * H), false, "first pulled inside 9 hours: no extra midday pull");
+  assert.equal(nhlPropsDue(start, start - 6 * H + 1, midday), true, "6-hour window opens");
   assert.equal(nhlPropsDue(start, start - 5 * H, start - 6 * H), false, "2 hours apart");
   assert.equal(nhlPropsDue(start, start - 4 * H, start - 6 * H), true);
   assert.equal(nhlPropsDue(start, start - H, start - H - 20 * 60000), false, "25 minutes apart");
