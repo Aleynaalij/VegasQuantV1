@@ -139,14 +139,20 @@ export function soccerPropsDue(start: number, now: number, last: number | null) 
 /**
  * NHL props: every 2 hours inside the last 6 hours before puck drop, every 25 minutes inside the
  * last 2. Before that, one morning pull inside 14 hours of puck drop, so a 7 pm ET slate has
- * prices from about 5 am instead of an empty board until 1 pm (Mike, Dec 9). The morning pull is
- * one per game: a game already pulled waits for the 6-hour window.
+ * prices from about 5 am instead of an empty board until 1 pm (Mike, Dec 9), and one midday pull
+ * inside 9 hours (about 10 am ET for a 7 pm game) so the board stays current through the
+ * afternoon until the 6-hour window takes over (Mike, Dec 10). A game first pulled inside 9 hours
+ * gets no separate midday pull.
  */
 export function nhlPropsDue(start: number, now: number, last: number | null) {
   if (!Number.isFinite(start) || start <= now) return false;
   const left = start - now;
   const pulled = last !== null && Number.isFinite(last);
-  if (left > 6 * H) return left <= 14 * H && !pulled;
+  if (left > 6 * H) {
+    if (left > 14 * H) return false;
+    if (!pulled) return true;
+    return left <= 9 * H && (last as number) < start - 9 * H;
+  }
   if (!pulled) return true;
   return now - (last as number) >= (left <= 2 * H ? 25 * 60000 : 2 * H);
 }
