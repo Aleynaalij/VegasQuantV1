@@ -240,8 +240,15 @@ try {
     denials++;
     console.log("PASS", phase);
   }
-  await visit("/soccer");
+  await visit("/");
+  await page.locator('a[data-sport="soccer"]:visible').first().click();
+  await page.waitForURL(app + "/soccer");
   await denied();
+  await page.getByRole("tab", { name: /Research/ }).click();
+  await page
+    .getByText("Sign in to view available Dealer publications.")
+    .waitFor();
+  assert.equal(await page.locator(".h3-dl-soccer").count(), 0);
   await login(member);
   phase = "member fixtures";
   await page.locator(".soccer-three").waitFor();
@@ -261,7 +268,15 @@ try {
   );
   phase = "research";
   await page.getByRole("tab", { name: /Research/ }).click();
-  await page.getByText("Synthetic EPL research", { exact: true }).waitFor();
+  const tile = page.locator("#desk-panel-soccer-research a.h3-dl-soccer");
+  await tile
+    .locator(".h3-dl-title")
+    .filter({ hasText: /^Synthetic EPL research$/ })
+    .waitFor();
+  const href = new URL(await tile.getAttribute("href"), app);
+  assert.equal(href.pathname, "/community");
+  assert.equal(href.searchParams.get("sport"), "soccer");
+  assert.ok(href.searchParams.get("post"));
   console.log("PASS 390px Chromium, stale price, props and Dealer research");
   await logout();
   await denied(await login(free));
