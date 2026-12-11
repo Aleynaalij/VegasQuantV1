@@ -27,10 +27,8 @@ function section(start, end) {
 console.log(`
 -- PostgREST verifies GoTrue signatures and supplies request.jwt.claims.
 -- No injected identity, synthetic session rows, or membership override.
-create function auth.jwt() returns jsonb language sql stable as $$
- select nullif(current_setting('request.jwt.claims',true),'')::jsonb $$;
-create function auth.uid() returns uuid language sql stable as $$
- select (auth.jwt()->>'sub')::uuid $$;
+-- Supabase Auth already installed these readers. Require its own implementations.
+grant execute on function auth.jwt(),auth.uid() to anon,authenticated,service_role;
 create schema private;
 grant usage on schema private,auth to anon,authenticated,service_role;
 create table private.admin_users(user_id uuid primary key);

@@ -3,7 +3,7 @@ on:
   push:
     branches: [codex/epl-auth-395]
   pull_request:
-    types: [opened]
+    types: [opened, synchronize]
     branches: [codex/epl-desk-dec12]
 permissions:
   contents: read
