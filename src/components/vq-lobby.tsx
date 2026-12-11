@@ -117,7 +117,7 @@ export default function VqLobby({
           href="/soccer"
           icon={<Trophy aria-hidden="true" />}
           title="Premier League soccer"
-          body="This week’s fixtures with FanDuel’s match result and goals line. Sportsbook prices, not picks."
+          body="This week’s fixtures with FanDuel’s match result and goals lines from available books. Sportsbook prices, not picks."
         />
         <LobbyTool
           href="/parlays?build=1"

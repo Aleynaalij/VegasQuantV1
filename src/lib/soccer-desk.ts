@@ -7,7 +7,7 @@ import {
   type QuoteRow,
 } from "./best-price";
 
-/** Premier League desk: fixtures, results and FanDuel's three-way result and goals total. */
+/** Premier League desk: fixtures, results and FanDuel's three-way result and attributed goals totals. */
 export type ThreeWay = {
   home: SportMarket;
   draw: SportMarket;
@@ -19,8 +19,10 @@ export type ThreeWay = {
 };
 export type GoalsTotal = {
   line: number;
-  over: SportMarket;
-  under: SportMarket;
+  book: "FanDuel" | (typeof TOTAL_BOOKS)[number];
+  over: { odds: number };
+  under: { odds: number };
+  expiresAt: string;
   observedAt: string;
   current: boolean;
 };
@@ -37,7 +39,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
 export const implied = (odds: number) =>
   odds > 0 ? 100 / (odds + 100) : -odds / (-odds + 100);
 
-const usable = (row: SportMarket) =>
+const usable = (row: Pick<SportMarket, "odds" | "expires_at">) =>
   Number.isInteger(row.odds) &&
   Math.abs(row.odds) >= 100 &&
   Number.isFinite(Date.parse(row.expires_at));
@@ -79,45 +81,87 @@ export function threeWay(rows: SportMarket[], now: number): ThreeWay | null {
   };
 }
 
-/**
- * The main goals line from the newest snapshot: an Over and an Under quoted together at one line.
- * With several lines, the one whose two prices are closest together (the book's balanced line).
- */
-export function goalsTotal(
-  rows: SportMarket[],
-  now: number,
-): GoalsTotal | null {
-  const snap = newest(
-    rows.filter((r) => r.market === "totals"),
-    now,
-  );
-  if (!snap) return null;
-  const lines = new Map<number, SportMarket[]>();
-  for (const r of snap.rows)
-    if (typeof r.line === "number" && Number.isFinite(r.line) && r.line > 0)
+export const TOTAL_BOOKS = ["BetMGM", "BetRivers", "DraftKings"] as const;
+export const TOTAL_AGE = 30 * 60_000;
+export type TotalSnapshot = {
+  game_id: string;
+  book: string;
+  market: string;
+  observed_at: string;
+  payload: {
+    market: string;
+    book: string;
+    outcomes: {
+      name: string;
+      price: number;
+      point?: number;
+      period?: string;
+      settlement?: string;
+      provider_updated_at?: string;
+      expires_at?: string;
+    }[];
+  };
+};
+
+type Side = Pick<SportMarket, "line" | "odds" | "expires_at"> & { direction: string | null };
+
+// One snapshot only. Among complete lines prefer the most balanced prices.
+function balanced(book: GoalsTotal["book"], sides: Side[], updated: number, now: number, kickoff: number) {
+  if (!(updated <= now && now < updated + TOTAL_AGE && now < kickoff)) return null;
+  const lines = new Map<number, Side[]>();
+  for (const r of sides)
+    if (typeof r.line === "number" && Number.isInteger(r.line * 2) && r.line > 0)
       lines.set(r.line, [...(lines.get(r.line) ?? []), r]);
-  let best: GoalsTotal | null = null,
-    gap = Infinity;
+  let best: GoalsTotal | null = null;
+  let gap = Infinity;
   for (const [line, list] of lines) {
-    const over = list.filter((r) => r.direction === "Over");
-    const under = list.filter((r) => r.direction === "Under");
-    if (over.length !== 1 || under.length !== 1) continue;
-    if (![over[0], under[0]].every(usable)) continue;
-    const g = Math.abs(implied(over[0].odds) - implied(under[0].odds));
+    const over = list.find((r) => r.direction === "Over");
+    const under = list.find((r) => r.direction === "Under");
+    if (list.length !== 2 || !over || !under || over.expires_at !== under.expires_at) continue;
+    if (!list.every((r) => usable(r) && Math.abs(r.odds) <= 100000)) continue;
+    const expiry = Date.parse(over.expires_at);
+    if (expiry <= now || expiry > Math.min(updated + TOTAL_AGE, kickoff)) continue;
+    const g = Math.abs(implied(over.odds) - implied(under.odds));
     if (g < gap || (g === gap && best && line < best.line)) {
       gap = g;
       best = {
-        line,
-        over: over[0],
-        under: under[0],
-        observedAt: new Date(snap.observed).toISOString(),
-        current: [over[0], under[0]].every(
-          (r) => Date.parse(r.expires_at) > now,
-        ),
+        book, line, over: { odds: over.odds }, under: { odds: under.odds },
+        observedAt: new Date(updated).toISOString(),
+        expiresAt: over.expires_at,
+        current: true,
       };
     }
   }
   return best;
+}
+
+export function goalsTotal(rows: SportMarket[], now: number, kickoff = Infinity): GoalsTotal | null {
+  const snap = newest(rows.filter((r) => r.market === "totals"), now);
+  if (!snap || !snap.rows.every((r) => r.game_id === snap.rows[0].game_id &&
+    r.sport === "soccer" && r.book === "FanDuel" && r.period === "full_game" &&
+    r.settlement === "regulation_90")) return null;
+  return balanced("FanDuel", snap.rows, snap.observed, now, kickoff);
+}
+
+function alternateTotal(rows: TotalSnapshot[], game: SportGame, now: number) {
+  for (const book of TOTAL_BOOKS) {
+    const candidates = rows.filter((r) => r.game_id === game.id && r.book === book && r.market === "totals");
+    const capture = Math.max(...candidates.map((r) => Date.parse(r.observed_at)));
+    const latest = candidates.filter((r) => Date.parse(r.observed_at) === capture);
+    // Resolve withdrawals and ties before inspecting provider metadata or prices.
+    if (latest.length !== 1 || capture > now) continue;
+    const p = latest[0].payload;
+    if (p?.book !== book || p.market !== "totals" || !Array.isArray(p.outcomes) || !p.outcomes.length) continue;
+    const stamp = p.outcomes[0]?.provider_updated_at;
+    if (typeof stamp !== "string" || !(Date.parse(stamp) <= capture)) continue;
+    if (!p.outcomes.every((o) => o?.period === "full_game" && o.settlement === "regulation_90" &&
+      o.provider_updated_at === stamp && typeof o.expires_at === "string")) continue;
+    const pair = balanced(book, p.outcomes.map((o) => ({
+      direction: o.name, line: o.point ?? null, odds: o.price, expires_at: o.expires_at!,
+    })), Date.parse(stamp), now, Date.parse(game.start_time));
+    if (pair) return pair;
+  }
+  return null;
 }
 
 export function matchState(g: SportGame, now: number): SoccerMatch["state"] {
@@ -133,6 +177,7 @@ export function matchState(g: SportGame, now: number): SoccerMatch["state"] {
 export function soccerDesk(
   page: Pick<SportPage, "sport" | "access" | "games" | "markets">,
   now: number,
+  totals: TotalSnapshot[] = [],
 ): SoccerMatch[] {
   if (page.sport !== "soccer" || !Number.isFinite(now)) return [];
   const byGame = new Map<string, SportMarket[]>();
@@ -157,7 +202,9 @@ export function soccerDesk(
         game,
         state,
         result: threeWay(rows, now),
-        total: goalsTotal(rows, now),
+        total: page.access === true && state === "upcoming" && !game.start_time_tbd
+          ? goalsTotal(rows, now, Date.parse(game.start_time)) ?? alternateTotal(totals, game, now)
+          : null,
       };
     })
     .sort(

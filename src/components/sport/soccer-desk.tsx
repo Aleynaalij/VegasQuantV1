@@ -15,6 +15,9 @@ import {
   PROPS_MAX_AGE,
   propsEta,
   soccerDesk,
+  TOTAL_BOOKS,
+  TOTAL_AGE,
+  type TotalSnapshot,
   type PropRow,
   type SoccerMatch,
 } from "@/lib/soccer-desk";
@@ -57,12 +60,14 @@ export default function SoccerDesk({
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
     [retry, setRetry] = useState(0),
+    [totals, setTotals] = useState<TotalSnapshot[]>([]),
     [quotes, setQuotes] = useState<QuoteRow[]>([]),
     [propState, setPropState] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => {
     const gate = createHomeReadGate();
     function clear() {
       setPage(null);
+      setTotals([]);
       setQuotes([]);
       setPropState("loading");
       setError(false);
@@ -83,6 +88,7 @@ export default function SoccerDesk({
         setError(false);
         setNow(Date.now());
         setPage(data);
+        setTotals([]);
         const ids = data.access
           ? data.games
               .filter((g) => !g.start_time_tbd && matchState(g, Date.now()) === "upcoming")
@@ -93,6 +99,30 @@ export default function SoccerDesk({
           setPropState("ready");
           return;
         }
+        // Independent of the player list. Never read across a truncated capture
+        // timestamp (another row at that instant could be a withdrawal).
+        async function loadTotals() {
+          const limit = 500;
+          try {
+            const q = await supabase
+              .from("sports_book_quotes")
+              .select("game_id,book,market,observed_at,payload")
+              .eq("market", "totals")
+              .in("game_id", ids.slice(0, 40))
+              .in("book", [...TOTAL_BOOKS])
+              .gte("observed_at", new Date(Date.now() - TOTAL_AGE).toISOString())
+              .order("observed_at", { ascending: false })
+              .limit(limit);
+            if (!current() || q.error || !Array.isArray(q.data)) return;
+            const rows = q.data as TotalSnapshot[];
+            const cutoff = rows.length === limit ? Date.parse(rows[limit - 1].observed_at) : -Infinity;
+            setNow(Date.now());
+            setTotals(rows.filter((r) => Date.parse(r.observed_at) > cutoff));
+          } catch {
+            if (current()) setTotals([]);
+          }
+        }
+        void loadTotals();
         try {
           const q = await supabase
             .from("sports_book_quotes")
@@ -138,10 +168,15 @@ export default function SoccerDesk({
       stop();
     };
   }, [retry]);
+  const matches = useMemo(
+    () => page ? soccerDesk(page, now, totals) : [],
+    [page, now, totals],
+  );
   // Close pregame offers at kickoff even when a refresh is slow.
   useEffect(() => {
     if (!page) return;
     const deadlines = [
+      ...matches.map((m) => Date.parse(m.total?.expiresAt ?? "")),
       ...page.games.map((g) => Date.parse(g.start_time)),
       ...page.markets.map((m) => Date.parse(m.expires_at)),
       ...quotes.map((q) => Date.parse(q.observed_at || "") + PROPS_MAX_AGE + 1),
@@ -150,10 +185,10 @@ export default function SoccerDesk({
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
     return () => clearTimeout(timer);
-  }, [page, quotes, now]);
+  }, [page, matches, quotes, now]);
   const days = useMemo(
-    () => (page ? byDay(soccerDesk(page, now)) : []),
-    [page, now],
+    () => byDay(matches),
+    [matches],
   );
   const stats = useMemo(
     () =>
@@ -265,7 +300,7 @@ export default function SoccerDesk({
         <p className="soccer-desk-kicker">Soccer</p>
         <h1 id="soccer-desk-title">Premier League</h1>
         <p>
-          This week’s fixtures with FanDuel’s match result and goals line, plus
+          This week’s fixtures with FanDuel’s match result and goals lines from available books, plus
           the best recorded player prices from available books.
           These are sportsbook prices, not Vegas Quant picks. Match percentages
           are the chances the prices imply once FanDuel’s margin is removed.
@@ -352,7 +387,7 @@ function Match({
                 <span>
                   U {total.line} <b>{signed(total.under.odds)}</b>
                 </span>
-                <Quoted at={total.observedAt} current={total.current} />
+                <Quoted book={total.book} at={total.observedAt} current={total.current} />
               </dd>
             ) : (
               <dd>No recent quote</dd>
@@ -375,10 +410,10 @@ function Match({
   );
 }
 
-function Quoted({ at, current }: { at: string; current: boolean }) {
+function Quoted({ at, current, book }: { at: string; current: boolean; book?: string }) {
   return (
     <small className="soccer-quoted">
-      {current ? "Quoted" : "Older snapshot · refresh needed"}{" "}
+      {book && book + " · "}{current ? "Quoted" : "Older snapshot · refresh needed"}{" "}
       <time dateTime={at}>{eastern.format(new Date(at))} ET</time>
     </small>
   );
