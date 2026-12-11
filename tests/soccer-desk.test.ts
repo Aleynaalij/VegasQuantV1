@@ -317,11 +317,34 @@ test("The desk lists every match, prices only for members before kickoff", () =>
     },
     now,
   )[0];
-  assert.equal(started.state, "live");
+  assert.equal(started.state, "pending");
   assert.equal(started.result, null);
   assert.equal(matchState({ ...game, completed: true }, now), "final");
   assert.equal(matchState({ ...game, status: "STATUS_POSTPONED" }, now), "off");
   assert.equal(byDay(soccerDesk(page, now)).length, 1);
+});
+
+test("only a confirmed future schedule can show offers, and only a provider live status means in play", () => {
+  for (const [status, state] of [
+    ["STATUS_DELAYED", "delayed"],
+    ["STATUS_IN_PROGRESS", "live"],
+    ["STATUS_HALFTIME", "live"],
+    ["STATUS_FINAL", "final"],
+    ["STATUS_FULL_TIME", "final"],
+    ["STATUS_POSTPONED", "off"],
+    ["STATUS_CANCELLED", "off"],
+    ["STATUS_UNKNOWN", "pending"],
+  ]) {
+    for (const delta of [-60000, 60000]) {
+      const fixture = { ...game, status, start_time: new Date(now + delta).toISOString() };
+      const [row] = soccerDesk({ sport: "soccer", access: true, games: [fixture], markets: trio }, now);
+      assert.equal(row.state, state, status);
+      assert.equal(row.result, null);
+      assert.equal(row.total, null);
+    }
+  }
+  assert.equal(matchState(game, Date.parse(game.start_time)), "pending");
+  assert.equal(matchState({ ...game, completed: true, status: "STATUS_IN_PROGRESS" }, now), "final");
 });
 
 test("The soccer page is linked from the lobby and reads sports_home plus prop quotes", () => {
@@ -516,8 +539,25 @@ test("Props show each player's best price across books, favourites first", () =>
     [["Striker One", 0.5, -180], ["Striker One", 1.5, 210]],
     "Over lines only, most likely first",
   );
-  assert.equal(p.observedAt, new Date(now - 2 * H).toISOString());
-  assert.deepEqual(matchProps([], "g1", now), { scorers: [], shots: [], observedAt: null });
+  assert.equal(p.scorers[0].best.observedAt, new Date(now - 2 * H).toISOString());
+  assert.deepEqual(matchProps([], "g1", now), { scorers: [], shots: [] });
+});
+
+test("selected prop keeps its own observation time even with a newer losing book and a newer shots market", () => {
+  const scorer = { name: "Yes", description: "Striker", price: 160 };
+  const rows = [
+    quoteRow("BetMGM", "player_goal_scorer_anytime", [scorer], now - 8 * H),
+    quoteRow("DraftKings", "player_goal_scorer_anytime", [{ ...scorer, price: 130 }], now - H),
+    quoteRow("BetRivers", "player_shots_on_target", [
+      { name: "Over", description: "Winger", point: 0.5, price: -120 },
+    ], now - 60000),
+    quoteRow("Fanatics", "player_goal_scorer_anytime", [{ ...scorer, price: 300 }], now + 1),
+  ];
+  const props = matchProps(rows, "g1", now);
+  assert.equal(props.scorers[0].best.book, "BetMGM");
+  assert.equal(props.scorers[0].best.observedAt, new Date(now - 8 * H).toISOString());
+  assert.equal(props.shots[0].best.observedAt, new Date(now - 60000).toISOString());
+  assert.equal(matchProps([...rows, quoteRow("BetMGM", "player_goal_scorer_anytime", [], now)], "g1", now).scorers[0].best.book, "DraftKings");
 });
 
 test("The desk reads prop quotes for members' upcoming matches only, and labels them as book prices", () => {
@@ -526,7 +566,8 @@ test("The desk reads prop quotes for members' upcoming matches only, and labels 
   assert.match(desk, /data\.access\s*\?\s*data\.games/);
   assert.match(desk, /\.in\("market", PROP_MARKETS/);
   // Prices render for members only; everyone else gets the price-free preview.
-  assert.match(desk, /access \? <Props props=\{props\} \/> : <PropsPreview/);
+  assert.match(desk, /access && \(props.scorers.length \|\| props.shots.length\)/);
+  assert.match(desk, /dateTime=\{r.best.observedAt\}/);
   assert.match(desk, /function PropsPreview\(\{ start, now, member \}: \{ start: string; now: number; member: boolean \}\)/);
   assert.match(desk, /not Vegas Quant picks/);
 });

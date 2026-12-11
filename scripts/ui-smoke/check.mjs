@@ -1,3 +1,4 @@
+import { checkSoccerDesk } from "./soccer-desk.mjs";
 // UI smoke test: every key page renders at phone and desktop width, signed out and in,
 // without crashing, without sideways scroll, and with its main content.
 // Needs the app on :3100 built with NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 and the stub running.
@@ -168,7 +169,11 @@ for (const [list, auth, isAdmin] of [
     }
     await ctx.close();
   }
-await browser.close();
+try {
+  await checkSoccerDesk(browser, BASE, session);
+} finally {
+  await browser.close();
+}
 if (failures.length) {
   console.error(
     `\n${failures.length} UI smoke failure(s):\n- ${failures.join("\n- ")}`,

@@ -1,0 +1,185 @@
+import assert from "node:assert/strict";
+
+// Only synthetic sessions and loopback Supabase traffic. Run as part of the existing UI smoke job.
+export async function checkSoccerDesk(browser, base, session) {
+  if (!["localhost", "127.0.0.1"].includes(new URL(base).hostname)) {
+    throw new Error("Soccer smoke requires the local app and stub");
+  }
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const now = Date.parse("2026-12-11T20:00:00Z");
+  const at = (hours) => new Date(now + hours * 3600000).toISOString();
+  const games = [
+    "SCHEDULED",
+    "DELAYED",
+    "SCHEDULED",
+    "IN_PROGRESS",
+    "FINAL",
+    "POSTPONED",
+  ].map((status, index) => ({
+    id: "g" + index,
+    slug: "sample-" + index,
+    sport: "soccer",
+    home: { name: "Home " + index },
+    away: { name: "Away " + index },
+    start_time: at(index === 1 || index === 2 ? -1 : 2),
+    start_time_tbd: false,
+    status: "STATUS_" + status,
+    completed: status === "FINAL",
+    home_score: null,
+    away_score: null,
+  }));
+  const markets = ["home", "draw", "away", "Over", "Under"].map((side, i) => ({
+    game_id: "g0",
+    sport: "soccer",
+    book: "FanDuel",
+    period: "full_game",
+    settlement: "regulation_90",
+    observed_at: at(-0.1),
+    expires_at: at(0.5),
+    odds: 130 + i,
+    market: i < 3 ? "h2h" : "totals",
+    side,
+    direction: side,
+    line: i < 3 ? null : 2.5,
+  }));
+  let viewer = "A";
+  let fail = false;
+  let hold = false;
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  async function changeViewer(id) {
+    viewer = id;
+    await page.evaluate((next) => {
+      const key = "sb-127-auth-token";
+      const session = JSON.parse(localStorage.getItem(key));
+      if (next) {
+        session.user.id = "00000000-0000-0000-0000-000000000002";
+        session.access_token = "smoke-b";
+        localStorage.setItem(key, JSON.stringify(session));
+      } else localStorage.removeItem(key);
+      const channel = new BroadcastChannel(key);
+      channel.postMessage({
+        event: next ? "SIGNED_IN" : "SIGNED_OUT",
+        session: next ? session : null,
+      });
+      channel.close();
+    }, id);
+  }
+  try {
+    await page.clock.setFixedTime(new Date(now));
+    await page.addInitScript(session);
+    await page.route(
+      "http://127.0.0.1:54321/rest/v1/rpc/sports_home*",
+      (route) => {
+        if (route.request().postDataJSON()?.p_sport !== "soccer")
+          return route.continue();
+        return route.fulfill({
+          json: {
+            version: 1,
+            sport: "soccer",
+            games,
+            access: !!viewer,
+            markets: viewer ? markets : [],
+          },
+        });
+      },
+    );
+    await page.route(
+      "http://127.0.0.1:54321/rest/v1/sports_book_quotes*",
+      async (route) => {
+        const player = "Sample Player " + viewer;
+        if (hold) {
+          hold = false;
+          started.resolve();
+          await release.promise;
+        }
+        if (fail)
+          return route.fulfill({
+            status: 403,
+            json: { message: "Synthetic failure" },
+          });
+        return route.fulfill({
+          json: ["BetMGM", "Caesars"].map((book, i) => ({
+            game_id: "g0",
+            observed_at: at(i ? -1 : -8),
+            payload: {
+              book,
+              market: "player_goal_scorer_anytime",
+              outcomes: [
+                { name: "Yes", price: i ? 125 : 185, description: player },
+              ],
+            },
+          })),
+        });
+      },
+    );
+    await page.goto(base + "/", { waitUntil: "networkidle" });
+    await page.locator('a[href="/soccer"]').first().click();
+    const props = page.locator("details.soccer-props");
+    await props.locator("summary").click();
+    assert.equal(await props.locator("time").getAttribute("datetime"), at(-8));
+    assert.equal(await page.locator(".soccer-match dl").count(), 1);
+    for (const state of [
+      "live",
+      "upcoming",
+      "delayed",
+      "pending",
+      "final",
+      "off",
+    ]) {
+      assert.equal(
+        await page.locator(`.soccer-match[data-state="${state}"]`).count(),
+        1,
+        state,
+      );
+    }
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    const refresh = () =>
+      page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange")),
+      );
+    hold = true;
+    await refresh();
+    await Promise.race([
+      started.promise,
+      page.waitForTimeout(5000).then(() => {
+        throw Error("No pending prop read");
+      }),
+    ]);
+    await changeViewer("B");
+    await page
+      .getByText("Sample Player B", { exact: true })
+      .waitFor({ state: "attached" });
+    release.resolve();
+    await page.waitForLoadState("networkidle");
+    assert.equal(
+      await page.getByText("Sample Player A", { exact: true }).count(),
+      0,
+    );
+    fail = true;
+    await refresh();
+    await page.getByText("Player prices could not load.").first().waitFor();
+    assert.equal(await props.count(), 0);
+    assert.equal(await page.getByText("Coming", { exact: true }).count(), 0);
+    await changeViewer(null);
+    await page
+      .getByText("Sign in as a member to see sportsbook prices.")
+      .waitFor();
+    assert.equal(await page.locator(".soccer-match dl").count(), 0);
+    console.log(
+      "ok  /soccer @390 synthetic viewer swap, logout, timing, status and failure",
+    );
+  } finally {
+    release.resolve();
+    await context.close();
+  }
+}

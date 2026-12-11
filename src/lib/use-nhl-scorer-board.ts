@@ -4,7 +4,7 @@
  * tab returns, with the board's own failure rule (a failed refresh hides every price). Signed-out
  * and non-member viewers get no read at all.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import {
@@ -17,29 +17,30 @@ const EMPTY: ScorerBoardState = { rows: null, failed: false };
 const REFRESH_MS = 60_000;
 
 export function useNhlScorerBoard() {
-  const [member, setMember] = useState(false);
+  const viewer = useRef(0);
+  const [memberVersion, setMemberVersion] = useState<number | null>(null);
+  const member = memberVersion !== null;
   const [board, setBoard] = useState(EMPTY);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     let live = true;
-    let version = 0;
-    const check = async () => {
-      const requested = ++version;
+    const check = async (requested: number) => {
+      if (!live || requested !== viewer.current) return;
       try {
         const a = await supabase.rpc("membership_status");
-        if (!live || requested !== version) return;
-        setMember(
-          !a.error && (a.data?.allowed === true || a.data?.admin === true),
-        );
+        if (!live || requested !== viewer.current) return;
+        const allowed = !a.error && (a.data?.allowed === true || a.data?.admin === true);
+        setMemberVersion(allowed ? requested : null);
       } catch {
-        if (live && requested === version) setMember(false);
+        if (live && requested === viewer.current) setMemberVersion(null);
       }
     };
-    void check();
+    void check(viewer.current);
     const stop = onUserChange(() => {
-      setMember(false);
+      const requested = ++viewer.current;
+      setMemberVersion(null);
       setBoard(EMPTY);
-      void check();
+      setTimeout(() => void check(requested), 0);
     });
     return () => {
       live = false;
@@ -51,7 +52,7 @@ export function useNhlScorerBoard() {
     let live = true;
     let pending = false;
     const refresh = async () => {
-      if (pending) return;
+      if (pending || memberVersion !== viewer.current) return;
       pending = true;
       let received: ScorerRow[] | null = null;
       try {
@@ -62,7 +63,7 @@ export function useNhlScorerBoard() {
       } finally {
         pending = false;
       }
-      if (!live) return;
+      if (!live || memberVersion !== viewer.current) return;
       setNow(Date.now());
       setBoard((previous) => receiveScorerBoard(previous, received));
     };
@@ -80,6 +81,6 @@ export function useNhlScorerBoard() {
       window.clearInterval(tick);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [member]);
+  }, [member, memberVersion]);
   return { member, ...board, now };
 }
