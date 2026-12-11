@@ -1,56 +1,22 @@
 // NHL shots on goal: guarded patch of today's writers. Ingest, the 4-credit pull, paired Save, the
 // PENDING grader and the rollback, on synthetic fixtures. Run: node tests/sql/nhl-shots-on-goal.mjs
-import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { runSql, sportsChainDb } from "./lib/sports-chain.mjs";
 
-const db = new PGlite();
-await db.exec(`create role anon;create role authenticated;create role service_role;create schema private;create schema auth;
-grant usage on schema private,auth to anon,authenticated,service_role;
-create table auth.users(id uuid primary key, deleted_at timestamptz, banned_until timestamptz, is_anonymous boolean default false);
-create table auth.sessions(id uuid primary key,user_id uuid not null,not_after timestamptz);
-create function auth.jwt() returns jsonb language sql as $$select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
-create function auth.uid()returns uuid language sql as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
-create function private.is_admin()returns boolean language sql as $$select current_setting('app.admin',true)='yes'$$;
-create function private.has_membership()returns boolean language sql as $$select current_setting('app.member',true)='yes'$$;
-create function private.age_member_allowed()returns boolean language sql as $$select current_setting('app.age',true)='yes'$$;
-create function private.immutable()returns trigger language plpgsql as $$begin raise exception 'immutable';end$$;
-create table public.feed_runs(provider text,status text,details jsonb,created_at timestamptz default now());
-create table public.community_posts(user_id uuid,sport text,kind text,title text,body text,legs text[]);`);
-// Each production migration runs in its own session, so its pg_temp helper never outlives it.
-const run = async (file) => {
-  await db.exec(readFileSync(file, "utf8"));
-  await db.exec(
-    "drop function if exists pg_temp.patch(text,text[]); drop function if exists pg_temp.patch(text,text,text[])",
-  );
-};
-for (const m of [
-  "20261031145407_multisport_backend",
-  "20261031152818_multisport_publishing_access",
-  "20261031180100_sports_result_retractions",
-  "20261031200000_sports_book_quotes",
-  "20261031175232_sports_home_lightweight",
-  "20261103122858_sports_incomplete_final_pending",
-  "20261204040000_member_prop_lays",
-  "20261204050000_member_prop_lays_quote_time",
-  "20261204060000_member_prop_lays_line_window",
-  "20261204141000_multisport_member_prop_lays",
-  "20261208070000_nhl_scorer_board",
-  "20261208090000_ncaab_totals",
-  "20261208110000_soccer_premier_league",
-  "20261208140000_soccer_player_props",
-  "20261210211000_nhl_scorer_snapshots",
-  "20261211120000_nhl_credit_day",
-])
-  await run(`supabase/migrations/${m}.sql`);
+const db = await sportsChainDb();
+const run = (file) => runSql(db, file);
 
 const FNS = [
   "private.ingest_sports(jsonb)",
   "public.sports_reserve_credits(text,integer)",
   "private.create_member_prop_lay(text,jsonb)",
+  "public.sports_home(text,integer)",
   "public.sports_grade_market(uuid)",
 ];
+const GRADER = "public.sports_grade_market(uuid)";
+const RESTORED = FNS.filter((f) => f !== GRADER);
 const hashes = async () =>
   Object.fromEntries(
     await Promise.all(
@@ -328,40 +294,77 @@ await db.exec("set app.age='yes';set app.member='no'");
 await assert.rejects(save([leg, goalLeg]), /active membership/);
 await db.exec("reset role");
 
+// Members read markets through sports_home; Save rebuilds each leg server-side.
+const homeShots = async () => {
+  await asMember();
+  const page = (await db.query("select public.sports_home('nhl',7) r")).rows[0]
+    .r;
+  await db.exec("reset role");
+  return page.markets
+    .filter((m) => m.market === "player_shots_on_goal")
+    .map((m) => `${m.direction} ${m.odds}`)
+    .sort();
+};
+const saves = async (title) => {
+  await asMember();
+  try {
+    return (await save([leg, goalLeg], title)).rows[0].id;
+  } finally {
+    await db.exec("reset role");
+  }
+};
+const ago = (s) => new Date(now - s * 1000).toISOString();
+assert.deepEqual(await homeShots(), ["Over -130", "Under 100"]);
 // A newer one-sided snapshot, or two Overs at one provider time, blocks Save.
-const later = new Date(now - 30000).toISOString();
-await ingest([quote({ observed_at: later, odds: -140 })]);
-await asMember();
-await assert.rejects(save([leg, goalLeg]), /Both current shots-on-goal prices/);
-await db.exec("reset role");
-await ingest([
-  quote({ observed_at: later, direction: "Under", odds: 110 }),
-  quote({ observed_at: later, odds: -150 }),
+await snap(2, [
+  scorer("Fixture Skater"),
+  quote({ observed_at: ago(40), odds: -140 }),
 ]);
-await asMember();
-await assert.rejects(save([leg, goalLeg]), /Both current shots-on-goal prices/);
-await db.exec("reset role");
+await assert.rejects(saves("one side"), /Both current shots-on-goal prices/);
+await snap(3, [
+  scorer("Fixture Skater"),
+  quote({ observed_at: ago(30), direction: "Under", odds: 110 }),
+  quote({ observed_at: ago(30), odds: -150 }),
+  quote({ observed_at: ago(30), odds: -155 }),
+]);
+await assert.rejects(saves("two overs"), /Both current shots-on-goal prices/);
+await snap(4, [
+  scorer("Fixture Skater"),
+  quote({ observed_at: ago(20), odds: -120 }),
+  quote({ observed_at: ago(20), direction: "Under", odds: -102 }),
+]);
+assert.deepEqual(await homeShots(), ["Over -120", "Under -102"]);
+assert.ok(await saves("SOG fresh"));
+// Whole-market withdrawal: the next successful FanDuel response has no shots market at all (or
+// nothing at all). The earlier pair is still unexpired, but neither the board nor Save revives it.
+await snap(5, [scorer("Fixture Skater")]);
+assert.deepEqual(await homeShots(), [], "withdrawn pair hidden");
+await assert.rejects(saves("withdrawn"), /Both current shots-on-goal prices/);
+await snap(6, []);
+assert.deepEqual(await homeShots(), []);
+await assert.rejects(
+  saves("empty response"),
+  /Both current shots-on-goal prices/,
+);
+// A later pull that prices shots again brings them back.
+await snap(7, [
+  scorer("Fixture Skater"),
+  quote({ observed_at: ago(10), odds: -118 }),
+  quote({ observed_at: ago(10), direction: "Under", odds: -104 }),
+]);
+assert.deepEqual(await homeShots(), ["Over -118", "Under -104"]);
+assert.ok(await saves("SOG back"));
 // Expiry: once the newest quotes lapse, Save refuses instead of using an old price.
-const fresh = new Date(now - 10000).toISOString();
-await ingest([
-  quote({ observed_at: fresh, odds: -120 }),
-  quote({ observed_at: fresh, direction: "Under", odds: -102 }),
-]);
-await asMember();
-assert.ok((await save([leg, goalLeg], "SOG fresh")).rows[0].id);
-await db.exec("reset role");
 await db.exec("alter table public.sports_markets disable trigger user");
 await db.query(
   "update public.sports_markets set expires_at=now()-interval '1 second' where game_id=$1 and payload->>'market'='player_shots_on_goal'",
   [G],
 );
 await db.exec("alter table public.sports_markets enable trigger user");
-await asMember();
 await assert.rejects(
-  save([leg, goalLeg], "SOG expired"),
+  saves("SOG expired"),
   /Both current shots-on-goal prices|has moved/,
 );
-await db.exec("reset role");
 
 // Grading: SOG stays PENDING even on a FINAL game.
 const qm = (
@@ -371,12 +374,12 @@ const qm = (
 ).rows[0].id;
 assert.equal(await rpc("sports_grade_market", qm), "PENDING");
 
-// Rollback: three writers return to the baseline bodies; saved lays and quotes stay; SOG stays ungraded.
+// Rollback: the four writers return to the baseline bodies; saved lays and quotes stay; SOG stays ungraded.
 const rollback = readFileSync(
   "supabase/rollback/20261211220000_nhl_shots_on_goal.sql",
   "utf8",
 );
-for (const f of FNS.slice(0, 3))
+for (const f of RESTORED)
   assert.ok(rollback.includes(`'${patched[f]}'`), `rollback guard for ${f}`);
 const quotes = (
   await db.query(
@@ -385,9 +388,8 @@ const quotes = (
 ).rows[0].n;
 await run("supabase/rollback/20261211220000_nhl_shots_on_goal.sql");
 const after = await hashes();
-for (const f of FNS.slice(0, 3))
-  assert.equal(after[f], baseline[f], `${f} restored`);
-assert.equal(after[FNS[3]], patched[FNS[3]], "grader stays defensive");
+for (const f of RESTORED) assert.equal(after[f], baseline[f], `${f} restored`);
+assert.equal(after[GRADER], patched[GRADER], "grader stays defensive");
 assert.equal(await rpc("sports_grade_market", qm), "PENDING");
 assert.equal(
   (

@@ -1,8 +1,8 @@
 -- Rollback of NHL shots on goal. Turn NHL_SOG_ENABLED off (or redeploy the previous sports-sync) first,
 -- so the collector stops asking for the fourth market before ingest refuses it.
--- Restores the three-market ingest, the 3-credit pull limit and the two-market NHL Save. Saved lays
--- and stored quotes are kept (history is never deleted). The grader keeps returning PENDING for SOG,
--- so a stored shots quote can never be graded as goals.
+-- Restores the three-market ingest, the 3-credit pull limit, the two-market NHL Save and sports_home
+-- byte for byte. Saved lays and stored quotes are kept (history is never deleted). The grader keeps
+-- returning PENDING for SOG, so a stored shots quote can never be graded as goals.
 begin;
 
 create or replace function pg_temp.patch(f text, baseline text, pairs text[]) returns void language plpgsql as $$
@@ -41,7 +41,7 @@ select pg_temp.patch('public.sports_reserve_credits(text,integer)',
 ]);
 
 select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
- 'a77f58b3e0794cbf91f0e2d06e5ba844aa2d216d4d98ca160dc2d598c52c1581', array[
+ '8738a1e1057a375b1f01e7519d2f0120ef35b3cd8ffa583861bbba11cb20ad83', array[
   $q$(sport='nhl' and market not in ('player_points','player_goals','player_shots_on_goal'))$q$,
   $q$(sport='nhl' and market not in ('player_points','player_goals'))$q$,
   $q$   if market='player_shots_on_goal' and not exists (
@@ -51,6 +51,7 @@ select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
      and m.payload->>'period'='full_game' and m.payload->>'settlement'='skater_stats_excluding_shootout'
      and m.payload#>>'{source,url}' like 'https://%' and trim(m.payload->>'player')=player
      and m.payload->'line'=to_jsonb(line)
+     and (m.payload#>>'{source,retrieved_at}')::timestamptz=(select s.retrieved_at from public.nhl_scorer_snapshots s where s.game_id=gid)
      and jsonb_typeof(m.payload->'odds')='number' and (m.payload->>'odds') ~ '^-?[0-9]{3,6}$'
      and abs((m.payload->>'odds')::int) between 100 and 100000
     having count(*) filter (where lower(m.payload->>'direction')='over')=1
@@ -58,6 +59,14 @@ select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
    ) then raise exception 'Both current shots-on-goal prices are required. Refresh and try again';end if;
    select jsonb_build_object('price', m.payload->'odds','athlete_id',m.payload->>'athlete_id') into o$q$,
   $q$   select jsonb_build_object('price', m.payload->'odds','athlete_id',m.payload->>'athlete_id') into o$q$
+]);
+
+select pg_temp.patch('public.sports_home(text,integer)',
+ '5ce1d1ef53ff3f6ad0deb2aa353c8d3f21fddbbf991acfe3294cd4b739dc2646', array[
+  $q$and l.observed_at=m.observed_at
+  where m.payload->>'market' is distinct from 'player_shots_on_goal'
+   or (m.payload#>>'{source,retrieved_at}')::timestamptz=(select s.retrieved_at from public.nhl_scorer_snapshots s where s.game_id=m.game_id)),'[]'),$q$,
+  $q$and l.observed_at=m.observed_at),'[]'),$q$
 ]);
 
 commit;

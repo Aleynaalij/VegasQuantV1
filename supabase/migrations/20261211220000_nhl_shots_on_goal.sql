@@ -6,6 +6,9 @@
 --    300 cap, college 50, soccer 40 and the >1000 account reserve are unchanged.
 --  * Save (create_member_prop_lay) accepts NHL SOG only when the newest FanDuel snapshot holds exactly
 --    one Over and one Under at the chosen line: a one-sided or duplicated quote is not saved.
+--  * Shots rows count only from the game's latest prop pull (the #386 receipt in
+--    nhl_scorer_snapshots): sports_home hides, and Save refuses, an earlier pair once a later
+--    successful pull has withdrawn the whole shots market.
 --  * sports_grade_market returns PENDING for SOG: no shots result backs grading yet, and the player
 --    branch would otherwise read goals.
 -- Each patch first checks the function's body hash against the reviewed baseline (today's
@@ -60,12 +63,21 @@ select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
      and m.payload->>'period'='full_game' and m.payload->>'settlement'='skater_stats_excluding_shootout'
      and m.payload#>>'{source,url}' like 'https://%' and trim(m.payload->>'player')=player
      and m.payload->'line'=to_jsonb(line)
+     and (m.payload#>>'{source,retrieved_at}')::timestamptz=(select s.retrieved_at from public.nhl_scorer_snapshots s where s.game_id=gid)
      and jsonb_typeof(m.payload->'odds')='number' and (m.payload->>'odds') ~ '^-?[0-9]{3,6}$'
      and abs((m.payload->>'odds')::int) between 100 and 100000
     having count(*) filter (where lower(m.payload->>'direction')='over')=1
        and count(*) filter (where lower(m.payload->>'direction')='under')=1
    ) then raise exception 'Both current shots-on-goal prices are required. Refresh and try again';end if;
    select jsonb_build_object('price', m.payload->'odds','athlete_id',m.payload->>'athlete_id') into o$q$
+]);
+
+select pg_temp.patch('public.sports_home(text,integer)',
+ 'ab37d88be0fd2e2790f9d86815d9176c0a52b77039d4a7283742621844aa923e', array[
+  $q$and l.observed_at=m.observed_at),'[]'),$q$,
+  $q$and l.observed_at=m.observed_at
+  where m.payload->>'market' is distinct from 'player_shots_on_goal'
+   or (m.payload#>>'{source,retrieved_at}')::timestamptz=(select s.retrieved_at from public.nhl_scorer_snapshots s where s.game_id=m.game_id)),'[]'),$q$
 ]);
 
 select pg_temp.patch('public.sports_grade_market(uuid)',

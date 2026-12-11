@@ -1,0 +1,59 @@
+name: NHL shots on goal
+# Hosted browser proof for #396: Build a Lay on the real patched writers (sports_home and Save from
+# the shots migration on the production-shape replay), at 390px and 1440px. Covers Save, a whole-market
+# withdrawal (hidden and refused), repricing, expiry and reopening from My saved lays, then
+# the unchanged mixed-sport slip. Synthetic fixtures only: no provider, staging or production access.
+on:
+  pull_request:
+    paths:
+      [
+        "supabase/migrations/*nhl_shots_on_goal*.sql",
+        "supabase/rollback/*nhl_shots_on_goal*.sql",
+        "supabase/functions/sports-sync/**",
+        "src/lib/builder-markets.ts",
+        "src/lib/lay-slip.ts",
+        "src/lib/sport-contract.ts",
+        "src/lib/sport-grading.ts",
+        "src/lib/sport-page.ts",
+        "src/components/build-a-lay-board.tsx",
+        "tests/sql/lib/sports-chain.mjs",
+        "tests/sql/nhl-shots-on-goal.mjs",
+        "tests/sports-cadence.test.ts",
+        "scripts/ui-smoke/multisport-lay.mjs",
+        ".github/workflows/nhl-shots-on-goal.yml",
+      ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shots-on-goal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: SQL and cadence checks
+        run: |
+          node tests/sql/nhl-shots-on-goal.mjs
+          node --import tsx --test tests/sports-cadence.test.ts tests/sports-backend.test.ts tests/builder-markets.test.ts
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      - name: Prepare browser
+        run: |
+          npm install --no-save playwright@1.56.1
+          browser_path=$(command -v google-chrome || command -v chromium || true)
+          if [ -n "$browser_path" ]; then echo "CHROMIUM_PATH=$browser_path" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+      - name: Build a Lay with shots on goal, phone and desktop
+        run: |
+          LIVE_SCORES_DISABLED=1 npx next start -H 127.0.0.1 -p 3100 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
+          NHL_SOG_SMOKE=1 node scripts/ui-smoke/multisport-lay.mjs
+          node scripts/ui-smoke/multisport-lay.mjs
