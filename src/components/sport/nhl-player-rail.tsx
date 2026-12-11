@@ -38,7 +38,7 @@ export default function NhlPlayerRail({
   limit?: number;
 }) {
   const cards = scorerCards(rows, now, failed, limit);
-  const projections = useNhlProjection(cards.length > 0);
+  const { projections, roster } = useNhlProjection(cards.length > 0);
   const sogLines = useNhlSogLines(cards.length > 0, now);
   if (!cards.length) return null;
   const anyProjection = cards.some(
@@ -46,7 +46,8 @@ export default function NhlPlayerRail({
   );
   const anyCurrent = cards.some((c) => c.currentUntil !== null);
   const anyShots = cards.some(
-    (c) => sogLineFor(sogLines, c.read.game_id, c.read.player, now) !== null,
+    (c) =>
+      sogLineFor(sogLines, roster, c.read.game_id, c.read.player, now) !== null,
   );
   return (
     <section className="nr" aria-label="NHL anytime goal scorer prices">
@@ -65,7 +66,7 @@ export default function NhlPlayerRail({
                 : `${r.away} @ ${r.home}`;
           const scored = scoredLine(r);
           const proj = projectionFor(projections, r.game_id, r.player);
-          const sog = sogLineFor(sogLines, r.game_id, r.player, now);
+          const sog = sogLineFor(sogLines, roster, r.game_id, r.player, now);
           return (
             <article
               key={`${r.game_id}:${r.player}`}

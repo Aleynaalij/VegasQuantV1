@@ -36,13 +36,20 @@ export function nhlSogLines(page: SportPage | null | undefined, now: number) {
   return lines;
 }
 
-/** The current line for one card (same game, same name key as the projection), or null. */
+/**
+ * The current line for one card, or null. FanDuel names the player only, so the line is tied to
+ * the card only when exactly one skater in that game's roster (`rosterCounts`) has the name: two
+ * same-name skaters, or no roster read yet, show no line on either card.
+ */
 export const sogLineFor = (
   lines: Map<string, SogLine>,
+  roster: Map<string, number>,
   gameId: string,
   player: string,
   now: number,
 ) => {
-  const l = lines.get(`${gameId}:${playerKey(player)}`);
+  const key = `${gameId}:${playerKey(player)}`;
+  if (roster.get(key) !== 1) return null;
+  const l = lines.get(key);
   return l && l.until > now ? l : null;
 };

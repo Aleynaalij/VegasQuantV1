@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nhlSogLines, sogLineFor } from "../src/lib/nhl-sog-lines";
+import {
+  projectSkaters,
+  projectionFor,
+  rosterCounts,
+  type ProjectionInputs,
+} from "../src/lib/nhl-projection";
 import type { SportPage } from "../src/lib/sport-contract";
 
 const now = Date.parse("2026-12-12T20:00:00Z");
@@ -42,18 +48,44 @@ const page = (markets: unknown[], extra: Record<string, unknown> = {}) =>
     ...extra,
   }) as unknown as SportPage;
 
+const skater = (player: string, athlete_id: string, gp = 20) => ({
+  game_id: "g1",
+  athlete_id,
+  player,
+  team_id: "TOR",
+  position: "F" as const,
+  gp,
+  toi: gp * 1100,
+  pp_toi: 0,
+  shots: gp * 2,
+  goals: gp / 5,
+  l5_toi: 1100,
+});
+const inputs = (...skaters: ReturnType<typeof skater>[]): ProjectionInputs => ({
+  league: { F: { toi: 1080 * 1000, shots: 2000, goals: 200 } },
+  teams: {},
+  games: [{ game_id: "g1", away: "BOS", home: "TOR" }],
+  skaters,
+});
+const ROSTER = rosterCounts(
+  inputs(skater("Skater One", "a1"), skater("Skater Two", "a2")),
+);
+
 test("a current two-sided FanDuel shots line is keyed by game and name", () => {
   const lines = nhlSogLines(page(pair()), now);
-  const l = sogLineFor(lines, "g1", "SKATER  one", now);
+  const l = sogLineFor(lines, ROSTER, "g1", "SKATER  one", now);
   assert.deepEqual(l, {
     line: 2.5,
     over: -130,
     under: 105,
     until: Date.parse(time(15)),
   });
-  assert.equal(sogLineFor(lines, "g2", "Skater One", now), null);
+  assert.equal(sogLineFor(lines, ROSTER, "g2", "Skater One", now), null);
   // Past its expiry the card drops it, even before the next read.
-  assert.equal(sogLineFor(lines, "g1", "Skater One", now + 16 * 60_000), null);
+  assert.equal(
+    sogLineFor(lines, ROSTER, "g1", "Skater One", now + 16 * 60_000),
+    null,
+  );
 });
 
 test("no line without membership, one side, or before the migration's market exists", () => {
@@ -71,7 +103,7 @@ test("two different current lines for one skater show neither", () => {
     page([...pair(), ...pair({ line: 3.5 }, "b")]),
     now,
   );
-  assert.equal(sogLineFor(lines, "g1", "Skater One", now), null);
+  assert.equal(sogLineFor(lines, ROSTER, "g1", "Skater One", now), null);
 });
 
 test("started games and older pulls never show", () => {
@@ -90,8 +122,41 @@ test("started games and older pulls never show", () => {
     ]),
     now,
   );
-  assert.equal(sogLineFor(lines, "g1", "Skater One", now), null);
-  assert.ok(sogLineFor(lines, "g1", "Skater Two", now));
+  assert.equal(sogLineFor(lines, ROSTER, "g1", "Skater One", now), null);
+  assert.ok(sogLineFor(lines, ROSTER, "g1", "Skater Two", now));
+});
+
+test("same-name skaters: one valid pair shows on neither card, a unique name keeps its line", () => {
+  // Two different athletes on one team share a name; one is below the model's sample minimum.
+  const game = inputs(
+    skater("Skater One", "a1"),
+    skater("Skater One", "a9", 1),
+    skater("Skater Two", "a2"),
+  );
+  const roster = rosterCounts(game);
+  const lines = nhlSogLines(
+    page([...pair(), ...pair({ player: "Skater Two" }, "b")]),
+    now,
+  );
+  assert.equal(lines.size, 2, "both pairs are valid FanDuel quotes");
+  assert.equal(sogLineFor(lines, roster, "g1", "Skater One", now), null);
+  // No projection either (#394), so the card shows neither number for him.
+  assert.equal(projectionFor(projectSkaters(game), "g1", "Skater One"), null);
+  // The uniquely resolved control keeps its line and its projection.
+  assert.equal(sogLineFor(lines, roster, "g1", "Skater Two", now)?.line, 2.5);
+  assert.ok(projectionFor(projectSkaters(game), "g1", "Skater Two"));
+});
+
+test("no roster read, or a name not on either team, shows no line", () => {
+  const lines = nhlSogLines(page(pair()), now);
+  assert.equal(sogLineFor(lines, new Map(), "g1", "Skater One", now), null);
+  const other = rosterCounts(inputs(skater("Someone Else", "a5")));
+  assert.equal(sogLineFor(lines, other, "g1", "Skater One", now), null);
+  // The same athlete listed twice (traded mid-season, both rows) is still one skater.
+  const traded = rosterCounts(
+    inputs(skater("Skater One", "a1"), skater("Skater One", "a1")),
+  );
+  assert.ok(sogLineFor(lines, traded, "g1", "Skater One", now));
 });
 
 test("the card shows VQ's shots beside the line and says it is not a signal", async () => {

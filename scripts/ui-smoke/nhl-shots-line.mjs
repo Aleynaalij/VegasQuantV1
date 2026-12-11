@@ -29,7 +29,14 @@ const game = {
   start_time: iso(150),
   status: "STATUS_SCHEDULED",
 };
-const skaters = ["Fixture Alpha", "Fixture Bravo", "Fixture Charlie"];
+// Fixture Delta is two different same-team skaters (one below the model's sample minimum) with
+// one valid FanDuel pair between them: neither card may show the line.
+const skaters = [
+  "Fixture Alpha",
+  "Fixture Bravo",
+  "Fixture Charlie",
+  "Fixture Delta",
+];
 const board = skaters.map((player, i) => ({
   game_id: game.id,
   start_time: game.start_time,
@@ -60,6 +67,8 @@ const inputs = {
     ["Fixture Alpha", 24, 84],
     ["Fixture Bravo", 2, 6],
     ["Fixture Charlie", 24, 40],
+    ["Fixture Delta", 24, 70],
+    ["Fixture Delta", 2, 4],
   ].map(([player, gp, s], i) => ({
     game_id: game.id,
     athlete_id: `fx${i}`,
@@ -89,6 +98,7 @@ const quote = {
 const markets = [
   ["Fixture Alpha", 3.5, -115, -105],
   ["Fixture Bravo", 1.5, -140, 110],
+  ["Fixture Delta", 2.5, -120, -110],
 ].flatMap(([player, line, over, under], i) => [
   {
     ...quote,
@@ -120,100 +130,107 @@ const page = (access) => ({
 const overflow = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 try {
-  for (const width of [390, 1440])
-    for (const access of [true, false]) {
-      const ctx = await browser.newContext({
-        viewport: { width, height: 1000 },
-        deviceScaleFactor: 2,
-        reducedMotion: "reduce",
-      });
-      const uid = "00000000-0000-4000-8000-000000000001";
-      await ctx.addInitScript(
-        ({ uid, version }) => {
-          sessionStorage.setItem("vq-prompt-shown", "fixture");
-          localStorage.setItem("vq-app-refresh:" + uid, version);
-          localStorage.setItem(
-            "sb-127-auth-token",
-            JSON.stringify({
-              access_token: "smoke",
-              refresh_token: "smoke",
-              token_type: "bearer",
-              expires_in: 86400,
-              expires_at: Math.floor(Date.now() / 1000) + 86400,
-              user: {
-                id: uid,
-                aud: "authenticated",
-                role: "authenticated",
-                app_metadata: {},
-                user_metadata: { vq_welcome_version: 1 },
-              },
-            }),
+  for (const route of ["/nhl/scorers", "/"])
+    for (const width of [390, 1440])
+      for (const access of [true, false]) {
+        const ctx = await browser.newContext({
+          viewport: { width, height: 1000 },
+          deviceScaleFactor: 2,
+          reducedMotion: "reduce",
+        });
+        const uid = "00000000-0000-4000-8000-000000000001";
+        await ctx.addInitScript(
+          ({ uid, version }) => {
+            sessionStorage.setItem("vq-prompt-shown", "fixture");
+            localStorage.setItem("vq-app-refresh:" + uid, version);
+            localStorage.setItem(
+              "sb-127-auth-token",
+              JSON.stringify({
+                access_token: "smoke",
+                refresh_token: "smoke",
+                token_type: "bearer",
+                expires_in: 86400,
+                expires_at: Math.floor(Date.now() / 1000) + 86400,
+                user: {
+                  id: uid,
+                  aud: "authenticated",
+                  role: "authenticated",
+                  app_metadata: {},
+                  user_metadata: { vq_welcome_version: 1 },
+                },
+              }),
+            );
+          },
+          { uid, version },
+        );
+        let homeReads = 0;
+        await ctx.route("**/rest/v1/rpc/frank_anniversary", (r) =>
+          r.fulfill({ json: { state: "hidden" } }),
+        );
+        await ctx.route("**/rest/v1/rpc/nhl_scorer_board", (r) =>
+          r.fulfill({ json: board }),
+        );
+        await ctx.route("**/rest/v1/rpc/nhl_projection_inputs", (r) =>
+          r.fulfill({ json: inputs }),
+        );
+        await ctx.route("**/rest/v1/rpc/sports_home", (r) => {
+          homeReads++;
+          return r.fulfill({ json: page(access) });
+        });
+        const p = await ctx.newPage(),
+          errors = [];
+        p.on("pageerror", (e) => errors.push(e.message));
+        await p.goto(base + route, { waitUntil: "networkidle" });
+        const cards = p.locator(".nr-card");
+        await cards.first().waitFor();
+        assert.ok(homeReads >= 1);
+        const card = (name) => cards.filter({ hasText: name });
+        if (access) {
+          const alpha = card("Fixture Alpha").locator(".nr-sog");
+          await alpha.waitFor();
+          const a = await alpha.innerText();
+          assert.match(a, /VQ projects\s*3\.\d/);
+          // The projected shots appear once on the card, in the comparison.
+          assert.match(
+            await card("Fixture Alpha").locator(".nr-proj").innerText(),
+            /min expected ice time/,
           );
-        },
-        { uid, version },
-      );
-      let homeReads = 0;
-      await ctx.route("**/rest/v1/rpc/frank_anniversary", (r) =>
-        r.fulfill({ json: { state: "hidden" } }),
-      );
-      await ctx.route("**/rest/v1/rpc/nhl_scorer_board", (r) =>
-        r.fulfill({ json: board }),
-      );
-      await ctx.route("**/rest/v1/rpc/nhl_projection_inputs", (r) =>
-        r.fulfill({ json: inputs }),
-      );
-      await ctx.route("**/rest/v1/rpc/sports_home", (r) => {
-        homeReads++;
-        return r.fulfill({ json: page(access) });
-      });
-      const p = await ctx.newPage(),
-        errors = [];
-      p.on("pageerror", (e) => errors.push(e.message));
-      await p.goto(base + "/nhl/scorers", { waitUntil: "networkidle" });
-      const cards = p.locator(".nr-card");
-      await cards.first().waitFor();
-      assert.ok(homeReads >= 1);
-      const card = (name) => cards.filter({ hasText: name });
-      if (access) {
-        const alpha = card("Fixture Alpha").locator(".nr-sog");
-        await alpha.waitFor();
-        const a = await alpha.innerText();
-        assert.match(a, /VQ projects\s*3\.\d/);
-        // The projected shots appear once on the card, in the comparison.
-        assert.match(
-          await card("Fixture Alpha").locator(".nr-proj").innerText(),
-          /min expected ice time/,
+          assert.match(a, /FanDuel line\s*3\.5/);
+          assert.match(a, /O -115 · U -105/);
+          const b = await card("Fixture Bravo").locator(".nr-sog").innerText();
+          assert.doesNotMatch(b, /VQ projects/);
+          assert.match(b, /FanDuel line\s*1\.5/);
+          assert.equal(
+            await card("Fixture Charlie").locator(".nr-sog").count(),
+            0,
+          );
+          // Same-name skaters: a valid pair, but no line and no projection on that card.
+          const delta = card("Fixture Delta");
+          await delta.first().waitFor();
+          assert.equal(await delta.count(), 1);
+          assert.equal(await delta.locator(".nr-sog").count(), 0);
+          assert.equal(await delta.locator(".nr-proj").count(), 0);
+          await p.getByText(/is not a signal/).waitFor();
+        } else {
+          assert.equal(await p.locator(".nr-sog").count(), 0);
+          assert.equal(await p.getByText(/is not a signal/).count(), 0);
+        }
+        assert.equal(await overflow(p), false);
+        assert.deepEqual(errors, []);
+        if (shots && access && route === "/nhl/scorers") {
+          await p.locator(".nr").scrollIntoViewIfNeeded();
+          await p
+            .locator(".nr")
+            .screenshot({ path: `${shots}/nhl-shots-line-${width}.png` });
+        }
+        await ctx.close();
+        console.log(
+          `PASS NHL shots line ${route} ${width}px ${access ? "member" : "no access"}: ` +
+            (access
+              ? "projection beside line, line alone, nothing without a line, same-name skaters show neither, footnote"
+              : "no line and no footnote"),
         );
-        assert.match(a, /FanDuel line\s*3\.5/);
-        assert.match(a, /O -115 · U -105/);
-        const b = await card("Fixture Bravo").locator(".nr-sog").innerText();
-        assert.doesNotMatch(b, /VQ projects/);
-        assert.match(b, /FanDuel line\s*1\.5/);
-        assert.equal(
-          await card("Fixture Charlie").locator(".nr-sog").count(),
-          0,
-        );
-        await p.getByText(/is not a signal/).waitFor();
-      } else {
-        assert.equal(await p.locator(".nr-sog").count(), 0);
-        assert.equal(await p.getByText(/is not a signal/).count(), 0);
       }
-      assert.equal(await overflow(p), false);
-      assert.deepEqual(errors, []);
-      if (shots && access) {
-        await p.locator(".nr").scrollIntoViewIfNeeded();
-        await p
-          .locator(".nr")
-          .screenshot({ path: `${shots}/nhl-shots-line-${width}.png` });
-      }
-      await ctx.close();
-      console.log(
-        `PASS NHL shots line ${width}px ${access ? "member" : "no access"}: ` +
-          (access
-            ? "projection beside line, line alone, nothing without a line, footnote"
-            : "no line and no footnote"),
-      );
-    }
 } finally {
   await browser.close();
 }

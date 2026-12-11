@@ -58,6 +58,20 @@ export const playerKey = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z]/g, "");
 
+/**
+ * Distinct skaters per game and normalised name, from everyone who has played for either team this
+ * season (sample minimum or not). A FanDuel quote carries only a name, so a price can be tied to a
+ * card only when exactly one skater in that game has it.
+ */
+export function rosterCounts(inputs: ProjectionInputs | null | undefined) {
+  const ids = new Map<string, Set<string>>();
+  for (const s of inputs?.skaters || []) {
+    const k = `${s.game_id}:${playerKey(s.player)}`;
+    ids.set(k, (ids.get(k) ?? new Set()).add(s.athlete_id));
+  }
+  return new Map([...ids].map(([k, v]) => [k, v.size]));
+}
+
 export function projectSkaters(inputs: ProjectionInputs | null | undefined) {
   const out = new Map<string, Projection>();
   if (!inputs) return out;
