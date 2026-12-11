@@ -6,7 +6,11 @@
 
 export const PROP_MARKETS = {
   nba: { player_points: "PTS", player_rebounds: "REB" },
-  nhl: { player_points: "PTS", player_goals: "GOALS" },
+  nhl: {
+    player_points: "PTS",
+    player_goals: "GOALS",
+    player_shots_on_goal: "SOG",
+  },
   nfl: {
     player_pass_yds: "PASS YDS",
     player_rush_yds: "RUSH YDS",
@@ -210,7 +214,9 @@ export function parseSlip(raw: string | null): SlipLeg[] {
         ...(sport !== "nba" && typeof expiry === "string"
           ? { sport, expiresAt: expiry }
           : {}),
-        ...(sport === "nba" && isStr(l.observedAt, 40) && Number.isFinite(Date.parse(l.observedAt))
+        ...(sport === "nba" &&
+        isStr(l.observedAt, 40) &&
+        Number.isFinite(Date.parse(l.observedAt))
           ? { observedAt: l.observedAt }
           : {}),
         stat: l.stat as string,

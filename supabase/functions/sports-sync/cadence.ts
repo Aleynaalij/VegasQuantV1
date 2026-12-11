@@ -23,6 +23,9 @@ export const PROP_MARKETS: Record<string, string> = {
   soccer: "player_goal_scorer_anytime,player_shots_on_target",
 };
 export const PROP_COST: Record<string, number> = { nhl: 3, soccer: 2 };
+/** NHL shots on goal (FanDuel only). The Odds API bills one credit per market for up to ten named
+ *  books, so a pull with shots costs 4 instead of 3. */
+export const NHL_SOG = "player_shots_on_goal";
 /** Game-line markets per sport; The Odds API charges one credit per market per refresh. NCAAB
  *  totals share the same 50-credit day, so they cost refreshes, not extra credits. */
 export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,spreads,totals", soccer: "h2h,totals" };
@@ -157,6 +160,9 @@ export function nhlPropsDue(start: number, now: number, last: number | null) {
     return left <= 9 * H && (last as number) < start - 9 * H;
   }
   if (!pulled) return true;
+  // The closing pull: inside the last 30 minutes, due as soon as the game has none yet, so a price
+  // that lapses at puck drop is always refreshed once (a 15-minute cron reaches every game there).
+  if (left <= CLOSING && !closingDone(start, last)) return true;
   return now - (last as number) >= (left <= 2 * H ? 25 * 60000 : 2 * H);
 }
 
@@ -164,6 +170,48 @@ export function nhlPropsDue(start: number, now: number, last: number | null) {
  *  that every other run), so a game has at most four of them from the 2-hour mark. */
 const FINAL_WINDOW = 2 * H;
 const FINAL_PULLS = 4;
+/** The last 30 minutes before puck drop: every game today is owed one pull in here. */
+const CLOSING = 30 * 60000;
+/** Whether a game already had its closing pull. */
+export function closingDone(start: number, last: number | null) {
+  return last !== null && Number.isFinite(last) && last >= start - CLOSING;
+}
+/**
+ * Event order for one run: games owed their closing pull go first, those not yet tried ahead of
+ * retries; the rest keep their order. A run takes 8 events and the last 30 minutes see two runs, so
+ * a busy slate needs every closing slot: neither an extra refresh of an earlier game nor a retry may
+ * take a game's first closing attempt. `tried` is the last reserved attempt (kept even if it failed).
+ */
+export function closingFirst<T>(
+  items: T[],
+  start: (x: T) => number,
+  last: (x: T) => number | null,
+  tried: (x: T) => number | null,
+  now: number,
+) {
+  const owed = (x: T) => {
+    const s = start(x);
+    return Number.isFinite(s) && s > now && s - now <= CLOSING && !closingDone(s, last(x));
+  };
+  const retry = (x: T) => closingDone(start(x), tried(x));
+  return [
+    ...items.filter((x) => owed(x) && !retry(x)),
+    ...items.filter((x) => owed(x) && retry(x)),
+    ...items.filter((x) => !owed(x)),
+  ];
+}
+/** Prop-cache key of an event's last reserved pull, written before the paid call. */
+export const triedKey = (id: string) => `${id}:try`;
+/**
+ * The markets and credits of one NHL event pull. Shots on goal join only with the server opt-in
+ * (NHL_SOG_ENABLED) and only inside the final two hours: a quote lapses 30 minutes after FanDuel
+ * stamps it and Save needs a current one, so an earlier shots pull would spend a credit on lines no
+ * member can save. Morning and midday pulls stay at 3 credits.
+ */
+export function nhlPropRequest(o: { sog: boolean; start: number; now: number }) {
+  const markets = o.sog && o.start - o.now <= FINAL_WINDOW ? `${PROP_MARKETS.nhl},${NHL_SOG}` : PROP_MARKETS.nhl;
+  return { markets, cost: markets.split(",").length };
+}
 /** Credits the remaining final-window pulls of today's games still need. */
 export function nhlFinalNeed(starts: number[], now: number, cost: number) {
   const end = etDayEnd(now);
@@ -183,15 +231,53 @@ export function nhlFinalNeed(starts: number[], now: number, cost: number) {
  */
 export function nhlPullAffordable(o: {
   start: number;
+  /** This game's previous pull, if any. */
+  last?: number | null;
   now: number;
+  /** This pull's credits. */
   cost: number;
+  /** Credits of a final-window pull (4 with shots on goal); defaults to `cost`. */
+  finalCost?: number;
   spent: number;
   cap: number;
-  starts: number[];
+  /** Today's games with their previous pull and last reserved attempt, this one included. */
+  games: { start: number; last: number | null; tried?: number | null }[];
+  /** This game's last reserved attempt (kept when the request failed). */
+  tried?: number | null;
 }) {
   if (o.spent + o.cost > o.cap) return false;
-  if (o.start - o.now <= FINAL_WINDOW) return true;
-  return o.spent + o.cost + nhlFinalNeed(o.starts, o.now, o.cost) <= o.cap;
+  const finalCost = o.finalCost ?? o.cost;
+  const end = etDayEnd(o.now);
+  // Every game today still owed its closing pull keeps one final-window pull in reserve. A game
+  // whose closing attempt was already reserved has spent its slot, even if the request failed.
+  const owed =
+    o.games.filter(
+      (g) =>
+        Number.isFinite(g.start) && g.start > o.now && g.start <= end &&
+        !closingDone(g.start, g.last) && !closingDone(g.start, g.tried ?? null),
+    ).length * finalCost;
+  const left = o.start - o.now;
+  const last = o.last ?? null;
+  if (left <= CLOSING && !closingDone(o.start, last)) {
+    // A first closing attempt spends its own reserved slot; a retry spends the spare.
+    if (!closingDone(o.start, o.tried ?? null)) return o.spent + o.cost + owed - finalCost <= o.cap;
+    return o.spent + o.cost + owed <= o.cap;
+  }
+  // Any other pull leaves every closing pull covered plus one spare, so a failed closing request
+  // can be retried on the next run.
+  const floor = owed + finalCost;
+  if (left <= FINAL_WINDOW) {
+    // An extra final-window pull also leaves each later game as many final pulls as this one has had
+    // (one per 25 minutes into its window), so neither slate squeezes the other to its closing pull.
+    const had = Math.floor((FINAL_WINDOW - left) / (25 * 60000));
+    const later = o.games.filter((g) => g.start - o.now > FINAL_WINDOW && g.start <= end).length;
+    return o.spent + o.cost + floor + later * Math.min(FINAL_PULLS - 1, had + 1) * finalCost <= o.cap;
+  }
+  // The 2-hourly pulls inside 6 hours give way to every final window at full price. The morning
+  // and midday pulls (Mike, Dec 9 and 10) hold back the same credits as before shots on goal, 12 per
+  // game: reserving four 4-credit final pulls would cancel every morning pull on a 16-game night.
+  const need = nhlFinalNeed(o.games.map((g) => g.start), o.now, left <= 6 * H ? finalCost : o.cost);
+  return o.spent + o.cost + Math.max(floor, need) <= o.cap;
 }
 
 /** Credits soccer props used today (ET), kept in the props cache under one reserved key. */

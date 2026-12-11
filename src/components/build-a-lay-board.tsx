@@ -188,7 +188,9 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
               >
                 <option value="all">All markets</option>
                 {Object.values(PROP_MARKETS[sport]).map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {s === "SOG" ? "Shots on goal" : s}
+                  </option>
                 ))}
               </select>
             </label>

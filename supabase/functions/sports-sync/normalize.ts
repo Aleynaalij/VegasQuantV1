@@ -21,6 +21,7 @@ export const allowedMarkets = {
     "totals",
     "player_points",
     "player_goals",
+    "player_shots_on_goal",
     "player_goal_scorer_anytime",
   ],
   ncaab: ["h2h", "spreads", "totals"],
@@ -189,7 +190,11 @@ export function normalizeMarkets(
       for (const m of array(b.markets)) {
         if (!(allowedMarkets[sport] as readonly string[]).includes(m.key))
           continue;
-        const at = iso(m.last_update || b.last_update);
+        // NHL shots on goal are FanDuel only and need the market's own timestamp: a bookmaker-level
+        // time can be newer than the shots line itself.
+        const sog = sport === "nhl" && m.key === "player_shots_on_goal";
+        if (sog && bookKey !== "fanduel") continue;
+        const at = iso(sog ? m.last_update : m.last_update || b.last_update);
         if (!at || Date.parse(at) > now || now - Date.parse(at) > 30 * 60000)
           continue;
         // A three-way market is not the requested overtime-inclusive NHL moneyline. Soccer's match
@@ -283,6 +288,8 @@ export function normalizeMarkets(
               ? m.key === "player_goal_scorer_anytime"
                 ? "Player scores in 90 minutes plus stoppage time; own goals, extra time and shootouts do not count."
                 : "Shots on target in 90 minutes plus stoppage time; extra time and shootouts do not count."
+              : sog
+              ? "Official shots on goal; player must take the ice. Overtime counts; shootout attempts do not."
               : isPlayer
               ? "Player must appear on ice; overtime counts, shootout goals excluded. Points = goals + assists."
               : sport === "soccer"
@@ -347,8 +354,11 @@ export function bookSnapshots(
 ): BookSnapshot[] {
   const out = new Map<string, BookSnapshot>();
   const at = new Date(now).toISOString();
-  const markets = requested.filter((m) =>
-    (allowedMarkets[sport] as readonly string[]).includes(m),
+  // NHL shots on goal stay FanDuel-only: no other-book comparison rows.
+  const markets = requested.filter(
+    (m) =>
+      !(sport === "nhl" && m === "player_shots_on_goal") &&
+      (allowedMarkets[sport] as readonly string[]).includes(m),
   );
   for (const e of array(Array.isArray(events) ? events : [events])) {
     if (e.sport_key !== oddsKeys[sport]) continue;
