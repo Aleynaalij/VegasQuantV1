@@ -13,7 +13,10 @@ begin
  or (select count(*) from private.age_checks)<>2 then raise exception 'Unexpected principals'; end if;
  insert into auth.users(id,raw_app_meta_data,banned_until) values(publisher,'{"publisher":"vq_dealer"}','infinity');
  insert into private.zone_automation values('vq_dealer',publisher);
- insert into public.community_profiles values(publisher,'TheDealer');
+ insert into public.community_profiles(user_id,username) values(publisher,'TheDealer');
+ insert into public.community_profiles(user_id,username,avatar)
+ select id,case when email='member@fixture.invalid' then 'FixtureMember' else 'FixtureFree' end,'⚽'
+ from auth.users where email in ('member@fixture.invalid','free@fixture.invalid');
  insert into public.community_posts(user_id,author_name,sport,kind,title,body,card,created_at)
  values(publisher,'TheDealer','soccer','talk','Synthetic EPL research','Fixture only','vq-publication:v1',now());
  insert into public.sports_games(id,sport,provider_id,slug,start_time,payload)

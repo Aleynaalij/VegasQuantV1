@@ -44,6 +44,11 @@ ${age.slice(0, age.indexOf("create function private.begin_age_check"))}
 update private.age_policy set enforced=true;
 create table public.feed_runs(provider text,status text,details jsonb,created_at timestamptz default now());
 ${section("create table private.zone_automation", "create table private.age_policy")}
+alter table public.community_profiles add column avatar text;
+alter table public.community_profiles enable row level security;
+create policy fixture_self on public.community_profiles for select to authenticated
+ using(user_id=auth.uid() and private.age_member_allowed());
+grant select on public.community_profiles to authenticated;
 ${fn("20261106221738", "private.is_dealer_publisher")}
 ${fn("20261014041536", "private.community_member_allowed")}
 ${section(" revoke all on function private.is_dealer_publisher", "end loop; end $$;")}end loop; end $$;

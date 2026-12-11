@@ -100,6 +100,22 @@ try {
   );
   const page = await context.newPage();
   page.setDefaultTimeout(45000);
+  // Walk normal browser onboarding without manipulating localStorage or dialog state.
+  const refresh = page.locator("dialog.app-refresh-dialog[open]");
+  await page.addLocatorHandler(refresh, async () => {
+    await refresh.getByRole("checkbox").check();
+    await refresh
+      .getByRole("button", { name: "Continue to Vegas Quant" })
+      .click();
+  });
+  const later = page
+    .locator("dialog[open]")
+    .getByRole("button", { name: "Maybe later", exact: true });
+  await page.addLocatorHandler(later, () => later.click());
+  page.on("response", (r) => {
+    if (r.url().startsWith(api + "/rest/v1/community_profiles"))
+      console.log("Profile read", r.status());
+  });
   page.on("pageerror", (e) => console.log("client exception", e.name));
   page.on("requestfailed", (r) => {
     if (r.url().startsWith(api))
