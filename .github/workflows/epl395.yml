@@ -1,0 +1,26 @@
+name: EPL 395 disposable Auth
+on:
+  push:
+    branches: [codex/epl-auth-395]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.repository == 'Aleynaalij/VegasQuantV1' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run pinned candidate in a networkless namespace
+        run: bash scripts/epl395/run.sh
+      - name: Require signed-in browser receipt
+        run: grep -Fx 'EPL395 AUTH=3 CHROMIUM=390 DENIALS=2 RESEARCH=OK WITHDRAWAL=OK' "$RUNNER_TEMP/epl395-receipt"
+      - if: always()
+        run: |
+          for c in test rest auth db; do
+            if docker inspect "epl395-$c" >/dev/null 2>&1; then docker rm -fv "epl395-$c"; fi
+          done
+          rm -rf "$RUNNER_TEMP/epl395" "$RUNNER_TEMP/epl395-receipt"
