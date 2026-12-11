@@ -11,6 +11,8 @@ export type ScorerRow = {
   player: string;
   odds: number;
   observed_at: string;
+  expires_at?: string;
+  in_latest_snapshot?: boolean;
   athlete_id: string | null;
   team_abbr: string | null;
   gp: number | null;
@@ -62,4 +64,36 @@ export function byGame(reads: ScorerRead[]) {
   ))
     games.set(r.game_id, [...(games.get(r.game_id) || []), r]);
   return [...games.values()];
+}
+
+// Pilot cutoff for an observed price. A scheduled puck drop always closes it sooner.
+export const SCORER_PRICE_MAX_AGE_MS = 30 * 60 * 1000;
+
+export function scorerQuoteDeadline(
+  row: ScorerRow,
+  now: number,
+): number | null {
+  if (row.in_latest_snapshot !== true || !row.expires_at) return null;
+  const observed = Date.parse(row.observed_at);
+  const start = Date.parse(row.start_time);
+  const deadline = Math.min(
+    Date.parse(row.expires_at),
+    observed + SCORER_PRICE_MAX_AGE_MS,
+    start,
+  );
+  return observed <= now && now < deadline ? deadline : null;
+}
+
+export type ScorerBoardState = {
+  rows: ScorerRead[] | null;
+  failed: boolean;
+};
+
+export function receiveScorerBoard(
+  previous: ScorerBoardState,
+  rows: ScorerRow[] | null,
+): ScorerBoardState {
+  if (rows === null)
+    return previous.failed ? previous : { ...previous, failed: true };
+  return { rows: scorerReads(rows), failed: false };
 }

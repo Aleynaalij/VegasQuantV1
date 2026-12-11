@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "codex/nba-matchup-live-tracker": false,
+      "codex/nhl-scorer-freshness": false,
       "codex/nba-last-opponent": false,
       "codex/private-development-transition": false,
       "codex/atlas-combined-stage": false,

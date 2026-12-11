@@ -1,3 +1,4 @@
+import { storeEventProps } from "./event-props.ts";
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
 import {
@@ -34,7 +35,10 @@ import {
   sha256,
   summaryUrl,
 } from "./normalize.ts";
-import type { FeedSport as NewSport, SportGame } from "../../../src/lib/sport-contract.ts";
+import type {
+  FeedSport as NewSport,
+  SportGame,
+} from "../../../src/lib/sport-contract.ts";
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -91,6 +95,7 @@ async function read(url: string) {
   });
   if (!res.ok) throw Error(`Source HTTP ${res.status}`);
   const body = await res.text();
+  const retrievedAt = new Date().toISOString();
   if (body.length > 10000000) throw Error("Source too large");
   const clean = new URL(url);
   clean.searchParams.delete("apiKey");
@@ -99,7 +104,7 @@ async function read(url: string) {
     source: {
       url: clean.toString(),
       sha256: await sha256(body),
-      retrieved_at: new Date().toISOString(),
+      retrieved_at: retrievedAt,
       body,
     },
     remaining: res.headers.has("x-requests-remaining")
@@ -339,22 +344,32 @@ Deno.serve(async (req: Request) => {
       // Pace line refreshes across the day's budget, counting only games a book has priced. Only the
       // latest priced tip matters, so walk today's tip times from the last one back and stop at the
       // first time slot with any market: one row per probe, so no result-size limit can hide a game.
-      const todays = games.filter((g) => Date.parse(g.start_time) <= etDayEnd(now));
-      const { priced, error: pacingError } = await pricedForPacing(todays, async (ids) => {
-        const q = await db
-          .from("sports_markets")
-          .select("game_id")
-          .in("game_id", ids)
-          .gte("observed_at", new Date(now - 36 * 3600000).toISOString())
-          .limit(1);
-        if (q.error) throw q.error;
-        return q.data?.[0]?.game_id ?? null;
-      });
+      const todays = games.filter(
+        (g) => Date.parse(g.start_time) <= etDayEnd(now),
+      );
+      const { priced, error: pacingError } = await pricedForPacing(
+        todays,
+        async (ids) => {
+          const q = await db
+            .from("sports_markets")
+            .select("game_id")
+            .in("game_id", ids)
+            .gte("observed_at", new Date(now - 36 * 3600000).toISOString())
+            .limit(1);
+          if (q.error) throw q.error;
+          return q.data?.[0]?.game_id ?? null;
+        },
+      );
       if (pacingError) errors.push("cadence: " + pacingError);
       // Soccer lines pace against their own 20 of the day's 40 credits; props spend the other 20.
       const propSpent =
-        sport === "soccer" ? propCreditsToday({ ...settings.prop_fetched }, now) : 0;
-      const linesReserved = Math.max(0, reservedToday(settings, now) - propSpent);
+        sport === "soccer"
+          ? propCreditsToday({ ...settings.prop_fetched }, now)
+          : 0;
+      const linesReserved = Math.max(
+        0,
+        reservedToday(settings, now) - propSpent,
+      );
       const interval = linesInterval({
         now,
         games: todays,
@@ -431,8 +446,8 @@ Deno.serve(async (req: Request) => {
             sport === "soccer"
               ? soccerPropsDue(start, now, last)
               : nhlPropsDue(start, now, last);
-          if (!gameForEvent(e, games) || !due || !/^[a-zA-Z0-9_-]+$/.test(e.id))
-            continue;
+          const game = gameForEvent(e, games);
+          if (!game || !due || !/^[a-zA-Z0-9_-]+$/.test(e.id)) continue;
           if (checked++ >= settings.max_prop_events) break;
           try {
             const markets = PROP_MARKETS[sport];
@@ -467,22 +482,47 @@ Deno.serve(async (req: Request) => {
             );
             // FanDuel posts no Premier League player markets, so soccer props are other books only
             // (sports_book_quotes); sports_markets keeps soccer to FanDuel's match markets.
-            if (sport !== "soccer")
-              await rpc("ingest_sports", {
-                p: {
-                  sport,
-                  source: r.source,
-                  markets: normalizeMarkets(
-                    r.data,
+            await storeEventProps(
+              sport,
+              async () => {
+                if (
+                  r.data?.id !== e.id ||
+                  r.data?.sport_key !== oddsKeys.nhl ||
+                  !Array.isArray(r.data.bookmakers) ||
+                  gameForEvent(r.data, games)?.id !== game.id ||
+                  r.data.bookmakers.some(
+                    (book: any) =>
+                      book?.key === "fanduel" &&
+                      (!Array.isArray(book.markets) ||
+                        book.markets.some(
+                          (market: any) =>
+                            market?.key === "player_goal_scorer_anytime" &&
+                            !Array.isArray(market.outcomes),
+                        )),
+                  )
+                )
+                  throw Error("Invalid NHL event odds response");
+                await rpc("ingest_nhl_scorer_snapshot", {
+                  p_game: game.id,
+                  p: {
                     sport,
-                    games,
-                    r.source,
-                    Date.now(),
-                  ),
-                  details: { prop_event: e.id, credits_remaining: r.remaining },
-                },
-              });
-            await books(sport, r.data, games, r.source, markets, errors);
+                    source: r.source,
+                    markets: normalizeMarkets(
+                      r.data,
+                      sport,
+                      games,
+                      r.source,
+                      Date.now(),
+                    ),
+                    details: {
+                      prop_event: e.id,
+                      credits_remaining: r.remaining,
+                    },
+                  },
+                });
+              },
+              () => books(sport, r.data, games, r.source, markets, errors),
+            );
             cache[e.id] = new Date(now).toISOString();
             await rpc("sports_feed_checkpoint", {
               p_sport: sport,

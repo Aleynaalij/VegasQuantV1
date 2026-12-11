@@ -3,6 +3,9 @@ import test from "node:test";
 import {
   byGame,
   implied,
+  receiveScorerBoard,
+  scorerQuoteDeadline,
+  SCORER_PRICE_MAX_AGE_MS,
   scorerReads,
   type ScorerRow,
 } from "../src/lib/nhl-scorers";
@@ -15,6 +18,8 @@ const row = (o: Partial<ScorerRow>): ScorerRow => ({
   player: "Sample Wing",
   odds: 200,
   observed_at: "2026-12-07T20:00:00Z",
+  expires_at: "2026-12-07T20:30:00Z",
+  in_latest_snapshot: true,
   athlete_id: "1",
   team_abbr: "SEA",
   gp: 20,
@@ -52,5 +57,70 @@ test("groups by game in start order, shortest price first", () => {
   assert.deepEqual(
     games.map((g) => g.map((r) => r.player)),
     [["Short", "Long"], ["Sample Wing"]],
+  );
+});
+
+test("a stored quote expires in an open board and remains expired on a new load", () => {
+  const observed = Date.parse("2026-12-07T20:00:00Z");
+  const expires = observed + SCORER_PRICE_MAX_AGE_MS;
+  const initial = { rows: null, failed: false };
+  const opened = receiveScorerBoard(initial, [row({})]);
+  const [quote] = opened.rows!;
+  assert.equal(scorerQuoteDeadline(quote, expires - 1), expires);
+  assert.equal(scorerQuoteDeadline(quote, expires), null);
+  const reloaded = receiveScorerBoard(initial, [row({})]);
+  assert.equal(scorerQuoteDeadline(reloaded.rows![0], expires + 1), null);
+  assert.equal(reloaded.rows![0].rate, 40);
+
+  const refreshed = receiveScorerBoard(opened, [
+    row({
+      observed_at: new Date(expires).toISOString(),
+      expires_at: new Date(expires + SCORER_PRICE_MAX_AGE_MS).toISOString(),
+      odds: 220,
+    }),
+  ]);
+  assert.ok(scorerQuoteDeadline(refreshed.rows![0], expires + 1));
+  assert.equal(refreshed.rows![0].odds, 220);
+  assert.equal(refreshed.rows![0].rate, 40);
+});
+
+test("never marks future, malformed, or post-start observations current", () => {
+  const now = Date.parse("2026-12-07T20:15:00Z");
+  assert.equal(scorerQuoteDeadline(row({ observed_at: "invalid" }), now), null);
+  assert.equal(
+    scorerQuoteDeadline(row({ observed_at: "2026-12-07T20:16:00Z" }), now),
+    null,
+  );
+  assert.equal(
+    scorerQuoteDeadline(row({ start_time: "2026-12-07T20:15:00Z" }), now),
+    null,
+  );
+});
+
+test("an empty read is distinct from failure, repeated failures are stable, and reads recover", () => {
+  const initial = { rows: null, failed: false };
+  const empty = receiveScorerBoard(initial, []);
+  assert.deepEqual(empty, { rows: [], failed: false });
+  const loaded = receiveScorerBoard(empty, [row({})]);
+  const failed = receiveScorerBoard(loaded, null);
+  assert.equal(failed.failed, true);
+  assert.equal(failed.rows, loaded.rows);
+  assert.equal(receiveScorerBoard(failed, null), failed);
+  assert.deepEqual(receiveScorerBoard(failed, []), empty);
+  const recovered = receiveScorerBoard(failed, [row({ odds: 220 })]);
+  assert.equal(recovered.failed, false);
+  assert.equal(recovered.rows![0].odds, 220);
+});
+
+test("a withdrawn player has no current quote before its original expiry", () => {
+  const now = Date.parse("2026-12-07T20:11:00Z");
+  assert.ok(scorerQuoteDeadline(row({}), now));
+  assert.equal(
+    scorerQuoteDeadline(row({ in_latest_snapshot: false }), now),
+    null,
+  );
+  assert.equal(
+    scorerQuoteDeadline(row({ in_latest_snapshot: undefined }), now),
+    null,
   );
 });
