@@ -71,7 +71,16 @@ export function projectSkaters(inputs: ProjectionInputs | null | undefined) {
   const opponent = new Map<string, Record<string, string>>();
   for (const g of inputs.games || [])
     opponent.set(g.game_id, { [g.away]: g.home, [g.home]: g.away });
+  // FanDuel quotes name the player only. Two skaters in one game whose names normalise alike (both
+  // Sebastian Ahos when Carolina meets the Islanders) cannot be told apart, so neither gets a
+  // projection rather than one silently taking the other's.
+  const seen = new Map<string, number>();
   for (const s of inputs.skaters || []) {
+    const k = `${s.game_id}:${playerKey(s.player)}`;
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+  }
+  for (const s of inputs.skaters || []) {
+    if ((seen.get(`${s.game_id}:${playerKey(s.player)}`) ?? 0) > 1) continue;
     const lg = inputs.league?.[s.position];
     if (!lg || lg.toi <= 0 || lg.shots <= 0 || s.gp < MIN_GP || s.toi <= 0)
       continue;
@@ -103,7 +112,7 @@ export function projectSkaters(inputs: ProjectionInputs | null | undefined) {
   return out;
 }
 
-/** Projection for one board row (same game, same player name). */
+/** Projection for one board row (same game, same player name; none when the name is ambiguous). */
 export const projectionFor = (
   map: Map<string, Projection>,
   gameId: string,

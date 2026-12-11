@@ -7,6 +7,8 @@
       "claude/nhl-props-budget": false,
       "claude/nhl-player-faces": false,
       "claude/nhl-projection": false,
+      "claude/nhl-projection-namesakes": false,
+      "claude/nhl-sog-port": false,
       "codex/nba-last-opponent": false,
       "codex/private-development-transition": false,
       "codex/atlas-combined-stage": false,

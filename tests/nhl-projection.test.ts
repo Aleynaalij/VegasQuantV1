@@ -102,6 +102,44 @@ test("board names match ESPN names across accents and punctuation", () => {
   );
 });
 
+test("same-game namesakes get no projection, whatever the row order", () => {
+  const a = skater({ athlete_id: "1", player: "Sebastian Aho", team_id: "10" });
+  const b = skater({
+    athlete_id: "2",
+    player: "Sebastian Aho",
+    team_id: "20",
+    position: "D",
+    shots: 20,
+    goals: 1,
+  });
+  for (const rows of [
+    [a, b],
+    [b, a],
+  ]) {
+    const map = projectSkaters(inputs(rows));
+    assert.equal(projectionFor(map, "g1", "Sebastian Aho"), null);
+  }
+  // A namesake below the games minimum still makes the quote ambiguous.
+  const rookie = skater({
+    athlete_id: "3",
+    player: "Sebastian Aho",
+    team_id: "20",
+    gp: 1,
+  });
+  assert.equal(
+    projectionFor(projectSkaters(inputs([a, rookie])), "g1", "Sebastian Aho"),
+    null,
+  );
+  // Different games are fine.
+  const other = { ...b, game_id: "g2" };
+  const map = projectSkaters({
+    ...inputs([a, other]),
+    games: [...inputs([]).games, { game_id: "g2", away: "20", home: "30" }],
+  });
+  assert.ok(projectionFor(map, "g1", "Sebastian Aho"));
+  assert.ok(projectionFor(map, "g2", "Sebastian Aho"));
+});
+
 test("the card labels the projection and never calls it an edge", () => {
   const rail = readFileSync("src/components/sport/nhl-player-rail.tsx", "utf8");
   assert.match(rail, /VQ projection/);
