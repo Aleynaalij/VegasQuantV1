@@ -46,6 +46,9 @@ import SectionBoundary from "@/components/section-boundary";
 import HomeDealer from "@/components/home2/home-dealer";
 import SportIcon from "@/components/sport-icon";
 import { NhlChipHold } from "@/components/frank-anniversary-gate";
+import NhlPlayerRail from "@/components/sport/nhl-player-rail";
+import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
+import { scorerCards } from "@/lib/nhl-scorer-cards";
 import "./home3.css";
 
 export type Home3Props = {
@@ -539,6 +542,28 @@ function EdgeRail({
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+/** NHL goal scorers with faces, members only; nothing at all when no card has a price to show. */
+function NhlScorerSection() {
+  const { member, rows, failed, now } = useNhlScorerBoard();
+  if (!member || !scorerCards(rows, now, failed).length) return null;
+  return (
+    <section className="h3-section" aria-labelledby="h3-nhl-scorers-title">
+      <SectionHead
+        id="h3-nhl-scorers-title"
+        icon={<Sparkles size={13} />}
+        eyebrow="NHL · goal scorers"
+        title={
+          <>
+            <span>Anytime</span> goal prices
+          </>
+        }
+        link={{ href: "/nhl?tab=scorers", label: "Every skater" }}
+      />
+      <NhlPlayerRail rows={rows} now={now} failed={failed} limit={10} />
     </section>
   );
 }
@@ -1115,6 +1140,9 @@ export function Home3View({
               now={clock}
               burgundyPreview={burgundyPreview}
             />
+            <NhlChipHold>
+              <NhlScorerSection />
+            </NhlChipHold>
             <StreakRail
               rows={edges.rows}
               now={clock}

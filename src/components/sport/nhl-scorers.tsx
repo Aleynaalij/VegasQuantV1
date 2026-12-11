@@ -14,6 +14,7 @@ import {
   type ScorerRead,
   type ScorerRow,
 } from "@/lib/nhl-scorers";
+import NhlPlayerRail from "./nhl-player-rail";
 import "@/app/nba-player-prop.css";
 
 const EMPTY_BOARD: ScorerBoardState = { rows: null, failed: false };
@@ -154,6 +155,7 @@ export default function NhlScorers({
           No FanDuel anytime goal prices are recorded for upcoming games.
         </p>
       ) : null}
+      <NhlPlayerRail rows={rows} now={now} failed={failed} />
       {rows?.length
         ? byGame(rows).map((game) => (
             <section key={game[0].game_id} className="pp-card">
