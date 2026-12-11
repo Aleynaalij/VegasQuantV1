@@ -23,4 +23,4 @@ jobs:
           for c in test rest auth db; do
             if docker inspect "epl395-$c" >/dev/null 2>&1; then docker rm -fv "epl395-$c"; fi
           done
-          rm -rf "$RUNNER_TEMP/epl395" "$RUNNER_TEMP/epl395-receipt"
+          sudo rm -rf -- "$RUNNER_TEMP/epl395" "$RUNNER_TEMP/epl395-receipt"

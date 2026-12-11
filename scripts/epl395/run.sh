@@ -49,8 +49,8 @@ for i in {1..60}; do
   sleep 1
 done
 docker exec epl395-db wget -qO /dev/null http://127.0.0.1:9999/health
-node harness/schema.mjs > harness/schema.sql
-sql < harness/schema.sql
+node harness/schema.mjs > "$RUNNER_TEMP/epl395/schema.sql"
+sql < "$RUNNER_TEMP/epl395/schema.sql"
 docker run "$net" -d --name epl395-rest -e PGRST_DB_URI -e PGRST_JWT_SECRET -e PGRST_DB_ANON_ROLE=anon \
  -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3000 postgrest/postgrest:v12.2.12 >/dev/null
 # Fixture preparation ends before the app starts. Never give app/browser admin credentials.
