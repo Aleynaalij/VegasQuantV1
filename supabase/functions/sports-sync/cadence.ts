@@ -2,11 +2,14 @@
 // Spreads the refreshes left today evenly until the last priced tip-off of the ET day, so the
 // evening slate still has current prices. Only games a book has priced count: listed games that
 // never get odds (early tournament slots, placeholders) must not burn the budget.
-export const DAILY_CAP: Record<string, number> = { nhl: 150, ncaab: 50, soccer: 40 }; // mirrors sports_reserve_credits
+export const DAILY_CAP: Record<string, number> = { nhl: 300, ncaab: 50, soccer: 40 }; // mirrors sports_reserve_credits
 /** Soccer splits its 40-credit day: 20 for match lines (as before player props) and 20 for props, so
- *  a busy lines morning can never starve the pre-kickoff prop pulls, or the other way round. */
-export const LINES_CAP: Record<string, number> = { soccer: 20 };
-export const PROP_CAP: Record<string, number> = { soccer: 20 };
+ *  a busy lines morning can never starve the pre-kickoff prop pulls, or the other way round.
+ *  NHL (Mike, Dec 11: double the allowance) splits 300: 60 for game lines and 240 for player props.
+ *  At 150 shared, lines paced against the whole day and props ran it dry by mid-morning, leaving
+ *  the evening slate, when members look, with no current prices. */
+export const LINES_CAP: Record<string, number> = { soccer: 20, nhl: 60 };
+export const PROP_CAP: Record<string, number> = { soccer: 20, nhl: 240 };
 /** Whether a lines refresh fits the sport's lines share (sports without a split use the daily cap). */
 export function linesAllowed(sport: string, linesReserved: number, cost: number) {
   const cap = LINES_CAP[sport];
@@ -155,6 +158,40 @@ export function nhlPropsDue(start: number, now: number, last: number | null) {
   }
   if (!pulled) return true;
   return now - (last as number) >= (left <= 2 * H ? 25 * 60000 : 2 * H);
+}
+
+/** NHL pulls inside the last 2 hours before puck drop come every 25 minutes (a 15-minute cron makes
+ *  that every other run), so a game has at most four of them from the 2-hour mark. */
+const FINAL_WINDOW = 2 * H;
+const FINAL_PULLS = 4;
+/** Credits the remaining final-window pulls of today's games still need. */
+export function nhlFinalNeed(starts: number[], now: number, cost: number) {
+  const end = etDayEnd(now);
+  let need = 0;
+  for (const s of starts) {
+    if (!Number.isFinite(s) || s <= now || s > end) continue;
+    const left = s - now;
+    need += (left > FINAL_WINDOW ? FINAL_PULLS : Math.ceil(left / (30 * 60000))) * cost;
+  }
+  return need;
+}
+/**
+ * Pulls before the final window (morning, midday, the 2-hourly ones) only spend credits that the
+ * final windows of today's games will not need: on a busy slate the early pulls give way, so every
+ * game still has current prices in the two hours before puck drop. Final-window pulls only need
+ * the budget itself.
+ */
+export function nhlPullAffordable(o: {
+  start: number;
+  now: number;
+  cost: number;
+  spent: number;
+  cap: number;
+  starts: number[];
+}) {
+  if (o.spent + o.cost > o.cap) return false;
+  if (o.start - o.now <= FINAL_WINDOW) return true;
+  return o.spent + o.cost + nhlFinalNeed(o.starts, o.now, o.cost) <= o.cap;
 }
 
 /** Credits soccer props used today (ET), kept in the props cache under one reserved key. */
