@@ -81,6 +81,7 @@ export default function SoccerDesk({
             typeof data.access !== "boolean" || !Array.isArray(data.games) ||
             !Array.isArray(data.markets)) throw new Error("Invalid soccer schedule");
         setError(false);
+        setNow(Date.now());
         setPage(data);
         const ids = data.access
           ? data.games

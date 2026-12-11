@@ -368,6 +368,13 @@ test("The soccer page is linked from the lobby and reads sports_home plus prop q
   assert.match(chips, /<SportIcon sport="soccer" \/>/);
 });
 
+test("Soccer research queries the Dealer by sport and labels the general Zone link accurately", () => {
+  const research = readFileSync("src/components/sport/desk-research.tsx", "utf8");
+  assert.match(research, /<HomeDealer sport=\{sport\}/);
+  assert.match(research, /sport === "soccer" \? "\/community"/);
+  assert.match(research, /sport === "soccer" \? "All sports"/);
+});
+
 test("Fixtures are collected as far ahead as the desk shows", () => {
   const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
   const shown = Number(/p_days: (\d+)/.exec(desk)![1]);
