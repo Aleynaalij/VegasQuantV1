@@ -1,17 +1,19 @@
 # VQ Contract Intelligence: discovery, architecture and Phase 2 build
 
-Status (2026-12-03): **prepared, not deployed.** This is a draft PR on an isolated branch. Nothing here has been applied to production. The migration has not run against any hosted database. No data subscription has been bought. Nothing publishes on its own. Every number in the preview is synthetic.
+Status (2026-12-03): **registry live on production, empty.** The migration was applied to production on 2026-12-03 on the CEO's go (all seven tables RLS-on, nothing granted to anon, 0 rows). The migration file's header still says it is not applied; it is left unedited so the file stays byte-identical to what ran. No data subscription has been bought. Nothing publishes on its own: an admin publishes each verified record. The radar preview still runs on synthetic data.
 
 What exists after this PR:
 
 | Piece | File | State |
 | --- | --- | --- |
-| Registry schema, RLS, verification, audit log, review queue | `supabase/migrations/20261203120000_contract_intelligence.sql` | Tested in local Postgres (PGlite). **Applied to staging** (`caynldluziwrzmvuslzg`) on 2026-12-03 and smoke-tested; **not applied to production.** |
+| Registry schema, RLS, verification, audit log, review queue | `supabase/migrations/20261203120000_contract_intelligence.sql` | Tested in local Postgres (PGlite). **Applied to staging** (`caynldluziwrzmvuslzg`) and **production** (`uowearboulykfcwnuirn`) on 2026-12-03. |
 | Calculation engine and radar | `src/lib/contract-intelligence.ts` | Done, unit-tested |
 | Backtest framework | `src/lib/contract-backtest.ts` | Done, validated on synthetic seasons only |
 | Synthetic demo data | `src/lib/contract-synthetic.ts` | Invented players and example.com sources |
 | Admin-only preview (cards and radar) | `/admin/contract-intelligence` | Admin-gated, `noindex`, synthetic data |
-| Tests | `tests/contract-intelligence.test.ts`, `tests/contract-backtest.test.ts`, `tests/sql/contract-intelligence.mjs` | Pass locally; CI workflow `contract-intelligence-check.yml` |
+| Admin entry and review queue | `/admin/contract-intelligence/registry`, `src/lib/contract-registry.ts` | Records player, contract, terms and source as the signed-in admin; starts unverified; Link a source, Publish, Unpublish, Void |
+| Nightly NFL progress | `scripts/contract-progress/run.ts`, `src/lib/contract-progress.ts`, `.github/workflows/contract-progress.yml` | Least-privilege `contract_progress_writer` role, nflverse weekly stats, writes a snapshot only when a figure moved; logs counts only |
+| Tests | `tests/contract-intelligence.test.ts`, `tests/contract-backtest.test.ts`, `tests/contract-progress.test.ts`, `tests/contract-registry.test.ts`, `tests/sql/contract-intelligence.mjs`, `tests/sql/contract-registry-flow.mjs` | Pass locally; CI workflow `contract-intelligence-check.yml` |
 
 ---
 
@@ -117,7 +119,7 @@ These are the tables in `20261203120000_contract_intelligence.sql`. Each one map
 | --- | --- | --- |
 | 1 | Run the local PGlite test (`node tests/sql/contract-intelligence.mjs`), which also runs in CI | Done |
 | 2 | Apply to the approved staging project and run the same assertions against it | **Done 2026-12-03** (CEO go). RLS on all seven tables, nothing granted to anon. A synthetic smoke test, rolled back, gave single_source → corroborated, refused a terms edit and a non-admin publish, and logged 3 revisions. No data left behind. The later overlap-guard fix (reactivating a replacement contract) was applied to staging the same day as `contract_overlap_guard_reactivation`, and it refuses that case there too. Row locks against concurrent writes (below) were applied as `contract_intelligence_row_locks`. |
-| 3 | Apply to production | **Needs explicit CEO authorization** |
+| 3 | Apply to production | **Done 2026-12-03** (CEO go: "Ok let's do 1 and 2"). Applied the merged file as `contract_intelligence` (it already carries both staging patches). Verified read-only: RLS on all seven tables, anon has no select, the private contract functions are not executable by anon, 8 triggers, 0 rows. No test data was written to production. |
 
 The migration only adds objects; it alters none of the existing tables. Rollback means dropping the seven tables, the view and the five `private.contract_*` functions. Nothing else depends on them.
 
@@ -235,6 +237,18 @@ The admin preview at `/admin/contract-intelligence` follows the two mockups Mike
 | Reports | A weekly internal summary: what's approaching, newly verified, and contradicted | Weekly |
 | Notifications (proposal) | Members who follow a player get a push on *verified* events only (achieved, within single-game range), through the existing `notifications` and `push_subscriptions` tables and the admin approval path | After approval |
 
+**Built (NFL progress):** `contract-progress.yml` runs nightly at 11:41 UTC once the repository variable `CONTRACT_PROGRESS_ENABLED` is `true` (off by default, so merging starts nothing), and on demand (season and dry-run inputs). It selects active incentives on active NFL contracts for the season in categories it can read from a weekly stat line (passing, rushing and receiving yards and TDs, receptions, sacks, interceptions, and combined tackles counted as solo plus with-assist plus assists; season totals only). It writes `stat_value`, `games_played` (games with a recorded statistic), `games_remaining` and the engine's calculations in `computed`. Games left are 17 less the games the contract's team has played (the contract names his current team, so a trade counts at once); regular season only. Games played, per-game averages, snap share, games started, rates, awards and team outcomes are skipped. nflverse has no row for a game in which a player recorded nothing, so appearances and averages can't be reconciled from it. They are skipped with a counted reason, never guessed. A snapshot is written only when the figures changed since the latest one. Input checks (Elo's review): the file must have every required column, and every row needs a game id, a known team, this season, a valid week and season type, numeric stats (no blank or NA), and no duplicate player-game rows. Otherwise the run stops with counts only. Rows with a blank player id (nflverse couldn't identify the player; 12 in the 2026 file) are left out and counted. A tracked player with no line in the data, or a contract team that isn't an nflverse code, is skipped rather than recorded as zero. The admin form rejects non-nflverse NFL team codes.
+
+It connects as the least-privilege Postgres role `contract_progress_writer` (`supabase/migrations/20261203214117_contract_progress_writer.sql`), never the service role, and refuses to run as any other role. Approved by the CEO on #340 and applied to production on 2026-12-03 (verified: no login yet, not superuser, no RLS bypass, five column grants, five policies, no table-wide grants). It can read only the columns the job needs and insert nflverse progress; it cannot publish, update, delete, or read sources, revisions, payouts, names or other tables. Its tests (`tests/sql/contract-progress-writer.mjs`) run the job's exact SQL as the role, plus the negative cases.
+
+The role has no login until the owner sets one (only after the pg_net fix below), out of band (Supabase SQL editor, never in a file, log or chat): `alter role contract_progress_writer login password '<generated>';`. The job then needs two repository secrets: `CONTRACT_PROGRESS_DATABASE_URL`, the session pooler string with user `contract_progress_writer.<project-ref>` and that password (URL-encoded), and, recommended, `CONTRACT_PROGRESS_DATABASE_CA`, the project's CA certificate (Database settings → SSL), so the server certificate is verified; without it the connection is still encrypted. Without the URL secret the job does nothing. With no tracked incentives it does nothing.
+
+**Do not give the role a login yet.** On production the `pg_net` schema, its HTTP functions and its tables (`net.http_request_queue`, `net._http_response`) are granted to PUBLIC, Supabase's default. Several pg_cron jobs and private dispatcher functions queue requests whose `Authorization` headers carry keys from Vault, so any role that can log in could read those headers from the queue, and send its own requests. Today only `postgres` (already all-powerful) logs in from outside, so nothing is exposed; a writer login would be the first narrow login and would inherit this. The objects are owned by `supabase_admin`, so neither `postgres` nor the SQL editor can revoke the PUBLIC grants (tested in a rolled-back transaction on 2026-12-03: the revokes were silently ignored). Fix first, through Supabase support: revoke PUBLIC on schema `net`, its functions, tables and sequence, and grant them explicitly to `postgres`, `supabase_functions_admin` and `service_role` (every current caller runs as `postgres`: six pg_cron jobs and the `private.*` dispatchers). Then set the login.
+
+NBA progress is not built yet.
+
+**Built (admin entry):** `/admin/contract-intelligence/registry`. NFL contracts use nflverse team codes (KC, LA, LV), because the progress job matches games on them. The form checks the same rules as the database before it writes. The writes run in order (source, player, contract, incentive, link). A failure part-way leaves only unverified, unpublished rows, and the screen says which step failed.
+
 Job logs print counts only (the repo is public). Rate limits are a one-request-per-second budget per host with backoff, the same pattern as `source-sync`.
 
 ## 9. Security and compliance assessment
@@ -287,12 +301,12 @@ Job logs print counts only (the repo is public). Rate limits are a one-request-p
 ## 12. Open questions and blockers
 
 1. **NBA rules.** The 2023 CBA's incentive limits and likely/unlikely rules need confirming against the CBA text before NBA records are entered.
-2. **Production migration.** Needs a separate, explicit CEO go.
+2. **Production migration.** Done 2026-12-03.
 3. **Outreach to Over the Cap.** Recommended below; a person has to send it, and any paid license needs CEO authorization.
 
 CEO decisions (2026-12-03):
 - **Licensing: our recommendation, adopted.** Launch on cited public reporting only (team and league releases, named reporters), with a link and license basis on every record. This costs nothing, has no dependency, and is where incentives are first disclosed anyway. In parallel, approach **Over the Cap** first for a license (an independent, NFL-focused site, likelier to license on reasonable terms), and Spotrac only if that fails. No scraping or paywalled data meanwhile.
-- **Staging: approved and applied** (see the migration plan). Production still needs its own go.
+- **Staging: approved and applied** (see the migration plan). **Production: approved and applied** the same day, with the admin entry screen and nightly NFL progress job as the next build.
 - **Members see incentive cards before the backtest.** The feature is unique, so it ships as contract context once verified records exist. What does not change: only published, verified, fresh records on active contracts reach members (enforced in the database); the facts / calculations / projections / context split and the disclaimer stay; and nothing is labelled a betting edge until the backtest independently shows one, as the directive requires.
 - **Review:** the PR number is passed to Elo by the CEO.
 
