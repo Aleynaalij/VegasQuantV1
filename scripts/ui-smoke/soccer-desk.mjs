@@ -72,7 +72,8 @@ export async function checkSoccerDesk(browser, base, session) {
   }
   try {
     await page.clock.setFixedTime(new Date(now));
-    await page.addInitScript(session);
+    // A returning synthetic member has already completed the welcome dialog.
+    await page.addInitScript(session, true);
     await page.route(
       "http://127.0.0.1:54321/rest/v1/rpc/sports_home*",
       (route) => {
@@ -119,6 +120,7 @@ export async function checkSoccerDesk(browser, base, session) {
       },
     );
     await page.goto(base + "/", { waitUntil: "networkidle" });
+    await page.locator(".vq-brand-opening").waitFor({ state: "hidden" });
     await page.locator('a[href="/soccer"]').first().click();
     const props = page.locator("details.soccer-props");
     await props.locator("summary").click();

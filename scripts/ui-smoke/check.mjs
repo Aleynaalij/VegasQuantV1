@@ -36,7 +36,8 @@ const admin = [
   { path: "/history", expect: ["Vegas Quant published record", "Profit at published prices", "1 graded pick was published without a price", "Beat the close", "1–1–1"] },
   { path: "/performance", expect: ["By sport", "Research model vs the market", "Too close to call"] },
 ];
-const session = () => {
+const session = (returning = false) => {
+  if (returning) sessionStorage.setItem("vq-prompt-shown", "profile");
   const exp = Math.floor(Date.now() / 1000) + 86400 * 400;
   localStorage.setItem(
     "sb-127-auth-token",
@@ -52,7 +53,7 @@ const session = () => {
         role: "authenticated",
         email: "smoke@example.com",
         app_metadata: {},
-        user_metadata: {},
+        user_metadata: returning ? { vq_welcome_version: 1 } : {},
         created_at: "2026-10-01T00:00:00Z",
       },
     }),
