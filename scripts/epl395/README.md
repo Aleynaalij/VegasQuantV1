@@ -1,6 +1,6 @@
 # EPL #395 disposable acceptance
 
-Review branch only. The push job on codex/epl-auth-395 uses one standard hosted Ubuntu runner. Check the public-repository condition before pushing. No preview, project provisioning, Atlas flags, external credentials or production data are required.
+Review branch only. The push or review-opening job on codex/epl-auth-395 uses one standard hosted Ubuntu runner. Check the public-repository condition before pushing. No preview, project provisioning, Atlas flags, external credentials or production data are required.
 
 The app comes from git archive of 6651b13b34fc98e5c507e0f961de1e908652f338 (tree 12660127875a08b344a58a820829c5c32379d82e). Only the harness comes from the review branch. It uses normal development mode with the existing local Burgundy switch. The Vercel exclusion is review-branch configuration only. Do not merge this branch.
 
