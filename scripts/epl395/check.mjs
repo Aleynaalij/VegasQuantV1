@@ -100,26 +100,52 @@ try {
   );
   const page = await context.newPage();
   page.setDefaultTimeout(45000);
+  page.on("pageerror", (e) => console.log("client exception", e.name));
+  page.on("requestfailed", (r) => {
+    if (r.url().startsWith(api))
+      console.log(
+        "local request failed",
+        new URL(r.url()).pathname,
+        r.failure()?.errorText,
+      );
+  });
+  page.on("response", (r) => {
+    if (r.url().startsWith(api + "/auth/v1/"))
+      console.log(
+        "Auth",
+        r.request().method(),
+        new URL(r.url()).pathname,
+        r.status(),
+      );
+  });
+  async function account() {
+    // The server renders the form before React attaches the submit handler.
+    // The pricing request is initiated by OrdinaryMembership's mount effect.
+    await Promise.all([
+      page.waitForRequest((r) => r.url() === app + "/api/billing/quote"),
+      visit("/membership"),
+    ]);
+    await page.waitForLoadState("networkidle");
+  }
   let logins = 0,
     denials = 0;
   const visit = (path) =>
     page.goto(app + path, { waitUntil: "domcontentloaded" });
   async function login(user) {
     phase = "normal login " + (logins + 1);
-    await visit("/membership");
+    await account();
     const form = page.locator('form:has(input[name="password"])');
     await form.locator("input[name=email]").fill(user.email);
     await form.locator("input[name=password]").fill(user.password);
-    const response = page.waitForResponse(
-      (r) =>
-        r.url().startsWith(api + "/auth/v1/token?grant_type=password") &&
-        r.request().method() === "POST",
-    );
-    await form
-      .locator("button[type=submit],button:not([type])")
-      .first()
-      .click();
-    const r = await response;
+    assert.ok(await form.evaluate((f) => f.checkValidity()));
+    const [r] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().startsWith(api + "/auth/v1/token?grant_type=password") &&
+          r.request().method() === "POST",
+      ),
+      form.getByRole("button", { name: "Sign in", exact: true }).click(),
+    ]);
     assert.equal(r.status(), 200);
     const session = await r.json();
     assert.equal(session.user.id, user.id);
@@ -141,16 +167,18 @@ try {
   }
   async function logout() {
     phase = "sign out";
-    await visit("/membership");
-    const done = page.waitForResponse(
-      (r) =>
-        r.url().startsWith(api + "/auth/v1/logout") &&
-        r.request().method() === "POST",
-    );
-    await page
-      .getByRole("button", { name: "Sign out", exact: true })
-      .first()
-      .click();
+    await account();
+    const [done] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().startsWith(api + "/auth/v1/logout") &&
+          r.request().method() === "POST",
+      ),
+      page
+        .getByRole("button", { name: "Sign out", exact: true })
+        .first()
+        .click(),
+    ]);
     assert.ok((await done).ok());
     await page.locator("input[name=password]").waitFor();
   }
