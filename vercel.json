@@ -6,6 +6,7 @@
       "codex/nhl-scorer-freshness": false,
       "claude/nhl-props-budget": false,
       "claude/nhl-player-faces": false,
+      "claude/nhl-projection": false,
       "codex/nba-last-opponent": false,
       "codex/private-development-transition": false,
       "codex/atlas-combined-stage": false,

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { faceFor, faceInitials } from "@/lib/zone-faces";
 import { scorerCards, scoredLine } from "@/lib/nhl-scorer-cards";
 import type { ScorerRead } from "@/lib/nhl-scorers";
+import { projectionFor } from "@/lib/nhl-projection";
+import { useNhlProjection } from "@/lib/use-nhl-projection";
 import "./nhl-player-rail.css";
 
 const odds = (p: number) => (p > 0 ? `+${p}` : `${p}`);
@@ -34,7 +36,11 @@ export default function NhlPlayerRail({
   limit?: number;
 }) {
   const cards = scorerCards(rows, now, failed, limit);
+  const projections = useNhlProjection(cards.length > 0);
   if (!cards.length) return null;
+  const anyProjection = cards.some(
+    (c) => projectionFor(projections, c.read.game_id, c.read.player) !== null,
+  );
   const anyCurrent = cards.some((c) => c.currentUntil !== null);
   return (
     <section className="nr" aria-label="NHL anytime goal scorer prices">
@@ -52,6 +58,7 @@ export default function NhlPlayerRail({
                 ? `@ ${r.home}`
                 : `${r.away} @ ${r.home}`;
           const scored = scoredLine(r);
+          const proj = projectionFor(projections, r.game_id, r.player);
           return (
             <article
               key={`${r.game_id}:${r.player}`}
@@ -71,6 +78,17 @@ export default function NhlPlayerRail({
                 <b>{odds(r.odds)}</b>
                 <span>Anytime goal</span>
               </div>
+              {proj ? (
+                <div className="nr-proj">
+                  <span>
+                    VQ projection <b>{Math.round(proj.goal * 100)}%</b>
+                  </span>
+                  <small>
+                    {proj.shots.toFixed(1)} shots on goal ·{" "}
+                    {Math.round(proj.toi)} min
+                  </small>
+                </div>
+              ) : null}
               <div className="nr-facts">
                 <span>{r.implied}% implied</span>
                 {scored ? (
@@ -89,6 +107,14 @@ export default function NhlPlayerRail({
           );
         })}
       </div>
+      {anyProjection ? (
+        <p className="nr-foot">
+          VQ projection: his shots per 60 × expected ice time × shooting %,
+          adjusted for the opponent. In testing it lands close to
+          FanDuel&rsquo;s prices, not ahead of them: read it as context, not an
+          edge.
+        </p>
+      ) : null}
     </section>
   );
 }

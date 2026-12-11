@@ -109,3 +109,32 @@
 .nr-recorded .nr-pick b {
   color: var(--muted);
 }
+/* VQ projection beside FanDuel's price. Gold, like NBA's projection, so it never reads as a price. */
+.nr-proj {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgb(214 177 94 / 10%);
+  border: 1px solid rgb(214 177 94 / 22%);
+}
+.nr-proj span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.nr-proj b {
+  color: var(--gold, #d6b15e);
+  font: 800 16px/1 var(--font-display);
+  margin-left: 4px;
+}
+.nr-proj small {
+  color: var(--faint);
+  font-size: 11px;
+}
+.nr-foot {
+  margin: 0;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.4;
+}
