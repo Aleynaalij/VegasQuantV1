@@ -93,6 +93,7 @@ const result = {
   ],
 };
 const goals = {
+  last_update: source.retrieved_at,
   key: "totals",
   outcomes: [
     { name: "Over", point: 2.5, price: -120 },
@@ -599,4 +600,61 @@ test("event prop writes route Soccer to book quotes and NHL through its snapshot
   assert.deepEqual(writes.splice(0), ["nhl snapshot", "book quotes"]);
   await assert.rejects(storeEventProps("nhl", async () => { throw Error("snapshot failed"); }, books), /snapshot failed/);
   assert.deepEqual(writes, []);
+});
+
+type Snapshot = import("../src/lib/soccer-desk").TotalSnapshot;
+function captured(markets: unknown[] = [goals], fixture = game) {
+  const e = event(markets);
+  const books = ["betmgm", "betrivers", "draftkings"].map(key => ({ ...e.bookmakers[0], key }));
+  return bookSnapshots([{ ...e, commence_time: fixture.start_time, bookmakers: books }],
+    "soccer", [fixture], source, now, ["totals"])
+    .map(({ game_id, observed_at, ...payload }) => ({
+      game_id, observed_at, book: payload.book, market: payload.market, payload,
+    }));
+}
+function display(rows: Snapshot[], markets: SportMarket[] = [], clock = now, fixture = game, access = true) {
+  return soccerDesk({ sport: "soccer", access, games: [fixture], markets }, clock, rows)[0].total;
+}
+test("EPL totals prefer a fresh FanDuel pair, then BetMGM, BetRivers and DraftKings", () => {
+  const rows = captured();
+  const fd = normalizeMarkets([event([goals])], "soccer", [game], source, now)
+    .map((r, i) => ({ ...r, id: String(i) }));
+  assert.equal(display(rows, fd)?.book, "FanDuel");
+  assert.equal(display(rows, fd.slice(1))?.book, "BetMGM");
+  assert.equal(display(rows, fd.map(r => ({ ...r, expires_at: new Date(now).toISOString() })))?.book, "BetMGM");
+  assert.equal(display(rows)?.observedAt, source.retrieved_at);
+  assert.equal(display(rows)?.expiresAt, new Date(now + 29 * 60000).toISOString());
+  assert.equal(display(rows.filter(r => r.book !== "BetMGM"))?.book, "BetRivers");
+  assert.equal(display(rows.filter(r => r.book === "DraftKings"))?.book, "DraftKings");
+  assert.equal(display(rows, [], now + 29 * 60000), null);
+  assert.equal(display(rows, [], now, game, false), null);
+  assert.equal(display(rows, [], now, { ...game, id: "other" }), null);
+  assert.equal(display(rows, [], now, { ...game, status: "STATUS_IN_PROGRESS" }), null);
+  const soon = { ...game, start_time: new Date(now + 60000).toISOString() };
+  const near = captured([goals], soon);
+  assert.equal(display(near, [], now, soon)?.expiresAt, soon.start_time);
+  assert.equal(display(near, [], now + 60000, soon), null);
+});
+
+test("EPL latest capture wins even if empty, partial, ambiguous or unverified", () => {
+  const row = captured().find(r => r.book === "BetMGM")!;
+  const [o, u] = row.payload.outcomes;
+  const newer = new Date(now + 1).toISOString();
+  for (const outcomes of [
+    [], [o], [u], [o, o, u], [o, { ...u, point: 3.5 }],
+    [o, { ...u, provider_updated_at: newer }], [o, { ...u, period: "first_half" }],
+    [o, { ...u, settlement: "extra_time" }], [o, { ...u, expires_at: newer }],
+    goals.outcomes.slice(0, 2),
+    ...["expires_at", "provider_updated_at"].map(k => [o, u].map(x => ({ ...x, [k]: undefined }))),
+    ...[new Date(now + 31 * 60000).toISOString(), "bad"].map(expires_at => [o, u].map(x => ({ ...x, expires_at }))),
+  ]) {
+    const latest = { ...row, observed_at: newer, payload: { ...row.payload, outcomes } };
+    assert.equal(display([row, latest], [], now + 2), null);
+    assert.equal(display([{ ...latest, observed_at: row.observed_at }, row]), null);
+  }
+  assert.equal(display([row], [], now - 1), null);
+  assert.equal(display([{ ...row, book: "DraftKings" }]), null);
+  assert.equal(display(captured([{ ...goals, last_update: undefined }])), null);
+  assert.equal(display(captured([goals, { ...goals, outcomes: [] }])), null);
+  assert.equal(display(captured(goals.outcomes.slice(0, 2).map(o => ({ ...goals, outcomes: [o] })))), null);
 });

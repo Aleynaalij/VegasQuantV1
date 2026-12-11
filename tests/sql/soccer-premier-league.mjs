@@ -139,6 +139,19 @@ await assert.rejects(
   /Invalid or stale/,
 );
 
+// The writer must retain both clocks through the existing RPC.
+const pair = ["Over", "Under"].map(name => ({
+  name, point: 2.5, price: -110, period: "full_game", settlement: "regulation_90",
+  provider_updated_at: new Date(Date.parse(at) - 60000).toISOString(),
+  expires_at: new Date(Date.parse(at) + 60000).toISOString(),
+}));
+await rpc("ingest_sports_books", { sport: "soccer", snapshots: [
+  { ...snap, market: "totals", outcomes: pair },
+] });
+const stored = (await db.query("select payload, observed_at from public.sports_book_quotes where market='totals'")).rows[0];
+assert.deepEqual(stored.payload.outcomes, pair);
+assert.equal(Date.parse(stored.observed_at.toISOString()), Date.parse(at));
+
 // NHL and college keep their own rules: no draws, no soccer settlement.
 const nhl = { ...game, sport: "nhl", provider_id: "77", slug: "nhl-77" };
 await rpc("ingest_sports", { sport: "nhl", source, games: [nhl] });

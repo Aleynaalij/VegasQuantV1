@@ -40,7 +40,7 @@ export async function checkSoccerDesk(browser, base, session) {
     period: "full_game",
     settlement: "regulation_90",
     observed_at: at(-0.1),
-    expires_at: at(0.5),
+    expires_at: at(0.4),
     odds: 130 + i,
     market: i < 3 ? "h2h" : "totals",
     side,
@@ -85,7 +85,7 @@ export async function checkSoccerDesk(browser, base, session) {
             sport: "soccer",
             games,
             access: !!viewer,
-            markets: viewer ? markets : [],
+            markets: viewer ? (viewer === "A" ? markets : markets.slice(0, 3)) : [],
           },
         });
       },
@@ -93,6 +93,20 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.route(
       "http://127.0.0.1:54321/rest/v1/sports_book_quotes*",
       async (route) => {
+        if (new URL(route.request().url()).searchParams.get("market") === "eq.totals") {
+          const pair = {
+            game_id: "g0", market: "totals", book: "BetRivers", observed_at: at(-0.1),
+            payload: {
+              book: "BetRivers", market: "totals",
+              outcomes: ["Over", "Under"].map(name => ({
+                name, point: 3.5, price: -110, period: "full_game", settlement: "regulation_90",
+                provider_updated_at: at(-0.2), expires_at: at(0.3),
+              })),
+            },
+          };
+          const empty = { ...pair, observed_at: at(0), payload: { ...pair.payload, outcomes: [] } };
+          return route.fulfill({ json: fail ? [empty, pair] : [pair] });
+        }
         const player = "Sample Player " + viewer;
         if (hold) {
           hold = false;
@@ -123,6 +137,8 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.locator(".vq-brand-opening").waitFor({ state: "hidden" });
     await page.locator('a[href="/soccer"]').first().click();
     const props = page.locator("details.soccer-props");
+    const total = page.locator(".soccer-total");
+    await total.getByText(/FanDuel/).waitFor();
     await props.locator("summary").click();
     assert.equal(await props.locator("time").getAttribute("datetime"), at(-8));
     assert.equal(await page.locator(".soccer-match dl").count(), 1);
@@ -161,6 +177,8 @@ export async function checkSoccerDesk(browser, base, session) {
     await page
       .getByText("Sample Player B", { exact: true })
       .waitFor({ state: "attached" });
+    await total.getByText(/BetRivers/).waitFor();
+    assert.equal(await total.locator("time").getAttribute("datetime"), at(-0.2));
     release.resolve();
     await page.waitForLoadState("networkidle");
     assert.equal(
@@ -170,6 +188,8 @@ export async function checkSoccerDesk(browser, base, session) {
     fail = true;
     await refresh();
     await page.getByText("Player prices could not load.").first().waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await total.count(), 0);
     assert.equal(await props.count(), 0);
     assert.equal(await page.getByText("Coming", { exact: true }).count(), 0);
     await changeViewer(null);

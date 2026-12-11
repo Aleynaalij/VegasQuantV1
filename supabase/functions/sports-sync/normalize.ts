@@ -175,6 +175,8 @@ export function normalizeMarkets(
   bookKey: BookKey = "fanduel",
 ): Omit<SportMarket, "id">[] {
   const out: Omit<SportMarket, "id">[] = [];
+  const seenTotals = new Set<string>();
+  const ambiguousTotals = new Set<string>();
   for (const e of array(Array.isArray(events) ? events : [events])) {
     if (e.sport_key !== oddsKeys[sport]) continue;
     const g = gameForEvent(e, games);
@@ -189,7 +191,13 @@ export function normalizeMarkets(
       for (const m of array(b.markets)) {
         if (!(allowedMarkets[sport] as readonly string[]).includes(m.key))
           continue;
-        const at = iso(m.last_update || b.last_update);
+        const goals = sport === "soccer" && m.key === "totals";
+        if (goals) {
+          // Never assemble sides across duplicate events, books or markets.
+          if (seenTotals.has(g.id)) ambiguousTotals.add(g.id);
+          seenTotals.add(g.id);
+        }
+        const at = iso(goals ? m.last_update : m.last_update || b.last_update);
         if (!at || Date.parse(at) > now || now - Date.parse(at) > 30 * 60000)
           continue;
         // A three-way market is not the requested overtime-inclusive NHL moneyline. Soccer's match
@@ -299,7 +307,7 @@ export function normalizeMarkets(
         }
       }
   }
-  return out;
+  return out.filter((r) => r.market !== "totals" || !ambiguousTotals.has(r.game_id));
 }
 export function dates(now = Date.now(), back = 1, ahead = 7) {
   return Array.from({ length: back + ahead + 1 }, (_, i) =>
@@ -326,6 +334,10 @@ export type BookSnapshot = {
     description?: string;
     point?: number;
     price: number;
+    provider_updated_at?: string;
+    expires_at?: string;
+    period?: string;
+    settlement?: string;
   }[];
 };
 /**
@@ -394,6 +406,14 @@ export function bookSnapshots(
         ...(m.player ? { description: m.player } : {}),
         ...(m.line === null ? {} : { point: m.line }),
         price: m.odds,
+        // ingest_sports_books keeps outcomes verbatim. observed_at orders captures,
+        // including withdrawals, and must never act as the provider clock.
+        ...(sport === "soccer" && m.market === "totals" ? {
+          provider_updated_at: m.observed_at,
+          expires_at: m.expires_at,
+          period: m.period,
+          settlement: m.settlement,
+        } : {}),
       });
       out.set(k, snap);
     }
