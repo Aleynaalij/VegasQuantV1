@@ -9,6 +9,7 @@
       "claude/nhl-projection": false,
       "claude/nhl-projection-namesakes": false,
       "claude/nhl-sog-port": false,
+      "claude/nhl-shots-vs-line": false,
       "codex/nba-last-opponent": false,
       "codex/private-development-transition": false,
       "codex/atlas-combined-stage": false,

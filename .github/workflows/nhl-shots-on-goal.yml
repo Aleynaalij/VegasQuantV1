@@ -20,6 +20,11 @@ on:
         "tests/sql/nhl-shots-on-goal.mjs",
         "tests/sports-cadence.test.ts",
         "scripts/ui-smoke/multisport-lay.mjs",
+        "src/lib/nhl-sog-lines.ts",
+        "src/lib/use-nhl-sog-lines.ts",
+        "src/components/sport/nhl-player-rail.*",
+        "tests/nhl-sog-lines.test.ts",
+        "scripts/ui-smoke/nhl-shots-line.mjs",
         ".github/workflows/nhl-shots-on-goal.yml",
       ]
   workflow_dispatch:
@@ -42,7 +47,7 @@ jobs:
       - name: SQL and cadence checks
         run: |
           node tests/sql/nhl-shots-on-goal.mjs
-          node --import tsx --test tests/sports-cadence.test.ts tests/sports-backend.test.ts tests/builder-markets.test.ts
+          node --import tsx --test tests/sports-cadence.test.ts tests/sports-backend.test.ts tests/builder-markets.test.ts tests/nhl-sog-lines.test.ts
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -57,3 +62,6 @@ jobs:
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
           NHL_SOG_SMOKE=1 node scripts/ui-smoke/multisport-lay.mjs
           node scripts/ui-smoke/multisport-lay.mjs
+          node scripts/ui-smoke/stub.mjs &
+          for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:54321/ && break; sleep 1; done
+          node scripts/ui-smoke/nhl-shots-line.mjs
