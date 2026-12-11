@@ -11,6 +11,7 @@ import {
   PROP_COST,
   PROP_MARKETS,
   nhlPropsDue,
+  nhlPullAffordable,
   SCHEDULE_DAYS,
   etDayEnd,
   linesInterval,
@@ -361,9 +362,9 @@ Deno.serve(async (req: Request) => {
         },
       );
       if (pacingError) errors.push("cadence: " + pacingError);
-      // Soccer lines pace against their own 20 of the day's 40 credits; props spend the other 20.
+      // Soccer and NHL lines pace against their own share (20 of 40, 60 of 300); props spend the rest.
       const propSpent =
-        sport === "soccer"
+        PROP_CAP[sport] !== undefined
           ? propCreditsToday({ ...settings.prop_fetched }, now)
           : 0;
       const linesReserved = Math.max(
@@ -388,42 +389,45 @@ Deno.serve(async (req: Request) => {
           now - Date.parse(settings.last_lines_at) >= interval)
       ) {
         const mk = MARKETS[sport];
-        if (
-          (await rpc("sports_reserve_credits", {
-            p_sport: sport,
-            p_cost: COST[sport],
-          })) !== true
-        )
-          throw Error("Daily credit cap or reserve reached");
-        const r = await read(
-          `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=${BOOKMAKERS}&markets=${mk}&oddsFormat=american`,
-        );
-        const markets = normalizeMarkets(
-          r.data,
-          sport,
-          games,
-          r.source,
-          Date.now(),
-        );
-        await rpc("ingest_sports", {
-          p: {
+        // A refused lines reservation skips this refresh only: the sport's prop pulls draw on their
+        // own share and still run.
+        const reserved = await rpc("sports_reserve_credits", {
+          p_sport: sport,
+          p_cost: COST[sport],
+        });
+        if (reserved !== true)
+          errors.push("Daily credit cap or reserve reached");
+        else {
+          const r = await read(
+            `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=${BOOKMAKERS}&markets=${mk}&oddsFormat=american`,
+          );
+          const markets = normalizeMarkets(
+            r.data,
             sport,
-            source: r.source,
-            markets,
-            details: {
-              quote_count: markets.length,
+            games,
+            r.source,
+            Date.now(),
+          );
+          await rpc("ingest_sports", {
+            p: {
+              sport,
+              source: r.source,
+              markets,
+              details: {
+                quote_count: markets.length,
+                credits_remaining: r.remaining,
+              },
+            },
+          });
+          await books(sport, r.data, games, r.source, mk, errors);
+          await rpc("sports_feed_checkpoint", {
+            p_sport: sport,
+            p: {
+              last_lines_at: new Date(now).toISOString(),
               credits_remaining: r.remaining,
             },
-          },
-        });
-        await books(sport, r.data, games, r.source, mk, errors);
-        await rpc("sports_feed_checkpoint", {
-          p_sport: sport,
-          p: {
-            last_lines_at: new Date(now).toISOString(),
-            credits_remaining: r.remaining,
-          },
-        });
+          });
+        }
       }
       if (
         (sport === "nhl" || sport === "soccer") &&
@@ -431,15 +435,17 @@ Deno.serve(async (req: Request) => {
         settings.props_enabled &&
         budget
       ) {
-        const cache: Record<string, any> =
-          sport === "soccer"
-            ? prunePropCache({ ...settings.prop_fetched }, now)
-            : { ...settings.prop_fetched };
+        const cache: Record<string, any> = prunePropCache(
+          { ...settings.prop_fetched },
+          now,
+        );
         const list = await read(
           `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events?apiKey=${encodeURIComponent(key)}`,
         );
         let checked = 0;
-        for (const e of Array.isArray(list.data) ? list.data : []) {
+        const events = Array.isArray(list.data) ? list.data : [];
+        const starts = events.map((x: any) => Date.parse(x?.commence_time));
+        for (const e of events) {
           const start = Date.parse(e.commence_time);
           const last = cache[e.id] ? Date.parse(cache[e.id]) : null;
           const due =
@@ -459,6 +465,21 @@ Deno.serve(async (req: Request) => {
               errors.push("Daily soccer prop budget reached");
               break;
             }
+            // NHL: early pulls give way to the final two hours of today's games when credits are short.
+            if (
+              sport === "nhl" &&
+              !nhlPullAffordable({
+                start,
+                now,
+                cost,
+                spent: propCreditsToday(cache, now),
+                cap: PROP_CAP.nhl,
+                starts,
+              })
+            ) {
+              checked--;
+              continue;
+            }
             if (
               (await rpc("sports_reserve_credits", {
                 p_sport: sport,
@@ -468,7 +489,7 @@ Deno.serve(async (req: Request) => {
               errors.push("Daily prop credit cap or reserve reached");
               break;
             }
-            if (sport === "soccer") {
+            {
               // Save the spend with the reservation, before the paid call: a failed request still
               // counts against props, never against lines.
               spendPropCredits(cache, now, cost);
