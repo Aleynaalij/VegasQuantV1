@@ -33,6 +33,7 @@ export type NflBuilderObservation = SlotObservation & {
 
 function pairs(outcomes: Outcome[], now: number): SlipLeg[] {
   const rows = new Map<string, SlipLeg>();
+  const ambiguousSog = new Set<string>();
   for (const o of outcomes) {
     const stat = propStat(o.sport, o.market);
     const player = typeof o.player === "string" ? o.player.trim() : "";
@@ -73,6 +74,11 @@ function pairs(outcomes: Outcome[], now: number): SlipLeg[] {
       addedAt: new Date(now).toISOString(),
       expiresAt: new Date(expiry).toISOString(),
     };
+    if (
+      o.market === "player_shots_on_goal" &&
+      (row[side] !== null || row.player !== player)
+    )
+      ambiguousSog.add(key);
     row[side] ??= o.price;
     if (Date.parse(row.expiresAt ?? "") > expiry)
       row.expiresAt = new Date(expiry).toISOString();
@@ -80,7 +86,9 @@ function pairs(outcomes: Outcome[], now: number): SlipLeg[] {
   }
   // The shared slip supports switching sides. Only include verified two-sided pairs.
   return [...rows.values()]
-    .filter((o) => o.over !== null && o.under !== null)
+    .filter(
+      (o) => o.over !== null && o.under !== null && !ambiguousSog.has(o.key),
+    )
     .sort(
       (a, b) =>
         a.tipoff.localeCompare(b.tipoff) ||

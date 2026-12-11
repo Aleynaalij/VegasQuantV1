@@ -11,6 +11,9 @@ import {
   PROP_COST,
   PROP_MARKETS,
   nhlPropsDue,
+  closingFirst,
+  triedKey,
+  nhlPropRequest,
   nhlPullAffordable,
   SCHEDULE_DAYS,
   etDayEnd,
@@ -443,8 +446,23 @@ Deno.serve(async (req: Request) => {
           `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events?apiKey=${encodeURIComponent(key)}`,
         );
         let checked = 0;
-        const events = Array.isArray(list.data) ? list.data : [];
-        const starts = events.map((x: any) => Date.parse(x?.commence_time));
+        const listed = Array.isArray(list.data) ? list.data : [];
+        const events =
+          sport === "nhl"
+            ? closingFirst(
+                listed,
+                (x: any) => Date.parse(x?.commence_time),
+                (x: any) => (cache[x?.id] ? Date.parse(cache[x.id]) : null),
+                (x: any) =>
+                  cache[triedKey(x?.id)]
+                    ? Date.parse(cache[triedKey(x.id)])
+                    : null,
+                now,
+              )
+            : listed;
+        // NHL shots on goal are a server-only opt-in; off, every request is the three-market pull.
+        const sog =
+          sport === "nhl" && Deno.env.get("NHL_SOG_ENABLED") === "true";
         for (const e of events) {
           const start = Date.parse(e.commence_time);
           const last = cache[e.id] ? Date.parse(cache[e.id]) : null;
@@ -456,8 +474,11 @@ Deno.serve(async (req: Request) => {
           if (!game || !due || !/^[a-zA-Z0-9_-]+$/.test(e.id)) continue;
           if (checked++ >= settings.max_prop_events) break;
           try {
-            const markets = PROP_MARKETS[sport];
-            const cost = PROP_COST[sport];
+            const request =
+              sport === "nhl"
+                ? nhlPropRequest({ sog, start, now })
+                : { markets: PROP_MARKETS[sport], cost: PROP_COST[sport] };
+            const { markets, cost } = request;
             if (
               sport === "soccer" &&
               propCreditsToday(cache, now) + cost > PROP_CAP.soccer
@@ -470,11 +491,22 @@ Deno.serve(async (req: Request) => {
               sport === "nhl" &&
               !nhlPullAffordable({
                 start,
+                last,
                 now,
                 cost,
+                finalCost: nhlPropRequest({ sog, start: now, now }).cost,
                 spent: propCreditsToday(cache, now),
                 cap: PROP_CAP.nhl,
-                starts,
+                tried: cache[triedKey(e.id)]
+                  ? Date.parse(cache[triedKey(e.id)])
+                  : null,
+                games: events.map((x: any) => ({
+                  start: Date.parse(x?.commence_time),
+                  last: cache[x?.id] ? Date.parse(cache[x.id]) : null,
+                  tried: cache[triedKey(x?.id)]
+                    ? Date.parse(cache[triedKey(x.id)])
+                    : null,
+                })),
               })
             ) {
               checked--;
@@ -493,6 +525,8 @@ Deno.serve(async (req: Request) => {
               // Save the spend with the reservation, before the paid call: a failed request still
               // counts against props, never against lines.
               spendPropCredits(cache, now, cost);
+              if (sport === "nhl")
+                cache[triedKey(e.id)] = new Date(now).toISOString();
               await rpc("sports_feed_checkpoint", {
                 p_sport: sport,
                 p: { prop_fetched: cache },
@@ -528,13 +562,14 @@ Deno.serve(async (req: Request) => {
                   p: {
                     sport,
                     source: r.source,
+                    // Only the markets this pull asked (and paid) for.
                     markets: normalizeMarkets(
                       r.data,
                       sport,
                       games,
                       r.source,
                       Date.now(),
-                    ),
+                    ).filter((q) => markets.split(",").includes(q.market)),
                     details: {
                       prop_event: e.id,
                       credits_remaining: r.remaining,

@@ -43,6 +43,7 @@ export type SportMarket = {
     | "totals"
     | "player_points"
     | "player_goals"
+    | "player_shots_on_goal"
     | "player_goal_scorer_anytime"
     | "player_shots_on_target";
   period: "full_game";

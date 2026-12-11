@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import {
   scoreboardGames,
   normalizeMarkets,
@@ -472,4 +473,72 @@ test("A book that withdraws a market gets an empty snapshot, so its old price st
     bookSnapshots([e], "ncaab", [game], source, now, ["player_points"]).length,
     0,
   );
+});
+
+test("NHL shots on goal: FanDuel only, own quote timestamp, ungraded", () => {
+  const lines = [
+    { name: "Over", description: "Fixture skater", point: 2.5, price: -115 },
+    { name: "Under", description: "Fixture skater", point: 2.5, price: -105 },
+  ];
+  const sg = {
+    key: "player_shots_on_goal",
+    last_update: new Date(now - 60000).toISOString(),
+    outcomes: lines,
+  };
+  const provider = {
+    ...e,
+    bookmakers: [{ ...e.bookmakers[0], markets: [sg] }],
+  };
+  const quotes = normalizeMarkets(provider, "nhl", [game], source, now);
+  assert.equal(quotes.length, 2);
+  assert.equal(quotes[0].market, "player_shots_on_goal");
+  assert.equal(quotes[0].line, 2.5);
+  assert.equal(quotes[0].settlement, "skater_stats_excluding_shootout");
+  assert.match(quotes[0].settlement_note, /shootout attempts do not/);
+  // A bookmaker-level time is not the shots line's own time.
+  const noOwnTime = {
+    ...provider,
+    bookmakers: [
+      {
+        ...provider.bookmakers[0],
+        last_update: new Date(now - 60000).toISOString(),
+        markets: [{ ...sg, last_update: undefined }],
+      },
+    ],
+  };
+  assert.equal(
+    normalizeMarkets(noOwnTime, "nhl", [game], source, now).length,
+    0,
+  );
+  // Other books never price shots here, neither as markets nor as comparison snapshots.
+  const dk = {
+    ...provider,
+    bookmakers: [{ ...provider.bookmakers[0], key: "draftkings" }],
+  };
+  assert.equal(
+    normalizeMarkets(dk, "nhl", [game], source, now, "draftkings").length,
+    0,
+  );
+  assert.equal(
+    bookSnapshots(dk, "nhl", [game], source, now, [
+      "player_points",
+      "player_shots_on_goal",
+    ]).some((q) => q.market === "player_shots_on_goal"),
+    false,
+  );
+  assert.equal(
+    gradeSportMarket({ ...quotes[0], id: "sog", athlete_id: "1" }, {
+      status: "FINAL",
+      away_score: 3,
+      home_score: 2,
+      players: [{ athlete_id: "1", played: true, goals: 3, points: 3 }],
+    } as Parameters<typeof gradeSportMarket>[1]),
+    "PENDING",
+  );
+});
+
+test("NHL shots on goal SQL: guarded patch, paired Save, 300 cap kept, rollback (pglite)", () => {
+  execFileSync(process.execPath, ["tests/sql/nhl-shots-on-goal.mjs"], {
+    stdio: "pipe",
+  });
 });

@@ -267,10 +267,15 @@ test("NHL props get one morning pull, then the pre-game cadence", () => {
 // ---- NHL credit day (Mike, Dec 11) ----
 
 test("NHL's 300 credits split 60 lines and 240 props", async () => {
-  const { LINES_CAP, PROP_CAP, PROP_COST, PROP_MARKETS } = await import("../supabase/functions/sports-sync/cadence.ts");
+  const { LINES_CAP, PROP_CAP, PROP_COST, PROP_MARKETS, nhlPropRequest } = await import("../supabase/functions/sports-sync/cadence.ts");
   assert.equal(LINES_CAP.nhl + PROP_CAP.nhl, DAILY_CAP.nhl);
   assert.equal(PROP_COST.nhl, PROP_MARKETS.nhl.split(",").length, "one credit per market");
-  assert.ok(PROP_COST.nhl <= 3, "sports_reserve_credits refuses more than 3 per call");
+  // sports_reserve_credits takes at most 4 per NHL call once the shots migration is applied, 3 before.
+  const now = at("2026-12-12T15:00:00Z");
+  assert.deepEqual(nhlPropRequest({ sog: false, start: now + H, now }), { markets: PROP_MARKETS.nhl, cost: 3 });
+  assert.deepEqual(nhlPropRequest({ sog: true, start: now + H, now }), { markets: `${PROP_MARKETS.nhl},player_shots_on_goal`, cost: 4 });
+  // Shots join only inside the final two hours: earlier quotes lapse before anyone could Save them.
+  assert.equal(nhlPropRequest({ sog: true, start: now + 2 * H + 60000, now }).cost, 3);
 });
 
 test("NHL early pulls give way so every game keeps its final two hours", async () => {
@@ -283,45 +288,122 @@ test("NHL early pulls give way so every game keeps its final two hours", async (
   assert.equal(nhlFinalNeed([at("2026-12-14T00:00:00Z")], now, 3), 0);
   // Inside 2 hours, only the pulls left count (every 30 minutes on the cron).
   assert.equal(nhlFinalNeed([now + 50 * 60000], now, 3), 2 * 3);
-  const base = { now, cost: 3, cap: PROP_CAP.nhl, starts: thirteen };
+  const games = thirteen.map((start) => ({ start, last: null }));
+  const base = { now, cost: 3, cap: PROP_CAP.nhl, games };
   // A quiet morning: early pulls go ahead.
   assert.equal(nhlPullAffordable({ ...base, start: sevenPm, spent: 0 }), true);
   // 13 games x 12 final credits = 156; with 84 already spent an early pull would eat into them.
   assert.equal(nhlPullAffordable({ ...base, start: sevenPm, spent: 84 }), false);
   assert.equal(nhlPullAffordable({ ...base, start: sevenPm, spent: 81 }), true);
-  // A final-window pull only needs the budget itself.
+  // An extra final-window pull leaves every game's closing pull (13 x 3) plus one spare retry.
   const late = { ...base, now: sevenPm - 90 * 60000 };
-  assert.equal(nhlPullAffordable({ ...late, start: sevenPm, spent: 230 }), true);
-  assert.equal(nhlPullAffordable({ ...late, start: sevenPm, spent: 238 }), false);
+  assert.equal(nhlPullAffordable({ ...late, start: sevenPm, spent: 240 - 3 - 39 - 3 }), true);
+  assert.equal(nhlPullAffordable({ ...late, start: sevenPm, spent: 240 - 3 - 39 - 2 }), false);
+  // A closing pull spends its own reserved slot, down to the last credit.
+  const closing = { ...base, now: sevenPm - 20 * 60000 };
+  assert.equal(nhlPullAffordable({ ...closing, start: sevenPm, last: sevenPm - 50 * 60000, spent: 240 - 39 }), true);
+  assert.equal(nhlPullAffordable({ ...closing, start: sevenPm, last: sevenPm - 50 * 60000, spent: 240 - 2 }), false);
 });
 
-test("a full 13-game slate keeps current prices in every final window", async () => {
-  const { nhlPropsDue, nhlPullAffordable, PROP_CAP, PROP_COST } = await import("../supabase/functions/sports-sync/cadence.ts");
+test("every NHL game is owed one pull in its last 30 minutes", () => {
+  const start = at("2026-12-13T00:00:00Z");
+  // 26 minutes after a pull at 50 minutes out would be due anyway; 20 minutes after is not, unless
+  // the game has no pull inside 30 minutes yet.
+  assert.equal(nhlPropsDue(start, start - 30 * 60000, start - 45 * 60000), true, "closing pull");
+  assert.equal(nhlPropsDue(start, start - 15 * 60000, start - 30 * 60000), false, "closing pull done");
+  assert.equal(nhlPropsDue(start, start - 60 * 60000, start - 75 * 60000), false, "25-minute cadence unchanged");
+});
+
+/** One NHL day on a 15-minute cron with 8 events a run, as sports-sync does it. */
+async function replayNhl(starts: number[], o: { sog: boolean; fail?: (i: number, left: number) => boolean }) {
+  const { nhlPropsDue, nhlPullAffordable, nhlPropRequest, closingFirst, PROP_CAP } = await import("../supabase/functions/sports-sync/cadence.ts");
   const day = at("2026-12-12T05:00:00Z"); // midnight ET
-  const starts = [
-    ...Array(4).fill(at("2026-12-12T20:00:00Z")), // 3 pm
-    ...Array(6).fill(at("2026-12-13T00:00:00Z")), // 7 pm
-    ...Array(3).fill(at("2026-12-13T03:00:00Z")), // 10 pm
-  ];
   const last: (number | null)[] = starts.map(() => null);
-  const finalPulls = starts.map(() => 0);
+  const tried: (number | null)[] = starts.map(() => null);
+  const stats = starts.map(() => ({ morning: 0, final: 0, closing: 0, shots: 0, firstShots: null as number | null }));
   let spent = 0;
+  let failed = 0;
   for (let t = day + 8 * 60000; t < day + 24 * H; t += 15 * 60000) {
     let checked = 0;
-    for (let i = 0; i < starts.length; i++) {
+    const order = closingFirst([...starts.keys()], (i) => starts[i], (i) => last[i], (i) => tried[i], t);
+    for (const i of order) {
       if (!nhlPropsDue(starts[i], t, last[i])) continue;
       if (checked++ >= 8) break;
-      if (!nhlPullAffordable({ start: starts[i], now: t, cost: PROP_COST.nhl, spent, cap: PROP_CAP.nhl, starts })) {
+      const { cost } = nhlPropRequest({ sog: o.sog, start: starts[i], now: t });
+      const finalCost = nhlPropRequest({ sog: o.sog, start: t, now: t }).cost;
+      const games = starts.map((start, j) => ({ start, last: last[j], tried: tried[j] }));
+      if (!nhlPullAffordable({ start: starts[i], last: last[i], tried: tried[i], now: t, cost, finalCost, spent, cap: PROP_CAP.nhl, games })) {
         checked--;
         continue;
       }
-      spent += PROP_COST.nhl;
+      spent += cost; // reserved before the paid call, so a failed request still counts
+      tried[i] = t;
+      const left = starts[i] - t;
+      if (o.fail?.(i, left)) {
+        failed++;
+        continue;
+      }
       last[i] = t;
-      if (starts[i] - t <= 2 * H) finalPulls[i]++;
+      if (left > 6 * H) stats[i].morning++;
+      if (left <= 2 * H) stats[i].final++;
+      if (left <= 30 * 60000) stats[i].closing++;
+      if (cost === 4) {
+        stats[i].shots++;
+        stats[i].firstShots ??= left;
+      }
     }
   }
-  assert.ok(spent <= PROP_CAP.nhl, `spent ${spent}`);
-  for (const [i, n] of finalPulls.entries()) assert.ok(n >= 4, `game ${i} had ${n} final-window pulls`);
-  // The last pull before every puck drop is inside 30 minutes of it.
-  for (const [i, l] of last.entries()) assert.ok(starts[i] - (l as number) <= 30 * 60000, `game ${i}`);
+  return { spent, failed, stats, age: last.map((l, i) => starts[i] - (l as number)) };
+}
+const sevenPmSlate = at("2026-12-13T00:00:00Z");
+const thirteenSplit = [
+  ...Array(4).fill(at("2026-12-12T20:00:00Z")), // 3 pm
+  ...Array(6).fill(sevenPmSlate), // 7 pm
+  ...Array(3).fill(at("2026-12-13T03:00:00Z")), // 10 pm
+];
+const sixteen = Array(16).fill(sevenPmSlate);
+
+for (const [name, slate] of [["13-game split", thirteenSplit], ["16-game 7 pm", sixteen]] as const)
+  for (const sog of [false, true])
+    test(`${name} slate${sog ? " with shots on goal" : ""}: every game keeps its morning and closing pulls inside 240`, async () => {
+      const { PROP_CAP } = await import("../supabase/functions/sports-sync/cadence.ts");
+      const r = await replayNhl(slate, { sog });
+      assert.ok(r.spent <= PROP_CAP.nhl, `spent ${r.spent}`);
+      for (const [i, g] of r.stats.entries()) {
+        assert.ok(g.morning >= 1, `game ${i}: morning pull`);
+        assert.equal(g.closing, 1, `game ${i}: one closing pull`);
+        assert.ok(g.final >= 2, `game ${i} had ${g.final} final-window pulls`);
+        // The newest price at puck drop is under 30 minutes old, so it is still current.
+        assert.ok(r.age[i] < 30 * 60000, `game ${i}: ${r.age[i] / 60000} minutes old`);
+        if (sog) assert.ok((g.firstShots as number) > 90 * 60000, `game ${i}: shots from ${(g.firstShots as number) / 60000} minutes out`);
+        else assert.equal(g.shots, 0);
+      }
+    });
+
+test("a failed closing request is retried, and further failures never take another game's closing pull", async () => {
+  // A provider error after the credit reservation, on the first closing attempt (22 minutes out).
+  const failOnce = (games: number[]) => {
+    const tried = new Set<number>();
+    return (i: number, left: number) => {
+      if (!games.includes(i) || left > 30 * 60000 || left < 15 * 60000 || tried.has(i)) return false;
+      tried.add(i);
+      return true;
+    };
+  };
+  // One failure on a 13-game night: the spare kept by every other pull pays the retry 15 minutes later.
+  const one = await replayNhl(thirteenSplit, { sog: true, fail: failOnce([5]) });
+  assert.equal(one.failed, 1);
+  assert.ok(one.spent <= 240, `spent ${one.spent}`);
+  for (const [i, g] of one.stats.entries()) {
+    assert.equal(g.closing, 1, `game ${i}`);
+    assert.ok(one.age[i] < 30 * 60000, `game ${i}: ${one.age[i] / 60000} minutes old`);
+  }
+  // Failures on 16 games at one puck drop: two runs of 8 leave no slot or spare for retries, so
+  // they go without rather than take a closing pull another game is owed. A game without a closing
+  // price shows nothing at puck drop: its older quotes have lapsed, nothing stale is shown.
+  const three = await replayNhl(sixteen, { sog: true, fail: failOnce([0, 1, 2]) });
+  // Each first attempt spends its own reserved slot, so all three are tried.
+  assert.equal(three.failed, 3);
+  assert.ok(three.spent <= 240, `spent ${three.spent}`);
+  for (const [i, g] of three.stats.entries()) if (i > 2) assert.equal(g.closing, 1, `game ${i}`);
 });
