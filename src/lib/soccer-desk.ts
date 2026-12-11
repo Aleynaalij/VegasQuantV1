@@ -26,7 +26,7 @@ export type GoalsTotal = {
 };
 export type SoccerMatch = {
   game: SportGame;
-  state: "upcoming" | "live" | "final" | "off";
+  state: "upcoming" | "pending" | "delayed" | "live" | "final" | "off";
   result: ThreeWay | null;
   total: GoalsTotal | null;
 };
@@ -121,10 +121,12 @@ export function goalsTotal(
 }
 
 export function matchState(g: SportGame, now: number): SoccerMatch["state"] {
-  if (/CANCEL|POSTPON|SUSPEND|ABANDON/i.test(g.status)) return "off";
+  if (/CANCEL|POSTPON|SUSPEND|ABANDON|FORFEIT/i.test(g.status)) return "off";
   if (g.completed || /FINAL|FULL_TIME/i.test(g.status)) return "final";
-  if (Date.parse(g.start_time) <= now) return "live";
-  return "upcoming";
+  if (/DELAY/i.test(g.status)) return "delayed";
+  if (/^(STATUS_)?(IN_PROGRESS|IN PROGRESS|HALFTIME|END_PERIOD|LIVE|FIRST_HALF|SECOND_HALF|OVERTIME|EXTRA_TIME|SHOOTOUT)$/i.test(g.status)) return "live";
+  if (!/^(STATUS_)?SCHEDULED$/i.test(g.status)) return "pending";
+  return g.start_time_tbd || Date.parse(g.start_time) > now ? "upcoming" : "pending";
 }
 
 /** Every listed match in kickoff order; prices only for members and only before kickoff. */
@@ -184,8 +186,8 @@ export function byDay(matches: SoccerMatch[]) {
 }
 
 /**
- * Player props (Mike, Dec 8). FanDuel posts no Premier League player markets, so these are the other
- * books' quotes from sports_book_quotes: anytime goalscorer (BetMGM, Caesars, BetRivers, Fanatics)
+ * Player props (Mike, Dec 8). These are the other
+ * books' quotes from sports_book_quotes: anytime goalscorer
  * and shots on target (BetRivers). Pulled twice per match (inside 24 hours and inside 3 hours of
  * kickoff), so a quote can be up to a day old; the time it was taken is always shown.
  */
@@ -207,7 +209,6 @@ export type PropRow = {
 export type MatchProps = {
   scorers: PropRow[];
   shots: PropRow[];
-  observedAt: string | null;
 };
 
 export function matchProps(
@@ -218,6 +219,7 @@ export function matchProps(
   const mine = rows.filter(
     (r) =>
       r.game_id === gameId &&
+      Date.parse(r.observed_at || "") <= now &&
       (PROP_MARKETS as readonly string[]).includes(r.payload?.market || ""),
   );
   const quotes = bookQuotes(mine, now, PROPS_MAX_AGE);
@@ -229,7 +231,6 @@ export function matchProps(
         names.set(playerKey(o.description), o.description.trim());
   const scorers: PropRow[] = [],
     shots: PropRow[] = [];
-  let newest = -Infinity;
   for (const [key] of quotes) {
     const [, market, player, side, point] = JSON.parse(key) as [
       string,
@@ -247,7 +248,6 @@ export function matchProps(
       quotes: b.quotes,
       implied: implied(b.best.price),
     };
-    for (const q of b.quotes) newest = Math.max(newest, Date.parse(q.observedAt));
     if (market === "player_goal_scorer_anytime" && side === "yes" && point === null)
       scorers.push(row);
     else if (
@@ -265,12 +265,11 @@ export function matchProps(
   return {
     scorers: scorers.sort(order),
     shots: shots.sort(order),
-    observedAt: Number.isFinite(newest) ? new Date(newest).toISOString() : null,
   };
 }
 
-/** Books that post Premier League player props (FanDuel and DraftKings do not). */
-export const PROP_BOOKS = ["BetMGM", "Caesars", "BetRivers", "Fanatics"] as const;
+/** Books that post Premier League player props. */
+export const PROP_BOOKS = ["DraftKings", "BetMGM", "Caesars", "BetRivers", "Fanatics"] as const;
 
 /**
  * When a match's player-prop prices are due: the feed pulls each match once inside 24 hours of

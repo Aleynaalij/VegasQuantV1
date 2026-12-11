@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { createHomeReadGate } from "@/lib/home3-read-gate";
 import { onUserChange } from "@/lib/auth-user";
 import type { SportPage } from "@/lib/sport-contract";
 import type { QuoteRow } from "@/lib/best-price";
 import {
   byDay,
   matchProps,
+  matchState,
   PROP_BOOKS,
   PROP_MARKETS,
   PROPS_MAX_AGE,
@@ -36,6 +38,13 @@ const quotedAt = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 const SHOWN = 6;
+const matchLabels = {
+  final: "Full time",
+  pending: "Awaiting match update",
+  delayed: "Delayed",
+  live: "In play",
+  off: "Match interrupted or cancelled",
+};
 
 /** Premier League desk on the shared sports_home contract (sport "soccer"). */
 export default function SoccerDesk({
@@ -48,57 +57,100 @@ export default function SoccerDesk({
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
     [retry, setRetry] = useState(0),
-    [quotes, setQuotes] = useState<QuoteRow[]>([]);
+    [quotes, setQuotes] = useState<QuoteRow[]>([]),
+    [propState, setPropState] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => {
-    let live = true,
-      generation = 0;
-    async function load() {
+    const gate = createHomeReadGate();
+    function clear() {
+      setPage(null);
+      setQuotes([]);
+      setPropState("loading");
+      setError(false);
+    }
+    async function load(current: () => boolean) {
+      if (!current()) return;
       setNow(Date.now());
-      const n = ++generation;
-      const r = await supabase.rpc("sports_home", {
-        p_sport: "soccer",
-        p_days: 10,
-      });
-      if (!live || n !== generation) return;
-      const ok = !r.error && r.data?.version === 1 && r.data.sport === "soccer";
-      setError(!ok);
-      if (!ok) return;
-      const data = r.data as SportPage;
-      setPage(data);
-      // Player props: other books' quotes, members only (RLS). A failed read only hides props.
-      const ids = data.access
-        ? data.games
-            .filter((g) => !g.completed && Date.parse(g.start_time) > Date.now())
-            .map((g) => g.id)
-        : [];
-      const q = ids.length
-        ? await supabase
+      try {
+        const r = await supabase.rpc("sports_home", {
+          p_sport: "soccer",
+          p_days: 10,
+        });
+        if (!current()) return;
+        const data = r.data as SportPage;
+        if (r.error || data?.version !== 1 || data.sport !== "soccer" ||
+            typeof data.access !== "boolean" || !Array.isArray(data.games) ||
+            !Array.isArray(data.markets)) throw new Error("Invalid soccer schedule");
+        setError(false);
+        setNow(Date.now());
+        setPage(data);
+        const ids = data.access
+          ? data.games
+              .filter((g) => !g.start_time_tbd && matchState(g, Date.now()) === "upcoming")
+              .map((g) => g.id)
+          : [];
+        if (!ids.length) {
+          setQuotes([]);
+          setPropState("ready");
+          return;
+        }
+        try {
+          const q = await supabase
             .from("sports_book_quotes")
             .select("game_id,observed_at,payload")
             .in("game_id", ids)
             .in("market", PROP_MARKETS as unknown as string[])
-            .gte(
-              "observed_at",
-              new Date(Date.now() - PROPS_MAX_AGE).toISOString(),
-            )
+            .gte("observed_at", new Date(Date.now() - PROPS_MAX_AGE).toISOString())
             .order("observed_at", { ascending: false })
-            .limit(1000)
-        : null;
-      if (!live || n !== generation) return;
-      setQuotes(q && !q.error ? ((q.data || []) as QuoteRow[]) : []);
+            .limit(1000);
+          if (!current()) return;
+          if (q.error || !Array.isArray(q.data)) throw new Error("Unavailable quotes");
+          setNow(Date.now());
+          setQuotes(q.data as QuoteRow[]);
+          setPropState("ready");
+        } catch {
+          if (!current()) return;
+          setQuotes([]);
+          setPropState("error");
+        }
+      } catch {
+        if (!current()) return;
+        clear();
+        setError(true);
+      }
     }
-    void load();
-    const timer = setInterval(load, 60000);
+    const refresh = () => void load(gate.begin());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     const stop = onUserChange(() => {
-      setPage(null);
-      void load();
+      const current = gate.begin();
+      clear();
+      // Release the auth notification lock before issuing another SDK request.
+      setTimeout(() => void load(current), 0);
     });
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      live = false;
+      gate.stop();
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       stop();
     };
   }, [retry]);
+  // Close pregame offers at kickoff even when a refresh is slow.
+  useEffect(() => {
+    if (!page) return;
+    const deadlines = [
+      ...page.games.map((g) => Date.parse(g.start_time)),
+      ...page.markets.map((m) => Date.parse(m.expires_at)),
+      ...quotes.map((q) => Date.parse(q.observed_at || "") + PROPS_MAX_AGE + 1),
+    ];
+    const next = Math.min(...deadlines.filter((t) => t > now));
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
+    return () => clearTimeout(timer);
+  }, [page, quotes, now]);
   const days = useMemo(
     () => (page ? byDay(soccerDesk(page, now)) : []),
     [page, now],
@@ -106,10 +158,10 @@ export default function SoccerDesk({
   const stats = useMemo(
     () =>
       deskStats(
-        (page?.games || []).map((g) => ({
-          start: g.start_time,
-          status: g.completed ? "STATUS_FINAL" : g.status,
-        })),
+        (page?.games || []).map((g) => {
+          const state = matchState(g, now);
+          return { start: g.start_time, status: state === "off" ? g.status : state };
+        }),
         now,
       ),
     [page, now],
@@ -148,6 +200,7 @@ export default function SoccerDesk({
                     m={m}
                     access={page.access}
                     quotes={quotes}
+                    propState={propState}
                     now={now}
                   />
                 ))}
@@ -213,7 +266,7 @@ export default function SoccerDesk({
         <h1 id="soccer-desk-title">Premier League</h1>
         <p>
           This week’s fixtures with FanDuel’s match result and goals line, plus
-          the best player prices across BetMGM, Caesars, BetRivers and Fanatics.
+          the best recorded player prices from available books.
           These are sportsbook prices, not Vegas Quant picks. Match percentages
           are the chances the prices imply once FanDuel’s margin is removed.
           Everything settles on 90 minutes plus stoppage time.
@@ -228,11 +281,13 @@ function Match({
   m,
   access,
   quotes,
+  propState,
   now,
 }: {
   m: SoccerMatch;
   access: boolean;
   quotes: QuoteRow[];
+  propState: "loading" | "ready" | "error";
   now: number;
 }) {
   const { game, state, result, total } = m;
@@ -240,31 +295,29 @@ function Match({
     () => matchProps(quotes, game.id, now),
     [quotes, game.id, now],
   );
-  const score = game.home_score !== null && game.away_score !== null;
+  const score = (state === "live" || state === "final") && game.home_score !== null && game.away_score !== null;
   return (
     <li className="soccer-match" data-state={state}>
       <div className="soccer-teams">
         <span>{game.home.name}</span>
         <b aria-label={score ? "Score" : "Kickoff"}>
-          {score && state !== "upcoming"
+          {score
             ? `${game.home_score}–${game.away_score}`
             : "v"}
         </b>
         <span>{game.away.name}</span>
       </div>
       <p className="soccer-when">
-        {state === "final"
-          ? "Full time"
-          : state === "live"
-            ? "In play"
-            : state === "off"
-              ? "Postponed or cancelled"
-              : game.start_time_tbd
-                ? "Kickoff time to be confirmed"
-                : `${eastern.format(new Date(game.start_time))} ET`}
+        {state === "upcoming"
+          ? game.start_time_tbd
+            ? "Kickoff time to be confirmed"
+            : `${eastern.format(new Date(game.start_time))} ET`
+          : state === "off" && /POSTPON/i.test(game.status)
+            ? "Postponed"
+            : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
       </p>
-      {state === "upcoming" && access ? (
+      {state === "upcoming" && !game.start_time_tbd && access ? (
         <dl>
           <div>
             <dt>Match result</dt>
@@ -286,7 +339,7 @@ function Match({
                 <Quoted at={result.observedAt} current={result.current} />
               </dd>
             ) : (
-              <dd>Not quoted yet</dd>
+              <dd>No recent quote</dd>
             )}
           </div>
           <div>
@@ -302,14 +355,18 @@ function Match({
                 <Quoted at={total.observedAt} current={total.current} />
               </dd>
             ) : (
-              <dd>Not quoted yet</dd>
+              <dd>No recent quote</dd>
             )}
           </div>
         </dl>
       ) : null}
       {state === "upcoming" && !game.start_time_tbd ? (
-        props.scorers.length || props.shots.length ? (
-          access ? <Props props={props} /> : <PropsPreview start={game.start_time} now={now} member={false} />
+        access && propState !== "ready" ? (
+          <p role="status" className="soccer-props-none">
+            {propState === "error" ? "Player prices could not load." : "Loading player prices…"}
+          </p>
+        ) : access && (props.scorers.length || props.shots.length) ? (
+          <Props props={props} />
         ) : (
           <PropsPreview start={game.start_time} now={now} member={access} />
         )
@@ -337,7 +394,7 @@ function PropsPreview({ start, now, member }: { start: string; now: number; memb
     <div className="soccer-props-preview">
       <p className="soccer-props-head">
         <b>Player props</b>
-        <span className="soccer-props-badge">{member ? "Coming" : "Members"}</span>
+        <span className="soccer-props-badge">{member ? "No quotes" : "Members"}</span>
       </p>
       <ul className="soccer-props-markets" aria-label="Player prop markets">
         <li>Anytime goalscorer</li>
@@ -346,8 +403,8 @@ function PropsPreview({ start, now, member }: { start: string; now: number; memb
       <p className="soccer-props-none">
         {member
           ? eta.state === "scheduled"
-            ? <>Prices post around <time dateTime={new Date(eta.at).toISOString()}>{quotedAt.format(new Date(eta.at))} ET</time>, the day before kickoff, and refresh in the last three hours.</>
-            : "Prices are expected on the next refresh."
+            ? <>First check around <time dateTime={new Date(eta.at).toISOString()}>{quotedAt.format(new Date(eta.at))} ET</time>, the day before kickoff, and refresh in the last three hours.</>
+            : "No recent player prices available."
           : "Members see the best price across books for every player."}{" "}
         From {PROP_BOOKS.join(", ")}.
       </p>
@@ -357,7 +414,7 @@ function PropsPreview({ start, now, member }: { start: string; now: number; memb
 
 /** Best price per player across books, favourites first; one book quoting is still shown. */
 function Props({ props }: { props: ReturnType<typeof matchProps> }) {
-  const { scorers, shots, observedAt } = props;
+  const { scorers, shots } = props;
   return (
     <details className="soccer-props">
       <summary>
@@ -373,14 +430,6 @@ function Props({ props }: { props: ReturnType<typeof matchProps> }) {
       ) : null}
       {shots.length ? (
         <PropList title="Shots on target" rows={shots} shots />
-      ) : null}
-      {observedAt ? (
-        <small className="soccer-quoted">
-          Best price across books · quoted{" "}
-          <time dateTime={observedAt}>
-            {quotedAt.format(new Date(observedAt))} ET
-          </time>
-        </small>
       ) : null}
     </details>
   );
@@ -413,6 +462,10 @@ function PropList({
             <small>
               {r.best.book}
               {r.quotes.length > 1 ? ` · best of ${r.quotes.length}` : ""}
+              <br />
+              <time dateTime={r.best.observedAt}>
+                {quotedAt.format(new Date(r.best.observedAt))} ET
+              </time>
             </small>
           </li>
         ))}

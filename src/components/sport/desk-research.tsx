@@ -13,7 +13,8 @@ export default function DeskResearch({
   /** Extra link tiles for this sport's deeper pages. */
   children?: ReactNode;
 }) {
-  const zone = `/community?sport=${sport}`;
+  // The Dealer RPC accepts soccer, but the Zone filter only accepts app-wide sports.
+  const zone = sport === "soccer" ? "/community" : `/community?sport=${sport}`;
   return (
     <>
       <div className="desk-subhead">
@@ -25,7 +26,7 @@ export default function DeskResearch({
           href={zone}
           icon={MessagesSquare}
           title="The Zone"
-          note="Every post for this sport"
+          note={sport === "soccer" ? "All sports" : "Every post for this sport"}
         />
         {children}
       </DeskLinks>

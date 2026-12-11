@@ -204,7 +204,7 @@ function useEdges() {
       setEdges(emptyEdges("loading"));
       fetchedAt = Date.now();
       // Release the SDK auth callback before issuing any further SDK request.
-      queueMicrotask(() => void load(current));
+      setTimeout(() => void load(current), 0);
     });
     const tick = () => {
       if (document.visibilityState !== "visible") return;
@@ -250,7 +250,7 @@ function useName() {
     const unsubscribe = onUserChange((id) => {
       const current = gate.begin();
       setName("");
-      if (id) queueMicrotask(() => void load(current));
+      if (id) setTimeout(() => void load(current), 0);
     });
     return () => {
       gate.stop();
