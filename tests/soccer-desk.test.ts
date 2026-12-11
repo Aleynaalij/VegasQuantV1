@@ -442,7 +442,9 @@ test("Soccer's 40 credits split 20 lines and 20 props, with the props ledger res
   // Lines stop at their share; pacing alone would only slow them (Codex, PR #370).
   assert.equal(linesAllowed("soccer", 18, 2), true);
   assert.equal(linesAllowed("soccer", 19, 2), false);
-  assert.equal(linesAllowed("nhl", 148, 2), true, "no split for hockey: the daily cap applies");
+  assert.equal(linesAllowed("nhl", 58, 2), true, "NHL lines stop at their 60 of 300");
+  assert.equal(linesAllowed("nhl", 59, 2), false);
+  assert.equal(linesAllowed("ncaab", 48, 3) && linesAllowed("ncaab", 60, 3), true, "no split for college: the daily cap applies");
   assert.match(src, /linesAllowed\(sport, linesReserved, COST\[sport\]\) &&/);
   // The props ledger is saved with the reservation, before the paid request can fail.
   const spend = src.indexOf("spendPropCredits(cache, now, cost);");

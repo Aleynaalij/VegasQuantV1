@@ -100,4 +100,13 @@ for(let i=0;i<50;i++)assert.equal((await db.query("select public.sports_reserve_
 assert.equal((await db.query("select public.sports_reserve_credits('nhl',1) b")).rows[0].b,false);
 await db.query("select public.sports_feed_checkpoint('ncaab','{\"credits_remaining\":999}'::jsonb)");
 assert.equal((await db.query("select public.sports_reserve_credits('ncaab',2) b")).rows[0].b,false);
+// NHL credit day (Dec 11): 150 -> 300 on the same day's ledger; college untouched; the rollback restores 150.
+await db.exec(readFileSync('supabase/migrations/20261211120000_nhl_credit_day.sql','utf8'));
+for(let i=0;i<50;i++)assert.equal((await db.query("select public.sports_reserve_credits('nhl',3) b")).rows[0].b,true);
+assert.equal((await db.query("select public.sports_reserve_credits('nhl',1) b")).rows[0].b,false);
+assert.equal((await db.query("select daily_reserved from private.sports_feed_settings where sport='nhl'")).rows[0].daily_reserved,300);
+assert.equal((await db.query("select public.sports_reserve_credits('ncaab',2) b")).rows[0].b,false);
+await db.exec(readFileSync('supabase/rollback/20261211120000_nhl_credit_day.sql','utf8'));
+assert.match((await db.query("select pg_get_functiondef('public.sports_reserve_credits(text,integer)'::regprocedure) d")).rows[0].d,/p_sport='nhl' then 150/);
+await assert.rejects(db.exec(readFileSync('supabase/rollback/20261211120000_nhl_credit_day.sql','utf8')),/review the NHL credit day rollback/);
 console.log('PASS sports backend: source hashes, sport boundaries, dedupe, role gates, immutability, confirmation, correction and grading');await db.close();
