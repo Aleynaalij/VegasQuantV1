@@ -33,7 +33,7 @@ const NHL_TRICODE: Record<string, string> = {
   TB: "TBL",
 };
 
-type Entry = { name: string; src: string };
+type Entry = { name: string; src: string; team?: string };
 let built: Record<FaceSport, Map<string, Entry>> | null = null;
 /** Display name from a lower-case registry key: "connor mcdavid" → "Connor McDavid". */
 const title = (key: string) =>
@@ -72,6 +72,7 @@ function registries() {
         {
           name: title(k),
           src: `https://assets.nhle.com/mugs/nhl/${nhl.season}/${NHL_TRICODE[team] || team}/${id}.png`,
+          team,
         },
       ]),
     ),
@@ -127,6 +128,22 @@ export function findFaces(
     }
   }
   return out;
+}
+
+/**
+ * One player's headshot by exact (normalised) name. NHL entries carry the roster team the photo
+ * belongs to: when the caller knows his team tonight and it differs (a namesake on another club,
+ * or a trade since the roster was built), no face is returned rather than the wrong one.
+ */
+export function faceFor(
+  sport: FaceSport,
+  name: string,
+  team?: string | null,
+): string | null {
+  const e = registries()[sport].get(faceKey(name));
+  if (!e) return null;
+  if (team && e.team && e.team !== team) return null;
+  return e.src;
 }
 
 /** Initials for the fallback badge: "Karl-Anthony Towns" → "KT". */
