@@ -48,11 +48,62 @@
   gap: 8px;
   font-weight: 700;
 }
-.soccer-teams span {
+.soccer-club {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.soccer-teams span:last-child {
+.soccer-club:last-child {
+  flex-direction: row-reverse;
   text-align: right;
+}
+.soccer-crest {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, #eee7da);
+  color: #301827;
+  font-size: 0.75rem;
+  box-shadow: 0 0 0 1px #e8c46a66, 0 3px 8px #0003;
+}
+.soccer-crest img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.soccer-match[data-state="live"] .soccer-when::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--live, #52dbad);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .soccer-match {
+    animation: desk-in 220ms ease-out;
+  }
+  .soccer-crest {
+    transition: transform 150ms ease;
+  }
+  .soccer-match:active .soccer-crest,
+  .soccer-match:focus-within .soccer-crest {
+    transform: scale(1.04);
+  }
+  .soccer-match[data-state="live"] .soccer-when::before {
+    animation: desk-pulse 1.6s ease-in-out infinite;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .soccer-match:hover .soccer-crest {
+    transform: scale(1.04);
+  }
 }
 .soccer-when {
   margin: 0;

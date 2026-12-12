@@ -218,6 +218,26 @@ try {
       p.on("pageerror", (e) => errors.push(e.message));
       await p.goto(base + "/soccer", { waitUntil: "networkidle" });
       await p.locator(".soccer-match").first().waitFor();
+      const match = p.locator(".soccer-match").first();
+      const badges = match.locator(".soccer-crest");
+      await match.scrollIntoViewIfNeeded();
+      assert.equal(await badges.count(), 2);
+      for (const [i, club] of [homeClub, awayClub].entries()) {
+        const img = badges.nth(i).locator("img");
+        assert.equal(await img.getAttribute("src"), `https://a.espncdn.com/i/teamlogos/soccer/500/${club}.png`);
+        await img.evaluate((el) => el.decode());
+      }
+      const motion = () => match.evaluate((el) => getComputedStyle(el).animationName);
+      assert.equal(await motion(), "none");
+      await p.emulateMedia({ reducedMotion: "no-preference" });
+      assert.equal(await motion(), "desk-in");
+      await p.emulateMedia({ reducedMotion: "reduce" });
+      if (!access) {
+        await badges.first().locator("img").dispatchEvent("error");
+        await badges.first().locator("img").waitFor({ state: "detached" });
+        assert.equal(await badges.first().innerText(), game.home.abbreviation.slice(0, 3));
+        assert.equal(await badges.last().locator("img").count(), 1);
+      }
       const cards = p.locator(".sr-card");
       if (access) {
         await cards.first().waitFor();
