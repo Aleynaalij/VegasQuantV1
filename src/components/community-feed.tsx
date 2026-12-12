@@ -1818,7 +1818,7 @@ zoneSports.length > 1 ? (
               </p>
             )}
             {!zone2 && feedTabs}
-            {!zone2 && sportFilter}
+            {!zone2 && sportChips}
             {dealerOnly ? (
               <p className="zone-status">
                 TheDealer’s cheat sheets, matchup charts and published plays.
