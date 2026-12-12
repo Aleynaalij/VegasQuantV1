@@ -289,6 +289,44 @@ test("live-sync: only live events tied to one live ESPN game, sides mapped, stal
     ],
   );
   assert.equal(snaps[0].game_id, "700");
+  // One side suspended without the market flag: the book is stored as suspended, not skipped,
+  // so its last open price stops counting.
+  const oneSide = liveSnapshots(
+    [
+      event({
+        bookmakers: [
+          {
+            key: "fanduel",
+            markets: [
+              {
+                key: "totals",
+                period: null,
+                line_type: "main",
+                last_update: fresh,
+                suspended_at: null,
+                outcomes: [
+                  {
+                    name: "Over",
+                    point: 3.5,
+                    price: -120,
+                    suspended_at: fresh,
+                  },
+                  { name: "Under", point: 3.5, price: 100 },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ],
+    live,
+    NOW,
+    true,
+  );
+  assert.deepEqual(
+    oneSide.map((s) => [s.book, s.market, s.suspended, s.outcomes.length]),
+    [["FanDuel", "totals", true, 0]],
+  );
   // Not flagged live, or two events for one game: nothing.
   assert.equal(
     liveSnapshots([event({ live: false })], live, NOW, true).length,

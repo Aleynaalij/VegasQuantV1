@@ -181,7 +181,12 @@ export function liveSnapshots(
         )
           continue;
         const observed_at = new Date(Math.min(now, updated)).toISOString();
-        if (m.suspended_at != null) {
+        // A book that has suspended the market, or any one side of it, is not taking that bet:
+        // store a suspension so its last open price stops counting as live.
+        if (
+          m.suspended_at != null ||
+          rows(m.outcomes).some((o) => o.suspended_at != null)
+        ) {
           seen.add(market);
           out.push({
             game_id: g.id,
@@ -197,7 +202,7 @@ export function liveSnapshots(
         const outcomes = rows(m.outcomes).flatMap((o): Out[] => {
           const p = price(o.price);
           const name = str(o.name);
-          if (p === null || !name || o.suspended_at != null) return [];
+          if (p === null || !name) return [];
           if (market === "totals") {
             const side = /^over$/i.test(name)
               ? "over"
