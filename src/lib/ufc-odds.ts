@@ -42,6 +42,14 @@ export const FIGHT_QUOTES_MAX_AGE = 2 * 3600000;
 
 const LABELS: Record<string, string> = {
   h2h: "Moneyline",
+  method_and_round: "Method and round",
+  fight_distance: "Goes the distance",
+  fight_outcome: "Fight outcome",
+  fight_time_minutes: "Fight time (minutes)",
+  player_finish: "Wins by finish",
+  player_knockout_win: "Wins by KO/TKO",
+  player_submission_win: "Wins by submission",
+  player_significant_strikes: "Significant strikes",
   method_of_victory: "Method of victory",
   fight_result_method: "Method of victory",
   totals: "Total rounds",
@@ -60,11 +68,18 @@ const LABELS: Record<string, string> = {
 const ORDER = [
   "Moneyline",
   "Method of victory",
+  "Fight outcome",
+  "Method and round",
+  "Wins by finish",
+  "Wins by KO/TKO",
+  "Wins by submission",
   "Total rounds",
   "Total rounds (alternate)",
   "Goes the distance",
   "Wins inside the distance",
+  "Fight time (minutes)",
   "Round betting",
+  "Significant strikes",
 ];
 
 export function marketLabel(key: string): string {

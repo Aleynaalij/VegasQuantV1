@@ -1,12 +1,17 @@
 /**
  * UFC lines from PropLine into fight_quotes, for the /ufc desk. Called by cron with the feed token.
- * Reads the current ESPN card, then PropLine's MMA odds (every market it lists unless
- * PROPLINE_MMA_MARKETS names a subset), and stores one snapshot per bout, book and market.
+ * Reads the current ESPN card, then PropLine's MMA odds (every UFC market it lists, MMA_MARKETS,
+ * unless PROPLINE_MMA_MARKETS names others), and stores one snapshot per bout, book and market.
  * Does nothing when no bout starts in the next seven days, so quiet weeks cost no credits.
  */
 import { createClient } from "@supabase/supabase-js";
 import { parseCard, nextCardDate } from "../../../src/lib/ufc-card.ts";
-import { fightSnapshots, mmaKeys, readPropLine } from "./propline-fights.ts";
+import {
+  fightSnapshots,
+  MMA_MARKETS,
+  mmaKeys,
+  readPropLine,
+} from "./propline-fights.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -49,7 +54,63 @@ Deno.serve(async (req: Request) => {
   )
     return new Response("Unauthorized", { status: 401 });
   const now = Date.now();
+  const body = await req.json().catch(() => ({}));
   try {
+    // Owner probe (feed token only): which MMA market keys PropLine serves. Reports keys and
+    // counts, never prices or response bodies.
+    if (body?.probe === true) {
+      const key = Deno.env.get("PROPLINE_API_KEY") ?? "";
+      const sport = /^[a-z0-9_]{1,64}$/.test(String(body.sport ?? ""))
+        ? String(body.sport)
+        : "mma_ufc";
+      const keysIn = (v: unknown): string[] =>
+        [
+          ...new Set(
+            JSON.stringify(v ?? null).match(/"key":"([a-z0-9_]{1,64})"/g) ?? [],
+          ),
+        ].map((k) => k.slice(7, -1));
+      const report: Record<string, unknown> = {};
+      const events = await readPropLine(`sports/${sport}/events`, key).catch(
+        () => null,
+      );
+      const first = Array.isArray(events)
+        ? (events[0] as { id?: unknown })?.id
+        : null;
+      const paths = [`sports/${sport}/markets`, "markets"];
+      if (typeof first === "string" && /^[0-9a-z_-]{1,40}$/i.test(first))
+        paths.push(
+          `sports/${sport}/events/${first}/markets`,
+          `sports/${sport}/events/${first}/odds`,
+        );
+      for (const p of paths)
+        report[p] = await readPropLine(p, key)
+          .then(keysIn)
+          .catch(() => "unavailable");
+      const tries = (Array.isArray(body.markets) ? body.markets : [])
+        .map(String)
+        .filter((m: string) => /^[a-z0-9_]{1,64}$/.test(m))
+        .slice(0, 20);
+      for (const m of tries) {
+        report[`odds?markets=${m}`] = await readPropLine(
+          `sports/${sport}/odds?markets=${m}`,
+          key,
+        )
+          .then((d) =>
+            Array.isArray(d)
+              ? d.flatMap((e) =>
+                  (
+                    (e as { bookmakers?: { markets?: { key?: string }[] }[] })
+                      .bookmakers ?? []
+                  ).flatMap((b) =>
+                    (b.markets ?? []).filter((x) => x.key === m),
+                  ),
+                ).length
+              : "not a list",
+          )
+          .catch(() => "unavailable");
+      }
+      return Response.json({ probe: sport, report });
+    }
     const board = await espn();
     let card = parseCard(board);
     if (
@@ -80,7 +141,7 @@ Deno.serve(async (req: Request) => {
       .split(",")
       .map((m) => m.trim())
       .filter((m) => /^[a-z0-9_]{1,64}$/.test(m));
-    const q = markets.length ? `?markets=${markets.join(",")}` : "";
+    const q = `?markets=${(markets.length ? markets : MMA_MARKETS).join(",")}`;
     const events: unknown[] = [];
     for (const s of sports.slice(0, 3)) {
       const data = await readPropLine(`sports/${s}/odds${q}`, key);

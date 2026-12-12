@@ -31,7 +31,22 @@ export const BOOKS: Record<string, string> = {
   bet365: "bet365",
   bet365_us: "bet365",
   hardrockbet: "Hard Rock Bet",
+  hardrock: "Hard Rock Bet",
 };
+/** Every fight market PropLine lists for UFC (its /events/{id}/markets), fetched by default. */
+export const MMA_MARKETS = [
+  "h2h",
+  "method_and_round",
+  "total_rounds",
+  "fight_distance",
+  "round_betting",
+  "fight_outcome",
+  "fight_time_minutes",
+  "player_finish",
+  "player_knockout_win",
+  "player_submission_win",
+  "player_significant_strikes",
+];
 /** A quote this old (or older) is not stored. */
 export const MAX_AGE = 30 * 60000;
 
