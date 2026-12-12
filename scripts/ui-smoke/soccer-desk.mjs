@@ -158,7 +158,9 @@ export async function checkSoccerDesk(browser, base, session) {
       }),
     ]);
     await changeViewer("B");
+    // The match's own prop list (the player cards above repeat the name).
     await page
+      .locator(".soccer-day")
       .getByText("Sample Player B", { exact: true })
       .waitFor({ state: "attached" });
     release.resolve();
