@@ -18,6 +18,8 @@
       "claude/home-face-sized": false,
       "claude/headliner-wait": false,
       "claude/soccer-card-art": false,
+      "claude/soccer-lineups": false,
+      "claude/soccer-lineup-tags": false,
       "claude/nhl-player-faces": false,
       "claude/nhl-projection": false,
       "claude/nhl-projection-namesakes": false,

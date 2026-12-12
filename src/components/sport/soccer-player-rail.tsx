@@ -5,6 +5,9 @@ import { useState } from "react";
 import { faceInitials } from "@/lib/zone-faces";
 import { shirtName, type SoccerCard } from "@/lib/soccer-player-cards";
 import type { CSSProperties } from "react";
+import { LineupTag } from "./soccer-lineups";
+import { useSoccerLineups } from "@/lib/use-soccer-lineups";
+import { lineupStatus } from "@/lib/soccer-lineups";
 import "./nhl-player-rail.css";
 import "./soccer-player-rail.css";
 
@@ -52,6 +55,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
               </div>
               <div className="nr-head">
                 <b>{c.player}</b>
+                <CardTag card={c} />
                 <small>
                   {match} · {when(game.start_time)}
                 </small>
@@ -187,5 +191,16 @@ export function PlayerAvatar({
         faceInitials(player)
       )}
     </span>
+  );
+}
+
+/** Starting / Bench / Not in squad once the match's lineups are confirmed. */
+function CardTag({ card }: { card: SoccerCard }) {
+  const { game } = card;
+  const { data } = useSoccerLineups(game.provider_id, game.start_time);
+  return (
+    <LineupTag
+      status={lineupStatus(card.player, data, card.club?.side ?? null)}
+    />
   );
 }
