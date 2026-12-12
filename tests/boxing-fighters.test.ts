@@ -359,7 +359,9 @@ test("commonsPhoto: free licences with credit only, tracking stripped", () => {
     },
   });
   assert.equal(commonsPhoto(info({ LicenseShortName: "Public domain" })).ok, true);
-  for (const lic of ["CC BY-NC-SA 4.0", "CC BY-ND 4.0", "Fair use"])
+  for (const lic of ["CC BY 2.5", "CC BY-SA 2.5", "CC BY-SA 3.0 de", "CC BY 2.0"])
+    assert.equal(commonsPhoto(info({ LicenseShortName: lic, Artist: "X" })).ok, true, lic);
+  for (const lic of ["CC BY-NC-SA 4.0", "CC BY-ND 4.0", "Fair use", "CC BY 3.5"])
     assert.equal(commonsPhoto(info({ LicenseShortName: lic, Artist: "X" })).ok, false, lic);
   assert.equal(commonsPhoto(info({ LicenseShortName: "CC BY 4.0" })).ok, false);
   assert.equal(

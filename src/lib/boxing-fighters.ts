@@ -166,7 +166,7 @@ export const wikiUrl = (title: string) =>
 
 /** Free licences Commons uses that allow reuse with credit (no NC, no ND, no fair use). */
 const FREE =
-  /^(cc0( 1\.0)?|cc[ -]zero|public domain|pd([ -][a-z0-9.-]+)*|cc by(-sa)? [1-4]\.0( [a-z-]{2,10})?)$/i;
+  /^(cc0( 1\.0)?|cc[ -]zero|public domain|pd([ -][a-z0-9.-]+)*|cc by(-sa)? ([1-4]\.0|2\.5)( [a-z-]{2,10})?)$/i;
 const NO_CREDIT = /^(cc0|cc[ -]zero|public domain|pd)/i;
 
 const decode = (s: string) =>
