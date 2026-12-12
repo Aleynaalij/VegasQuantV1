@@ -492,3 +492,30 @@
 .ufc-desk .ufc-market tbody th {
   font-weight: 600;
 }
+
+/* Boxing: Commons photos are ordinary portraits, not ESPN cutouts, so they fill the circle. */
+.ufc-face > img.box-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+.box-credits {
+  margin-top: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.box-credits summary {
+  cursor: pointer;
+}
+.box-credits ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.box-credits a {
+  color: inherit;
+  text-decoration: underline;
+}

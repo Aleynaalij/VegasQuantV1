@@ -10,6 +10,7 @@ import { useLiveLines } from "@/lib/use-live-lines";
 import { liveLines } from "@/lib/live-lines";
 import { fightBoard, moneylineFor, type FightQuoteRow } from "@/lib/ufc-odds";
 import type { LinesState } from "@/lib/use-ufc";
+import { foldName, type ApprovedHeadshot } from "@/lib/boxing-headshots";
 import "./ufc-desk.css";
 import "./live-board.css";
 
@@ -31,27 +32,91 @@ const short = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
-function Initials({ name }: { name: string }) {
+type Photos = Map<string, ApprovedHeadshot>;
+
+/** An approved Commons photo (credited under the desk), else the fighter's initials. */
+function Face({ name, photos }: { name: string; photos: Photos }) {
+  const p = photos.get(foldName(name));
+  const [broken, setBroken] = useState(false);
   return (
     <span className="ufc-face">
-      <span className="ufc-initials" aria-hidden="true">
-        {name
-          .split(/\s+/)
-          .map((w) => w[0])
-          .slice(0, 2)
-          .join("")}
-      </span>
+      {p && !broken ? (
+        <img
+          className="box-photo"
+          src={p.thumb_url}
+          alt=""
+          title={`Photo: ${p.author ?? "Wikimedia Commons"}, ${p.license}`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <span className="ufc-initials" aria-hidden="true">
+          {name
+            .split(/\s+/)
+            .map((w) => w[0])
+            .slice(0, 2)
+            .join("")}
+        </span>
+      )}
     </span>
+  );
+}
+
+/** Credit for every Commons photo on the desk: author, licence and the file's page. */
+function PhotoCredits({
+  bouts,
+  photos,
+}: {
+  bouts: BoxingBout[];
+  photos: Photos;
+}) {
+  const shown = [
+    ...new Map(
+      bouts
+        .flatMap((b) => [b.away, b.home])
+        .flatMap((n) => {
+          const p = photos.get(foldName(n));
+          return p ? [[p.file_page, { ...p, fighter: n }] as const] : [];
+        }),
+    ).values(),
+  ];
+  if (!shown.length) return null;
+  return (
+    <details className="box-credits">
+      <summary>Photo credits</summary>
+      <ul>
+        {shown.map((p) => (
+          <li key={p.file_page}>
+            {p.fighter}:{" "}
+            <a href={p.file_page} target="_blank" rel="noopener noreferrer nofollow">
+              photo
+            </a>
+            {p.author ? ` by ${p.author}` : ""},{" "}
+            {p.license_url ? (
+              <a href={p.license_url} target="_blank" rel="noopener noreferrer nofollow">
+                {p.license}
+              </a>
+            ) : (
+              p.license
+            )}
+            , via Wikimedia Commons
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
 /**
  * Boxing desk (Mike, Dec 12: "add live lines to boxing too"): every bout the books list, best
  * pregame prices for members, and the fight in the ring with its live moneyline and rounds total.
- * There is no ESPN boxing feed, so no headshots or records: fighters show as initials.
+ * There is no ESPN boxing feed, so no records; headshots are Wikimedia Commons photos an admin
+ * has approved (credited under the desk), and every other fighter shows initials.
  */
 export default function BoxingDesk() {
-  const { bouts, state, quotes, lines, now, retry } = useBoxing();
+  const { bouts, state, quotes, lines, now, photos, retry } = useBoxing();
   const books = useMemo(
     () => new Set(quotes.map((q) => q.book)).size,
     [quotes],
@@ -115,7 +180,7 @@ export default function BoxingDesk() {
         </p>
       ) : (
         <>
-          <BoxingLive bouts={live} />
+          <BoxingLive bouts={live} photos={photos} />
           <LinesNote state={lines} />
           {days.map(([d, list]) => (
             <section key={d} className="ufc-segment" aria-label={d}>
@@ -128,6 +193,7 @@ export default function BoxingDesk() {
                     quotes={quotes}
                     now={now}
                     lines={lines}
+                    photos={photos}
                   />
                 ))}
               </ul>
@@ -138,6 +204,7 @@ export default function BoxingDesk() {
             start, and a main event often goes later. Prices are what each book
             posted, not picks. “Fair” is the books’ average no-vig chance. 21+.
           </p>
+          <PhotoCredits bouts={bouts} photos={photos} />
         </>
       )}
     </section>
@@ -148,7 +215,13 @@ export default function BoxingDesk() {
  * Bouts in the ring: members see the in-fight moneyline and rounds total, best price across books,
  * every 20 seconds. live_quotes stores PropLine's away fighter as "away" (listed first here).
  */
-function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
+function BoxingLive({
+  bouts,
+  photos,
+}: {
+  bouts: BoxingBout[];
+  photos: Photos;
+}) {
   const quotes = useLiveLines(
     "boxing",
     bouts.map((b) => b.id),
@@ -198,7 +271,7 @@ function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
                 {[b.away, b.home].map((name, i) => (
                   <span key={name} className="live-card-row">
                     <span className="live-team">
-                      <Initials name={name} />
+                      <Face name={name} photos={photos} />
                       <span className="live-name">
                         <b>{name}</b>
                       </span>
@@ -243,11 +316,13 @@ function BoxingCard({
   quotes,
   now,
   lines,
+  photos,
 }: {
   bout: BoxingBout;
   quotes: FightQuoteRow[];
   now: number;
   lines: LinesState;
+  photos: Photos;
 }) {
   const [open, setOpen] = useState(false);
   const boards = useMemo(
@@ -269,7 +344,7 @@ function BoxingCard({
         </span>
         {[bout.away, bout.home].map((name) => (
           <span key={name} className="ufc-bout-side">
-            <Initials name={name} />
+            <Face name={name} photos={photos} />
             <span className="ufc-bout-name">
               <b>{name}</b>
             </span>

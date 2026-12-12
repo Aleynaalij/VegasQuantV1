@@ -737,6 +737,7 @@ export default function Admin() {
             <a href="/admin/intelligence">Private Data Intelligence →</a>
             <a href="/admin/contract-intelligence">Contract Intelligence (preview) →</a>
             <a href="/admin/headlines">Home headlines: approval queue →</a>
+            <a href="/admin/boxing-photos">Boxing headshots: approval queue →</a>
             <a href="/admin/nhl-feedback">Frank’s NHL feedback →</a>
             <a href="/admin/soccer-paper">Soccer O/U paper trades (private) →</a>
             <a href="/" target="_blank" rel="noreferrer">
