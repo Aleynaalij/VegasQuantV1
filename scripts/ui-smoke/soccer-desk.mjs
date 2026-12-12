@@ -221,25 +221,36 @@ export async function checkSoccerDesk(browser, base, session) {
     assert.equal(await page.locator(".soccer-match dl").count(), 0);
     const picker = page.getByRole("combobox", { name: "Competition", exact: true });
     assert.equal(await picker.locator("option").count(), 15);
+    const featured = [
+      ["eng.1", "Premier League"], ["esp.1", "LaLiga"], ["fra.1", "Ligue 1"],
+      ["ita.1", "Serie A"], ["ger.1", "Bundesliga"], ["uefa.champions", "UEFA Champions League"],
+      ["por.1", "Liga Portugal"], ["ned.1", "Eredivisie"],
+    ];
+    assert.deepEqual(await picker.locator("option").evaluateAll(options =>
+      options.slice(0, 8).map(o => [o.value, o.textContent])), featured);
+    let unavailable = false;
     await page.route("**/api/soccer/fixtures?*", route => {
       const league = new URL(route.request().url()).searchParams.get("league");
-      if (league !== "esp.1") return route.fulfill({ status: 503 });
+      if (unavailable) return route.fulfill({ status: 503 });
       return route.fulfill({ json: {
         league, days: Array.from({ length: 7 }, (_, i) => at(24*i).slice(0,10)),
-        missing: [], games: [{ ...games[4], home: { name: "Sample Madrid" },
+        missing: [], games: [{ ...games[4], home: { name: "Home " + league },
           away: { name: "Sample Barcelona" }, updated_at: at(0), home_score: 2, away_score: 1 }],
       } });
     });
-    await picker.selectOption("esp.1");
-    const madrid = page.locator(".soccer-club").filter({ hasText: "Sample Madrid" });
-    await madrid.waitFor();
-    await page.getByText("2–1", {exact:true}).waitFor();
-    assert.equal(await page.locator(".epl-report, .soccer-props, .soccer-lines").count(), 0);
     await page.setViewportSize({width:320,height:844});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    for (const [id, name] of featured.slice(1)) {
+      await picker.selectOption(id);
+      await page.getByRole("heading", {name, exact:true}).waitFor();
+      await page.locator(".soccer-club").filter({hasText: "Home " + id}).waitFor();
+      await page.getByText("2–1", {exact:true}).waitFor();
+      assert.equal(await page.locator(".epl-report, .soccer-props, .soccer-lines").count(), 0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), name);
+    }
+    unavailable = true;
     await picker.selectOption("ger.1");
     await page.getByText(/Schedule unavailable/).waitFor();
-    assert.equal(await madrid.count(), 0);
+    assert.equal(await page.locator(".soccer-club").count(), 0);
     await picker.selectOption("eng.1");
     await page.getByText("Sign in as a member to see sportsbook prices.").waitFor();
     console.log(
