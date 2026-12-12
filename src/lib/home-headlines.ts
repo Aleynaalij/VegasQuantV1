@@ -65,7 +65,7 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
     const id = typeof r.id === "string" && UUID.test(r.id) ? r.id : null;
     const kind = KINDS.includes(r.kind as HeadlineKind) ? (r.kind as HeadlineKind) : null;
     const sport = SPORTS.includes(r.sport as HeadlineSport) ? (r.sport as HeadlineSport) : null;
-    const headline = text(r.headline, 90);
+    const headline = trimLead(text(r.headline, 90), kind);
     if (!id || !kind || !sport || !headline || headline.length < 8) continue;
     const athlete = typeof r.athlete_id === "string" ? r.athlete_id : "";
     const logos = [
@@ -91,7 +91,7 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
 
 export const KIND_LABEL: Record<HeadlineKind, string> = {
   big_game: "Big game",
-  result: "Result",
+  result: "Upset",
   matchup: "Big matchup",
   custom: "Headline",
 };
@@ -103,3 +103,16 @@ export const SPORT_LABEL: Record<HeadlineSport, string> = {
   nfl: "NFL",
   other: "Sports",
 };
+
+// The eyebrow already says "Big matchup" or "Upset", so the card drops the same words from the
+// front of the drafted headline (Mike, Dec 12). The queue keeps the text as drafted.
+const LEADS: Partial<Record<HeadlineKind, RegExp>> = {
+  matchup: /^big matchup:\s*/i,
+  result: /^upset:\s*/i,
+};
+function trimLead(headline: string | null, kind: HeadlineKind | null) {
+  if (!headline || !kind) return headline;
+  const lead = LEADS[kind];
+  const out = lead ? headline.replace(lead, "") : headline;
+  return out ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+}
