@@ -133,7 +133,7 @@ html[data-theme] body:has(.home3)::before {
 .h3-sports .h3-sport:focus-visible svg {
   color: #120c17;
 }
-/* Phones: the five sports (NFL, NBA, NHL, NCAAB, Soccer) share one row, none hidden off the edge. */
+/* Phones: the six sports (NFL, NBA, NHL, NCAAB, Soccer, UFC) share one row, none hidden off the edge. */
 @media (max-width: 759px) {
   .g-rail.h3-sports {
     gap: 8px;
@@ -145,6 +145,15 @@ html[data-theme] body:has(.home3)::before {
     max-width: 74px;
     height: 70px;
     border-radius: 22px;
+  }
+}
+/* The narrowest phones: a tighter row and label so NCAAB still fits beside UFC. */
+@media (max-width: 379px) {
+  .g-rail.h3-sports {
+    gap: 6px;
+  }
+  .g-rail.h3-sports > .h3-sport {
+    font-size: 10.5px;
   }
 }
 
