@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -43,13 +44,10 @@ import {
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
-import HomeDealer from "@/components/home2/home-dealer";
 import SportIcon from "@/components/sport-icon";
 import { NhlChipHold } from "@/components/frank-anniversary-gate";
-import NhlPlayerRail from "@/components/sport/nhl-player-rail";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
-import SoccerPlayerRail from "@/components/sport/soccer-player-rail";
 import HeadlineHero from "./headline-hero";
 import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
@@ -57,41 +55,60 @@ import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import "./home3.css";
 
+const HomeDealer = dynamic(() => import("@/components/home2/home-dealer"));
+const SoccerPlayerRail = dynamic(
+  () => import("@/components/sport/soccer-player-rail"),
+);
+const NhlPlayerRail = dynamic(
+  () => import("@/components/sport/nhl-player-rail"),
+);
+
+type Schedule = { games: Game[]; unavailable: boolean };
 export type Home3Props = {
-  nflGames: Game[];
-  nflUnavailable?: boolean;
   zoneHref?: string;
   burgundyPreview?: boolean;
-};
+} & (
+  | { schedule: Promise<Schedule>; nflGames?: never; nflUnavailable?: never }
+  | { schedule?: never; nflGames: Game[]; nflUnavailable?: boolean }
+);
 
 const SHORT = { player_points: "PTS", player_rebounds: "REB" } as const;
 const time = (iso: string) =>
   nbaWhen(iso, { hour: "numeric", minute: "2-digit" });
 
 /** The server's desk read can fail on a cold start; the browser retries it once with the session. */
-function useNflGames(initial: Game[], unavailable: boolean) {
-  const [games, setGames] = useState(initial);
-  const [failed, setFailed] = useState(unavailable);
+const pendingGames: Game[] = [];
+function useNflGames(schedule: Promise<Schedule>) {
+  const [result, setResult] = useState<{
+    source: Promise<Schedule>;
+    data: Schedule;
+  } | null>(null);
   useEffect(() => {
-    if (!unavailable) return;
     let active = true;
     void (async () => {
+      const data = await schedule;
+      if (!active) return;
+      setResult({ source: schedule, data });
+      if (!data.unavailable) return;
       try {
         const r = await supabase.rpc("desk_data");
-        const list = (r.data as { games?: Game[] } | null)?.games;
-        if (!active) return;
-        if (r.error || !Array.isArray(list)) return;
-        setGames(list);
-        setFailed(false);
+        const games = (r.data as { games?: Game[] } | null)?.games;
+        if (active && !r.error && Array.isArray(games))
+          setResult({ source: schedule, data: { games, unavailable: false } });
       } catch {
-        /* keep the notice; schedules for other sports still load */
+        /* Keep the unavailable notice while other sports load. */
       }
     })();
     return () => {
       active = false;
     };
-  }, [unavailable]);
-  return { games, failed };
+  }, [schedule]);
+  const current = result?.source === schedule ? result.data : null;
+  return {
+    games: current?.games ?? pendingGames,
+    failed: current?.unavailable ?? false,
+    loading: !current,
+  };
 }
 
 /** Live scores for every live sport, refreshed every 45s while the page is visible. */
@@ -104,39 +121,33 @@ function useLiveScores() {
     let active = true;
     const sports = liveSports().filter(isLiveSport);
     let readGeneration = 0;
-    const read = async () => {
+    const read = () => {
       if (document.visibilityState === "hidden") return;
       const request = ++readGeneration;
-      const results = await Promise.all(
-        sports.map(async (s) => {
-          try {
-            const r = await fetch(`/api/live?sport=${s}`, {
-              cache: "no-store",
-            });
-            const body = r.ok ? await r.json() : null;
-            return [
-              s,
-              Array.isArray(body?.games) ? body.games : [],
-              Date.parse(body?.retrievedAt ?? ""),
-            ] as const;
-          } catch {
-            return [s, null, NaN] as const;
-          }
-        }),
-      );
-      if (!active || request !== readGeneration) return;
-      setScores((prev) => {
-        const live = { ...prev.live };
-        const retrievedAt = { ...prev.retrievedAt };
-        for (const [sport, games, observed] of results) {
-          if (!games) continue;
-          if (Number.isFinite(observed) && observed < (retrievedAt[sport] ?? 0))
-            continue;
-          live[sport] = games;
-          if (Number.isFinite(observed)) retrievedAt[sport] = observed;
-          else delete retrievedAt[sport];
+      // A slow scoreboard must not delay a different sport's update.
+      sports.forEach(async (sport) => {
+        try {
+          const r = await fetch(`/api/live?sport=${sport}`, {
+            cache: "no-store",
+          });
+          const body = r.ok ? await r.json() : null;
+          if (!active || request !== readGeneration) return;
+          const games = Array.isArray(body?.games) ? body.games : [];
+          const observed = Date.parse(body?.retrievedAt ?? "");
+          setScores((prev) => {
+            if (
+              Number.isFinite(observed) &&
+              observed < (prev.retrievedAt[sport] ?? 0)
+            )
+              return prev;
+            const retrievedAt = { ...prev.retrievedAt };
+            if (Number.isFinite(observed)) retrievedAt[sport] = observed;
+            else delete retrievedAt[sport];
+            return { live: { ...prev.live, [sport]: games }, retrievedAt };
+          });
+        } catch {
+          // Preserve the prior observation and its original timestamp on network failure.
         }
-        return { live, retrievedAt };
       });
     };
     void read();
@@ -555,6 +566,36 @@ function EdgeRail({
       )}
     </section>
   );
+}
+
+/** Start secondary reads near the viewport, with a fallback for idle readers and find-in-page. */
+function BelowFold({ children }: { children: ReactNode }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!marker.current || typeof IntersectionObserver === "undefined") {
+      setReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) reveal();
+      },
+      { rootMargin: "300px" },
+    );
+    const timer = window.setTimeout(reveal, 1200);
+    function cleanup() {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    }
+    function reveal() {
+      cleanup();
+      setReady(true);
+    }
+    observer.observe(marker.current);
+    return cleanup;
+  }, []);
+  return ready ? <>{children}</> : <div ref={marker} aria-hidden="true" />;
 }
 
 /** NHL goal scorers with faces, members only; nothing at all when no card has a price to show. */
@@ -1214,10 +1255,12 @@ export function Home3View({
               now={clock}
               burgundyPreview={burgundyPreview}
             />
-            <NhlChipHold>
-              <NhlScorerSection />
-            </NhlChipHold>
-            <SoccerSection />
+            <BelowFold>
+              <NhlChipHold>
+                <NhlScorerSection />
+              </NhlChipHold>
+              <SoccerSection />
+            </BelowFold>
             <StreakRail
               rows={edges.rows}
               now={clock}
@@ -1237,7 +1280,7 @@ export function Home3View({
                 }
                 link={{ href: zoneHref, label: "The Zone" }}
               />
-              {dealer}
+              <BelowFold>{dealer}</BelowFold>
             </section>
           </div>
           <div className="h3-workspace-board">
@@ -1265,12 +1308,24 @@ export function Home3View({
 
 /** The arena Home with its reads: schedules, live scores, tonight's props and The Dealer. */
 export default function Home3({
+  schedule: streamed,
   nflGames,
-  nflUnavailable = false,
+  nflUnavailable,
   zoneHref = "/community",
   burgundyPreview = false,
 }: Home3Props) {
-  const nfl = useNflGames(nflGames, nflUnavailable);
+  // The owner preview also accepts an already-read schedule.
+  const schedule = useMemo(
+    () =>
+      streamed !== undefined
+        ? streamed
+        : Promise.resolve({
+            games: nflGames,
+            unavailable: Boolean(nflUnavailable),
+          }),
+    [streamed, nflGames, nflUnavailable],
+  );
+  const nfl = useNflGames(schedule);
   const {
     now,
     day,
@@ -1292,9 +1347,12 @@ export default function Home3({
       rows={rows}
       edges={edges}
       zoneHref={zoneHref}
-      loading={clientSports
-        .filter((s) => loads[s].state === "loading")
-        .map((s) => SPORTS[s].label)}
+      loading={[
+        ...(nfl.loading ? ["NFL"] : []),
+        ...clientSports
+          .filter((s) => loads[s].state === "loading")
+          .map((s) => SPORTS[s].label),
+      ]}
       failed={[
         ...(nfl.failed ? ["NFL"] : []),
         ...clientSports

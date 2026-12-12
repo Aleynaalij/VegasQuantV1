@@ -9,7 +9,7 @@ import BrandMark from "./brand-mark";
 export default function BrandOpening() {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(false), window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 250 : 1800);
+    const timer = window.setTimeout(() => setVisible(false), window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 250 : 500);
     return () => window.clearTimeout(timer);
   }, []);
   if (!visible) return null;

@@ -68,7 +68,42 @@ async function context(width) {
   return ctx;
 }
 
+// Hold one sport open until the other has painted. A batch-wide wait deadlocks this check.
+async function independentScores() {
+  const ctx = await context(390);
+  let release;
+  const blocked = new Promise((resolve) => { release = resolve; });
+  const start = new Date().toISOString();
+  const game = { id: "fast", slug: "sample-fast", tipoff: start, away_team: "Boston Celtics", home_team: "Miami Heat" };
+  await ctx.route("**/rest/v1/nba_games?*", (r) =>
+    new URL(r.request().url()).searchParams.get("select")?.includes("slug")
+      ? r.fulfill({ json: [game] }) : r.fallback());
+  await ctx.route("**/api/live?*", async (r) => {
+    const sport = new URL(r.request().url()).searchParams.get("sport");
+    if (sport === "nhl") await blocked;
+    const games = sport === "nba" ? [{
+      id: game.id, start, state: "in", detail: "Q2 3:24",
+      away: { name: game.away_team, abbreviation: "BOS", score: 42 },
+      home: { name: game.home_team, abbreviation: "MIA", score: 40 },
+    }] : [];
+    await r.fulfill({ json: { games, retrievedAt: start } });
+  });
+  const page = await ctx.newPage();
+  const slow = page.waitForRequest("**/api/live?sport=nhl");
+  const done = page.waitForResponse("**/api/live?sport=nhl");
+  try {
+    await page.goto(base + "/", { waitUntil: "commit" });
+    await slow;
+    await page.locator(".h3-hello .h3-live").filter({ hasText: "1 live now" }).waitFor({ timeout: 10000 });
+  } finally {
+    release();
+    await done;
+    await ctx.close();
+  }
+}
+
 try {
+  await independentScores();
   for (const width of [390, 1440]) {
     for (const mode of ["approved", "empty", "error"]) {
       const ctx = await context(width);

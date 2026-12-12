@@ -42,7 +42,7 @@ import AppRefreshNotice from "@/components/app-refresh-notice";
 import BrandOpening from "@/components/brand-opening";
 import AgeAccessBoundary from "@/components/age-access-boundary";
 
-// Self-hosted from the repo (latin subset, SIL OFL; licenses in ./fonts) and preloaded, so builds
+// Self-hosted from the repo (latin subset, SIL OFL; licenses in ./fonts) with body and display preloaded, so builds
 // never fetch Google Fonts.
 const body = localFont({
   src: [{ path: "./fonts/dm-sans-latin.woff2", weight: "400 700" }],
@@ -58,6 +58,7 @@ const display = localFont({
 });
 // Sportsbook-board numerals and headings for the lounge theme.
 const board = localFont({
+  preload: false,
   src: [
     { path: "./fonts/barlow-condensed-600-latin.woff2", weight: "600" },
     { path: "./fonts/barlow-condensed-700-latin.woff2", weight: "700" },
