@@ -1,6 +1,7 @@
 name: Soccer player cards
-# Premier League player cards on the soccer desk: best price across books, shots line, ESPN headshot
-# or club crest, initials when the club is unknown; nothing for visitors. Phone and desktop.
+# Premier League player cards on the soccer desk and Home: best price across books, shots line, ESPN
+# headshot or club crest, initials when the club is unknown; the match result and goals line across
+# books; faces in each match's prop list. Nothing priced for visitors. Phone and desktop.
 # Synthetic prices only: no provider, staging or production access.
 on:
   pull_request:
@@ -11,6 +12,9 @@ on:
         "src/lib/soccer-desk.ts",
         "src/lib/zone-faces.ts",
         "src/components/sport/soccer-desk.tsx",
+        "src/components/sport/soccer-desk.css",
+        "src/components/home3/home3.tsx",
+        "src/lib/use-soccer-feed.ts",
         "src/components/sport/soccer-player-rail.*",
         "src/components/sport/nhl-player-rail.css",
         "tests/soccer-player-cards.test.ts",
@@ -47,6 +51,6 @@ jobs:
         run: |
           node scripts/ui-smoke/stub.mjs &
           for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:54321/ && break; sleep 1; done
-          LIVE_SCORES_DISABLED=1 npx next start -H 127.0.0.1 -p 3100 &
+          VQ_GLASS_HOME=1 LIVE_SCORES_DISABLED=1 npx next start -H 127.0.0.1 -p 3100 &
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
-          UI_SMOKE_URL=http://127.0.0.1:3100 node scripts/ui-smoke/soccer-player-cards.mjs
+          UI_SMOKE_HOME=1 UI_SMOKE_URL=http://127.0.0.1:3100 node scripts/ui-smoke/soccer-player-cards.mjs
