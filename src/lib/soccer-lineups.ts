@@ -5,6 +5,7 @@
  * prediction, and no predicted XI is shown.
  */
 export type LineupPlayer = {
+  id?: string;
   name: string;
   /** Squad number, or null. */
   number: string | null;
@@ -34,7 +35,7 @@ type Raw = {
       jersey?: string;
       formationPlace?: string;
       position?: { abbreviation?: string };
-      athlete?: { displayName?: string };
+      athlete?: { id?: string; displayName?: string };
     }[];
   }[];
 };
@@ -58,6 +59,7 @@ export function parseLineups(raw: Raw, retrievedAt: string): Lineups {
         {
           starter: p.starter === true,
           player: {
+            id: p.athlete?.id,
             name,
             number: n && /^\d{1,2}$/.test(n) ? n : null,
             pos: text(p.position?.abbreviation, 8),

@@ -357,3 +357,11 @@
 .soccer-contributions small {
   color: var(--muted);
 }
+.soccer-prop-list li {display:block}
+.epl-prop-top {display:flex;align-items:center;gap:8px;min-width:0}
+.epl-player-form {font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
+.epl-player-form button {color:var(--gold,currentColor);min-height:44px;margin-top:6px}
+.epl-player-form small {display:block;font-size:.73rem;color:var(--muted)}
+.epl-player-form table {width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+.epl-player-form :is(td,th) {padding:6px 3px;border-bottom:1px solid var(--line)}
+.epl-player-form :is(td,th):first-child {text-align:left;width:52%}
