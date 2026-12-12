@@ -111,6 +111,29 @@ try {
         await hero.locator(".hh-dots button").nth(0).click();
         await p.waitForFunction(() => document.querySelector(".hh-dots button:nth-child(1)")?.getAttribute("aria-current") === "true");
         if (shots) await hero.screenshot({ path: `${shots}/home-headlines-${width}.png` });
+        if (width === 390) {
+          const sports = p.locator("nav.h3-sports");
+          await sports.locator('[data-sport="nhl"]').waitFor();
+          await p.evaluate(() => document.fonts.ready);
+          for (const size of [320, 360, 390, 430, 580, 768, 1280]) {
+            await p.setViewportSize({ width: size, height: 900 });
+            const layout = await sports.evaluate(nav => {
+              const rows = new Map();
+              for (const tile of nav.querySelectorAll("a")) {
+                const box = tile.getBoundingClientRect();
+                const label = tile.querySelector("span").getBoundingClientRect();
+                if (box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth + 1 ||
+                    label.left < box.left + 2 || label.right > box.right - 2 || label.height > 22)
+                  throw Error("Crowded sport at " + innerWidth + ": " + tile.textContent);
+                rows.set(tile.offsetTop, (rows.get(tile.offsetTop) || 0) + 1);
+              }
+              return [...rows.values()];
+            });
+            assert.deepEqual(layout, size < 580 ? [4, 3] : [7], "Sports at " + size);
+            if (shots) await sports.screenshot({ path: `${shots}/home-sports-${size}.png` });
+          }
+          await p.setViewportSize({ width, height: 1000 });
+        }
       } else {
         await p.waitForTimeout(300);
         assert.equal(await hero.count(), 0, `${mode}: no hero`);

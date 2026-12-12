@@ -133,27 +133,45 @@ html[data-theme] body:has(.home3)::before {
 .h3-sports .h3-sport:focus-visible svg {
   color: #120c17;
 }
-/* Phones: the seven sports (NFL, NBA, NHL, NCAAB, Soccer, UFC, Boxing) share one row, none hidden off the edge. */
+/* Keep all destinations visible. On phones, four team sports sit above three wider tiles. */
 @media (max-width: 759px) {
   .g-rail.h3-sports {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 8px;
+    margin-inline: 0;
+    padding: 4px 0;
+    overflow: visible;
   }
   .g-rail.h3-sports > .h3-sport {
-    flex: 1 1 0;
     width: auto;
     min-width: 0;
-    max-width: 74px;
-    height: 70px;
-    border-radius: 22px;
+    height: auto;
+    min-height: 60px;
+    padding: 7px 2px;
+    gap: 5px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .g-rail.h3-sports > .h3-sport svg {
+    width: 22px;
+    height: 22px;
   }
 }
-/* The narrowest phones: a tighter row and label so NCAAB still fits beside UFC. */
-@media (max-width: 379px) {
+@media (max-width: 579px) {
   .g-rail.h3-sports {
-    gap: 6px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
   }
   .g-rail.h3-sports > .h3-sport {
-    font-size: 10.5px;
+    grid-column: span 3;
+  }
+  /* Balance both rows while the NHL invitation temporarily holds its link. */
+  .g-rail.h3-sports > .h3-sport:nth-child(n + 5),
+  .g-rail.h3-sports:has(> :last-child:nth-child(6)) > .h3-sport {
+    grid-column: span 4;
   }
 }
 
