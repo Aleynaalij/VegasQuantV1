@@ -13,6 +13,11 @@ export function useReports(games: SportGame[] | undefined) {
       return;
     }
     const control = new AbortController();
+    // A slow research read must never hold the desk open or retain an old report.
+    const timeout = window.setTimeout(() => {
+      control.abort();
+      set([]);
+    }, 8000);
     async function read() {
       try {
         const token = (await supabase.auth.getSession()).data.session
@@ -29,10 +34,15 @@ export function useReports(games: SportGame[] | undefined) {
         if (!control.signal.aborted) set(Array.isArray(data) ? data : []);
       } catch {
         if (!control.signal.aborted) set([]);
+      } finally {
+        window.clearTimeout(timeout);
       }
     }
     void read();
-    return () => control.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      control.abort();
+    };
   }, [games]);
   return reports;
 }
