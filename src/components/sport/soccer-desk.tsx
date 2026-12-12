@@ -21,6 +21,9 @@ import DeskResearch from "./desk-research";
 import { deskStats } from "@/lib/desk-stats";
 import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
 import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
+import SoccerLineups, { LineupTag } from "./soccer-lineups";
+import { useSoccerLineups } from "@/lib/use-soccer-lineups";
+import { lineupStatus } from "@/lib/soccer-lineups";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -258,6 +261,9 @@ function Match({
             : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
       </p>
+      {!game.start_time_tbd && state !== "off" ? (
+        <SoccerLineups event={game.provider_id} start={game.start_time} now={now} />
+      ) : null}
       {state === "live" || state === "final" ? (
         game.contributions?.players.length ? (
           <section className="soccer-contributions" aria-label="Goal contributions">
@@ -466,13 +472,16 @@ function PropList({
 /** One player: face, name and line, then the best price with its book, book count and quote time. */
 function PropItem({ r, game }: { r: PropRow; game: SportGame }) {
   const face = useMemo(() => playerFace(r.player, game), [r.player, game]);
+  const { data } = useSoccerLineups(game.provider_id, game.start_time);
+  const status = lineupStatus(r.player, data, face.who?.side ?? null);
   return (
     <li>
       <PlayerAvatar player={r.player} photo={face.photo} crest={face.crest} />
       <span className="soccer-prop-who">
         <b>
           {r.player}
-          {r.line !== null ? <small> {Math.ceil(r.line)}+</small> : null}
+          {r.line !== null ? <small> {Math.ceil(r.line)}+</small> : null}{" "}
+          <LineupTag status={status} />
         </b>
         <small>
           {face.who ? `${face.who.abbr} · ` : ""}

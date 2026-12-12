@@ -12,6 +12,11 @@ on:
         "src/lib/soccer-desk.ts",
         "src/lib/zone-faces.ts",
         "src/components/sport/soccer-desk.tsx",
+        "src/components/sport/soccer-lineups.*",
+        "src/lib/soccer-lineups.ts",
+        "src/lib/use-soccer-lineups.ts",
+        "src/app/api/soccer/lineups/route.ts",
+        "tests/soccer-lineups.test.ts",
         "src/components/sport/soccer-desk.css",
         "src/components/home3/home3.tsx",
         "src/lib/use-soccer-feed.ts",
@@ -38,7 +43,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --import tsx --test tests/soccer-player-cards.test.ts tests/soccer-desk.test.ts
+      - run: node --import tsx --test tests/soccer-player-cards.test.ts tests/soccer-desk.test.ts tests/soccer-lineups.test.ts
       - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
