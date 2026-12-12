@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/epl-match-research": false,
       "codex/epl-fanduel-assist-fix": false,
       "codex/soccer-propline": false,
       "codex/soccer-assists": false,
