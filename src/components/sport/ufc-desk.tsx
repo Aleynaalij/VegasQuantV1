@@ -171,14 +171,17 @@ export function LinesNote({ state }: { state: LinesState }) {
   return null;
 }
 
-function Face({
+export function Face({
   f,
   size = "md",
   won,
+  fill,
 }: {
   f: Fighter;
   size?: "md" | "lg";
   won?: boolean;
+  /** An ordinary portrait (boxing's Commons photos) rather than an ESPN cutout: fill the circle. */
+  fill?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
   const initials = f.name
@@ -194,6 +197,8 @@ function Face({
     >
       {f.headshot && !broken ? (
         <img
+          className={fill ? "box-photo" : undefined}
+          referrerPolicy={fill ? "no-referrer" : undefined}
           src={f.headshot}
           alt=""
           loading="lazy"
@@ -217,7 +222,7 @@ function Face({
   );
 }
 
-function Form({ f }: { f: Fighter }) {
+export function Form({ f }: { f: Fighter }) {
   if (!f.history.length) return null;
   return (
     <ol
@@ -520,7 +525,16 @@ function BoutCard({
 }
 
 /** Side-by-side measurements; the longer reach is marked with the difference. */
-function Tape({ a, b }: { a: Fighter; b: Fighter }) {
+export function Tape({
+  a,
+  b,
+  boxing,
+}: {
+  a: Fighter;
+  b: Fighter;
+  /** Boxing: division instead of team, and "From" for the hometown. */
+  boxing?: boolean;
+}) {
   const reach =
     a.reachIn !== null && b.reachIn !== null && a.reachIn !== b.reachIn
       ? {
@@ -540,7 +554,12 @@ function Tape({ a, b }: { a: Fighter; b: Fighter }) {
           : null,
     ],
     ["Stance", (f) => f.stance],
-    ["Team", (f) => f.team],
+    ...(boxing
+      ? ([
+          ["Division", (f: Fighter) => f.weight],
+          ["From", (f: Fighter) => f.team],
+        ] as [string, (f: Fighter) => string | null][])
+      : ([["Team", (f: Fighter) => f.team]] as [string, (f: Fighter) => string | null][])),
   ];
   const shown = rows.filter(([, get]) => get(a) || get(b));
   if (!shown.length) return null;
@@ -573,14 +592,24 @@ function Tape({ a, b }: { a: Fighter; b: Fighter }) {
  * How each fighter wins against how the other one loses, by method, from career records: the
  * matchup read sportsbooks don't show. Facts, not a prediction.
  */
-function HowItEnds({ a, b }: { a: Fighter; b: Fighter }) {
+export function HowItEnds({
+  a,
+  b,
+  boxing,
+}: {
+  a: Fighter;
+  b: Fighter;
+  /** Boxing has no submissions. */
+  boxing?: boolean;
+}) {
   if (!a.finish || !b.finish) return null;
+  const methods = boxing ? METHODS.filter((m) => m.id !== "sub") : METHODS;
   const line = (f: Fighter, o: Fighter) => (
     <div className="ufc-ends-side">
       <p>
         <b>{f.short}</b> wins by · <b>{o.short}</b> loses by
       </p>
-      {METHODS.map((m) => {
+      {methods.map((m) => {
         const w = share(f.finish!.winBy[m.id], f.finish!.wins);
         const l = share(o.finish!.lossBy[m.id], o.finish!.losses);
         return (

@@ -1,15 +1,41 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { DeskHero } from "./desk-frame";
-import { LinesNote, Markets, Price } from "./ufc-desk";
+import { CalendarDays, ChevronDown, Flame, Users } from "lucide-react";
+import { DeskHero, DeskTabs } from "./desk-frame";
+import {
+  Face,
+  Form,
+  HowItEnds,
+  LinesNote,
+  Markets,
+  Price,
+  Tape,
+} from "./ufc-desk";
 import { PriceCell } from "./live-now";
 import { useBoxing, type BoxingBout } from "@/lib/use-boxing";
 import { useLiveLines } from "@/lib/use-live-lines";
 import { liveLines } from "@/lib/live-lines";
-import { fightBoard, moneylineFor, type FightQuoteRow } from "@/lib/ufc-odds";
+import {
+  fightBoard,
+  moneylineFor,
+  type FightQuoteRow,
+  type MarketBoard,
+} from "@/lib/ufc-odds";
 import type { LinesState } from "@/lib/use-ufc";
+import type { Fighter } from "@/lib/ufc-card";
+import {
+  boutDivision,
+  boxerCard,
+  foldName,
+  type ApprovedFighter,
+} from "@/lib/boxing-fighters";
+import {
+  booksView,
+  divisionChips,
+  featuredIndex,
+  fighterFacts,
+} from "@/lib/boxing-read";
 import "./ufc-desk.css";
 import "./live-board.css";
 
@@ -30,43 +56,125 @@ const short = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
+const fightDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  year: "numeric",
+});
+const pct = (p: number | null) =>
+  p === null ? "–" : `${Math.round(p * 100)}%`;
+const DECISIONS = new Set(["UD", "SD", "MD", "PTS", "TD"]);
 
-function Initials({ name }: { name: string }) {
-  return (
-    <span className="ufc-face">
-      <span className="ufc-initials" aria-hidden="true">
-        {name
-          .split(/\s+/)
-          .map((w) => w[0])
-          .slice(0, 2)
-          .join("")}
-      </span>
-    </span>
-  );
-}
+type Fighters = Map<string, ApprovedFighter>;
+type Card = {
+  bout: BoxingBout;
+  a: Fighter;
+  b: Fighter;
+  division: string | null;
+};
 
 /**
- * Boxing desk (Mike, Dec 12: "add live lines to boxing too"): every bout the books list, best
- * pregame prices for members, and the fight in the ring with its live moneyline and rounds total.
- * There is no ESPN boxing feed, so no headshots or records: fighters show as initials.
+ * Boxing desk (Mike, Dec 12): tabs for the next fight night, the full schedule by division, and the
+ * fighters. ESPN has no boxing feed: fights and prices come from the books (PropLine), records,
+ * recent fights and tale of the tape from Wikipedia, photos from Wikimedia Commons, and only for
+ * fighters an admin has matched; everyone else shows a name and initials.
  */
 export default function BoxingDesk() {
-  const { bouts, state, quotes, lines, now, retry } = useBoxing();
+  const { bouts, state, quotes, lines, now, fighters, retry } = useBoxing();
   const books = useMemo(
     () => new Set(quotes.map((q) => q.book)).size,
     [quotes],
   );
-  const live = bouts.filter((b) => b.live);
-  const upcoming = bouts.filter((b) => !b.live);
-  const days = useMemo(() => {
-    const out = new Map<string, BoxingBout[]>();
-    for (const b of upcoming) {
-      const k = day.format(new Date(b.starts_at));
-      out.set(k, [...(out.get(k) ?? []), b]);
-    }
-    return [...out];
-  }, [upcoming]);
-  const next = upcoming[0]?.starts_at;
+  const cards = useMemo<Card[]>(
+    () =>
+      bouts.map((bout) => {
+        const a = boxerCard(bout.away, fighters, now);
+        const b = boxerCard(bout.home, fighters, now);
+        return { bout, a, b, division: boutDivision(a, b) };
+      }),
+    [bouts, fighters, now],
+  );
+  const live = cards.filter((c) => c.bout.live);
+  const upcoming = cards.filter((c) => !c.bout.live);
+  const nextDay = upcoming[0]
+    ? day.format(new Date(upcoming[0].bout.starts_at))
+    : null;
+  const tonight = upcoming.filter(
+    (c) => day.format(new Date(c.bout.starts_at)) === nextDay,
+  );
+  const profiled = useMemo(() => {
+    const out = new Map<string, { f: Fighter; next: Card }>();
+    for (const c of cards)
+      for (const f of [c.a, c.b])
+        if ((f.record || f.headshot) && !out.has(f.id))
+          out.set(f.id, { f, next: c });
+    return [...out.values()].sort((x, y) => x.f.name.localeCompare(y.f.name));
+  }, [cards]);
+  const next = upcoming[0]?.bout.starts_at;
+
+  const body =
+    state === "loading" ? (
+      <p role="status" className="ufc-note">
+        Loading the fights…
+      </p>
+    ) : state === "error" ? (
+      <p role="status" className="ufc-note">
+        Boxing is unavailable right now.{" "}
+        <button type="button" className="ufc-retry" onClick={retry}>
+          Try again
+        </button>
+      </p>
+    ) : !cards.length ? (
+      <p role="status" className="ufc-note">
+        No boxing is on the books right now. Fights show here as soon as the
+        sportsbooks post them.
+      </p>
+    ) : (
+      <DeskTabs
+        sport="boxing"
+        label="Boxing desk"
+        tabs={[
+          {
+            id: "tonight",
+            label: live.length ? "Live" : "Fight night",
+            icon: Flame,
+            count: live.length + tonight.length,
+            panel: (
+              <FightNight
+                live={live}
+                day={nextDay}
+                cards={tonight}
+                quotes={quotes}
+                now={now}
+                lines={lines}
+              />
+            ),
+          },
+          {
+            id: "schedule",
+            label: "Schedule",
+            icon: CalendarDays,
+            count: upcoming.length,
+            panel: (
+              <Schedule
+                cards={upcoming}
+                quotes={quotes}
+                now={now}
+                lines={lines}
+              />
+            ),
+          },
+          {
+            id: "fighters",
+            label: "Fighters",
+            icon: Users,
+            count: profiled.length,
+            panel: <FighterList rows={profiled} />,
+          },
+        ]}
+      />
+    );
+
   return (
     <section
       className="ufc-desk boxing-desk"
@@ -78,7 +186,7 @@ export default function BoxingDesk() {
         stats={[
           {
             label: "Fights",
-            value: state === "loading" ? null : bouts.length,
+            value: state === "loading" ? null : cards.length,
           },
           {
             label: live.length ? "In the ring" : "Next bell",
@@ -97,49 +205,459 @@ export default function BoxingDesk() {
           },
         ]}
       />
-      {state === "loading" ? (
-        <p role="status" className="ufc-note">
-          Loading the fights…
-        </p>
-      ) : state === "error" ? (
-        <p role="status" className="ufc-note">
-          Boxing is unavailable right now.{" "}
-          <button type="button" className="ufc-retry" onClick={retry}>
-            Try again
-          </button>
-        </p>
-      ) : !bouts.length ? (
-        <p role="status" className="ufc-note">
-          No boxing is on the books right now. Fights show here as soon as the
-          sportsbooks post them.
-        </p>
-      ) : (
+      {body}
+      {cards.length ? (
         <>
-          <BoxingLive bouts={live} />
-          <LinesNote state={lines} />
-          {days.map(([d, list]) => (
-            <section key={d} className="ufc-segment" aria-label={d}>
-              <h2>{d}</h2>
+          <p className="ufc-fine">
+            Fights and prices as the sportsbooks list them; times are the
+            books’ listed start, and a main event often goes later. “Fair” and
+            the books’ view are the average no-vig chance across books, not
+            picks. Records and recent fights come from Wikipedia and show only
+            for fighters we have matched; others show initials. 21+.
+          </p>
+          <Credits cards={cards} fighters={fighters} />
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function FightNight({
+  live,
+  day: d,
+  cards,
+  quotes,
+  now,
+  lines,
+}: {
+  live: Card[];
+  day: string | null;
+  cards: Card[];
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const main = useMemo(() => {
+    const i = featuredIndex(
+      cards.map((c) => ({
+        a: c.a,
+        b: c.b,
+        start: c.bout.starts_at,
+        markets: new Set(
+          quotes.filter((q) => q.bout_id === c.bout.id).map((q) => q.market),
+        ).size,
+      })),
+    );
+    return i >= 0 ? cards[i] : null;
+  }, [cards, quotes]);
+  const rest = cards.filter((c) => c !== main);
+  return (
+    <>
+      <BoxingLive cards={live} />
+      <LinesNote state={lines} />
+      {main ? (
+        <Headliner card={main} quotes={quotes} now={now} lines={lines} />
+      ) : !live.length ? (
+        <p className="ufc-note">No fights on the books for the next card.</p>
+      ) : null}
+      {rest.length ? (
+        <section className="ufc-segment" aria-label={d ?? "Next card"}>
+          <h2>
+            {d ?? "Next card"}
+            <small>{rest.length} more</small>
+          </h2>
+          <ul>
+            {rest.map((c) => (
+              <BoutCard
+                key={c.bout.id}
+                card={c}
+                quotes={quotes}
+                now={now}
+                lines={lines}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function Schedule({
+  cards,
+  quotes,
+  now,
+  lines,
+}: {
+  cards: Card[];
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const [division, setDivision] = useState<string | null>(null);
+  const chips = divisionChips(cards.map((c) => c.division));
+  const unknown = cards.some((c) => !c.division);
+  const shown = cards.filter(
+    (c) =>
+      division === null ||
+      (division === "other" ? !c.division : c.division === division),
+  );
+  const days = new Map<string, Card[]>();
+  for (const c of shown) {
+    const k = day.format(new Date(c.bout.starts_at));
+    days.set(k, [...(days.get(k) ?? []), c]);
+  }
+  return (
+    <>
+      {chips.length ? (
+        <div className="box-chips" role="group" aria-label="Filter by division">
+          {[
+            { id: null, label: "All" },
+            ...chips.map((c) => ({ id: c, label: c })),
+            ...(unknown ? [{ id: "other", label: "Division not listed" }] : []),
+          ].map((c) => (
+            <button
+              key={c.label}
+              type="button"
+              aria-pressed={division === c.id}
+              onClick={() => setDivision(c.id)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {[...days].map(([d, list]) => (
+        <section key={d} className="ufc-segment" aria-label={d}>
+          <h2>
+            {d}
+            <small>
+              {list.length} fight{list.length === 1 ? "" : "s"}
+            </small>
+          </h2>
+          <ul>
+            {list.map((c) => (
+              <BoutCard
+                key={c.bout.id}
+                card={c}
+                quotes={quotes}
+                now={now}
+                lines={lines}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {!shown.length ? (
+        <p className="ufc-note">No fights in this division right now.</p>
+      ) : null}
+    </>
+  );
+}
+
+function FighterList({ rows }: { rows: { f: Fighter; next: Card }[] }) {
+  const [q, setQ] = useState("");
+  const want = foldName(q);
+  const shown = rows.filter((r) => !want || foldName(r.f.name).includes(want));
+  if (!rows.length)
+    return (
+      <p className="ufc-note">
+        Fighter profiles appear here once we have matched them to their record.
+      </p>
+    );
+  return (
+    <>
+      <label className="box-search">
+        <span className="sr-only">Find a fighter</span>
+        <input
+          type="search"
+          placeholder="Find a fighter"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </label>
+      <ul className="box-fighters">
+        {shown.map(({ f, next }) => {
+          const opp = next.a.id === f.id ? next.b : next.a;
+          return (
+            <li key={f.id} className="box-fighter">
+              <Face f={f} fill />
+              <div>
+                <b>{f.name}</b>
+                <small>
+                  {[f.record, f.weight, f.stance].filter(Boolean).join(" · ")}
+                </small>
+                <small>
+                  {next.bout.live ? "Fighting now" : "Next"} vs {opp.name} ·{" "}
+                  {short.format(new Date(next.bout.starts_at))} ET
+                </small>
+                <Form f={f} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {!shown.length ? <p className="ufc-note">No fighter by that name.</p> : null}
+    </>
+  );
+}
+
+/** The featured fight: face-off, form, the read, tale of the tape and every market. */
+function Headliner({
+  card,
+  quotes,
+  now,
+  lines,
+}: {
+  card: Card;
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const { bout, a, b, division } = card;
+  const boards = useMemo(
+    () => fightBoard(quotes, bout.id, now),
+    [quotes, bout.id, now],
+  );
+  return (
+    <article
+      className="ufc-headliner"
+      aria-label={`Featured fight: ${a.name} vs ${b.name}`}
+    >
+      <p className="ufc-kicker">
+        Featured fight · {clock.format(new Date(bout.starts_at))} ET
+        {division ? ` · ${division}` : ""}
+      </p>
+      <div className="ufc-faceoff">
+        {[a, b].map((f, i) => (
+          <div
+            key={f.id}
+            className="ufc-corner"
+            data-corner={i ? "blue" : "red"}
+          >
+            <Face f={f} size="lg" fill />
+            <h3>
+              {f.name}
+              {f.nickname ? <small>“{f.nickname}”</small> : null}
+            </h3>
+            {f.record ? <p className="ufc-record">{f.record}</p> : null}
+            {lines === "ready" ? (
+              <Price row={moneylineFor(boards, f.name)} fallback="No line yet" />
+            ) : null}
+            <Form f={f} />
+          </div>
+        ))}
+        <span className="ufc-vs" aria-hidden="true">
+          VS
+        </span>
+      </div>
+      <Read a={a} b={b} boards={boards} lines={lines} now={now} />
+      <Tape a={a} b={b} boxing />
+      <HowItEnds a={a} b={b} boxing />
+      <Recent a={a} b={b} />
+      {lines === "ready" ? <Markets boards={boards} open /> : null}
+    </article>
+  );
+}
+
+function BoutCard({
+  card,
+  quotes,
+  now,
+  lines,
+}: {
+  card: Card;
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const { bout, a, b, division } = card;
+  const [open, setOpen] = useState(false);
+  const boards = useMemo(
+    () => fightBoard(quotes, bout.id, now),
+    [quotes, bout.id, now],
+  );
+  const priced = lines === "ready";
+  const count = boards.length;
+  return (
+    <li className="ufc-bout" data-state="pre">
+      <button
+        type="button"
+        className="ufc-bout-head"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="ufc-bout-class">
+          {clock.format(new Date(bout.starts_at))} ET
+          {division ? ` · ${division}` : ""}
+        </span>
+        {[a, b].map((f) => (
+          <span key={f.id} className="ufc-bout-side">
+            <Face f={f} fill />
+            <span className="ufc-bout-name">
+              <b>{f.name}</b>
+              {f.record ? <small>{f.record}</small> : null}
+            </span>
+            {priced ? (
+              <Price row={moneylineFor(boards, f.name)} fallback="–" />
+            ) : null}
+          </span>
+        ))}
+        <span className="ufc-bout-more">
+          {priced
+            ? count
+              ? `The read · ${count} market${count === 1 ? "" : "s"}`
+              : "No lines yet"
+            : a.record || b.record
+              ? "Tale of the tape"
+              : "Lines for members"}
+          <ChevronDown aria-hidden="true" size={16} />
+        </span>
+      </button>
+      {open ? (
+        <div className="ufc-bout-body">
+          <Read a={a} b={b} boards={boards} lines={lines} now={now} />
+          <Tape a={a} b={b} boxing />
+          <HowItEnds a={a} b={b} boxing />
+          <Recent a={a} b={b} />
+          {priced ? <Markets boards={boards} /> : <LinesNote state={lines} />}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** The read: the books' no-vig view for members, and facts from both records for everyone. */
+function Read({
+  a,
+  b,
+  boards,
+  lines,
+  now,
+}: {
+  a: Fighter;
+  b: Fighter;
+  boards: MarketBoard[];
+  lines: LinesState;
+  now: number;
+}) {
+  const view = lines === "ready" ? booksView(boards, a.name, b.name) : null;
+  const facts = [
+    { f: a, items: fighterFacts(a, b, now) },
+    { f: b, items: fighterFacts(b, a, now) },
+  ].filter((x) => x.items.length);
+  if (!view && !facts.length && lines !== "members") return null;
+  const [wa, wb] = view?.win ?? [null, null];
+  const split =
+    wa !== null && wb !== null && wa + wb > 0
+      ? Math.round((wa / (wa + wb)) * 100)
+      : null;
+  return (
+    <section className="box-read" aria-label="The read">
+      <h4>The read</h4>
+      {view ? (
+        <>
+          {split !== null ? (
+            <div className="box-split">
+              <p>
+                <span>
+                  <b>{a.short}</b> {split}%
+                </span>
+                <small>Books’ win chance</small>
+                <span>
+                  {100 - split}% <b>{b.short}</b>
+                </span>
+              </p>
+              <span
+                className="box-split-bar"
+                role="img"
+                aria-label={`Books give ${a.name} ${split}% and ${b.name} ${100 - split}%`}
+              >
+                <i style={{ width: `${split}%` }} />
+              </span>
+            </div>
+          ) : null}
+          {view.distance !== null || view.rounds ? (
+            <dl className="box-read-stats">
+              {view.distance !== null ? (
+                <div>
+                  <dt>Goes the distance</dt>
+                  <dd>{pct(view.distance)}</dd>
+                </div>
+              ) : null}
+              {view.rounds ? (
+                <div>
+                  <dt>Rounds line</dt>
+                  <dd>
+                    {view.rounds.point}
+                    {view.rounds.over !== null ? (
+                      <small> · Over {pct(view.rounds.over)}</small>
+                    ) : null}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : null}
+        </>
+      ) : lines === "members" ? (
+        <p className="box-read-lock">
+          <a href="/membership">Members see the books’ win chances →</a>
+        </p>
+      ) : null}
+      {facts.length ? (
+        <div className="box-facts">
+          {facts.map(({ f, items }) => (
+            <div key={f.id}>
+              <b>{f.short}</b>
               <ul>
-                {list.map((b) => (
-                  <BoxingCard
-                    key={b.id}
-                    bout={b}
-                    quotes={quotes}
-                    now={now}
-                    lines={lines}
-                  />
+                {items.map((t) => (
+                  <li key={t}>{t}</li>
                 ))}
               </ul>
-            </section>
+            </div>
           ))}
-          <p className="ufc-fine">
-            Fights as the sportsbooks list them; times are the books’ listed
-            start, and a main event often goes later. Prices are what each book
-            posted, not picks. “Fair” is the books’ average no-vig chance. 21+.
-          </p>
-        </>
-      )}
+        </div>
+      ) : null}
+      <p className="box-read-note">Market prices and record facts, not a pick.</p>
+    </section>
+  );
+}
+
+/** Each fighter's last five, newest first, as the record table lists them. */
+function Recent({ a, b }: { a: Fighter; b: Fighter }) {
+  const sides = [a, b].filter((f) => f.history.length);
+  if (!sides.length) return null;
+  return (
+    <section className="box-recent" aria-label="Recent fights">
+      <h4>Last five</h4>
+      {sides.map((f) => (
+        <div key={f.id}>
+          <b>{f.name}</b>
+          <ol>
+            {f.history.map((h) => (
+              <li key={`${h.date}${h.opponent}`} data-r={h.result}>
+                <span className="box-res">{h.result}</span>
+                <span>
+                  {h.opponent}
+                  <small>
+                    {[
+                      h.methodText
+                        ? `${h.methodText}${h.round && !DECISIONS.has(h.methodText) ? ` R${h.round}` : ""}`
+                        : null,
+                      h.date
+                        ? fightDate.format(new Date(`${h.date}T00:00:00Z`))
+                        : null,
+                      h.title ? "Title fight" : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </section>
   );
 }
@@ -148,12 +666,12 @@ export default function BoxingDesk() {
  * Bouts in the ring: members see the in-fight moneyline and rounds total, best price across books,
  * every 20 seconds. live_quotes stores PropLine's away fighter as "away" (listed first here).
  */
-function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
+function BoxingLive({ cards }: { cards: Card[] }) {
   const quotes = useLiveLines(
     "boxing",
-    bouts.map((b) => b.id),
+    cards.map((c) => c.bout.id),
   );
-  if (!bouts.length) return null;
+  if (!cards.length) return null;
   return (
     <section
       className="live-now live-board ufc-live is-live"
@@ -166,7 +684,7 @@ function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
         </h2>
       </header>
       <ul className="live-board-list">
-        {bouts.map((b) => {
+        {cards.map(({ bout: b, a, b: h }) => {
           const l = quotes.at ? liveLines(quotes.rows, b.id, quotes.at) : null;
           return (
             <li
@@ -176,7 +694,7 @@ function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
               <div>
                 <span className="live-card-top">
                   <b className="live-pill">
-                    <i aria-hidden="true" />
+                    <i className="live-beacon" aria-hidden="true" />
                     LIVE
                   </b>
                   <span className="live-clock">
@@ -195,12 +713,12 @@ function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
                     <span>Money</span>
                   </span>
                 ) : null}
-                {[b.away, b.home].map((name, i) => (
-                  <span key={name} className="live-card-row">
+                {[a, h].map((f, i) => (
+                  <span key={f.id} className="live-card-row">
                     <span className="live-team">
-                      <Initials name={name} />
+                      <Face f={f} fill />
                       <span className="live-name">
-                        <b>{name}</b>
+                        <b>{f.name}</b>
                       </span>
                     </span>
                     {l ? (
@@ -238,64 +756,58 @@ function BoxingLive({ bouts }: { bouts: BoxingBout[] }) {
   );
 }
 
-function BoxingCard({
-  bout,
-  quotes,
-  now,
-  lines,
-}: {
-  bout: BoxingBout;
-  quotes: FightQuoteRow[];
-  now: number;
-  lines: LinesState;
-}) {
-  const [open, setOpen] = useState(false);
-  const boards = useMemo(
-    () => fightBoard(quotes, bout.id, now),
-    [quotes, bout.id, now],
-  );
-  const priced = lines === "ready";
-  const count = boards.length;
+/** Credit for every Wikipedia article and Commons photo the desk is showing. */
+function Credits({ cards, fighters }: { cards: Card[]; fighters: Fighters }) {
+  const shown = [
+    ...new Map(
+      cards
+        .flatMap((c) => [c.bout.away, c.bout.home])
+        .flatMap((n) => {
+          const f = fighters.get(foldName(n));
+          return f && (f.photo || f.wiki_url) ? [[foldName(n), f] as const] : [];
+        }),
+    ).values(),
+  ].sort((x, y) => x.name.localeCompare(y.name));
+  if (!shown.length) return null;
+  const ext = { target: "_blank", rel: "noopener noreferrer nofollow" } as const;
   return (
-    <li className="ufc-bout" data-state="pre">
-      <button
-        type="button"
-        className="ufc-bout-head"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="ufc-bout-class">
-          {clock.format(new Date(bout.starts_at))} ET
-        </span>
-        {[bout.away, bout.home].map((name) => (
-          <span key={name} className="ufc-bout-side">
-            <Initials name={name} />
-            <span className="ufc-bout-name">
-              <b>{name}</b>
-            </span>
-            {priced ? (
-              <Price row={moneylineFor(boards, name)} fallback="–" />
+    <details className="box-credits">
+      <summary>Sources and photo credits</summary>
+      <p>
+        Records, recent fights and fighter details are from Wikipedia, under{" "}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...ext}>
+          CC BY-SA 4.0
+        </a>
+        . Photos are from Wikimedia Commons under the licence shown.
+      </p>
+      <ul>
+        {shown.map((f) => (
+          <li key={f.name}>
+            {f.name}:{" "}
+            {f.wiki_url ? (
+              <a href={f.wiki_url} {...ext}>
+                Wikipedia article
+              </a>
             ) : null}
-          </span>
+            {f.wiki_url && f.photo ? "; " : ""}
+            {f.photo ? (
+              <>
+                <a href={f.photo.file_page} {...ext}>
+                  photo
+                </a>
+                {f.photo.author ? ` by ${f.photo.author}` : ""},{" "}
+                {f.photo.license_url ? (
+                  <a href={f.photo.license_url} {...ext}>
+                    {f.photo.license}
+                  </a>
+                ) : (
+                  f.photo.license
+                )}
+              </>
+            ) : null}
+          </li>
         ))}
-        <span className="ufc-bout-more">
-          {priced
-            ? count
-              ? `${count} market${count === 1 ? "" : "s"}`
-              : "No lines yet"
-            : "Lines for members"}
-          <ChevronDown aria-hidden="true" size={16} />
-        </span>
-      </button>
-      {open ? (
-        <div className="ufc-bout-body">
-          {priced ? (
-            <Markets boards={boards} open />
-          ) : (
-            <LinesNote state={lines} />
-          )}
-        </div>
-      ) : null}
-    </li>
+      </ul>
+    </details>
   );
 }

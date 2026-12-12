@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import { FIGHT_QUOTES_MAX_AGE, type FightQuoteRow } from "@/lib/ufc-odds";
 import type { LinesState } from "@/lib/use-ufc";
+import { fighterIndex, type ApprovedFighter } from "@/lib/boxing-fighters";
 
 export type BoxingBout = {
   id: string;
@@ -44,7 +45,26 @@ export function useBoxing() {
     [quotes, setQuotes] = useState<FightQuoteRow[]>([]),
     [lines, setLines] = useState<LinesState>("loading"),
     [now, setNow] = useState(Date.now),
-    [retry, setRetry] = useState(0);
+    [retry, setRetry] = useState(0),
+    [fighters, setFighters] = useState<Map<string, ApprovedFighter>>(
+      () => new Map(),
+    );
+
+  // Approved fighter profiles (public; Wikipedia records and Commons photos an admin has matched
+  // to the right fighter). A failed read just leaves names and initials.
+  useEffect(() => {
+    let live = true;
+    async function load() {
+      const r = await supabase.rpc("boxing_fighters");
+      if (live && !r.error) setFighters(fighterIndex(r.data));
+    }
+    void load().catch(() => undefined);
+    const t = setInterval(() => void load().catch(() => undefined), 600000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [retry]);
 
   useEffect(() => {
     let live = true;
@@ -143,6 +163,7 @@ export function useBoxing() {
     quotes,
     lines,
     now,
+    fighters,
     retry: () => setRetry((n) => n + 1),
   };
 }
