@@ -14,6 +14,7 @@ on:
         "src/components/sport/soccer-desk.tsx",
         "src/components/sport/soccer-lineups.*",
         "src/lib/soccer-lineups.ts",
+        "src/lib/use-soccer-lineups.ts",
         "src/app/api/soccer/lineups/route.ts",
         "tests/soccer-lineups.test.ts",
         "src/components/sport/soccer-desk.css",

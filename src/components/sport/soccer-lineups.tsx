@@ -1,14 +1,9 @@
 "use client";
 // Confirmed starting XIs for one Premier League match, from ESPN via /api/soccer/lineups. Shown
 // from two hours before kickoff; checks every two minutes until the clubs post their teams.
-import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import {
-  lineupWindow,
-  rows,
-  type Lineups,
-  type LineupSide,
-} from "@/lib/soccer-lineups";
+import { rows, type LineupSide, type LineupStatus } from "@/lib/soccer-lineups";
+import { useSoccerLineups } from "@/lib/use-soccer-lineups";
 import "./soccer-lineups.css";
 
 const at = new Intl.DateTimeFormat("en-US", {
@@ -26,33 +21,7 @@ export default function SoccerLineups({
   start: string;
   now: number;
 }) {
-  const open = lineupWindow(start, now);
-  const [data, setData] = useState<Lineups | null>(null);
-  const [failed, setFailed] = useState(false);
-  const confirmed = data?.state === "confirmed";
-  useEffect(() => {
-    if (!open || confirmed || !/^\d{6,12}$/.test(event)) return;
-    let live = true;
-    const load = async () => {
-      try {
-        const r = await fetch(`/api/soccer/lineups?event=${event}`);
-        if (!r.ok) throw new Error();
-        const body = (await r.json()) as Lineups;
-        if (live) {
-          setData(body);
-          setFailed(false);
-        }
-      } catch {
-        if (live) setFailed(true);
-      }
-    };
-    void load();
-    const timer = window.setInterval(load, 120_000);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, [event, open, confirmed]);
+  const { open, data, failed } = useSoccerLineups(event, start, now);
   if (!open) return null;
   if (!data || data.state === "pending")
     return (
@@ -83,6 +52,11 @@ export default function SoccerLineups({
           <Side key={t.side} t={t} />
         ))}
       </div>
+      <p className="soccer-lineups-note">
+        Player prices for this match now show Starting, Bench or Not in squad.
+        If a player doesn&rsquo;t play, books settle bets differently; check the
+        book&rsquo;s rules.
+      </p>
     </details>
   );
 }
@@ -113,5 +87,20 @@ function Side({ t }: { t: LineupSide }) {
         </p>
       ) : null}
     </section>
+  );
+}
+
+const TAG: Record<LineupStatus, string> = {
+  starting: "Starting",
+  bench: "Bench",
+  out: "Not in squad",
+};
+/** Starting / Bench / Not in squad, once the match's lineups are confirmed; nothing before. */
+export function LineupTag({ status }: { status: LineupStatus | null }) {
+  if (!status) return null;
+  return (
+    <em className="soccer-lineup-tag" data-status={status}>
+      {TAG[status]}
+    </em>
   );
 }
