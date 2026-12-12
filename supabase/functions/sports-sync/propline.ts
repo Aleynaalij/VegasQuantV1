@@ -15,18 +15,6 @@ const time = (value: unknown) =>
     ? Date.parse(value)
     : NaN;
 
-// A description may identify the same player, club or market. Never treat
-// arbitrary text (for example "first half" or "No") as a full-match Yes.
-function validDescription(book: string, name: string, description: unknown, g: SportGame) {
-  if (description === "") return true;
-  if (book !== "fanduel" || typeof description !== "string") return false;
-  const label = description.trim().toLowerCase();
-  if (!label || /^(no|yes|under|over|none|draw|other)$/.test(label)) return false;
-  return [name, g.home.name, g.away.name, g.home.short_name, g.away.short_name,
-    "To Score or Assist", "Score or Assist", "Goal or Assist"]
-    .some(value => value?.trim().toLowerCase() === label);
-}
-
 export function upcomingEpl(g: SportGame, now: number) {
   const gap = Date.parse(g.start_time) - now;
   return (
@@ -95,7 +83,8 @@ export function propLineSnapshots(
           o.name.length > 120 ||
           o.point !== null ||
           o.side !== null ||
-          !validDescription(key, o.name, o.description, g) ||
+          // FanDuel repeats the player name. Reject any other qualifier.
+          (o.description !== "" && !(key === "fanduel" && o.description === o.name)) ||
           o.suspended_at != null ||
           typeof o.price !== "number" ||
           !Number.isInteger(o.price) ||

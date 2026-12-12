@@ -736,11 +736,9 @@ test("direct Score or Assist is distinct, price-checked, fresh, and removed on w
   const labelled = (description: unknown, key = "fanduel") => snapshots([{
     ...event, bookmakers: [{key, markets: [{...market, outcomes: [{...player, description}]}]}],
   }]).flatMap(s => s.payload.outcomes);
-  for (const label of [game.home.name, game.away.name, player.name, "To Score or Assist"]) {
-    assert.equal(labelled(label)[0].description, player.name);
-    assert.equal(labelled(label, "fanatics").length, 0);
-  }
-  for (const label of ["First half", "No", "Other player", "2+ goals", null, 1]) {
+  assert.equal(labelled(player.name)[0].description, player.name);
+  assert.equal(labelled(player.name, "fanatics").length, 0);
+  for (const label of [game.home.name, "To Score or Assist", "First half", "No", "Other player", "2+ goals", null, 1]) {
     assert.equal(labelled(label).length, 0);
   }
   const rows = snapshots([event]);
