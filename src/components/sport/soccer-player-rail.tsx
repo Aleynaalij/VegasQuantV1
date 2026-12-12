@@ -122,3 +122,38 @@ function Face({ card }: { card: SoccerCard }) {
     </span>
   );
 }
+
+/** A small round face for list rows: the ESPN headshot, else the club crest, else initials. */
+export function PlayerAvatar({
+  player,
+  photo,
+  crest,
+}: {
+  player: string;
+  photo: string | null;
+  crest: string | null;
+}) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [photo, crest].find((s) => s && !failed.includes(s)) ?? null;
+  return (
+    <span
+      className="sr-avatar"
+      data-kind={src === null ? "initials" : src === photo ? "photo" : "crest"}
+      aria-hidden="true"
+    >
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          width={36}
+          height={36}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed((f) => [...f, src])}
+        />
+      ) : (
+        faceInitials(player)
+      )}
+    </span>
+  );
+}

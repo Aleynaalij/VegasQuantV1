@@ -70,26 +70,62 @@
 .soccer-match dd {
   margin: 0;
 }
-.soccer-three {
+.soccer-match dt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.soccer-match dt small {
+  font-weight: 500;
+  font-size: 0.72rem;
+}
+.soccer-three,
+.soccer-total {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
-.soccer-three > span {
+.soccer-total {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.soccer-three > span,
+.soccer-total > span {
   display: grid;
   justify-items: center;
-  padding: 6px 4px;
+  gap: 2px;
+  padding: 8px 4px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow-wrap: anywhere;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 4%);
+  text-align: center;
+  min-width: 0;
 }
-.soccer-total {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+.soccer-three b,
+.soccer-total b {
+  font: 800 1.15rem/1.1 var(--font-display, inherit);
+  font-variant-numeric: tabular-nums;
+}
+.soccer-three small,
+.soccer-total small {
+  font-size: 0.72rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soccer-desk .soccer-pct {
+  color: inherit;
+  font-weight: 700;
 }
 .soccer-quoted {
   grid-column: 1 / -1;
+  font-size: 0.72rem;
+}
+.soccer-none {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .soccer-match[data-state="final"] .soccer-teams b,
 .soccer-match[data-state="live"] .soccer-teams b {
@@ -174,19 +210,47 @@
   list-style: none;
 }
 .soccer-prop-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid rgb(255 255 255 / 5%);
+}
+.soccer-prop-list li:first-child {
+  border-top: 0;
+}
+.soccer-prop-who {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 7.5em);
-  align-items: baseline;
-  gap: 8px;
-  padding: 4px 0;
-  font-size: 0.85rem;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
 }
-.soccer-prop-list li > span {
-  overflow-wrap: anywhere;
+.soccer-prop-who b {
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.soccer-prop-list li > small {
-  text-align: right;
+.soccer-prop-who b small {
+  font-weight: 700;
+  color: var(--muted);
+}
+.soccer-prop-who > small,
+.soccer-prop-price small {
   font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soccer-prop-price {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  flex: none;
+}
+.soccer-prop-price b {
+  font: 800 1rem/1 var(--font-display, inherit);
+  font-variant-numeric: tabular-nums;
 }
 .soccer-prop-list button {
   justify-self: start;

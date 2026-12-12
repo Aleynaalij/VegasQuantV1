@@ -7,6 +7,7 @@
       "claude/nhl-props-budget": false,
       "claude/soccer-player-cards": false,
       "claude/soccer-cards-typefix": false,
+      "claude/soccer-match-lines": false,
       "claude/nhl-player-faces": false,
       "claude/nhl-projection": false,
       "claude/nhl-projection-namesakes": false,

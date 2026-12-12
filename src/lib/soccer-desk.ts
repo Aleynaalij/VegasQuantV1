@@ -3,26 +3,35 @@ import {
   bestPrice,
   bookQuotes,
   playerKey,
+  selectionKey,
   type BookQuote,
   type QuoteRow,
 } from "./best-price";
 
-/** Premier League desk: fixtures, results and FanDuel's three-way result and goals total. */
+/**
+ * Premier League desk: fixtures, results and the match lines (three-way result and goals total).
+ * Match lines (Mike, Dec 12) are the best price per outcome across every book on file: FanDuel's
+ * sports_markets snapshot competes as one more book beside sports_book_quotes. FanDuel's rows
+ * expire 30 minutes after each refresh and soccer lines refresh as rarely as every 8 hours between
+ * matchdays, so a quote up to LINES_MAX_AGE old is shown, always with the time it was taken.
+ */
 export type ThreeWay = {
-  home: SportMarket;
-  draw: SportMarket;
-  away: SportMarket;
-  /** Sportsbook-implied chances with the book's margin removed (sum to 1). */
+  home: BookQuote;
+  draw: BookQuote;
+  away: BookQuote;
+  /** Book consensus: each complete book's chances with its margin removed, averaged (sum to 1). */
   fair: { home: number; draw: number; away: number };
+  /** Books quoting the result. */
+  books: number;
+  /** The oldest of the three prices shown. */
   observedAt: string;
-  current: boolean;
 };
 export type GoalsTotal = {
   line: number;
-  over: SportMarket;
-  under: SportMarket;
+  over: BookQuote;
+  under: BookQuote;
+  books: number;
   observedAt: string;
-  current: boolean;
 };
 export type SoccerMatch = {
   game: SportGame;
@@ -31,93 +40,119 @@ export type SoccerMatch = {
   total: GoalsTotal | null;
 };
 
-const MAX_AGE = 3 * 60 * 60_000;
+export const LINES_MAX_AGE = 12 * 60 * 60_000;
+export const LINE_MARKETS = ["h2h", "totals"] as const;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
 
 export const implied = (odds: number) =>
   odds > 0 ? 100 / (odds + 100) : -odds / (-odds + 100);
 
-const usable = (row: SportMarket) =>
-  Number.isInteger(row.odds) &&
-  Math.abs(row.odds) >= 100 &&
-  Number.isFinite(Date.parse(row.expires_at));
-
-/** The newest snapshot of one market, or null when it is too old or from the future. */
-function newest(rows: SportMarket[], now: number) {
-  if (!rows.length) return null;
-  const observed = Math.max(...rows.map((r) => Date.parse(r.observed_at)));
-  if (!Number.isFinite(observed) || observed > now || now - observed > MAX_AGE)
-    return null;
-  return {
-    observed,
-    rows: rows.filter((r) => Date.parse(r.observed_at) === observed),
-  };
+/** FanDuel's 90-minute match snapshots in the book-quote shape, so they compete with the other books. */
+export function fanduelRows(markets: SportMarket[]): QuoteRow[] {
+  const snaps = new Map<string, QuoteRow>();
+  for (const r of markets) {
+    if (
+      r.sport !== "soccer" ||
+      r.book !== "FanDuel" ||
+      r.period !== "full_game" ||
+      r.settlement !== "regulation_90" ||
+      (r.market !== "h2h" && r.market !== "totals")
+    )
+      continue;
+    const name = r.market === "h2h" ? r.side : r.direction;
+    if (!name) continue;
+    const key = JSON.stringify([r.game_id, r.market, r.observed_at]);
+    const snap = snaps.get(key) ?? {
+      game_id: r.game_id,
+      observed_at: r.observed_at,
+      payload: { book: "FanDuel", market: r.market, outcomes: [] },
+    };
+    snap.payload!.outcomes!.push(
+      r.market === "h2h"
+        ? { name, price: r.odds }
+        : { name, point: r.line ?? undefined, price: r.odds },
+    );
+    snaps.set(key, snap);
+  }
+  return [...snaps.values()];
 }
 
-/** All three outcomes from one snapshot, or nothing: an older side is never mixed in. */
-export function threeWay(rows: SportMarket[], now: number): ThreeWay | null {
-  const snap = newest(
-    rows.filter((r) => r.market === "h2h"),
-    now,
-  );
-  if (!snap) return null;
-  const pick = (side: "home" | "draw" | "away") =>
-    snap.rows.filter((r) => r.side === side);
-  const [home, draw, away] = [pick("home"), pick("draw"), pick("away")];
-  if (home.length !== 1 || draw.length !== 1 || away.length !== 1) return null;
-  const set = [home[0], draw[0], away[0]];
-  if (!set.every(usable)) return null;
-  const raw = set.map((r) => implied(r.odds));
-  const sum = raw.reduce((a, b) => a + b, 0);
-  return {
-    home: home[0],
-    draw: draw[0],
-    away: away[0],
-    fair: { home: raw[0] / sum, draw: raw[1] / sum, away: raw[2] / sum },
-    observedAt: new Date(snap.observed).toISOString(),
-    current: set.every((r) => Date.parse(r.expires_at) > now),
-  };
-}
+const oldest = (list: BookQuote[]) =>
+  list.reduce((a, b) => (Date.parse(b.observedAt) < Date.parse(a.observedAt) ? b : a))
+    .observedAt;
 
 /**
- * The main goals line from the newest snapshot: an Over and an Under quoted together at one line.
- * With several lines, the one whose two prices are closest together (the book's balanced line).
+ * One match's result and goals line from book quotes (h2h and totals rows; FanDuel via fanduelRows).
+ * Each book counts with its newest snapshot only. The goals line is the half-goal line the most
+ * books quote both ways; ties go to the more balanced pair, then the lower line.
  */
-export function goalsTotal(
-  rows: SportMarket[],
-  now: number,
-): GoalsTotal | null {
-  const snap = newest(
-    rows.filter((r) => r.market === "totals"),
-    now,
+export function matchLines(rows: QuoteRow[], gameId: string, now: number) {
+  const mine = rows.filter(
+    (r) =>
+      r.game_id === gameId &&
+      (LINE_MARKETS as readonly string[]).includes(r.payload?.market || ""),
   );
-  if (!snap) return null;
-  const lines = new Map<number, SportMarket[]>();
-  for (const r of snap.rows)
-    if (typeof r.line === "number" && Number.isFinite(r.line) && r.line > 0)
-      lines.set(r.line, [...(lines.get(r.line) ?? []), r]);
-  let best: GoalsTotal | null = null,
-    gap = Infinity;
-  for (const [line, list] of lines) {
-    const over = list.filter((r) => r.direction === "Over");
-    const under = list.filter((r) => r.direction === "Under");
-    if (over.length !== 1 || under.length !== 1) continue;
-    if (![over[0], under[0]].every(usable)) continue;
-    const g = Math.abs(implied(over[0].odds) - implied(under[0].odds));
-    if (g < gap || (g === gap && best && line < best.line)) {
-      gap = g;
-      best = {
-        line,
-        over: over[0],
-        under: under[0],
-        observedAt: new Date(snap.observed).toISOString(),
-        current: [over[0], under[0]].every(
-          (r) => Date.parse(r.expires_at) > now,
-        ),
+  const q = bookQuotes(mine, now, LINES_MAX_AGE);
+  const key = (market: string, side: string, point: number | null) =>
+    selectionKey(gameId, market, "", side, point);
+  let result: ThreeWay | null = null;
+  const sides = ["home", "draw", "away"] as const;
+  const [home, draw, away] = sides.map((s) => bestPrice(q, key("h2h", s, null), 1));
+  if (home && draw && away) {
+    const per = sides.map((s) => q.get(key("h2h", s, null))!);
+    const complete = [...per[0].keys()].filter((b) => per[1].has(b) && per[2].has(b));
+    if (complete.length) {
+      const fair = [0, 0, 0];
+      for (const b of complete) {
+        const raw = per.map((m) => implied(m.get(b)!.price));
+        const sum = raw.reduce((a, c) => a + c, 0);
+        raw.forEach((p, i) => (fair[i] += p / sum / complete.length));
+      }
+      result = {
+        home: home.best,
+        draw: draw.best,
+        away: away.best,
+        fair: { home: fair[0], draw: fair[1], away: fair[2] },
+        books: new Set(per.flatMap((m) => [...m.keys()])).size,
+        observedAt: oldest([home.best, draw.best, away.best]),
       };
     }
   }
-  return best;
+  const lines = new Set<number>();
+  for (const k of q.keys()) {
+    const [, market, , , point] = JSON.parse(k) as [string, string, string, string, number | null];
+    if (
+      market === "totals" &&
+      typeof point === "number" &&
+      point > 0 &&
+      Number.isInteger(point * 2) &&
+      !Number.isInteger(point)
+    )
+      lines.add(point);
+  }
+  let total: GoalsTotal | null = null,
+    rank: [number, number] = [0, Infinity];
+  for (const line of [...lines].sort((a, b) => a - b)) {
+    const o = q.get(key("totals", "over", line)),
+      u = q.get(key("totals", "under", line));
+    const over = bestPrice(q, key("totals", "over", line), 1),
+      under = bestPrice(q, key("totals", "under", line), 1);
+    if (!o || !u || !over || !under) continue;
+    const both = [...o.keys()].filter((b) => u.has(b)).length;
+    if (!both) continue;
+    const gap = Math.abs(implied(over.best.price) - implied(under.best.price));
+    if (both > rank[0] || (both === rank[0] && gap < rank[1])) {
+      rank = [both, gap];
+      total = {
+        line,
+        over: over.best,
+        under: under.best,
+        books: new Set([...o.keys(), ...u.keys()]).size,
+        observedAt: oldest([over.best, under.best]),
+      };
+    }
+  }
+  return { result, total };
 }
 
 export function matchState(g: SportGame, now: number): SoccerMatch["state"] {
@@ -129,36 +164,26 @@ export function matchState(g: SportGame, now: number): SoccerMatch["state"] {
   return g.start_time_tbd || Date.parse(g.start_time) > now ? "upcoming" : "pending";
 }
 
-/** Every listed match in kickoff order; prices only for members and only before kickoff. */
+/**
+ * Every listed match in kickoff order; prices only for members and only before kickoff. `lines` are
+ * the other books' h2h and totals quotes (sports_book_quotes); FanDuel's come from the page.
+ */
 export function soccerDesk(
   page: Pick<SportPage, "sport" | "access" | "games" | "markets">,
   now: number,
+  lines: QuoteRow[] = [],
 ): SoccerMatch[] {
   if (page.sport !== "soccer" || !Number.isFinite(now)) return [];
-  const byGame = new Map<string, SportMarket[]>();
-  if (page.access === true)
-    for (const r of page.markets)
-      if (
-        r.sport === "soccer" &&
-        r.book === "FanDuel" &&
-        r.period === "full_game" &&
-        r.settlement === "regulation_90"
-      )
-        byGame.set(r.game_id, [...(byGame.get(r.game_id) ?? []), r]);
+  const rows = page.access === true ? [...fanduelRows(page.markets), ...lines] : [];
   return page.games
     .filter((g) => g.sport === "soccer" && SLUG.test(g.slug))
     .map((game) => {
       const state = matchState(game, now);
-      const rows =
-        state === "upcoming" && !game.start_time_tbd
-          ? (byGame.get(game.id) ?? [])
-          : [];
-      return {
-        game,
-        state,
-        result: threeWay(rows, now),
-        total: goalsTotal(rows, now),
-      };
+      const priced = state === "upcoming" && !game.start_time_tbd;
+      const { result, total } = priced
+        ? matchLines(rows, game.id, now)
+        : { result: null, total: null };
+      return { game, state, result, total };
     })
     .sort(
       (a, b) =>
