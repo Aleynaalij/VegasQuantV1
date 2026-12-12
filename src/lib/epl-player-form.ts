@@ -1,0 +1,79 @@
+import type { Appearance } from "../../supabase/functions/soccer-paper/appearances";
+export type GameLog = {
+  club: string;
+  date: string;
+  event: string;
+  opponent: string;
+  players: Appearance[] | null;
+};
+export type Market = "goals" | "combined" | "assists" | "shots";
+export function playerForm(
+  log: GameLog[],
+  club: string,
+  id: string,
+  market: Market,
+  line: number | null,
+  kickoff: number,
+  starting: boolean,
+) {
+  const threshold = line === null ? 1 : Math.ceil(line);
+  if (
+    !Number.isSafeInteger(threshold) ||
+    threshold < 1 ||
+    (line !== null && line !== threshold - 0.5)
+  )
+    return null;
+  const seen = new Set<string>();
+  const games: (Appearance &
+    Pick<GameLog, "event" | "date" | "opponent"> & { value: number | null })[] =
+    [];
+  let gap = false;
+  for (const row of log
+    .filter((r) => r.club === club)
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))) {
+    if (
+      !Number.isFinite(Date.parse(row.date)) ||
+      Date.parse(row.date) >= kickoff ||
+      seen.has(row.event)
+    )
+      return null;
+    seen.add(row.event);
+    if (!Array.isArray(row.players) || row.players.length < 11) {
+      gap = true;
+      break;
+    }
+    const hits = row.players.filter((p) => p.id === id && p.club === club);
+    if (!hits.length) continue;
+    if (hits.length !== 1) return null;
+    const p = hits[0];
+    const value =
+      market === "combined"
+        ? p.goals == null || p.assists == null
+          ? null
+          : p.goals + p.assists
+        : p[market];
+    games.push({
+      ...p,
+      event: row.event,
+      date: row.date,
+      opponent: row.opponent,
+      value,
+    });
+    if (games.length === 20) break;
+  }
+  const windows = [5, 10, 20].flatMap((n) => {
+    const sample = games.slice(0, n);
+    if (sample.length < n || sample.some((g) => g.value == null)) return [];
+    const hits = sample.filter((g) => g.value! >= threshold).length;
+    return [{ n, hits, percent: Math.round((hits / n) * 100) }];
+  });
+  // Simple baseline in stat units, conditional on a verified start. Never a win probability.
+  const starts = games.filter((g) => g.start).slice(0, 10);
+  const projection =
+    starting &&
+    starts.length === 10 &&
+    starts.every((g) => g.value !== null && g.value !== undefined)
+      ? starts.reduce((sum, g, i) => sum + g.value! * (10 - i), 0) / 55
+      : null;
+  return { games, windows, projection, threshold, gap };
+}

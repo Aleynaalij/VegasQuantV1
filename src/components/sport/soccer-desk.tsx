@@ -1,5 +1,7 @@
 "use client";
 
+import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
+import type { Market } from "@/lib/epl-player-form";
 import { EplReport, useReports } from "./epl-report";
 import type { Report } from "@/lib/epl-research";
 import { useMemo, useState } from "react";
@@ -426,8 +428,10 @@ function Props({
   game: SportGame;
 }) {
   const { scorers, shots, assists, combined } = props;
+  const [opened, setOpened] = useState(false);
+  const log = usePlayerLog(game.id, opened);
   return (
-    <details className="soccer-props">
+    <details className="soccer-props" onToggle={e=>setOpened(e.currentTarget.open)}>
       <summary>
         <span>
           Player props
@@ -447,28 +451,33 @@ function Props({
           <ChevronDown size={16} aria-hidden="true" />
         </span>
       </summary>
+      <History.Provider value={log}>
+      {opened ? <p className="soccer-none">{!log ? "Loading EPL history…" : log.some(g=>g.players?.length) ? "ESPN · L5 counts hits at this line in five appearances. Missing or ambiguous records stay blank." : "EPL appearance history unavailable."}</p> : null}
       {scorers.length ? (
-        <PropList title="Anytime goalscorer" rows={scorers} game={game} />
+        <PropList title="Anytime goalscorer" market="goals" rows={scorers} game={game} />
       ) : null}
       {combined.length ? (
-        <PropList title="Score or Assist · PropLine" rows={combined} game={game} />
+        <PropList title="Score or Assist · PropLine" market="combined" rows={combined} game={game} />
       ) : null}
       {assists.length ? (
-        <PropList title="Player assists" rows={assists} game={game} />
+        <PropList title="Player assists" market="assists" rows={assists} game={game} />
       ) : null}
       {shots.length ? (
-        <PropList title="Shots on target" rows={shots} game={game} />
+        <PropList title="Shots on target" market="shots" rows={shots} game={game} />
       ) : null}
+      </History.Provider>
     </details>
   );
 }
 
 function PropList({
+  market,
   title,
   rows,
   game,
 }: {
   title: string;
+  market: Market;
   rows: PropRow[];
   game: SportGame;
 }) {
@@ -479,7 +488,7 @@ function PropList({
       <h3>{title}</h3>
       <ol>
         {list.map((r) => (
-          <PropItem key={`${r.player}|${r.line}`} r={r} game={game} />
+          <PropItem market={market} key={`${r.player}|${r.line}`} r={r} game={game} />
         ))}
       </ol>
       {rows.length > SHOWN ? (
@@ -492,12 +501,13 @@ function PropList({
 }
 
 /** One player: face, name and line, then the best price with its book, book count and quote time. */
-function PropItem({ r, game }: { r: PropRow; game: SportGame }) {
+function PropItem({ r, game, market }: { market: Market; r: PropRow; game: SportGame }) {
   const face = useMemo(() => playerFace(r.player, game), [r.player, game]);
   const { data } = useSoccerLineups(game.provider_id, game.start_time);
   const status = lineupStatus(r.player, data, face.who?.side ?? null);
   return (
     <li>
+      <div className="epl-prop-top">
       <PlayerAvatar player={r.player} photo={face.photo} crest={face.crest} />
       <span className="soccer-prop-who">
         <b>
@@ -516,8 +526,10 @@ function PropItem({ r, game }: { r: PropRow; game: SportGame }) {
       </span>
       <span className="soccer-prop-price">
         <b>{signed(r.best.price)}</b>
-        <small>{pct(r.implied)}</small>
+        <small>Book {pct(r.implied)}</small>
       </span>
+      </div>
+      <PlayerHistory r={r} game={game} market={market} lineups={data} />
     </li>
   );
 }

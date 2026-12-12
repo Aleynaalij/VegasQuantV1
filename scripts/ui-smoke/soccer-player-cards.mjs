@@ -233,6 +233,15 @@ try {
         researchReads++;
         return r.fulfill({ status: 503, json: [] });
       });
+      let historyReads = 0;
+      await ctx.route("**/rest/v1/rpc/epl_player_form*", r => {
+        historyReads++;
+        return r.fulfill({json:Array.from({length:5},(_,i)=>({
+          event:String(400000+i),date:iso(-1440*(i+1)),opponent:"Sample United",club:homeClub,
+          players:Array.from({length:11},(_,j)=>({id:j?String(99000000+j):photoId,club:homeClub,
+            goals:i<2?1:0,assists:0,shots:1,start:true,minutes:90,estimated:true}))
+        }))});
+      });
       let quoteReads = 0;
       await ctx.route("**/rest/v1/sports_book_quotes*", (r) => {
         quoteReads++;
@@ -319,7 +328,12 @@ try {
         );
         assert.equal(await p.getByText("No recent quote").count(), 0);
         // Prop rows: photo, crest or initials, and the book line on one line.
+        assert.equal(historyReads,0);
         await p.locator("details.soccer-props summary").click();
+        const form=p.locator(".soccer-prop-list").first().getByRole("button",{name:/L5 · 2\/5 hit/}).first();
+        await form.click();
+        assert.equal(await p.locator(".epl-player-form tbody tr").count(),5);
+        assert.equal(historyReads,1);
         assert.match(await first.locator(".sr-assist").innerText(), /Assists[\s\S]*1\+[\s\S]*Caesars[\s\S]*\+270/);
         assert.match(await p.locator(".soccer-prop-list").filter({ hasText: /Player assists/i }).innerText(), /\+270/);
         const combined = p.locator(".soccer-prop-list").filter({ hasText: /Score or Assist/i });
@@ -337,6 +351,7 @@ try {
       } else {
         assert.equal(await cards.count(), 0);
         assert.equal(await p.locator(".soccer-match dl").count(), 0);
+        assert.equal(historyReads,0);
         assert.equal(quoteReads, 0, "no price read without access");
       }
       assert.equal(await overflow(p), false);

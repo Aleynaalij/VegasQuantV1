@@ -5,6 +5,7 @@
  * logged calls after full time. POST {"backfill":{"from":"YYYY-MM-DD","to":"YYYY-MM-DD"}} (at most
  * 60 days) loads past seasons into the history from ESPN's public match summaries.
  */
+import { appearances } from "./appearances.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
   MODEL_VERSION,
@@ -105,11 +106,33 @@ Deno.serve(async (req: Request) => {
 
   const errors: string[] = [];
   const now = Date.now();
-  const work = await rpc("soccer_paper_work");
 
+  // Only an explicitly authorized maintenance request reads additional summaries.
+  if (body?.playerHistory === true) {
+    const omit = Array.isArray(body.omit) ? body.omit.filter((id: unknown)=>typeof id==="string" && /^\d{6,12}$/.test(id)).slice(0,400) : [];
+    const ids:string[] = await rpc("epl_form_missing",{omit});
+    const parsed = await pool(ids, 3, async id => appearances(await espn("summary?event="+encodeURIComponent(id)),id), errors);
+    const batch = parsed.filter(Boolean);
+    const saved = batch.length ? await rpc("epl_form_save",{batch}) : 0;
+    return Response.json({requested:ids.length,saved,unverified:ids.filter((_,i)=>!parsed[i]),errors});
+  }
+
+  const work = await rpc("soccer_paper_work");
   // 1. Finished matches into the history.
   const missing: string[] = work.missing ?? [];
-  const done = await pool(missing, 5, summary, errors);
+  const batch:NonNullable<ReturnType<typeof appearances>>[]=[];
+  const done = await pool(missing, 5, async id=>{
+    const raw=await espn("summary?event="+encodeURIComponent(id));
+    const parsed=parseSummary(raw);
+    if(finished(parsed)){
+      try{
+        const record=appearances(raw,id);
+        if(record)batch.push(record);
+        else errors.push("Player stats unavailable "+id);
+      }catch{errors.push("Invalid player stats "+id)}
+    }
+    return parsed;
+  }, errors);
   const matches = missing.flatMap((id, i) => (finished(done[i]) ? [historyRow(id, done[i]!)] : []));
 
   const history: ModelMatch[] = [...(work.history ?? []), ...matches].map((h: any) => ({
@@ -186,6 +209,10 @@ Deno.serve(async (req: Request) => {
   const grades = (work.ungraded ?? []).map((g: any) => ({ game_id: g.game_id, hg: g.hg, ag: g.ag, ...settle(g.pick, g.price, g.hg, g.ag) }));
 
   const saved = matches.length || trades.length || grades.length ? await rpc("soccer_paper_save", { p: { matches, trades, grades } }) : null;
+  if(batch.length){
+    try{await rpc("epl_form_save",{batch})}
+    catch{errors.push("Player history save unavailable")}
+  }
   if (errors.length)
     await db.from("feed_runs").insert({ provider: "soccer-paper", status: "partial", details: { errors: errors.slice(0, 20) } });
   return Response.json({ history: history.length, ready: ready.length, saved, errors: errors.slice(0, 10) });
