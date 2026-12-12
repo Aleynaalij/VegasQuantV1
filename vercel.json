@@ -55,7 +55,8 @@
       "claude/ufc-live-lines": false,
       "claude/boxing-live": false,
       "claude/boxing-headshots": false,
-      "elo/boxing-identity-photo-review": false
+      "elo/boxing-identity-photo-review": false,
+      "elo/zone-new-sports": false
     }
   },
   "headers": [

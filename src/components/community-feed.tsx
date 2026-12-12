@@ -45,7 +45,9 @@ import {
   Share2,
 } from "lucide-react";
 import { ago, initials, richParts, zoneFeed } from "@/lib/zone-feed";
-import { isSport, liveSports, SPORTS, type Sport } from "@/lib/sports";
+import { isSport } from "@/lib/sports";
+import { isZoneSport, zoneSportKeys, zoneSportLabel, type ZoneSport } from "@/lib/zone-sports";
+import "./zone-sport-filter.css";
 import { NbaThreesCardPreview } from "./nba-threes-card-preview";
 import { threesCardDay } from "@/lib/nba-threes-card";
 import { positionCardPostId } from "@/lib/nfl-position-card";
@@ -815,6 +817,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   const searchParams = useSearchParams();
   const router = useRouter();
   const routeSport = searchParams.get("sport");
+  const zoneSports = zoneSportKeys(combinedViewer);
   const routePost = searchParams.get("post");
   const routeView = searchParams.get("view");
   const rubyId = searchParams.get("ruby");
@@ -840,8 +843,8 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   const [uid, setUid] = useState<string | null>(null),
     [authReady, setAuthReady] = useState(false),
     // One Zone: "all" is the default; a sport chip filters the same feed.
-    [sport, setSport] = useState<"all" | Sport>("all"),
-    [postSport, setPostSport] = useState<Sport>("nfl"),
+    [sport, setSport] = useState<"all" | ZoneSport>("all"),
+    [postSport, setPostSport] = useState<ZoneSport>("nfl"),
     [followingOnly, setFollowingOnly] = useState(routeFollowing),
     [dealerOnly, setDealerOnly] = useState(routeDealer),
     [membersOnly, setMembersOnly] = useState(routeMembers),
@@ -889,7 +892,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   }, [photo]);
   useEffect(() => {
     const picked =
-      isSport(routeSport) && SPORTS[routeSport].live ? routeSport : "all";
+      isZoneSport(routeSport, combinedViewer) ? routeSport : "all";
     if (picked !== sport) {
       epoch.current++;
       setRows([]);
@@ -1033,14 +1036,14 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     setRows(posts);
     // Historical contributor cards still appear in the main feed.
     const [cards, faces, mine] = await Promise.all([
-      followingOnly || dealerOnly
+      followingOnly || dealerOnly || (sport !== "all" && !isSport(sport))
         ? Promise.resolve({ data: [] as RubySlip[], error: null })
         : (sport === "all"
             ? supabase.from("ruby_cards").select("*")
             : supabase
                 .from("ruby_cards")
                 .select("*")
-                .eq("sport", SPORTS[sport].label)
+                .eq("sport", zoneSportLabel(sport))
           )
             .order("created_at", { ascending: false })
             .limit(limit),
@@ -1569,45 +1572,46 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       </button>
     </div>
   );
-  const sportChips = (
-liveSports().length > 1 ? (
-              <div className="zone-sports" role="group" aria-label="Sport">
-                {(["all", ...liveSports()] as const).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={sport === key}
-                    className={sport === key ? "is-active" : ""}
-                    onClick={() => {
-                      if (key !== sport) {
-                        epoch.current++;
-                        setRows([]);
-                        setLays([]);
-                        setFeedError("");
-                      }
-                      setSport(key);
-                      if (key !== "all") setPostSport(key);
-                      setLimit(20);
-                      const q = new URLSearchParams(searchParams.toString());
-                      if (key === "all") q.delete("sport");
-                      else q.set("sport", key);
-                      q.delete("post");
-                      router.replace(`${basePath}${q.size ? `?${q}` : ""}`, {
-                        scroll: false,
-                      });
-                    }}
-                  >
-                    {key === "all" ? "All" : SPORTS[key].label}
-                  </button>
-                ))}
-              </div>
-            ) : null
+  const sportFilter = (
+    <div className="zone-sport-filter">
+      <label>
+        <span>Sport</span>
+        <select
+          aria-label="Filter Zone by sport"
+          value={sport}
+          onChange={(event) => {
+            const key = event.target.value;
+            if (key !== "all" && !isZoneSport(key, combinedViewer)) return;
+            if (key === sport) return;
+            epoch.current++;
+            setRows([]);
+            setLays([]);
+            setFeedError("");
+            setSport(key);
+            if (key !== "all") setPostSport(key);
+            setLimit(20);
+            const q = new URLSearchParams(searchParams.toString());
+            if (key === "all") q.delete("sport");
+            else q.set("sport", key);
+            q.delete("post");
+            router.replace(`${basePath}${q.size ? `?${q}` : ""}`, {
+              scroll: false,
+            });
+          }}
+        >
+          <option value="all">All sports</option>
+          {zoneSports.map((key) => (
+            <option key={key} value={key}>{zoneSportLabel(key)}</option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
   );
   return (
-    <Shell active="community" sport={sport === "all" ? undefined : sport}>
+    <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
@@ -1681,7 +1685,7 @@ liveSports().length > 1 ? (
             {zone2 && (
               <div className="zx-top">
                 {feedTabs}
-                {sportChips}
+                {sportFilter}
               </div>
             )}
             <form className="zone-composer" onSubmit={post}>
@@ -1764,19 +1768,19 @@ liveSports().length > 1 ? (
                       <span>Poll</span>
                     </button>
                   )}
-                  {liveSports().length > 1 ? (
+                  {zoneSports.length > 1 ? (
                     <label className="zone-sport-pick">
-                      <span className="sr-only">Sport</span>
+                      <span className="sr-only">Post sport</span>
                       <select
                         value={postSport}
                         onChange={(e) =>
-                          isSport(e.target.value) &&
+                          isZoneSport(e.target.value, combinedViewer) &&
                           setPostSport(e.target.value)
                         }
                       >
-                        {liveSports().map((key) => (
+                        {zoneSports.map((key) => (
                           <option key={key} value={key}>
-                            {SPORTS[key].label}
+                            {zoneSportLabel(key)}
                           </option>
                         ))}
                       </select>
@@ -1815,7 +1819,7 @@ liveSports().length > 1 ? (
               </p>
             )}
             {!zone2 && feedTabs}
-            {!zone2 && sportChips}
+            {!zone2 && sportFilter}
             {dealerOnly ? (
               <p className="zone-status">
                 TheDealer’s cheat sheets, matchup charts and published plays.
@@ -1850,7 +1854,9 @@ liveSports().length > 1 ? (
                     ? "No Dealer posts for this sport yet."
                     : followingOnly
                       ? "Follow someone to build your feed."
-                      : "Be the first to start the conversation."}
+                      : sport === "all"
+                        ? "Be the first to start the conversation."
+                        : `No ${zoneSportLabel(sport)} posts yet.`}
                 </h2>
                 <p>
                   {dealerOnly
@@ -1947,8 +1953,8 @@ liveSports().length > 1 ? (
                           {p.kind !== "talk" ? (
                             <span>{kinds[p.kind]}</span>
                           ) : null}
-                          {p.sport !== "nfl" && isSport(p.sport) ? (
-                            <span>{SPORTS[p.sport].label}</span>
+                          {p.sport !== "nfl" && isZoneSport(p.sport, combinedViewer) ? (
+                            <span>{zoneSportLabel(p.sport)}</span>
                           ) : null}
                           {p.kind === "result" ? (
                             <span className="is-warn">Unverified result</span>
