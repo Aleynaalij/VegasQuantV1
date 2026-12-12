@@ -41,6 +41,7 @@ export function forecast(
   const p = [0, 0, 0];
   let total = 0,
     btts = 0,
+    over15 = 0,
     over = 0;
   let ph = Math.exp(-h);
   for (let i = 0; i <= 24; i++, ph *= h / i) {
@@ -57,6 +58,7 @@ export function forecast(
       p[i > j ? 0 : i === j ? 1 : 2] += mass;
       total += mass;
       if (i && j) btts += mass;
+      if (i + j >= 2) over15 += mass;
       if (i + j >= 3) over += mass;
     }
   }
@@ -65,6 +67,7 @@ export function forecast(
     h,
     a,
     btts: btts / total,
+    over15: over15 / total,
     over: over / total,
     n: prior.length,
   };

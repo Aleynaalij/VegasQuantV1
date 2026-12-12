@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { forecast, evaluate } from "../scripts/research/epl-preview";
+import { PARAMS } from "../supabase/functions/soccer-paper/model";
 const day = 86400000;
 const rows = Array.from({ length: 360 }, (_, i) => ({
   kickoff: i * day,
@@ -26,6 +27,14 @@ test("Match probabilities normalize and exclude same-day and later results", () 
   assert.equal(f.n, 350);
   assert.ok(Math.abs(f.p.reduce((a, b) => a + b, 0) - 1) < 1e-10);
   assert.ok([...f.p, f.btts, f.over].every((x) => x > 0 && x < 1));
+});
+test("Over 1.5 adds exactly 2–0, adjusted 1–1 and 0–2 to Over 2.5", () => {
+  const f = forecast(rows, "A", "B", 350 * day)!;
+  const { h, a } = f;
+  const two = Math.exp(-h - a) *
+    (h ** 2 / 2 + h * a * (1 - PARAMS.rho) + a ** 2 / 2);
+  assert.ok(f.over < f.over15 && f.over15 <= 1);
+  assert.ok(Math.abs(f.over15 - f.over - two) < 1e-10);
 });
 test("Skipped matches are counted separately", () => {
   const r = evaluate(rows, 299 * day);
