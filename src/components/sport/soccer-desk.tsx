@@ -19,7 +19,7 @@ import { CalendarDays, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import { deskStats } from "@/lib/desk-stats";
-import { playerFace, soccerCards } from "@/lib/soccer-player-cards";
+import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
 import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
@@ -193,6 +193,31 @@ export default function SoccerDesk({
   );
 }
 
+function FixtureClub({ team }: { team: SportGame["home"] }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = team.id === `soccer:espn:${team.provider_id}` ? crestUrl(team.provider_id) : null;
+  return (
+    <span className="soccer-club">
+      <span className="soccer-crest" aria-hidden="true">
+        {src && src !== failed ? (
+          <img
+            src={src}
+            alt=""
+            width={36}
+            height={36}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(src)}
+          />
+        ) : (
+          team.abbreviation?.slice(0, 3) || team.name.slice(0, 1)
+        )}
+      </span>
+      {team.name}
+    </span>
+  );
+}
+
 function Match({
   m,
   access,
@@ -215,13 +240,13 @@ function Match({
   return (
     <li className="soccer-match" data-state={state}>
       <div className="soccer-teams">
-        <span>{game.home.name}</span>
+        <FixtureClub team={game.home} />
         <b aria-label={score ? "Score" : "Kickoff"}>
           {score
             ? `${game.home_score}–${game.away_score}`
             : "v"}
         </b>
-        <span>{game.away.name}</span>
+        <FixtureClub team={game.away} />
       </div>
       <p className="soccer-when">
         {state === "upcoming"
