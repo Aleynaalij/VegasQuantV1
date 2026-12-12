@@ -33,7 +33,12 @@ export const BOOKS: Record<string, string> = {
   hardrockbet: "Hard Rock Bet",
   hardrock: "Hard Rock Bet",
 };
-/** Every fight market PropLine lists for UFC (its /events/{id}/markets), fetched by default. */
+/**
+ * The UFC markets PropLine's sportsbooks post (checked against its /events/{id}/markets list).
+ * fight_time_minutes, player_finish, player_knockout_win, player_submission_win and
+ * player_significant_strikes are also listed, but only pick'em apps and exchanges post them,
+ * and those books are not stored, so asking for them would spend credits on nothing.
+ */
 export const MMA_MARKETS = [
   "h2h",
   "method_and_round",
@@ -41,11 +46,6 @@ export const MMA_MARKETS = [
   "fight_distance",
   "round_betting",
   "fight_outcome",
-  "fight_time_minutes",
-  "player_finish",
-  "player_knockout_win",
-  "player_submission_win",
-  "player_significant_strikes",
 ];
 /** A quote this old (or older) is not stored. */
 export const MAX_AGE = 30 * 60000;

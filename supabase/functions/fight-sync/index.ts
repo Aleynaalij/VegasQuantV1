@@ -1,7 +1,8 @@
 /**
  * UFC lines from PropLine into fight_quotes, for the /ufc desk. Called by cron with the feed token.
- * Reads the current ESPN card, then PropLine's MMA odds (every UFC market it lists, MMA_MARKETS,
- * unless PROPLINE_MMA_MARKETS names others), and stores one snapshot per bout, book and market.
+ * Reads the current ESPN card, then PropLine's MMA odds (the UFC markets its sportsbooks post,
+ * MMA_MARKETS, unless PROPLINE_MMA_MARKETS names others), and stores one snapshot per bout,
+ * book and market.
  * Does nothing when no bout starts in the next seven days, so quiet weeks cost no credits.
  */
 import { createClient } from "@supabase/supabase-js";
@@ -95,18 +96,40 @@ Deno.serve(async (req: Request) => {
           `sports/${sport}/odds?markets=${m}`,
           key,
         )
-          .then((d) =>
-            Array.isArray(d)
-              ? d.flatMap((e) =>
-                  (
-                    (e as { bookmakers?: { markets?: { key?: string }[] }[] })
-                      .bookmakers ?? []
-                  ).flatMap((b) =>
-                    (b.markets ?? []).filter((x) => x.key === m),
-                  ),
-                ).length
-              : "not a list",
-          )
+          .then((d) => {
+            if (!Array.isArray(d)) return "not a list";
+            type M = Record<string, unknown>;
+            const found = d.flatMap((e) =>
+              (
+                (e as { bookmakers?: { key?: string; markets?: M[] }[] })
+                  .bookmakers ?? []
+              ).flatMap((b) =>
+                (b.markets ?? [])
+                  .filter((x) => x.key === m)
+                  .map((x) => ({ book: String(b.key ?? ""), x })),
+              ),
+            );
+            const tally = (f: (r: { book: string; x: M }) => unknown) =>
+              Object.fromEntries(
+                [...new Set(found.map((r) => String(f(r)).slice(0, 40)))].map(
+                  (k) => [
+                    k,
+                    found.filter((r) => String(f(r)).slice(0, 40) === k).length,
+                  ],
+                ),
+              );
+            return {
+              count: found.length,
+              books: tally((r) => r.book),
+              period: tally((r) => r.x.period),
+              line_type: tally((r) => r.x.line_type),
+              suspended: found.filter((r) => r.x.suspended_at != null).length,
+              stale: found.filter(
+                (r) =>
+                  !(now - Date.parse(String(r.x.last_update)) <= 30 * 60000),
+              ).length,
+            };
+          })
           .catch(() => "unavailable");
       }
       return Response.json({ probe: sport, report });
