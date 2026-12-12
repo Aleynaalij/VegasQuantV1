@@ -1,0 +1,52 @@
+name: Soccer player cards
+# Premier League player cards on the soccer desk: best price across books, shots line, ESPN headshot
+# or club crest, initials when the club is unknown; nothing for visitors. Phone and desktop.
+# Synthetic prices only: no provider, staging or production access.
+on:
+  pull_request:
+    paths:
+      [
+        "src/lib/soccer-player-cards.ts",
+        "src/lib/soccer-portraits.json",
+        "src/lib/soccer-desk.ts",
+        "src/lib/zone-faces.ts",
+        "src/components/sport/soccer-desk.tsx",
+        "src/components/sport/soccer-player-rail.*",
+        "src/components/sport/nhl-player-rail.css",
+        "tests/soccer-player-cards.test.ts",
+        "scripts/ui-smoke/soccer-player-cards.mjs",
+        ".github/workflows/soccer-player-cards.yml",
+      ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  soccer-cards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test tests/soccer-player-cards.test.ts tests/soccer-desk.test.ts
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      - name: Prepare browser
+        run: |
+          npm install --no-save playwright@1.56.1
+          browser_path=$(command -v google-chrome || command -v chromium || true)
+          if [ -n "$browser_path" ]; then echo "CHROMIUM_PATH=$browser_path" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+      - name: Soccer player cards, phone and desktop
+        run: |
+          node scripts/ui-smoke/stub.mjs &
+          for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:54321/ && break; sleep 1; done
+          LIVE_SCORES_DISABLED=1 npx next start -H 127.0.0.1 -p 3100 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
+          UI_SMOKE_URL=http://127.0.0.1:3100 node scripts/ui-smoke/soccer-player-cards.mjs

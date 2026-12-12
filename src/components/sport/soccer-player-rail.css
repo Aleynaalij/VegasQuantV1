@@ -1,0 +1,63 @@
+/* Premier League player cards: the NHL card with a pitch-green backdrop and a crest fallback. */
+.sr-top {
+  place-items: center;
+  background: radial-gradient(
+    90% 90% at 50% 100%,
+    rgb(46 160 98 / 38%),
+    rgb(255 255 255 / 4%)
+  );
+}
+.sr-top .nr-face {
+  place-self: end center;
+}
+/* ESPN soccer headshots sit lower in frame than NHL mugs. */
+.sr-top .nr-face img {
+  object-position: center 20%;
+}
+/* No headshot: the club crest with the player's initials under it. */
+.sr-crest {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.sr-crest img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 35%));
+}
+.sr-crest > span {
+  font: 800 22px/1 var(--font-display);
+  letter-spacing: -0.02em;
+  color: rgb(255 255 255 / 62%);
+}
+.sr-shots {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 6%);
+  border: 1px solid var(--line);
+}
+.sr-shots span {
+  display: grid;
+  gap: 2px;
+}
+.sr-shots span:last-child {
+  text-align: right;
+}
+.sr-shots small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.sr-shots b {
+  font: 800 16px/1 var(--font-display);
+}
+/* Cards without a shots line are shorter: keep their rows at the top, not spread out. */
+.sr-card {
+  align-content: start;
+}
+.sr-card .nr-source {
+  align-self: end;
+}

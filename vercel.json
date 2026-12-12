@@ -5,6 +5,7 @@
       "codex/nba-matchup-live-tracker": false,
       "codex/nhl-scorer-freshness": false,
       "claude/nhl-props-budget": false,
+      "claude/soccer-player-cards": false,
       "claude/nhl-player-faces": false,
       "claude/nhl-projection": false,
       "claude/nhl-projection-namesakes": false,
