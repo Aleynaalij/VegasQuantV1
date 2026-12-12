@@ -11,7 +11,7 @@ import type { LucideIcon } from "lucide-react";
 import SportIcon from "../sport-icon";
 import "./desk-frame.css";
 
-export type DeskSport = "nfl" | "nba" | "nhl" | "ncaab" | "soccer";
+export type DeskSport = "nfl" | "nba" | "nhl" | "ncaab" | "soccer" | "ufc";
 
 export type DeskStat = {
   label: string;
@@ -36,6 +36,7 @@ const IDENTITY: Record<DeskSport, { name: string; cue: string }> = {
   nhl: { name: "NHL", cue: "Ice-cold reads" },
   ncaab: { name: "College hoops", cue: "Every court, every line" },
   soccer: { name: "Premier League", cue: "Ninety minutes, priced" },
+  ufc: { name: "UFC", cue: "Every fight, every line" },
 };
 
 /** Line art of each sport's playing surface, drawn behind the hero. Decorative only. */
@@ -68,6 +69,12 @@ function SurfaceArt({ sport }: { sport: DeskSport }) {
           <circle cx="70" cy="120" r="16" />
           <circle cx="250" cy="60" r="16" />
           <circle cx="250" cy="120" r="16" />
+        </>
+      ) : sport === "ufc" ? (
+        <>
+          <path d="M118 22h84l60 40v56l-60 40h-84l-60-40V62z" />
+          <path d="M126 46h68l42 28v32l-42 28h-68l-42-28V74z" />
+          <circle cx="160" cy="90" r="18" />
         </>
       ) : sport === "soccer" ? (
         <>

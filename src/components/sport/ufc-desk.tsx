@@ -1,0 +1,557 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { DeskHero } from "./desk-frame";
+import { useUfc, type LinesState } from "@/lib/use-ufc";
+import {
+  share,
+  type Bout,
+  type Fighter,
+  type Method,
+  type Segment,
+} from "@/lib/ufc-card";
+import {
+  american,
+  fightBoard,
+  moneylineFor,
+  type FightQuoteRow,
+  type LineRow,
+  type MarketBoard,
+} from "@/lib/ufc-odds";
+import "./ufc-desk.css";
+
+const eastern = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const clock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const pct = (p: number | null) =>
+  p === null ? "–" : `${Math.round(p * 100)}%`;
+const SEGMENTS: { id: Segment; label: string }[] = [
+  { id: "main", label: "Main card" },
+  { id: "prelims", label: "Prelims" },
+  { id: "early", label: "Early prelims" },
+];
+const METHODS: { id: Method; label: string }[] = [
+  { id: "ko", label: "KO/TKO" },
+  { id: "sub", label: "Sub" },
+  { id: "dec", label: "Decision" },
+];
+
+/** UFC desk: the card from ESPN with headshots and tale of the tape, every book's lines for members. */
+export default function UfcDesk() {
+  const { card, cardState, quotes, lines, now, retry } = useUfc();
+  const books = useMemo(
+    () => new Set(quotes.map((q) => q.book)).size,
+    [quotes],
+  );
+  const main = card?.bouts.find((b) => b.mainEvent) ?? card?.bouts[0];
+  const mainStart = card?.bouts
+    .filter((b) => b.segment === "main")
+    .map((b) => b.start)
+    .sort()[0];
+  return (
+    <section className="ufc-desk" aria-labelledby="ufc-desk-title">
+      <DeskHero
+        sport="ufc"
+        headingId="ufc-desk-title"
+        title={card?.name ?? "UFC"}
+        stats={[
+          {
+            label: "Bouts",
+            value: card
+              ? card.bouts.length
+              : cardState === "loading"
+                ? null
+                : "–",
+          },
+          {
+            label: "Main card",
+            value: mainStart
+              ? clock.format(new Date(mainStart)) + " ET"
+              : cardState === "loading"
+                ? null
+                : "–",
+            live: !!card?.bouts.some((b) => b.state === "in"),
+          },
+          {
+            label: "Books",
+            value: lines === "loading" ? null : lines === "ready" ? books : "–",
+          },
+        ]}
+      />
+      {cardState === "loading" ? (
+        <p role="status" className="ufc-note">
+          Loading the card…
+        </p>
+      ) : cardState === "error" ? (
+        <p role="status" className="ufc-note">
+          The fight card is unavailable right now.{" "}
+          <button type="button" className="ufc-retry" onClick={retry}>
+            Try again
+          </button>
+        </p>
+      ) : !card ? (
+        <p role="status" className="ufc-note">
+          No UFC card is scheduled yet.
+        </p>
+      ) : (
+        <>
+          <p className="ufc-meta">
+            {eastern.format(new Date(card.date))} ET
+            {card.venue ? ` · ${card.venue}` : ""}
+            {card.city ? `, ${card.city}` : ""}
+            {card.broadcast ? ` · ${card.broadcast}` : ""}
+          </p>
+          <LinesNote state={lines} />
+          {main ? (
+            <Headliner bout={main} quotes={quotes} now={now} lines={lines} />
+          ) : null}
+          {SEGMENTS.map((s) => {
+            const bouts = card.bouts.filter(
+              (b) => b.segment === s.id && b !== main,
+            );
+            if (!bouts.length) return null;
+            const start = bouts.map((b) => b.start).sort()[0];
+            return (
+              <section key={s.id} className="ufc-segment" aria-label={s.label}>
+                <h2>
+                  {s.label}
+                  <small>{clock.format(new Date(start))} ET</small>
+                </h2>
+                <ul>
+                  {bouts.map((b) => (
+                    <BoutCard
+                      key={b.id}
+                      bout={b}
+                      quotes={quotes}
+                      now={now}
+                      lines={lines}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          <p className="ufc-fine">
+            Fighter data from ESPN. Prices are what each sportsbook posted, not
+            picks. “Fair” is the books’ average no-vig chance; a price above it
+            shows as “above market”. 21+.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function LinesNote({ state }: { state: LinesState }) {
+  if (state === "members")
+    return (
+      <p className="ufc-note">
+        <a href="/membership">Members</a> see every book’s lines on every fight:
+        moneyline, method, rounds, distance and more.
+      </p>
+    );
+  if (state === "error")
+    return <p className="ufc-note">Lines are unavailable right now.</p>;
+  return null;
+}
+
+function Face({
+  f,
+  size = "md",
+  won,
+}: {
+  f: Fighter;
+  size?: "md" | "lg";
+  won?: boolean;
+}) {
+  const [broken, setBroken] = useState(false);
+  const initials = f.name
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("");
+  return (
+    <span
+      className="ufc-face"
+      data-size={size}
+      data-won={won ? "true" : undefined}
+    >
+      {f.headshot && !broken ? (
+        <img
+          src={f.headshot}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <span className="ufc-initials" aria-hidden="true">
+          {initials}
+        </span>
+      )}
+      {f.flag ? (
+        <img
+          className="ufc-flag"
+          src={f.flag}
+          alt={f.country ?? ""}
+          loading="lazy"
+        />
+      ) : null}
+    </span>
+  );
+}
+
+function Form({ f }: { f: Fighter }) {
+  if (!f.history.length) return null;
+  return (
+    <ol
+      className="ufc-form"
+      aria-label={`${f.name}: last ${f.history.length} fights, newest first`}
+    >
+      {f.history.map((h) => (
+        <li
+          key={h.date + h.opponent}
+          data-r={h.result}
+          title={`${h.result} vs ${h.opponent} · ${h.methodText || h.method}${h.round ? ` R${h.round}` : ""} · ${h.event}`}
+        >
+          {h.result}
+          <small>
+            {h.method === "ko"
+              ? "KO"
+              : h.method === "sub"
+                ? "SUB"
+                : h.method === "dec"
+                  ? "DEC"
+                  : "–"}
+          </small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Price({ row, fallback }: { row: LineRow | null; fallback: string }) {
+  if (!row) return <span className="ufc-price ufc-none">{fallback}</span>;
+  return (
+    <span className="ufc-price">
+      <b>{american(row.best.price)}</b>
+      <small>{row.best.books.join(", ")}</small>
+      {row.fair !== null ? (
+        <small className="ufc-fair">Fair {pct(row.fair)}</small>
+      ) : null}
+    </span>
+  );
+}
+
+const finished = (b: Bout) => b.state === "post";
+
+function Headliner({
+  bout,
+  quotes,
+  now,
+  lines,
+}: {
+  bout: Bout;
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const boards = useMemo(
+    () => fightBoard(quotes, bout.id, now),
+    [quotes, bout.id, now],
+  );
+  const [a, b] = bout.fighters;
+  return (
+    <article
+      className="ufc-headliner"
+      aria-label={`Main event: ${a.name} vs ${b.name}`}
+    >
+      <p className="ufc-kicker">
+        Main event · {bout.weightClass} · {bout.rounds} rounds
+        {bout.state === "in" ? <span className="ufc-live">Live</span> : null}
+      </p>
+      <div className="ufc-faceoff">
+        {[a, b].map((f, i) => (
+          <div
+            key={f.id}
+            className="ufc-corner"
+            data-corner={i ? "blue" : "red"}
+          >
+            <Face f={f} size="lg" won={bout.winner === f.id} />
+            <h3>
+              {f.name}
+              {f.nickname ? <small>“{f.nickname}”</small> : null}
+            </h3>
+            <p className="ufc-record">{f.record}</p>
+            {lines === "ready" && !finished(bout) ? (
+              <Price
+                row={moneylineFor(boards, f.name)}
+                fallback="No line yet"
+              />
+            ) : null}
+            <Form f={f} />
+          </div>
+        ))}
+        <span className="ufc-vs" aria-hidden="true">
+          VS
+        </span>
+      </div>
+      {bout.result ? <p className="ufc-result">{resultLine(bout)}</p> : null}
+      <Tape a={a} b={b} />
+      <HowItEnds a={a} b={b} />
+      {lines === "ready" && !finished(bout) ? (
+        <Markets boards={boards} open />
+      ) : null}
+    </article>
+  );
+}
+
+function resultLine(b: Bout) {
+  const w = b.fighters.find((f) => f.id === b.winner);
+  return w ? `${w.name} wins · ${b.result}` : `Final · ${b.result}`;
+}
+
+function BoutCard({
+  bout,
+  quotes,
+  now,
+  lines,
+}: {
+  bout: Bout;
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const [open, setOpen] = useState(false);
+  const boards = useMemo(
+    () => fightBoard(quotes, bout.id, now),
+    [quotes, bout.id, now],
+  );
+  const [a, b] = bout.fighters;
+  const priced = lines === "ready" && !finished(bout);
+  const count = boards.length;
+  return (
+    <li className="ufc-bout" data-state={bout.state}>
+      <button
+        type="button"
+        className="ufc-bout-head"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="ufc-bout-class">
+          {bout.weightClass}
+          {bout.state === "in" ? <span className="ufc-live">Live</span> : null}
+        </span>
+        {[a, b].map((f) => (
+          <span
+            key={f.id}
+            className="ufc-bout-side"
+            data-won={bout.winner === f.id ? "true" : undefined}
+          >
+            <Face f={f} won={bout.winner === f.id} />
+            <span className="ufc-bout-name">
+              <b>{f.name}</b>
+              <small>{f.record}</small>
+            </span>
+            {priced ? (
+              <Price row={moneylineFor(boards, f.name)} fallback="–" />
+            ) : null}
+          </span>
+        ))}
+        <span className="ufc-bout-more">
+          {bout.result
+            ? resultLine(bout)
+            : priced && count
+              ? `${count} market${count === 1 ? "" : "s"}`
+              : "Tale of the tape"}
+          <ChevronDown aria-hidden="true" size={16} />
+        </span>
+      </button>
+      {open ? (
+        <div className="ufc-bout-body">
+          <Tape a={a} b={b} />
+          <HowItEnds a={a} b={b} />
+          {priced ? <Markets boards={boards} /> : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** Side-by-side measurements; the longer reach is marked with the difference. */
+function Tape({ a, b }: { a: Fighter; b: Fighter }) {
+  const reach =
+    a.reachIn !== null && b.reachIn !== null && a.reachIn !== b.reachIn
+      ? {
+          id: a.reachIn > b.reachIn ? a.id : b.id,
+          by: Math.abs(a.reachIn - b.reachIn),
+        }
+      : null;
+  const rows: [string, (f: Fighter) => string | null][] = [
+    ["Record", (f) => f.record || null],
+    ["Age", (f) => (f.age !== null ? String(f.age) : null)],
+    ["Height", (f) => f.height],
+    [
+      "Reach",
+      (f) =>
+        f.reach
+          ? `${f.reach}${reach?.id === f.id ? ` (+${reach.by}")` : ""}`
+          : null,
+    ],
+    ["Stance", (f) => f.stance],
+    ["Team", (f) => f.team],
+  ];
+  const shown = rows.filter(([, get]) => get(a) || get(b));
+  if (!shown.length) return null;
+  return (
+    <table className="ufc-tape">
+      <caption>Tale of the tape</caption>
+      <thead>
+        <tr>
+          <th scope="col">{a.short}</th>
+          <th scope="col">
+            <span className="sr-only">Measure</span>
+          </th>
+          <th scope="col">{b.short}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {shown.map(([label, get]) => (
+          <tr key={label}>
+            <td>{get(a) ?? "–"}</td>
+            <th scope="row">{label}</th>
+            <td>{get(b) ?? "–"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * How each fighter wins against how the other one loses, by method, from career records: the
+ * matchup read sportsbooks don't show. Facts, not a prediction.
+ */
+function HowItEnds({ a, b }: { a: Fighter; b: Fighter }) {
+  if (!a.finish || !b.finish) return null;
+  const line = (f: Fighter, o: Fighter) => (
+    <div className="ufc-ends-side">
+      <p>
+        <b>{f.short}</b> wins by · <b>{o.short}</b> loses by
+      </p>
+      {METHODS.map((m) => {
+        const w = share(f.finish!.winBy[m.id], f.finish!.wins);
+        const l = share(o.finish!.lossBy[m.id], o.finish!.losses);
+        return (
+          <div key={m.id} className="ufc-ends-row">
+            <span>{m.label}</span>
+            <span
+              className="ufc-bar"
+              aria-label={`${f.short} wins by ${m.label} ${pct(w)}`}
+            >
+              <i style={{ width: `${Math.round((w ?? 0) * 100)}%` }} />
+              <em>{pct(w)}</em>
+            </span>
+            <span
+              className="ufc-bar ufc-bar-loss"
+              aria-label={`${o.short} loses by ${m.label} ${pct(l)}`}
+            >
+              <i style={{ width: `${Math.round((l ?? 0) * 100)}%` }} />
+              <em>{o.finish!.losses ? pct(l) : "Unbeaten"}</em>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+  return (
+    <section
+      className="ufc-ends"
+      aria-label="How it ends: career wins and losses by method"
+    >
+      <h4>How it ends</h4>
+      {line(a, b)}
+      {line(b, a)}
+    </section>
+  );
+}
+
+function Markets({
+  boards,
+  open = false,
+}: {
+  boards: MarketBoard[];
+  open?: boolean;
+}) {
+  if (!boards.length)
+    return <p className="ufc-note">No lines posted for this fight yet.</p>;
+  return (
+    <div className="ufc-markets">
+      {boards.map((m, i) => (
+        <details
+          key={m.market}
+          className="ufc-market"
+          open={open ? i < 2 : i === 0}
+        >
+          <summary>
+            {m.label}
+            <small>
+              {m.books.length} book{m.books.length === 1 ? "" : "s"} ·{" "}
+              {clock.format(new Date(m.observedAt))} ET
+            </small>
+          </summary>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Outcome</th>
+                <th scope="col">Best</th>
+                <th scope="col">Fair</th>
+                <th scope="col">All books</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.rows.map((r) => (
+                <tr key={r.key}>
+                  <th scope="row">
+                    {r.label}
+                    {r.point !== null && !r.label.includes(String(r.point))
+                      ? ` ${r.point}`
+                      : ""}
+                  </th>
+                  <td>
+                    <b>{american(r.best.price)}</b>
+                    <small>{r.best.books.join(", ")}</small>
+                    {r.value !== null && r.value > 0.005 ? (
+                      <span className="ufc-above">
+                        Above market +{(r.value * 100).toFixed(1)}%
+                      </span>
+                    ) : null}
+                  </td>
+                  <td>{pct(r.fair)}</td>
+                  <td className="ufc-all">
+                    {r.prices.map((p) => (
+                      <span key={p.book}>
+                        {p.book} {american(p.price)}
+                      </span>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      ))}
+    </div>
+  );
+}

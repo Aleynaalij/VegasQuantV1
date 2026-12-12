@@ -1,0 +1,494 @@
+.ufc-desk {
+  display: grid;
+  gap: 16px;
+  max-width: 1100px;
+  margin-inline: auto;
+  --ufc-red: #c8312e;
+  --ufc-blue: #2f6fb3;
+  --ufc-gold: #e8b64c;
+  --ufc-win: #2f9e5b;
+}
+.ufc-meta,
+.ufc-note,
+.ufc-fine,
+.ufc-desk small {
+  color: var(--muted);
+}
+.ufc-meta,
+.ufc-note {
+  margin: 0;
+}
+.ufc-fine {
+  font-size: 0.78rem;
+  margin: 8px 0 0;
+}
+.ufc-retry {
+  font: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.ufc-live {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ufc-red);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Headshots: ESPN's transparent cut-outs on a corner-colored disc; initials when missing. */
+.ufc-face {
+  position: relative;
+  display: inline-grid;
+  place-items: end center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(255, 255, 255, 0.16),
+    rgba(255, 255, 255, 0.03)
+  );
+  border: 1px solid var(--line);
+}
+.ufc-face[data-size="lg"] {
+  width: clamp(112px, 30vw, 168px);
+  height: clamp(112px, 30vw, 168px);
+  border-width: 2px;
+}
+.ufc-face[data-won="true"] {
+  border-color: var(--ufc-win);
+  box-shadow: 0 0 0 2px var(--ufc-win);
+}
+.ufc-face > img:first-child {
+  width: 118%;
+  height: auto;
+  max-width: none;
+  object-fit: cover;
+  object-position: top;
+}
+.ufc-initials {
+  align-self: center;
+  font-weight: 800;
+  font-size: 1.1rem;
+  opacity: 0.8;
+}
+.ufc-face[data-size="lg"] .ufc-initials {
+  font-size: 2.4rem;
+}
+.ufc-flag {
+  position: absolute;
+  right: 6%;
+  bottom: 6%;
+  width: 28%;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* Main event */
+.ufc-headliner {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(200, 49, 46, 0.16),
+      transparent 40%,
+      transparent 60%,
+      rgba(47, 111, 179, 0.16)
+    ),
+    rgba(255, 255, 255, 0.02);
+}
+.ufc-kicker {
+  margin: 0;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ufc-gold);
+}
+.ufc-faceoff {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ufc-corner {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  text-align: center;
+  min-width: 0;
+}
+.ufc-corner[data-corner="red"] .ufc-face {
+  border-color: var(--ufc-red);
+}
+.ufc-corner[data-corner="blue"] .ufc-face {
+  border-color: var(--ufc-blue);
+}
+.ufc-corner h3 {
+  display: grid;
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 4vw, 1.4rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.ufc-corner h3 small {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.ufc-record {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ufc-vs {
+  position: absolute;
+  left: 50%;
+  top: clamp(44px, 12vw, 70px);
+  translate: -50% 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--ufc-gold);
+}
+.ufc-result {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ufc-win);
+}
+
+.ufc-price {
+  display: inline-grid;
+  justify-items: center;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.ufc-price b {
+  font-size: 1.05rem;
+}
+.ufc-price small {
+  font-size: 0.7rem;
+}
+.ufc-fair {
+  color: var(--ufc-gold) !important;
+}
+.ufc-none {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.ufc-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ufc-form li {
+  display: grid;
+  justify-items: center;
+  min-width: 30px;
+  padding: 2px 3px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.1;
+  background: rgba(255, 255, 255, 0.06);
+}
+.ufc-form li small {
+  font-size: 0.58rem;
+  font-weight: 600;
+}
+.ufc-form li[data-r="W"] {
+  background: rgba(47, 158, 91, 0.22);
+  color: #7fe0a4;
+}
+.ufc-form li[data-r="L"] {
+  background: rgba(200, 49, 46, 0.22);
+  color: #ff9a96;
+}
+
+/* Tale of the tape */
+.ufc-tape {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88rem;
+}
+.ufc-tape caption,
+.ufc-ends h4 {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+.ufc-tape th,
+.ufc-tape td {
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+}
+.ufc-tape thead th {
+  border-top: 0;
+  font-size: 0.8rem;
+}
+.ufc-tape td:first-child,
+.ufc-tape thead th:first-child {
+  text-align: right;
+}
+.ufc-tape td:last-child,
+.ufc-tape thead th:last-child {
+  text-align: left;
+}
+.ufc-tape tbody th {
+  width: 22%;
+  text-align: center;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+/* How it ends */
+.ufc-ends {
+  display: grid;
+  gap: 10px;
+}
+.ufc-ends h4 {
+  margin: 0;
+}
+.ufc-ends-side p {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+}
+.ufc-ends-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.78rem;
+}
+.ufc-bar {
+  position: relative;
+  height: 18px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.ufc-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(47, 158, 91, 0.55);
+}
+.ufc-bar-loss i {
+  background: rgba(200, 49, 46, 0.5);
+}
+.ufc-bar em {
+  position: relative;
+  padding-left: 6px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every market */
+.ufc-markets {
+  display: grid;
+  gap: 8px;
+}
+.ufc-market {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ufc-market summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ufc-market summary small {
+  font-weight: 500;
+}
+.ufc-market table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.ufc-market th,
+.ufc-market td {
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.ufc-market thead th {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ufc-market td small {
+  display: block;
+  font-size: 0.7rem;
+}
+.ufc-above {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(232, 182, 76, 0.18);
+  color: var(--ufc-gold);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.ufc-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+@media (max-width: 560px) {
+  .ufc-market thead th:nth-child(4),
+  .ufc-market td.ufc-all {
+    display: none;
+  }
+}
+
+/* The rest of the card */
+.ufc-segment h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.ufc-segment h2 small {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.ufc-segment ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ufc-bout {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.ufc-bout-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ufc-bout-class,
+.ufc-bout-more {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ufc-bout-more {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.ufc-bout-head[aria-expanded="true"] .ufc-bout-more svg {
+  rotate: 180deg;
+}
+.ufc-bout-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ufc-bout-side:nth-of-type(3) {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.ufc-bout-name {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.ufc-bout-name b {
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.ufc-bout-side[data-won="true"] .ufc-bout-name b {
+  color: var(--ufc-win);
+}
+.ufc-bout-body {
+  display: grid;
+  gap: 14px;
+  padding: 4px 12px 12px;
+}
+@media (max-width: 480px) {
+  .ufc-bout-side {
+    flex-direction: column;
+    text-align: center;
+  }
+  .ufc-bout-side:nth-of-type(3) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+/* The site's default table chrome is light; the fight tables sit on the dark card. */
+.ufc-desk table {
+  white-space: normal;
+}
+.ufc-desk table th,
+.ufc-desk table td {
+  background: transparent;
+  color: inherit;
+  border-color: var(--line);
+}
+.ufc-desk .ufc-tape tbody th,
+.ufc-desk .ufc-market thead th {
+  color: var(--muted);
+}
+.ufc-desk .ufc-market tbody th {
+  font-weight: 600;
+}
