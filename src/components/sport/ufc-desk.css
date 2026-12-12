@@ -493,12 +493,206 @@
   font-weight: 600;
 }
 
-/* Boxing: Commons photos are ordinary portraits, not ESPN cutouts, so they fill the circle. */
+/* Boxing (Mike, Dec 12): Commons photos are ordinary portraits, not ESPN cutouts, so they fill
+   the circle; the rest is the boxing desk's tabs, the read and the recent-fights list. */
 .ufc-face > img.box-photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 50% 18%;
+}
+.box-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 10px;
+  scrollbar-width: none;
+}
+.box-chips button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.box-chips button[aria-pressed="true"] {
+  background: var(--ufc-gold);
+  border-color: var(--ufc-gold);
+  color: #15110a;
+  font-weight: 700;
+}
+.box-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+}
+.box-fighters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+.box-fighter {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.box-fighter > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.box-fighter small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.box-fighter .ufc-form {
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+.box-read,
+.box-recent {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.box-read h4,
+.box-recent h4 {
+  margin: 0;
+}
+.box-split p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.box-split p small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+.box-split-bar {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ufc-blue, #2f6fd6);
+  overflow: hidden;
+}
+.box-split-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ufc-red, #c8312e);
+}
+.box-read-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.box-read-stats div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.box-read-stats dt {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.box-read-stats dd {
+  margin: 2px 0 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.box-read-stats dd small {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.box-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+.box-facts ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}
+.box-read-note,
+.box-read-lock {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.box-read-lock a {
+  color: var(--ufc-gold);
+  font-weight: 700;
+}
+.box-recent > div {
+  min-width: 0;
+}
+.box-recent ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.box-recent li {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.86rem;
+}
+.box-recent li > span:last-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.box-recent small {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.box-res {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.06);
+}
+.box-recent li[data-r="W"] .box-res {
+  background: rgba(47, 158, 91, 0.22);
+  color: #7fe0a4;
+}
+.box-recent li[data-r="L"] .box-res {
+  background: rgba(200, 49, 46, 0.22);
+  color: #ff9a96;
 }
 .box-credits {
   margin-top: 10px;
@@ -507,6 +701,9 @@
 }
 .box-credits summary {
   cursor: pointer;
+}
+.box-credits p {
+  margin: 6px 0 0;
 }
 .box-credits ul {
   margin: 6px 0 0;
