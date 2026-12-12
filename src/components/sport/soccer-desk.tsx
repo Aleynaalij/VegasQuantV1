@@ -8,6 +8,7 @@ import type { QuoteRow } from "@/lib/best-price";
 import {
   byDay,
   matchProps,
+  matchState,
   PROP_BOOKS,
   PROP_MARKETS,
   PROPS_MAX_AGE,
@@ -21,6 +22,8 @@ import { CalendarDays, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import { deskStats } from "@/lib/desk-stats";
+import { soccerCards } from "@/lib/soccer-player-cards";
+import SoccerPlayerRail from "./soccer-player-rail";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -103,6 +106,20 @@ export default function SoccerDesk({
     () => (page ? byDay(soccerDesk(page, now)) : []),
     [page, now],
   );
+  // Player cards: members only, upcoming matches with a confirmed kickoff.
+  const cards = useMemo(() => {
+    if (!page?.access) return [];
+    const games = page.games.filter(
+      (g) =>
+        g.sport === "soccer" &&
+        !g.start_time_tbd &&
+        matchState(g, now) === "upcoming",
+    );
+    return soccerCards(
+      games,
+      new Map(games.map((g) => [g.id, matchProps(quotes, g.id, now)])),
+    );
+  }, [page, quotes, now]);
   const stats = useMemo(
     () =>
       deskStats(
@@ -138,6 +155,7 @@ export default function SoccerDesk({
               Sign in as a member to see sportsbook prices.
             </p>
           ) : null}
+          <SoccerPlayerRail cards={cards} />
           {days.map(({ day, matches }) => (
             <section key={day} className="soccer-day" aria-label={day}>
               <h2>{day}</h2>

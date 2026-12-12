@@ -1,0 +1,124 @@
+"use client";
+// Premier League player cards: best anytime-goalscorer price across books, with the player's
+// lowest shots-on-target line. Presentational: the soccer desk owns the read and member check.
+import { useState } from "react";
+import { faceInitials } from "@/lib/zone-faces";
+import type { SoccerCard } from "@/lib/soccer-player-cards";
+import "./nhl-player-rail.css";
+import "./soccer-player-rail.css";
+
+const odds = (p: number) => (p > 0 ? `+${p}` : `${p}`);
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+const books = (n: number) => (n > 1 ? ` · best of ${n} books` : "");
+
+export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
+  if (!cards.length) return null;
+  return (
+    <section className="nr sr" aria-label="Premier League player prices">
+      <p className="nr-note">
+        Best anytime goalscorer prices across books, most likely first.
+      </p>
+      <div className="nr-rail g-rail">
+        {cards.map((c) => {
+          const { game } = c;
+          const match = c.club
+            ? c.club.side === "home"
+              ? `${c.club.abbr} v ${game.away.abbreviation}`
+              : `${c.club.abbr} @ ${game.home.abbreviation}`
+            : `${game.home.abbreviation} v ${game.away.abbreviation}`;
+          const main = c.scorer ?? c.shots!;
+          return (
+            <article
+              key={`${c.gameId}:${c.player}`}
+              className="nr-card sr-card"
+            >
+              <div className="nr-top sr-top">
+                <Face card={c} />
+              </div>
+              <div className="nr-head">
+                <b>{c.player}</b>
+                <small>
+                  {match} · {when(game.start_time)}
+                </small>
+              </div>
+              {c.scorer ? (
+                <div className="nr-pick">
+                  <b>{odds(c.scorer.best.price)}</b>
+                  <span>Anytime goal</span>
+                </div>
+              ) : null}
+              {c.shots && c.shots.line !== null ? (
+                <div className="sr-shots">
+                  <span>
+                    <small>Shots on target</small>
+                    <b>{Math.ceil(c.shots.line)}+</b>
+                  </span>
+                  <span>
+                    <small>{c.shots.best.book}</small>
+                    <b>{odds(c.shots.best.price)}</b>
+                  </span>
+                </div>
+              ) : null}
+              <div className="nr-facts">
+                <span>{Math.round(main.implied * 100)}% implied</span>
+              </div>
+              <small className="nr-source">
+                {main.best.book}
+                {books(main.quotes.length)} · quoted{" "}
+                {when(main.best.observedAt)} ET
+              </small>
+            </article>
+          );
+        })}
+      </div>
+      <p className="nr-foot">
+        Sportsbook prices, not picks. Quotes can be up to a day old; the time
+        each was taken is shown. Player photos and club crests: ESPN.
+      </p>
+    </section>
+  );
+}
+
+function Face({ card }: { card: SoccerCard }) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const ok = (s: string | null) => (s && !failed.includes(s) ? s : null);
+  const photo = ok(card.photo),
+    crest = ok(card.crest);
+  const drop = (s: string) => () => setFailed((f) => [...f, s]);
+  if (photo)
+    return (
+      <span className="nr-face" aria-hidden="true">
+        <img
+          src={photo}
+          alt=""
+          width={150}
+          height={112}
+          loading="lazy"
+          decoding="async"
+          onError={drop(photo)}
+        />
+      </span>
+    );
+  return (
+    <span className="sr-crest" aria-hidden="true">
+      {crest ? (
+        <img
+          src={crest}
+          alt=""
+          width={64}
+          height={64}
+          loading="lazy"
+          decoding="async"
+          onError={drop(crest)}
+        />
+      ) : null}
+      <span>{faceInitials(card.player)}</span>
+    </span>
+  );
+}
