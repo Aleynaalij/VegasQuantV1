@@ -215,7 +215,8 @@ export type Photo = {
 export function commonsPhoto(
   body: unknown,
 ): { ok: true; photo: Photo } | { ok: false; reason: string } {
-  const pages = Object.values(obj(obj(obj(body).query).pages));
+  const rawPages = obj(obj(body).query).pages;
+  const pages = Array.isArray(rawPages) ? rawPages : Object.values(obj(rawPages));
   if (pages.length !== 1) return { ok: false, reason: "Photo not found" };
   const page = obj(pages[0]);
   const info = obj(arr(page.imageinfo)[0]);

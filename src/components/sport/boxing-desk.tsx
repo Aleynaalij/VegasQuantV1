@@ -15,6 +15,7 @@ import {
 import { PriceCell } from "./live-now";
 import { useBoxing, type BoxingBout } from "@/lib/use-boxing";
 import { useLiveLines } from "@/lib/use-live-lines";
+import { boxingPricesAllowed, BOXING_PRICES_HELD } from "@/lib/boxing-bout-identity";
 import { liveLines } from "@/lib/live-lines";
 import {
   fightBoard,
@@ -415,9 +416,10 @@ function Headliner({
   lines: LinesState;
 }) {
   const { bout, a, b, division } = card;
+  const pricesAllowed = boxingPricesAllowed(bout.id);
   const boards = useMemo(
-    () => fightBoard(quotes, bout.id, now),
-    [quotes, bout.id, now],
+    () => pricesAllowed ? fightBoard(quotes, bout.id, now) : [],
+    [quotes, bout.id, now, pricesAllowed],
   );
   return (
     <article
@@ -441,7 +443,7 @@ function Headliner({
               {f.nickname ? <small>“{f.nickname}”</small> : null}
             </h3>
             {f.record ? <p className="ufc-record">{f.record}</p> : null}
-            {lines === "ready" ? (
+            {pricesAllowed && lines === "ready" ? (
               <Price row={moneylineFor(boards, f.name)} fallback="No line yet" />
             ) : null}
             <Form f={f} />
@@ -455,7 +457,7 @@ function Headliner({
       <Tape a={a} b={b} boxing />
       <HowItEnds a={a} b={b} boxing />
       <Recent a={a} b={b} />
-      {lines === "ready" ? <Markets boards={boards} open /> : null}
+      {!pricesAllowed ? <p className="ufc-note">{BOXING_PRICES_HELD}</p> : lines === "ready" ? <Markets boards={boards} open /> : null}
     </article>
   );
 }
@@ -473,11 +475,12 @@ function BoutCard({
 }) {
   const { bout, a, b, division } = card;
   const [open, setOpen] = useState(false);
+  const pricesAllowed = boxingPricesAllowed(bout.id);
   const boards = useMemo(
-    () => fightBoard(quotes, bout.id, now),
-    [quotes, bout.id, now],
+    () => pricesAllowed ? fightBoard(quotes, bout.id, now) : [],
+    [quotes, bout.id, now, pricesAllowed],
   );
-  const priced = lines === "ready";
+  const priced = pricesAllowed && lines === "ready";
   const count = boards.length;
   return (
     <li className="ufc-bout" data-state="pre">
@@ -504,7 +507,9 @@ function BoutCard({
           </span>
         ))}
         <span className="ufc-bout-more">
-          {priced
+          {!pricesAllowed
+            ? "Prices unavailable"
+            : priced
             ? count
               ? `The read · ${count} market${count === 1 ? "" : "s"}`
               : "No lines yet"
@@ -520,7 +525,7 @@ function BoutCard({
           <Tape a={a} b={b} boxing />
           <HowItEnds a={a} b={b} boxing />
           <Recent a={a} b={b} />
-          {priced ? <Markets boards={boards} /> : <LinesNote state={lines} />}
+          {!pricesAllowed ? <p className="ufc-note">{BOXING_PRICES_HELD}</p> : priced ? <Markets boards={boards} /> : <LinesNote state={lines} />}
         </div>
       ) : null}
     </li>
@@ -669,7 +674,7 @@ function Recent({ a, b }: { a: Fighter; b: Fighter }) {
 function BoxingLive({ cards }: { cards: Card[] }) {
   const quotes = useLiveLines(
     "boxing",
-    cards.map((c) => c.bout.id),
+    cards.filter((c) => boxingPricesAllowed(c.bout.id)).map((c) => c.bout.id),
   );
   if (!cards.length) return null;
   return (
@@ -685,7 +690,8 @@ function BoxingLive({ cards }: { cards: Card[] }) {
       </header>
       <ul className="live-board-list">
         {cards.map(({ bout: b, a, b: h }) => {
-          const l = quotes.at ? liveLines(quotes.rows, b.id, quotes.at) : null;
+          const pricesAllowed = boxingPricesAllowed(b.id);
+          const l = pricesAllowed && quotes.at ? liveLines(quotes.rows, b.id, quotes.at) : null;
           return (
             <li
               key={b.id}
@@ -703,7 +709,7 @@ function BoxingLive({ cards }: { cards: Card[] }) {
                   <span className="live-books">
                     {l
                       ? `${l.books} ${l.books === 1 ? "book" : "books"}`
-                      : "Boxing"}
+                      : pricesAllowed ? "Boxing" : "Prices unavailable"}
                   </span>
                 </span>
                 {l ? (
