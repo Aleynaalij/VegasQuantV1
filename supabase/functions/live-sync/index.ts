@@ -43,7 +43,9 @@ const days = (now: number) =>
       .replaceAll("-", ""),
   );
 
-async function espnGames(sport: BoardSport, now: number) {
+type EspnSport = Exclude<BoardSport, "boxing">;
+
+async function espnGames(sport: EspnSport, now: number) {
   const boards = await Promise.all(
     days(now).map(async (d) => {
       const r = await fetch(
@@ -65,7 +67,8 @@ async function espnGames(sport: BoardSport, now: number) {
   return boards.flat().filter((g) => !seen.has(g.id) && seen.add(g.id));
 }
 
-const ALL: BoardSport[] = ["nfl", "nba", "nhl", "ncaab", "soccer", "ufc"];
+// Boxing has no ESPN feed; boxing-sync collects its live lines.
+const ALL: EspnSport[] = ["nfl", "nba", "nhl", "ncaab", "soccer", "ufc"];
 
 Deno.serve(async (req: Request) => {
   const token =

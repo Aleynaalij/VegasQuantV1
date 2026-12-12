@@ -13,6 +13,7 @@
 :is(.desk-hero, .desk-tabs)[data-sport="ncaab"] { --d-a: #5b3592; --d-b: #1d1736; --d-hi: #ffbf75; }
 :is(.desk-hero, .desk-tabs)[data-sport="soccer"] { --d-a: #2c7a45; --d-b: #10261b; --d-hi: #d4f58a; }
 :is(.desk-hero, .desk-tabs)[data-sport="ufc"] { --d-a: #a3201f; --d-b: #1a1414; --d-hi: #ffcf6e; }
+:is(.desk-hero, .desk-tabs)[data-sport="boxing"] { --d-a: #1d4fa3; --d-b: #10141f; --d-hi: #ffcf6e; }
 
 /* ---------- Hero ---------- */
 .desk-hero {

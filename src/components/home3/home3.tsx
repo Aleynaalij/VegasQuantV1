@@ -944,6 +944,11 @@ function SportChips() {
         <SportIcon sport="ufc" />
         <span>UFC</span>
       </Link>
+      {/* Boxing desk: every bout the books list, pregame and live fight odds (Mike, Dec 12). */}
+      <Link href="/boxing" className="h3-sport" data-sport="boxing">
+        <SportIcon sport="boxing" />
+        <span>Boxing</span>
+      </Link>
     </nav>
   );
 }

@@ -5,8 +5,16 @@
  * teams match one live game and nothing else; otherwise it is skipped, never guessed.
  */
 
-export type BoardSport = "nfl" | "nba" | "nhl" | "ncaab" | "soccer" | "ufc";
-export const ESPN_PATHS: Record<BoardSport, string> = {
+export type BoardSport =
+  | "nfl"
+  | "nba"
+  | "nhl"
+  | "ncaab"
+  | "soccer"
+  | "ufc"
+  | "boxing";
+/** Boxing has no ESPN feed: boxing-sync reads its bouts from PropLine itself. */
+export const ESPN_PATHS: Record<Exclude<BoardSport, "boxing">, string> = {
   nfl: "football/nfl",
   nba: "basketball/nba",
   nhl: "hockey/nhl",
@@ -21,7 +29,9 @@ export const PROPLINE_KEYS: Record<BoardSport, string> = {
   ncaab: "basketball_ncaab",
   soccer: "soccer_epl",
   ufc: "mma_ufc",
+  boxing: "boxing",
 };
+const isFight = (sport: BoardSport) => sport === "ufc" || sport === "boxing";
 export const BOOKS: Record<string, string> = {
   draftkings: "DraftKings",
   fanduel: "FanDuel",
@@ -38,13 +48,13 @@ export const BOOKS: Record<string, string> = {
 };
 export const LIVE_MARKETS = ["h2h", "spreads", "totals"] as const;
 /**
- * What each sport asks PropLine for. A fight has no spread; its total is rounds (total_rounds),
+ * What each sport asks PropLine for. A fight (UFC or boxing) has no spread; its total is rounds (total_rounds),
  * stored as the totals market.
  */
 export const marketsFor = (sport: BoardSport) =>
-  sport === "ufc" ? ["h2h", "total_rounds"] : [...LIVE_MARKETS];
+  isFight(sport) ? ["h2h", "total_rounds"] : [...LIVE_MARKETS];
 const marketOf = (key: unknown, sport: BoardSport) =>
-  sport === "ufc"
+  isFight(sport)
     ? key === "h2h"
       ? "h2h"
       : key === "total_rounds"
@@ -176,7 +186,7 @@ export function liveSnapshots(
 ): LiveSnapshot[] {
   const soccer = sport === "soccer";
   // PropLine may stamp a fight with the card's start rather than the bout's; a card runs hours.
-  const window = (sport === "ufc" ? 12 : 3) * 3600000;
+  const window = (isFight(sport) ? 12 : 3) * 3600000;
   if (!Array.isArray(data) || rows(data).length !== data.length)
     throw Error("Invalid PropLine response");
   const out: LiveSnapshot[] = [];
