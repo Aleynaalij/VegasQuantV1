@@ -1121,3 +1121,46 @@ html[data-theme] body:has(.home3)::before {
     animation: none;
   }
 }
+
+/* Headliner placeholder while props load: same frame, soft shimmer, no game card. */
+.h3-hl-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgb(255 255 255 / 6%) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: h3-hl-shimmer 1.4s linear infinite;
+}
+.h3-headliner:not(.h3-hl-loading) {
+  animation: h3-hl-in 0.35s ease-out;
+}
+@keyframes h3-hl-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes h3-hl-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h3-hl-loading::after,
+  .h3-headliner:not(.h3-hl-loading) {
+    animation: none;
+  }
+}

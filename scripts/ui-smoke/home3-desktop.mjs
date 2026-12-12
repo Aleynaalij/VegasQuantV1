@@ -45,7 +45,10 @@ try {
       "synthetic design route must be enabled",
     );
     const headliner = page.locator(".h3-headliner");
-    await headliner.waitFor({ timeout: 20000 });
+    // The slot shows a loading placeholder until props arrive; wait for the real card.
+    await page
+      .locator(".h3-headliner:not(.h3-hl-loading)")
+      .waitFor({ timeout: 20000 });
     const projection = page.locator('[aria-labelledby="h3-edges-title"]');
     const board = page.locator('[aria-labelledby="h3-board-title"]');
     const search = board.getByRole("searchbox", { name: "Find a team" });

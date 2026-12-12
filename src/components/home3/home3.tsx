@@ -641,6 +641,21 @@ function Headliner({
       ),
     [edges.member, edges.rows, rows, now, burgundyPreview, scoreTimes],
   );
+  // Props load a beat after the game board. Hold the slot until they arrive so a game card
+  // never flashes in first and is then replaced by the player.
+  if (edges.state === "loading") {
+    return (
+      <div
+        className="h3-headliner h3-hl-loading"
+        data-headliner="loading"
+        aria-busy="true"
+      >
+        <span className="h3-eyebrow">
+          <Sparkles size={13} aria-hidden="true" /> Tonight&rsquo;s headliner
+        </span>
+      </div>
+    );
+  }
   const shownGame = choice.kind === "score" ? choice.matchup : null;
   if (shownGame?.live) {
     const live = shownGame.phase === "live";
