@@ -61,6 +61,7 @@
       "elo/zone-new-sports": false,
       "claude/zone-new-sports-ci": false,
       "claude/remove-capper-board": false,
+      "claude/remove-zone-self-reported": false,
       "claude/remove-nfl-results-tab": false
     }
   },

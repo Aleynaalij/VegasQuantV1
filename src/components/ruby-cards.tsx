@@ -24,8 +24,6 @@ import {
   rubyLink,
   rubyOdds,
   rubyPrice,
-  rankCappers,
-  type CapperRecord,
   type RubySlip,
   type RubyHomeState,
 } from "@/lib/ruby";
@@ -145,12 +143,6 @@ export function RubyCard({
             Contributor-reported combined odds · unverified
           </span>
         </div>
-      )}
-      {slip.reported_result && (
-        <p className="ruby-fine">
-          Contributor-reported: {slip.reported_result} · not independently
-          verified
-        </p>
       )}
       {admin && (
         <button
@@ -961,7 +953,6 @@ export default function RubyHub({
   contributorsOnly?: boolean;
 }) {
   const [state, setState] = useState<RubyHomeState>({});
-  const [records, setRecords] = useState<CapperRecord[]>([]);
   const [slips, setSlips] = useState<RubySlip[]>([]);
   const [selected, setSelected] = useState("All");
   const [error, setError] = useState("");
@@ -1005,9 +996,6 @@ export default function RubyHub({
     }
     const next = (s.data || {}) as RubyHomeState;
     setState(next);
-    const record = await supabase.rpc("ruby_record_summary");
-    if (version !== epoch.current) return;
-    setRecords(record.error ? [] : record.data || []);
     setSlips(r.data || []);
     setError("");
 
@@ -1045,11 +1033,6 @@ export default function RubyHub({
       (!home || s.submission_day === state.day),
   );
   if (contributorsOnly && !state.contributor && !state.admin) return null;
-  // Contributors and admins see the whole board; members see one capper's record by opening them.
-  const insider = !!state.contributor || !!state.admin;
-  const ranked = rankCappers(records);
-  const profile =
-    selected === "All" ? null : ranked.find((r) => r.brand === selected);
   if (selectedId)
     return (
       <div className="ruby-hub">
@@ -1109,14 +1092,6 @@ export default function RubyHub({
             >
               <span className="ruby-avatar">{b.monogram}</span>
               <strong>{b.brand}</strong>
-              {insider && (
-                <span className="ruby-person-record">
-                  {(() => {
-                    const r = ranked.find((x) => x.brand === b.brand);
-                    return r ? `${r.wins}–${r.losses}` : "No results yet";
-                  })()}
-                </span>
-              )}
               <span>
                 {slips.some(
                   (s) => s.brand === b.brand && s.submission_day === state.day,
@@ -1127,29 +1102,6 @@ export default function RubyHub({
             </button>
           ))}
         </nav>
-        {selected !== "All" && (
-          <div className="ruby-profile-record" role="status">
-            <strong>{selected}</strong>
-            {profile && profile.wins + profile.losses + profile.voids > 0 ? (
-              <>
-                {insider && (
-                  <span className="ruby-profile-rank">
-                    #{profile.rank} of {ranked.length}
-                  </span>
-                )}
-                <span className="ruby-profile-wl">
-                  {profile.wins}–{profile.losses}
-                </span>
-                <small>
-                  {profile.voids} void · {profile.pending} pending ·
-                  self-reported, not independently verified
-                </small>
-              </>
-            ) : (
-              <small>No reported results yet.</small>
-            )}
-          </div>
-        )}
         {error && (
           <p role="status">
             {error} <button onClick={() => void refresh()}>Retry</button>

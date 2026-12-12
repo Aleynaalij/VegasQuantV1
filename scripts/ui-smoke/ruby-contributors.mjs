@@ -138,6 +138,7 @@ for (const { width, photoOnly } of [
     reported_odds: 250,
     created_at: new Date().toISOString(),
   }));
+  slips[0].reported_result = "WIN"; // a self-reported result the Zone must not show
   await page.route("**/rest/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (/\/rpc\/[^/]*kalshi/i.test(path)) {
@@ -347,6 +348,9 @@ for (const { width, photoOnly } of [
   const legacy = base + "/feed?view=contributors&ruby=" + slips[0].id;
   await go(page, legacy);
   await page.locator(".ruby-card.ruby-orbit").waitFor();
+  // Self-reported results are not shown in the Zone, even when the card carries one.
+  assert.equal(await page.getByText(/Contributor-reported: /).count(), 0);
+  assert.equal(await page.locator(".ruby-profile-record, .ruby-person-record").count(), 0);
   assert.equal(await page.getByRole("button", { name: "Remove from The Zone" }).count(), 0);
   adminView = true;
   await go(page, legacy);
