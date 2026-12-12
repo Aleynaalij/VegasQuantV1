@@ -213,17 +213,19 @@ export function byDay(matches: SoccerMatch[]) {
 /**
  * Player props (Mike, Dec 8). These are the other
  * books' quotes from sports_book_quotes: anytime goalscorer
- * and shots on target (BetRivers). Pulled twice per match (inside 24 hours and inside 3 hours of
+ * plus shots on target and optional assists. Pulled twice per match (inside 24 hours and inside 3 hours of
  * kickoff), so a quote can be up to a day old; the time it was taken is always shown.
  */
 export const PROPS_MAX_AGE = 24 * 60 * 60_000;
 export const PROP_MARKETS = [
   "player_goal_scorer_anytime",
   "player_shots_on_target",
+  "player_assists",
+  "goal_or_assist",
 ] as const;
 export type PropRow = {
   player: string;
-  /** Shots-on-target line (0.5 = 1+ shots); null for anytime scorer. */
+  /** Shots-on-target or assists line (0.5 = 1+ shots); null for anytime scorer. */
   line: number | null;
   best: BookQuote;
   /** Every book quoting this exact selection, best first. */
@@ -233,6 +235,8 @@ export type PropRow = {
 };
 export type MatchProps = {
   scorers: PropRow[];
+  combined: PropRow[];
+  assists: PropRow[];
   shots: PropRow[];
 };
 
@@ -255,6 +259,8 @@ export function matchProps(
       if (o?.description && !names.has(playerKey(o.description)))
         names.set(playerKey(o.description), o.description.trim());
   const scorers: PropRow[] = [],
+    combined: PropRow[] = [],
+    assists: PropRow[] = [],
     shots: PropRow[] = [];
   for (const [key] of quotes) {
     const [, market, player, side, point] = JSON.parse(key) as [
@@ -275,20 +281,24 @@ export function matchProps(
     };
     if (market === "player_goal_scorer_anytime" && side === "yes" && point === null)
       scorers.push(row);
+    else if (market === "goal_or_assist" && side === "yes" && point === null)
+      combined.push(row);
     else if (
-      market === "player_shots_on_target" &&
+      (market === "player_shots_on_target" || market === "player_assists") &&
       side === "over" &&
       typeof point === "number" &&
       point > 0 &&
       Number.isInteger(point * 2) &&
       !Number.isInteger(point)
     )
-      shots.push(row);
+      (market === "player_assists" ? assists : shots).push(row);
   }
   const order = (a: PropRow, b: PropRow) =>
     b.implied - a.implied || a.player.localeCompare(b.player);
   return {
     scorers: scorers.sort(order),
+    combined: combined.sort(order),
+    assists: assists.sort(order),
     shots: shots.sort(order),
   };
 }

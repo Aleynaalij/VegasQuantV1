@@ -37,6 +37,7 @@ const game = {
   start_time: new Date(now + 3600000).toISOString(),
   start_time_tbd: false,
   completed: false,
+  status: "STATUS_SCHEDULED",
   away: { id: "soccer:espn:1", provider_id: "1", name: "Away Town" },
   home: { id: "soccer:espn:2", provider_id: "2", name: "Home United" },
   source: src,
@@ -193,7 +194,27 @@ assert.equal(page.access, true);
 assert.equal(page.markets.length, 5);
 await db.exec("reset role");
 
+await db.exec("drop function pg_temp.patch(text,text[])");
+await run("20261208140000_soccer_player_props.sql");
+await run("20261212140000_soccer_assists.sql");
+const assist = { ...snap, market: "player_assists",
+  outcomes: [{ name: "over", description: "Test Player", point: 0.5, price: 215 }] };
+assert.equal((await rpc("ingest_sports_books", { sport: "soccer", snapshots: [assist] })).book_quotes_inserted, 1);
+await assert.rejects(rpc("ingest_sports_books", {
+  sport: "soccer", snapshots: [{ ...assist, market: "player_score_or_assist" }],
+}), /market|invalid/i);
+
 // Re-running on already-patched functions fails loudly.
+await run("20261212150000_soccer_propline.sql");
+const combined = { ...snap, book: "FanDuel", market: "goal_or_assist",
+  outcomes: [{ name: "Yes", description: "Sample Player", price: 175, event_id: "777", provider_updated_at: at }] };
+const collect = (row) => rpc("ingest_sports_books", { sport: "soccer", snapshots: [row] });
+assert.equal((await collect(combined)).book_quotes_inserted, 1);
+await assert.rejects(collect({ ...snap, book: "FanDuel" }), /invalid/i);
+await assert.rejects(collect({ ...combined, book: "DraftKings" }), /invalid/i);
+await assert.rejects(collect({ ...combined, outcomes: [{...combined.outcomes[0], point: 0.5}] }), /invalid/i);
+await assert.rejects(collect({ ...combined, outcomes: [{...combined.outcomes[0], provider_updated_at: null}] }), /invalid/i);
+assert.equal((await collect({ ...combined, outcomes: [] })).book_quotes_inserted, 1);
 await assert.rejects(
   run("20261208110000_soccer_premier_league.sql"),
   /changed; review|already exists/,

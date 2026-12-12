@@ -24,12 +24,14 @@ export type QuoteRow = {
     outcomes?: {
       name?: string;
       description?: string;
+      provider_updated_at?: string;
       point?: number;
       price?: number;
     }[];
   } | null;
 };
 
+export const COMBINED_MAX_AGE = 30 * 60000;
 const CLOCK_SKEW_MS = 5 * 60000;
 /** Prices move: only the last hour of quotes competes for "Best". */
 export const BEST_MAX_AGE_MS = 60 * 60000;
@@ -98,6 +100,11 @@ export function bookQuotes(rows: QuoteRow[], now: number, maxAgeMs: number) {
     const book = r.payload!.book!;
     for (const o of r.payload?.outcomes || []) {
       if (!o?.name || !validPrice(o.price)) continue;
+      // Select the newest snapshot first so an expired or withdrawn runner cannot
+      // revive an older line. PropLine's observation time is per player.
+      const seen = r.payload?.market === "goal_or_assist" ? o.provider_updated_at : at;
+      if (!seen || (r.payload?.market === "goal_or_assist" &&
+          !(Date.parse(seen) <= t && now - Date.parse(seen) <= COMBINED_MAX_AGE))) continue;
       const point =
         typeof o.point === "number" && Number.isFinite(o.point)
           ? o.point
@@ -113,7 +120,7 @@ export function bookQuotes(rows: QuoteRow[], now: number, maxAgeMs: number) {
       // A main and an alternate snapshot can both quote the line: the newer one stands.
       const held = books.get(book);
       if (!held || Date.parse(held.observedAt) < t)
-        books.set(book, { book, price: o.price, observedAt: at });
+        books.set(book, { book, price: o.price, observedAt: seen });
       out.set(key, books);
     }
   }

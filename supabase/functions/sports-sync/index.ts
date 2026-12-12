@@ -8,8 +8,7 @@ import {
   LINES_CAP,
   MARKETS,
   PROP_CAP,
-  PROP_COST,
-  PROP_MARKETS,
+  soccerPropRequest,
   nhlPropsDue,
   closingFirst,
   triedKey,
@@ -35,6 +34,7 @@ import {
   oddsKeys,
   paths,
   scoreboardGames,
+  soccerContributions,
   scoreboardUrl,
   sha256,
   summaryUrl,
@@ -43,6 +43,7 @@ import type {
   FeedSport as NewSport,
   SportGame,
 } from "../../../src/lib/sport-contract.ts";
+import { propLineSnapshots, readPropLine, upcomingEpl } from "./propline.ts";
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -138,16 +139,33 @@ Deno.serve(async (req: Request) => {
     try {
       settings = await rpc("sports_feed_settings", { p_sport: sport });
       if (!settings) throw Error("Sport settings missing");
-      if (
+      const scheduleDue =
         !settings.last_schedule_at ||
-        now - Date.parse(settings.last_schedule_at) >= 15 * 60000
-      ) {
+        now - Date.parse(settings.last_schedule_at) >= 15 * 60000;
+      if (scheduleDue) {
         const ds = dates(now, 1, SCHEDULE_DAYS[sport] ?? 7);
         for (let i = 0; i < ds.length; i += 3) {
           const batches = await Promise.allSettled(
             ds.slice(i, i + 3).map(async (day) => {
               const r = await read(scoreboardUrl(sport, day));
               const games = scoreboardGames(r.data, sport, r.source);
+              if (sport === "soccer" && Deno.env.get("SOCCER_CONTRIBUTIONS_ENABLED") === "true") {
+                await Promise.all(games.map(async (game) => {
+                  if (!(game.completed || /IN_PROGRESS|HALFTIME|END_PERIOD|LIVE|FIRST_HALF|SECOND_HALF|FULL_TIME|FINAL/.test(game.status))
+                    || !game.home_score && !game.away_score) return;
+                  try {
+                    const summary = await read(summaryUrl("soccer", game.provider_id));
+                    const stats = soccerContributions(summary.data, game, summary.source);
+                    if (!stats) return;
+                    // Archive the supporting body separately. The game carries metadata only.
+                    await rpc("ingest_sports", { p: { sport, source: summary.source,
+                      details: { soccer_contributions: game.provider_id } } });
+                    game.contributions = stats;
+                  } catch {
+                    console.warn("Soccer contributions unavailable", game.provider_id);
+                  }
+                }));
+              }
               await rpc("ingest_sports", {
                 p: {
                   sport,
@@ -182,6 +200,17 @@ Deno.serve(async (req: Request) => {
         ...g.payload,
         id: g.id,
       }));
+      // One bulk read per successful schedule refresh, independent of The Odds API.
+      if (sport === "soccer" && scheduleDue && !errors.length && settings.props_enabled &&
+          Deno.env.get("PROPLINE_EPL_ENABLED") === "true" && games.some(g => upcomingEpl(g, now))) {
+        try {
+          const data = await readPropLine(Deno.env.get("PROPLINE_API_KEY") ?? "");
+          const snapshots = propLineSnapshots(data, games, Date.now());
+          if (snapshots.length) await rpc("ingest_sports_books", { p: { sport, snapshots } });
+        } catch {
+          errors.push("PropLine soccer quotes unavailable");
+        }
+      }
       // Free matchup summaries carry provider-described injuries/rosters; no clearance inferred from absence.
       {
         const recent = await db
@@ -463,6 +492,10 @@ Deno.serve(async (req: Request) => {
         // NHL shots on goal are a server-only opt-in; off, every request is the three-market pull.
         const sog =
           sport === "nhl" && Deno.env.get("NHL_SOG_ENABLED") === "true";
+        const assists = sport === "soccer" && Deno.env.get("SOCCER_ASSISTS_ENABLED") === "true";
+        const dueCount = assists ? events.filter((e: any) =>
+          soccerPropsDue(Date.parse(e.commence_time), now, cache[e.id] ? Date.parse(cache[e.id]) : null)
+          && gameForEvent(e, games)).length : 0;
         for (const e of events) {
           const start = Date.parse(e.commence_time);
           const last = cache[e.id] ? Date.parse(cache[e.id]) : null;
@@ -477,7 +510,7 @@ Deno.serve(async (req: Request) => {
             const request =
               sport === "nhl"
                 ? nhlPropRequest({ sog, start, now })
-                : { markets: PROP_MARKETS[sport], cost: PROP_COST[sport] };
+                : soccerPropRequest(assists, PROP_CAP.soccer - propCreditsToday(cache, now), dueCount - checked + 1);
             const { markets, cost } = request;
             if (
               sport === "soccer" &&

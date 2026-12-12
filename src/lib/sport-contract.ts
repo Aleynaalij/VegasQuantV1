@@ -29,6 +29,16 @@ export type SportGame = {
   completed: boolean;
   away_score: number | null;
   home_score: number | null;
+  contributions?: {
+    source: SportSource;
+    players: {
+      id: string;
+      name: string;
+      side: "home" | "away";
+      goals: number | null;
+      assists: number | null;
+    }[];
+  };
   source: SportSource;
   updated_at: string;
 };
@@ -45,7 +55,8 @@ export type SportMarket = {
     | "player_goals"
     | "player_shots_on_goal"
     | "player_goal_scorer_anytime"
-    | "player_shots_on_target";
+    | "player_shots_on_target"
+    | "player_assists";
   period: "full_game";
   selection: string;
   player: string | null;

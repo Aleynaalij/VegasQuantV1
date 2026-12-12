@@ -26,7 +26,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
   return (
     <section className="nr sr" aria-label="Premier League player prices">
       <p className="nr-note">
-        Best anytime goalscorer prices across books, most likely first.
+        Player prices across books · Anytime goalscorers first
       </p>
       <div className="nr-rail g-rail">
         {cards.map((c) => {
@@ -36,7 +36,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
               ? `${c.club.abbr} v ${game.away.abbreviation}`
               : `${c.club.abbr} @ ${game.home.abbreviation}`
             : `${game.home.abbreviation} v ${game.away.abbreviation}`;
-          const main = c.scorer ?? c.shots!;
+          const main = c.scorer ?? c.shots ?? c.assist!;
           return (
             <article
               key={`${c.gameId}:${c.player}`}
@@ -75,6 +75,18 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
                   <span>
                     <small>{c.shots.best.book}</small>
                     <b>{odds(c.shots.best.price)}</b>
+                  </span>
+                </div>
+              ) : null}
+              {c.assist && c.assist.line !== null ? (
+                <div className="sr-shots sr-assist">
+                  <span>
+                    <small>Assists</small>
+                    <b>{Math.ceil(c.assist.line)}+</b>
+                  </span>
+                  <span>
+                    <small>{c.assist.best.book} · {when(c.assist.best.observedAt)} ET</small>
+                    <b>{odds(c.assist.best.price)}</b>
                   </span>
                 </div>
               ) : null}

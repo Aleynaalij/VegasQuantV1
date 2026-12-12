@@ -341,3 +341,19 @@
   font-size: 0.8rem;
   cursor: pointer;
 }
+
+.soccer-contributions {
+  margin-block: 0.75rem;
+}
+.soccer-contributions > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.4rem;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.soccer-contributions small {
+  color: var(--muted);
+}

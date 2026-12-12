@@ -2,6 +2,8 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/soccer-propline": false,
+      "codex/soccer-assists": false,
       "codex/soccer-props-disclosure": false,
       "codex/nba-matchup-live-tracker": false,
       "codex/nhl-scorer-freshness": false,
