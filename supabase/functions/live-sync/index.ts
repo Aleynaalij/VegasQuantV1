@@ -46,7 +46,13 @@ async function espnGames(sport: BoardSport, now: number) {
     days(now).map(async (d) => {
       const r = await fetch(
         `https://site.api.espn.com/apis/site/v2/sports/${ESPN_PATHS[sport]}/scoreboard?dates=${d}&limit=500${sport === "ncaab" ? "&groups=50" : ""}`,
-        { signal: AbortSignal.timeout(10000) },
+        {
+          headers: {
+            "User-Agent": "VegasQuant/1.0 (sports research; vegasquant.app)",
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(10000),
+        },
       );
       if (!r.ok) throw Error(`ESPN ${r.status}`);
       return espnLive(await r.json());
