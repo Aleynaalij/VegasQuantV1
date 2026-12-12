@@ -1,0 +1,53 @@
+name: Home headlines
+# Home headlines with an approval queue: the migration on PGlite (drafts from synthetic finals,
+# admin-only queue and review, Home reads approved headlines only), unit tests, and the Home hero
+# and admin queue in a browser at phone and desktop widths. Synthetic data only.
+on:
+  pull_request:
+    paths:
+      [
+        "supabase/migrations/20261212120000_home_headlines.sql",
+        "src/lib/home-headlines.ts",
+        "src/components/home3/headline-hero.*",
+        "src/components/home3/home3.tsx",
+        "src/components/headline-queue.*",
+        "src/app/admin/headlines/**",
+        "tests/home-headlines.test.ts",
+        "tests/sql/home-headlines.mjs",
+        "scripts/ui-smoke/home-headlines.mjs",
+        ".github/workflows/home-headlines.yml",
+      ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  home-headlines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/sql/home-headlines.mjs
+      - run: node --import tsx --test tests/home-headlines.test.ts
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      - name: Prepare browser
+        run: |
+          npm install --no-save playwright@1.56.1
+          browser_path=$(command -v google-chrome || command -v chromium || true)
+          if [ -n "$browser_path" ]; then echo "CHROMIUM_PATH=$browser_path" >> "$GITHUB_ENV"; else npx playwright install --with-deps chromium; fi
+      - name: Home hero and admin queue, phone and desktop
+        run: |
+          node scripts/ui-smoke/stub.mjs &
+          for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:54321/ && break; sleep 1; done
+          VQ_GLASS_HOME=1 LIVE_SCORES_DISABLED=1 npx next start -H 127.0.0.1 -p 3100 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3100/ && break; sleep 2; done
+          UI_SMOKE_URL=http://127.0.0.1:3100 node scripts/ui-smoke/home-headlines.mjs

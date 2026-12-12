@@ -50,6 +50,7 @@ import NhlPlayerRail from "@/components/sport/nhl-player-rail";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
 import SoccerPlayerRail from "@/components/sport/soccer-player-rail";
+import HeadlineHero from "./headline-hero";
 import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
@@ -1167,6 +1168,7 @@ export function Home3View({
         )}
         <div className="h3-workspace">
           <div className="h3-workspace-main">
+            <HeadlineHero />
             <Headliner
               edges={edges}
               rows={rows}
