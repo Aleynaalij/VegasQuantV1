@@ -11,6 +11,8 @@ export async function checkSoccerDesk(browser, base, session) {
     hasTouch: true,
   });
   const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", e => { errors.push(e.message); console.error(e.message); });
   const now = Date.parse("2026-12-11T20:00:00Z");
   const at = (hours) => new Date(now + hours * 3600000).toISOString();
   const games = [
@@ -220,6 +222,18 @@ export async function checkSoccerDesk(browser, base, session) {
     assert.equal(await report.count(), 0);
     assert.equal(await page.locator(".soccer-match dl").count(), 0);
     const picker = page.getByRole("combobox", { name: "Competition", exact: true });
+    const counts = page.locator(".soccer-counts");
+    const filter = name => counts.getByRole("button", { name: new RegExp(name, "i") });
+    const checkLabels = async () => assert.ok(await counts.locator("button").evaluateAll(nodes =>
+      nodes.length === 3 && nodes.every(el => el.clientWidth >= el.scrollWidth && el.offsetHeight >= 44 &&
+        el.querySelector("span").scrollWidth <= el.clientWidth)));
+    {
+      await checkLabels();
+      await filter("Upcoming").tap();
+      assert.equal(await page.locator(".soccer-match").count(), 1);
+      await filter("Today").tap();
+      assert.equal(await page.locator(".soccer-match").count(), 6);
+    }
     assert.equal(await picker.locator("option").count(), 15);
     const featured = [
       ["eng.1", "Premier League"], ["esp.1", "LaLiga"], ["fra.1", "Ligue 1"],
@@ -236,6 +250,8 @@ export async function checkSoccerDesk(browser, base, session) {
         league, days: Array.from({ length: 7 }, (_, i) => at(24*i).slice(0,10)),
         missing: [], games: [{ ...games[4], home: { name: "Home " + league },
           away: { name: "Sample Barcelona" }, updated_at: at(0), home_score: 2, away_score: 1 },
+          { ...games[3], status: "STATUS_SECOND_HALF", detail: "72'", start_time: at(-1), updated_at: at(0) },
+          { ...games[0], start_time: at(3), updated_at: at(0) },
           { ...games[4], id: "second", start_time: at(26), updated_at: at(0),
             home_score: 3, away_score: 0 }],
       } });
@@ -252,6 +268,17 @@ export async function checkSoccerDesk(browser, base, session) {
       assert.equal(new URL(page.url()).searchParams.get("league"), id);
       await page.locator(".soccer-club").filter({hasText: "Home " + id}).waitFor();
       await page.getByText("2–1", {exact:true}).waitFor();
+      await checkLabels();
+      await page.locator(".live-clock").filter({hasText:"72'"}).waitFor();
+      assert.equal(await page.locator(".live-books, .live-price").count(), 0);
+      await filter("Live").tap();
+      assert.equal(await page.locator(".live-card").count(), 1);
+      assert.equal(await page.locator(".soccer-match").count(), 0);
+      await filter("Upcoming").tap();
+      assert.equal(await page.locator(".soccer-match").count(), 1);
+      await filter("Today").tap();
+      assert.equal(await page.locator(".soccer-match").count(), 3);
+      await page.getByRole("button", {name:/All fixtures/}).tap();
       assert.equal(await page.locator(".epl-report, .soccer-props, .soccer-lines").count(), 0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), name);
     }
@@ -261,6 +288,10 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.getByText("3–0", {exact:true}).waitFor();
     assert.equal(await page.locator(".soccer-match").count(), 1);
     await page.setViewportSize({width:1280,height:900});
+    await page.getByRole("tab", {name:"Research",exact:true}).click();
+    await page.getByText(/Both teams scored in/).waitFor();
+    await filter("Live").click();
+    await page.locator(".live-clock").filter({hasText:"72'"}).waitFor();
     await tabs.last().press("ArrowLeft");
     await page.getByRole("heading", {name:"Liga Portugal",exact:true}).waitFor();
     await page.goBack();
@@ -275,6 +306,7 @@ export async function checkSoccerDesk(browser, base, session) {
     assert.equal(await page.locator(".soccer-club").count(), 0);
     await picker.selectOption("eng.1");
     await page.getByText("Sign in as a member to see sportsbook prices.").waitFor();
+    assert.deepEqual(errors, []);
     console.log(
       "ok  /soccer @320/390/1280 synthetic league tabs, matchdays, Back, viewer swap, logout and failure",
     );

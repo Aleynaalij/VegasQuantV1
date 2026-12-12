@@ -132,12 +132,19 @@ async function lookup(sport: ScoreSport, ids: string[]): Promise<Ours> {
  * every 30 seconds while the tab is visible. Shows nothing when no game is live or recently final.
  */
 export default function LiveNow({
+  scoreboard,
+  onScores,
+  liveOnly = false,
   sport,
   ours = [],
   gameId,
   showPicks = true,
   renderGame,
 }: {
+  /** Competition-owned scoreboards must never request EPL scores or lines. */
+  scoreboard?: LiveGame[];
+  onScores?: (games: LiveGame[] | null) => void;
+  liveOnly?: boolean;
   sport: ScoreSport;
   /** NFL's slate, to link a live game to its matchup. */
   ours?: OurGame[];
@@ -150,12 +157,12 @@ export default function LiveNow({
   ) => ReactNode;
 }) {
   const scoped = Boolean(renderGame);
-  const [games, setGames] = useState<LiveGame[]>([]),
+  const [fetched, setGames] = useState<LiveGame[]>([]),
     [stale, setStale] = useState(false),
     [clock, setClock] = useState(() => Date.now()),
     [loadedAt, setLoadedAt] = useState(() => Date.now());
   useEffect(() => {
-    if (scoped && !gameId) return;
+    if (scoreboard || (scoped && !gameId)) return;
     let live = true;
     async function load() {
       try {
@@ -163,13 +170,17 @@ export default function LiveNow({
         const d = await r.json();
         if (!live) return;
         if (!r.ok || !Array.isArray(d.games)) throw Error();
+        onScores?.(d.disabled ? null : d.games);
         setGames(
           gameId ? d.games.filter((g: LiveGame) => g.id === gameId) : d.games,
         );
         setStale(false);
         setLoadedAt(Date.now());
       } catch {
-        if (live) setStale(true);
+        if (live) {
+          setStale(true);
+          onScores?.(null);
+        }
       }
       if (live) setClock(Date.now());
     }
@@ -184,7 +195,8 @@ export default function LiveNow({
       clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
-  }, [sport, gameId, scoped]);
+  }, [sport, gameId, scoped, scoreboard, onScores]);
+  const games = scoreboard ?? fetched;
   const [known, setKnown] = useState<Ours>(NONE);
   const shown = games
     .filter((g) => g.state !== "pre")
@@ -201,10 +213,11 @@ export default function LiveNow({
     };
   }, [sport, shown, showPicks]);
   const isPicked = (g: LiveGame) => showPicks && known.picks.has(g.id);
-  const { live, finals, more } = liveStrip(games, clock, 12, isPicked);
+  const { live, finals: finished, more } = liveStrip(games, scoreboard ? Date.now() : clock, liveOnly ? games.length : 12, isPicked);
+  const finals = liveOnly ? [] : finished;
   const soccer = sport === "soccer";
   // In-game prices for the games in progress on the board (members; the hook checks).
-  const quotes = useLiveLines(sport, scoped ? [] : live.map((g) => g.id));
+  const quotes = useLiveLines(sport, scoped || scoreboard ? [] : live.map((g) => g.id));
   // A score just went up: flash that team's row and pop the points for a few seconds.
   const lastScores = useRef(new Map<string, [number | null, number | null]>());
   const mounted = useRef(true);
@@ -340,7 +353,7 @@ export default function LiveNow({
             ? "home"
             : null
         : null;
-    const lines = g.state === "in" ? liveLines(quotes.rows, g.id, clock) : null;
+    const lines = !scoreboard && g.state === "in" ? liveLines(quotes.rows, g.id, clock) : null;
     const hit = scored[g.id];
     const body = (
       <>
@@ -475,7 +488,7 @@ export default function LiveNow({
       </ul>
       <p className="live-now-note">
         {more ? `${more} more games live. ` : ""}
-        ESPN scores every 30 seconds
+        {scoreboard ? "ESPN · Checking scores every minute" : "ESPN scores every 30 seconds"}
         {live.length && quotes.state === "ready"
           ? " · in-game sportsbook prices every 20 seconds, best price across books, not picks"
           : ""}

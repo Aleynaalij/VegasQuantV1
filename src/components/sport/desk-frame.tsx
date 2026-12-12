@@ -28,6 +28,7 @@ export type DeskStat = {
 };
 
 export type DeskTab = {
+  buttonRef?: React.Ref<HTMLButtonElement>;
   id: string;
   label: string;
   icon: LucideIcon;
@@ -115,11 +116,15 @@ function SurfaceArt({ sport }: { sport: DeskSport }) {
 
 /** The top of every desk: who this is (art, name, cue) and the day in three numbers. */
 export function DeskHero({
+  children,
+  cue,
   sport,
   stats,
   title,
   headingId,
 }: {
+  children?: ReactNode;
+  cue?: string;
   sport: DeskSport;
   stats: DeskStat[];
   /** Overrides the sport name, e.g. a season label. */
@@ -141,9 +146,10 @@ export function DeskHero({
         </span>
         <div>
           <h1 id={headingId}>{title ?? id.name}</h1>
-          <p>{id.cue}</p>
+          <p>{cue ?? id.cue}</p>
         </div>
       </div>
+      {children}
       {stats.length ? (
         <dl className="desk-hero-stats">
           {stats.map((s) => (
@@ -233,6 +239,7 @@ export function DeskTabs({
             const Icon = t.icon;
             return (
               <button
+                ref={t.buttonRef}
                 key={t.id}
                 id={`desk-tab-${sport}-${t.id}`}
                 type="button"

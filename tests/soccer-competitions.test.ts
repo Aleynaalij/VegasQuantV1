@@ -5,6 +5,18 @@ import { readDay, loadBoard } from "../src/lib/soccer-scoreboard";
 import { GET } from "../src/app/api/soccer/fixtures/route";
 
 const days = weekDays(Date.parse("2026-12-13T02:00Z"), 0);
+test("Preserve the league's live detail and never infer a minute from kickoff", async () => {
+  const data = await sample("por.1").json();
+  const status = data.events[0].competitions[0].status;
+  status.type = { state: "in", name: "STATUS_SECOND_HALF", shortDetail: "90'+5'" };
+  const read = async () => (await readDay("por.1", days[0], async () => Response.json(data)))[0];
+  const game = await read();
+  assert.equal(game.detail, "90'+5'");
+  assert.equal(game.home_score, 2);
+  assert.equal(game.away_score, 0);
+  delete status.type.shortDetail;
+  assert.equal((await read()).detail, "");
+});
 function sample(slug: string) {
   return Response.json({
     leagues: [{ slug }],

@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/soccer-live-desk": false,
       "codex/soccer-competitions": false,
       "codex/epl-over15": false,
       "codex/epl-player-form": false,

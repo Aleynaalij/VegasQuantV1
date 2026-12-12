@@ -6,7 +6,7 @@ import { EplReport, useReports } from "./epl-report";
 import type { Report } from "@/lib/epl-research";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { competitions, type Board, type Competition } from "@/lib/soccer-competitions";
+import { competitions, easternDay, type Board, type Competition } from "@/lib/soccer-competitions";
 import type { QuoteRow } from "@/lib/best-price";
 import type { SportGame } from "@/lib/sport-contract";
 import { useSoccerFeed, type PropState } from "@/lib/use-soccer-feed";
@@ -25,7 +25,7 @@ import LiveNow from "./live-now";
 import { CalendarDays, ChevronDown, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
-import { deskStats } from "@/lib/desk-stats";
+import type { LiveGame } from "@/lib/live-scores";
 import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
 import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
 import SoccerLineups, { LineupTag } from "./soccer-lineups";
@@ -153,12 +153,66 @@ function Matchdays({ days, children }: {
   );
 }
 
+type Filter = "Today" | "Live" | "Upcoming" | "All";
+
+function useFixtureFilter() {
+  const [filter, setFilter] = useState<Filter>("All");
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  function choose(next: Filter) {
+    if (buttonRef.current?.getAttribute("aria-selected") === "false")
+      buttonRef.current.click();
+    setFilter(next === filter ? "All" : next);
+  }
+  return { filter, choose, buttonRef };
+}
+
+function SoccerHero({ title, id, counts, choose, filter, span }: {
+  title: string;
+  id: string;
+  counts: Record<Exclude<Filter,"All">, number | null>;
+  choose: (filter: Filter) => void;
+  filter: Filter;
+  span: number;
+}) {
+  return (
+    <DeskHero sport="soccer" title={title} headingId={id} stats={[]}
+      cue={`Next ${span} days · Eastern time`}>
+      <div className="soccer-counts" role="group" aria-label="Filter fixtures">
+        {(["Today","Live","Upcoming"] as const).map(key => (
+          <button type="button" key={key} onClick={() => choose(key)}
+            aria-pressed={key === filter} className={key === "Live" && counts.Live ? "has-live" : undefined}>
+            <strong>{counts[key] ?? "—"}</strong>
+            <span>{key}</span>
+          </button>
+        ))}
+      </div>
+    </DeskHero>
+  );
+}
+
+function FilterBar({ filter, clear }: { filter: Filter; clear: () => void }) {
+  if (filter === "All") return null;
+  return <div className="soccer-filter"><strong>{filter} matches</strong>
+    <button type="button" onClick={clear}>All fixtures ×</button></div>;
+}
+
+function groups(matches: SoccerMatch[], now: number) {
+  const date = easternDay.format(now);
+  return {
+    All: matches,
+    Today: matches.filter(m => easternDay.format(Date.parse(m.game.start_time)) === date),
+    Live: matches.filter(m => m.state === "live"),
+    Upcoming: matches.filter(m => m.state === "upcoming"),
+  };
+}
+
 function PremierLeague({ framed }: { framed: boolean }) {
   const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
-  const days = useMemo(
-    () => (page ? byDay(soccerDesk(page, now, lines)) : []),
-    [page, now, lines],
-  );
+  const { filter, choose, buttonRef } = useFixtureFilter();
+  const [scores, setScores] = useState<LiveGame[] | null>(null);
+  const sets = useMemo(() => groups(page ? soccerDesk(page, now, lines) : [], now), [page, now, lines]);
+  const days = byDay(sets[filter]);
+  const liveCount = scores ? new Set(scores.filter(g => g.state === "in").map(g => g.id)).size : null;
   const reports = useReports(page?.access ? page.games : undefined);
   const active = page?.access ? reports.filter(r => page.games.some(g =>
     g.id === r.id && g.start_time === r.start && g.home.name === r.home.name &&
@@ -174,20 +228,21 @@ function PremierLeague({ framed }: { framed: boolean }) {
       new Map(games.map((g) => [g.id, matchProps(quotes, g.id, now)])),
     );
   }
-  const stats = useMemo(
-    () =>
-      deskStats(
-        (page?.games || []).map((g) => {
-          const state = matchState(g, now);
-          return { start: g.start_time, status: state === "off" ? g.status : state };
-        }),
-        now,
-      ),
-    [page, now],
-  );
+  const hero = <SoccerHero title="Premier League" id="soccer-desk-title" span={10}
+    filter={filter} choose={choose} counts={{
+      Today: page ? sets.Today.length : null,
+      Live: liveCount ?? (page ? sets.Live.length : null),
+      Upcoming: page ? sets.Upcoming.length : null,
+    }} />;
   const fixtures = (
     <>
-      <LiveNow sport="soccer" showPicks={false} />
+      <FilterBar filter={filter} clear={() => choose("All")} />
+      <div hidden={filter === "Upcoming" || filter === "Today"}>
+        <LiveNow sport="soccer" showPicks={false} onScores={setScores} liveOnly={filter === "Live"} />
+      </div>
+      {filter === "Live" && liveCount === 0 && <p role="status">No matches live right now.</p>}
+      {filter === "Live" && liveCount === null && !sets.Live.length && <p role="status">Live scores unavailable.</p>}
+      {filter === "Live" && (scores || !sets.Live.length) ? null : <>
       {error ? (
         <p role="status" className="soccer-desk-note">
           The Premier League schedule could not load.{" "}
@@ -201,7 +256,7 @@ function PremierLeague({ framed }: { framed: boolean }) {
         </p>
       ) : !days.length ? (
         <p role="status" className="soccer-desk-note">
-          No Premier League matches in the next ten days.
+          {filter === "Today" ? "No matches today." : "No upcoming Premier League matches."}
         </p>
       ) : (
         <>
@@ -210,7 +265,7 @@ function PremierLeague({ framed }: { framed: boolean }) {
               Sign in as a member to see sportsbook prices.
             </p>
           ) : null}
-          <Matchdays days={days}>{matches => (
+          <Matchdays key={filter} days={days}>{matches => (
             <>
               <SoccerPlayerRail key={matches[0].game.id} cards={cardsFor(matches)} />
               <ul>
@@ -230,27 +285,13 @@ function PremierLeague({ framed }: { framed: boolean }) {
           )}</Matchdays>
         </>
       )}
+      </>}
     </>
   );
   if (framed)
     return (
       <section className="soccer-desk" aria-labelledby="soccer-desk-title">
-        <DeskHero
-          sport="soccer"
-          headingId="soccer-desk-title"
-          stats={[
-            { label: "Today", value: page ? stats.today : null },
-            {
-              label: "Live",
-              value: page ? stats.live : null,
-              live: stats.live > 0,
-            },
-            {
-              label: "Next 10 days",
-              value: page ? stats.ahead + stats.live : null,
-            },
-          ]}
-        />
+        {hero}
         <DeskTabs
           sport="soccer"
           label="Premier League desk"
@@ -259,7 +300,7 @@ function PremierLeague({ framed }: { framed: boolean }) {
               id: "fixtures",
               label: "Fixtures",
               icon: CalendarDays,
-              count: page ? stats.today : null,
+              buttonRef,
               panel: (
                 <>
                   {fixtures}
@@ -293,17 +334,14 @@ function PremierLeague({ framed }: { framed: boolean }) {
     );
   return (
     <section className="soccer-desk" aria-labelledby="soccer-desk-title">
-      <header>
-        <p className="soccer-desk-kicker">Soccer</p>
-        <h1 id="soccer-desk-title">Premier League</h1>
-        <p>
+      {hero}
+        <p className="desk-fine">
           This week’s fixtures with the best match result, goals and player
           prices across sportsbooks.
           These are sportsbook prices, not Vegas Quant picks. Match percentages
           are the books’ consensus chances with their margin removed.
           Everything settles on 90 minutes plus stoppage time.
         </p>
-      </header>
       {fixtures}
     </section>
   );
@@ -312,39 +350,84 @@ function PremierLeague({ framed }: { framed: boolean }) {
 function CompetitionDesk({ league }: { league: Competition }) {
   const [week, setWeek] = useState(0);
   const name = competitions.find(([id]) => id === league)![1];
-  return (
-    <section className="soccer-desk" aria-labelledby="competition-name">
-      <header>
-        <p className="soccer-desk-kicker">Soccer · Fixtures &amp; results</p>
-        <h1 id="competition-name">{name}</h1>
-        <p>
-          ESPN · Times in ET. Odds, player props and forecasts are currently
-          available for the Premier League only.
-        </p>
-      </header>
-      <nav className="soccer-weeks" aria-label="Fixture weeks">
-        <button disabled={week === -1} onClick={() => setWeek(week - 1)}>
-          ← Previous
-        </button>
-        <button aria-pressed={week === 0} onClick={() => setWeek(0)}>
-          Today
-        </button>
-        <button disabled={week === 3} onClick={() => setWeek(week + 1)}>
-          Next →
-        </button>
-      </nav>
-      <CompetitionWeek key={week} league={league} week={week} />
-    </section>
-  );
+  const { filter, choose, buttonRef } = useFixtureFilter();
+  const current = useBoard(league, 0);
+  const { board } = current;
+  const sets = groups(matchesFor(board), Date.now());
+  const known = board && !board.missing.includes(board.days[0]);
+  const scoreboard = useMemo(() => {
+    if (!board) return [];
+    return board.games.flatMap((game): LiveGame[] => {
+      const state = matchState(game, Date.now());
+      if (state !== "live" && state !== "final") return [];
+      const team = (side: "away" | "home") => ({
+        name: game[side].name,
+        abbreviation: game[side].abbreviation || game[side].short_name || game[side].name,
+        logo: crestUrl(game[side].provider_id), score: game[`${side}_score`],
+      });
+      return [{ id: game.id, state: state === "live" ? "in" : "post",
+        start: game.start_time, detail: game.detail ?? "", home: team("home"), away: team("away") }];
+    });
+  }, [board]);
+  const reset = () => { setWeek(0); choose("All"); };
+  const fixtures = <>
+    <FilterBar filter={filter} clear={reset} />
+    {week === 0 && (filter === "All" || filter === "Live") && known &&
+      <LiveNow sport="soccer" scoreboard={scoreboard} liveOnly={filter === "Live"} showPicks={false} />}
+    {filter === "All" && <nav className="soccer-weeks" aria-label="Fixture weeks">
+      <button disabled={week === -1} onClick={() => setWeek(week - 1)}>← Previous</button>
+      <button aria-pressed={week === 0} onClick={reset}>Today</button>
+      <button disabled={week === 3} onClick={() => setWeek(week + 1)}>Next →</button>
+    </nav>}
+    {week === 0 ? <FixtureList key={filter} data={current} filter={filter} /> :
+      <OtherWeek key={week} league={league} week={week} />}
+    <p className="desk-fine">ESPN · Times in ET. Sportsbook prices, props and forecasts are available for EPL only.</p>
+  </>;
+  return <section className="soccer-desk" aria-labelledby="competition-name">
+    <SoccerHero title={name} id="competition-name" span={7}
+      filter={filter} choose={key => { setWeek(0); choose(key); }}
+      counts={{ Today: known ? sets.Today.length : null, Live: known ? sets.Live.length : null,
+        Upcoming: board && !board.missing.length ? sets.Upcoming.length : null }} />
+    <DeskTabs sport="soccer" label={name + " desk"} tabs={[
+      { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: fixtures },
+      { id: "research", label: "Research", icon: Sparkles, panel: <RecentResults league={league} /> },
+    ]} />
+  </section>;
 }
 
-function CompetitionWeek({
-  league,
-  week,
-}: {
-  league: Competition;
-  week: number;
-}) {
+function matchesFor(board: Board | null): SoccerMatch[] {
+  return (board?.games ?? []).map(game => ({
+    game, state: matchState(game, Date.now()), result: null, total: null,
+  }));
+}
+
+function OtherWeek({league, week}: {league: Competition; week: number}) {
+  const data = useBoard(league, week);
+  return <FixtureList data={data} filter="All" />;
+}
+
+function RecentResults({league}: {league: Competition}) {
+  const data = useBoard(league, -1);
+  const { board } = data;
+  if (!board) return <FixtureList data={data} filter="All" />;
+  const finals = matchesFor(board).filter(m => m.state === "final" &&
+    m.game.home_score !== null && m.game.away_score !== null);
+  const both = finals.filter(({game}) => game.home_score && game.away_score).length;
+  return <section className="soccer-day">
+    <h2>Previous 7 days · {finals.length} results</h2>
+    <p className="desk-fine">ESPN · {board.days[0]} – {board.days[6]} ET · Final scores only
+      {board.missing.length ? " · Partial coverage, missing " + board.missing.join(", ") : ""}</p>
+    {finals.length ? <>
+      <strong>Both teams scored in {both} of {finals.length} matches</strong>
+      <ul>{finals.slice().reverse().map(({game,state}) => <li key={game.id} className="soccer-match">
+        <FixtureHeader game={game} state={state} />
+        <small>{easternDay.format(Date.parse(game.start_time))} ET</small>
+      </li>)}</ul>
+    </> : <p>No verified results in this period.</p>}
+  </section>;
+}
+
+function useBoard(league: Competition, week: number) {
   const [board, setBoard] = useState<Board | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -396,6 +479,11 @@ function CompetitionWeek({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [league, week, retry]);
+  return { board, failed, retry, setRetry, setFailed };
+}
+
+function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter: Filter}) {
+  const {board, failed, retry, setRetry, setFailed} = data;
   const again = (
     <button
       onClick={() => {
@@ -408,14 +496,11 @@ function CompetitionWeek({
   );
   if (failed) return <p role="status">Schedule unavailable. {again}</p>;
   if (!board) return <p role="status">Loading fixtures…</p>;
-  const days = byDay(
-    board.games.map((game) => ({
-      game,
-      state: matchState(game, Date.now()),
-      result: null,
-      total: null,
-    })),
-  );
+  const days = byDay(groups(matchesFor(board), Date.now())[filter]);
+  if (filter === "Live" || filter === "Today") {
+    if (board.missing.includes(board.days[0])) return <p role="status">Schedule unavailable today. {again}</p>;
+    if (filter === "Live") return days.length ? null : <p role="status">No matches live right now.</p>;
+  }
   const label = (day: string) =>
     new Date(day).toLocaleDateString("en-US", {
       month: "short",
@@ -433,7 +518,7 @@ function CompetitionWeek({
           {again}
         </p>
       ) : !days.length ? (
-        <p role="status">No fixtures listed this week.</p>
+        <p role="status">{filter === "Today" ? "No matches today." : filter === "Upcoming" ? "No upcoming matches this week." : "No fixtures listed this week."}</p>
       ) : null}
       <Matchdays days={days}>{matches => (
           <ul>
