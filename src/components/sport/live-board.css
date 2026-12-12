@@ -1,6 +1,9 @@
 /* Live board (Mike, Dec 12): games in progress are the first thing on a sport page, big and easy
    to follow, with in-game prices that pop when they move, like a sportsbook's live page. */
 .live-board {
+  /* Never wider than its column: in a grid or flex desk (soccer) the card row scrolls instead. */
+  min-width: 0;
+  max-width: 100%;
   margin: 0 0 18px;
   padding: 14px 14px 10px;
   border: 1px solid #b69b4e2e;
@@ -162,6 +165,11 @@
   grid-template-columns: minmax(0, 1fr) repeat(3, 64px);
   gap: 6px;
   align-items: center;
+}
+/* A fight has two columns: rounds total and moneyline. */
+.ufc-lines .live-heads,
+.live-card.ufc-lines .live-card-row {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 64px);
 }
 .live-heads span {
   font-size: 0.6rem;
@@ -379,6 +387,10 @@
   .live-heads,
   .live-card.has-lines .live-card-row {
     grid-template-columns: minmax(0, 1fr) repeat(3, 56px);
+  }
+  .ufc-lines .live-heads,
+  .live-card.ufc-lines .live-card-row {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 56px);
     gap: 4px;
   }
   .live-name small {

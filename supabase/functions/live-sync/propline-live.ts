@@ -5,13 +5,14 @@
  * teams match one live game and nothing else; otherwise it is skipped, never guessed.
  */
 
-export type BoardSport = "nfl" | "nba" | "nhl" | "ncaab" | "soccer";
+export type BoardSport = "nfl" | "nba" | "nhl" | "ncaab" | "soccer" | "ufc";
 export const ESPN_PATHS: Record<BoardSport, string> = {
   nfl: "football/nfl",
   nba: "basketball/nba",
   nhl: "hockey/nhl",
   ncaab: "basketball/mens-college-basketball",
   soccer: "soccer/eng.1",
+  ufc: "mma/ufc",
 };
 export const PROPLINE_KEYS: Record<BoardSport, string> = {
   nfl: "americanfootball_nfl",
@@ -19,6 +20,7 @@ export const PROPLINE_KEYS: Record<BoardSport, string> = {
   nhl: "icehockey_nhl",
   ncaab: "basketball_ncaab",
   soccer: "soccer_epl",
+  ufc: "mma_ufc",
 };
 export const BOOKS: Record<string, string> = {
   draftkings: "DraftKings",
@@ -35,6 +37,20 @@ export const BOOKS: Record<string, string> = {
   hardrock: "Hard Rock Bet",
 };
 export const LIVE_MARKETS = ["h2h", "spreads", "totals"] as const;
+/**
+ * What each sport asks PropLine for. A fight has no spread; its total is rounds (total_rounds),
+ * stored as the totals market.
+ */
+export const marketsFor = (sport: BoardSport) =>
+  sport === "ufc" ? ["h2h", "total_rounds"] : [...LIVE_MARKETS];
+const marketOf = (key: unknown, sport: BoardSport) =>
+  sport === "ufc"
+    ? key === "h2h"
+      ? "h2h"
+      : key === "total_rounds"
+        ? "totals"
+        : null
+    : (LIVE_MARKETS.find((k) => k === key) ?? null);
 /** A quote last updated longer ago than this is not stored as live. */
 export const MAX_AGE = 3 * 60000;
 
@@ -89,6 +105,35 @@ export function espnLive(body: unknown): EspnLive[] {
   });
 }
 
+/**
+ * UFC bouts in progress from ESPN's MMA scoreboard. A bout has no home team: the fighter ESPN
+ * lists first (order 1, shown on top on our card) is stored as "away", the other as "home".
+ */
+export function ufcLive(body: unknown): EspnLive[] {
+  return rows((body as Row)?.events).flatMap((e) =>
+    rows(e.competitions).flatMap((c) => {
+      const state = ((c.status as Row)?.type as Row)?.state;
+      const id = str(c.id);
+      const cs = rows(c.competitors);
+      if (state !== "in" || !id || !/^\d{1,15}$/.test(id) || cs.length !== 2)
+        return [];
+      const [first, second] = [...cs]
+        .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+        .map((x) => {
+          const name = str((x.athlete as Row)?.displayName);
+          const fid = str(x.id);
+          return name
+            ? { id: fid && /^\d{1,12}$/.test(fid) ? fid : null, name }
+            : null;
+        });
+      const start = time(str(c.date) ?? str(e.date) ?? "");
+      return first && second && Number.isFinite(start)
+        ? [{ id, start, away: first, home: second }]
+        : [];
+    }),
+  );
+}
+
 /** Which ESPN side a PropLine team is: by ESPN team id when PropLine gives one, else by name. */
 function sideOf(
   name: string | null,
@@ -127,8 +172,11 @@ export function liveSnapshots(
   data: unknown,
   games: EspnLive[],
   now: number,
-  soccer = false,
+  sport: BoardSport = "nba",
 ): LiveSnapshot[] {
+  const soccer = sport === "soccer";
+  // PropLine may stamp a fight with the card's start rather than the bout's; a card runs hours.
+  const window = (sport === "ufc" ? 12 : 3) * 3600000;
   if (!Array.isArray(data) || rows(data).length !== data.length)
     throw Error("Invalid PropLine response");
   const out: LiveSnapshot[] = [];
@@ -139,8 +187,7 @@ export function liveSnapshots(
     const homeName = str(e.home_team);
     const awayName = str(e.away_team);
     const matches = games.flatMap((g) => {
-      if (!Number.isFinite(at) || Math.abs(at - g.start) > 3 * 3600000)
-        return [];
+      if (!Number.isFinite(at) || Math.abs(at - g.start) > window) return [];
       const h = sideOf(homeName, str(e.home_team_id), g);
       const a = sideOf(awayName, str(e.away_team_id), g);
       return h && a && h !== a ? [{ g, h, a }] : [];
@@ -165,7 +212,7 @@ export function liveSnapshots(
       if (!book) continue;
       const seen = new Set<string>();
       for (const m of rows(bk.markets)) {
-        const market = LIVE_MARKETS.find((k) => k === m.key);
+        const market = marketOf(m.key, sport);
         if (!market || seen.has(market)) continue;
         if (
           m.period != null &&

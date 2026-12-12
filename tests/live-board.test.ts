@@ -10,6 +10,8 @@ import { isScoreSport, parseScoreboard } from "../src/lib/live-scores";
 import {
   espnLive,
   liveSnapshots,
+  marketsFor,
+  ufcLive,
 } from "../supabase/functions/live-sync/propline-live";
 
 const NOW = Date.parse("2030-01-05T20:00:00Z");
@@ -274,7 +276,7 @@ test("live-sync: only live events tied to one live ESPN game, sides mapped, stal
     ],
     ...over,
   });
-  const snaps = liveSnapshots([event({})], live, NOW, true);
+  const snaps = liveSnapshots([event({})], live, NOW, "soccer");
   assert.deepEqual(
     snaps.map((s) => [
       s.book,
@@ -321,7 +323,7 @@ test("live-sync: only live events tied to one live ESPN game, sides mapped, stal
     ],
     live,
     NOW,
-    true,
+    "soccer",
   );
   assert.deepEqual(
     oneSide.map((s) => [s.book, s.market, s.suspended, s.outcomes.length]),
@@ -329,11 +331,11 @@ test("live-sync: only live events tied to one live ESPN game, sides mapped, stal
   );
   // Not flagged live, or two events for one game: nothing.
   assert.equal(
-    liveSnapshots([event({ live: false })], live, NOW, true).length,
+    liveSnapshots([event({ live: false })], live, NOW, "soccer").length,
     0,
   );
   assert.equal(
-    liveSnapshots([event({}), event({ id: "e2" })], live, NOW, true).length,
+    liveSnapshots([event({}), event({ id: "e2" })], live, NOW, "soccer").length,
     0,
   );
   // Teams that match nothing on ESPN's live list: nothing.
@@ -342,9 +344,102 @@ test("live-sync: only live events tied to one live ESPN game, sides mapped, stal
       [event({ home_team: "Elsewhere", home_team_id: null })],
       live,
       NOW,
-      true,
+      "soccer",
     ).length,
     0,
   );
   assert.throws(() => liveSnapshots({}, live, NOW));
+});
+
+test("live-sync UFC: bouts in the cage, fighter order as sides, moneyline and rounds total", () => {
+  const fresh = new Date(NOW - 20000).toISOString();
+  const card = {
+    events: [
+      {
+        id: "900",
+        date: "2030-01-05T17:00:00Z",
+        competitions: [
+          {
+            id: "901",
+            date: "2030-01-05T19:30:00Z",
+            status: { type: { state: "in" } },
+            competitors: [
+              { id: "52", order: 2, athlete: { displayName: "Rio Castell" } },
+              {
+                id: "51",
+                order: 1,
+                athlete: { displayName: "Ana Brightwater" },
+              },
+            ],
+          },
+          {
+            id: "902",
+            date: "2030-01-05T19:00:00Z",
+            status: { type: { state: "post" } },
+            competitors: [
+              { id: "53", order: 1, athlete: { displayName: "Lee Marsh" } },
+              { id: "54", order: 2, athlete: { displayName: "Tom Vale" } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const live = ufcLive(card);
+  assert.deepEqual(
+    live.map((g) => [g.id, g.away.name, g.home.name]),
+    [["901", "Ana Brightwater", "Rio Castell"]],
+  );
+  assert.deepEqual(marketsFor("ufc"), ["h2h", "total_rounds"]);
+  const market = (key: string, outcomes: unknown[]) => ({
+    key,
+    period: "fight",
+    line_type: "main",
+    last_update: fresh,
+    suspended_at: null,
+    outcomes,
+  });
+  const snaps = liveSnapshots(
+    [
+      {
+        id: "x",
+        live: true,
+        // Stamped with the card start, hours before the bout.
+        commence_time: "2030-01-05T17:00:00Z",
+        home_team: "Rio Castell",
+        away_team: "Ana Brightwater",
+        bookmakers: [
+          {
+            key: "draftkings",
+            markets: [
+              market("h2h", [
+                { name: "Ana Brightwater", price: -250 },
+                { name: "Rio Castell", price: 190 },
+              ]),
+              market("total_rounds", [
+                { name: "Over", point: 1.5, price: 120 },
+                { name: "Under", point: 1.5, price: -150 },
+              ]),
+              // Not a market we show live.
+              market("method_and_round", [{ name: "KO R2", price: 600 }]),
+            ],
+          },
+        ],
+      },
+    ],
+    live,
+    NOW,
+    "ufc",
+  );
+  assert.deepEqual(
+    snaps.map((s) => [
+      s.game_id,
+      s.market,
+      s.outcomes.map((o) => `${o.side}:${o.price}`).join(),
+    ]),
+    [
+      ["901", "h2h", "away:-250,home:190"],
+      ["901", "totals", "over:120,under:-150"],
+    ],
+  );
 });

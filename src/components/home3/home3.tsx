@@ -939,6 +939,11 @@ function SportChips() {
         <SportIcon sport="soccer" />
         <span>Soccer</span>
       </Link>
+      {/* UFC desk: cards, every book's lines and live fight odds (Mike, Dec 12: "the ufc tab is not on the home page"). */}
+      <Link href="/ufc" className="h3-sport" data-sport="ufc">
+        <SportIcon sport="ufc" />
+        <span>UFC</span>
+      </Link>
     </nav>
   );
 }
