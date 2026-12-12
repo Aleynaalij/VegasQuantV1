@@ -11,13 +11,27 @@ import { playerKey } from "./best-price";
 import type { SportGame } from "./sport-contract";
 import type { MatchProps, PropRow } from "./soccer-desk";
 
-export type RosterEntry = { id: string; club: string; photo: boolean };
+export type RosterEntry = {
+  id: string;
+  club: string;
+  photo: boolean;
+  /** Squad number from ESPN, or "" when ESPN lists none. */
+  jersey?: string;
+};
 export type SoccerCard = {
   gameId: string;
   game: SportGame;
   player: string;
   /** The player's side in this match, when his identity is unambiguous. */
-  club: { id: string; abbr: string; side: "home" | "away" } | null;
+  club: {
+    id: string;
+    abbr: string;
+    side: "home" | "away";
+    /** Club colour (#rrggbb) for the no-photo card, or null. */
+    color: string | null;
+    /** Squad number, or null when ESPN lists none. */
+    number: string | null;
+  } | null;
   photo: string | null;
   crest: string | null;
   scorer: PropRow | null;
@@ -32,14 +46,46 @@ export function roster() {
   index = new Map();
   const players = registry.players as unknown as Record<
     string,
-    [string, string, number][]
+    [string, string, number, string?][]
   >;
   for (const [name, list] of Object.entries(players))
-    for (const [id, club, photo] of list) {
+    for (const [id, club, photo, jersey] of list) {
       const k = faceKey(name);
-      index.set(k, [...(index.get(k) ?? []), { id, club, photo: photo === 1 }]);
+      index.set(k, [
+        ...(index.get(k) ?? []),
+        { id, club, photo: photo === 1, jersey: jersey ?? "" },
+      ]);
     }
   return index;
+}
+
+/** Club colour from the ESPN registry (#rrggbb), or null. */
+export function clubColor(clubId: string) {
+  const c = (registry as { colors?: Record<string, string> }).colors?.[clubId];
+  return c && /^#[0-9a-f]{6}$/.test(c) ? c : null;
+}
+
+const PARTICLES = new Set([
+  "van",
+  "von",
+  "de",
+  "da",
+  "dos",
+  "das",
+  "di",
+  "del",
+  "der",
+  "le",
+  "la",
+  "ten",
+  "ter",
+]);
+/** The name a shirt would carry: the last word, keeping particles ("van Dijk", "De Bruyne"). */
+export function shirtName(player: string) {
+  const w = player.trim().split(/\s+/);
+  let i = w.length - 1;
+  while (i > 1 && PARTICLES.has(w[i - 1].toLowerCase())) i--;
+  return w.slice(i).join(" ");
 }
 
 export const crestUrl = (clubId: string) =>
@@ -138,7 +184,17 @@ export function soccerCards(
         gameId: game.id,
         game,
         player,
-        club: who ? { id: who.e.club, abbr: who.abbr, side: who.side } : null,
+        club: who
+          ? {
+              id: who.e.club,
+              abbr: who.abbr,
+              side: who.side,
+              color: clubColor(who.e.club),
+              number: /^\d{1,2}$/.test(who.e.jersey ?? "")
+                ? who.e.jersey!
+                : null,
+            }
+          : null,
         photo,
         crest,
         scorer,

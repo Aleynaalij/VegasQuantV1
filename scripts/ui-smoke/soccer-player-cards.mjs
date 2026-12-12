@@ -261,9 +261,20 @@ try {
         const second = cards.nth(1);
         assert.match(await second.innerText(), new RegExp(noPhoto));
         assert.equal(await second.locator(".nr-face").count(), 0);
+        // No headshot, club known: crest on a club-colour backdrop with the shirt name.
         assert.match(
-          await second.locator(".sr-crest img").getAttribute("src"),
+          await second.locator(".sr-kit img").getAttribute("src"),
           new RegExp(`/teamlogos/soccer/500/${awayClub}\\.png$`),
+        );
+        assert.equal(
+          await second
+            .locator(".sr-top")
+            .evaluate((e) => e.style.getPropertyValue("--club").trim()),
+          registry.colors[awayClub],
+        );
+        assert.match(
+          await second.locator(".sr-kit-name").innerText(),
+          new RegExp(noPhoto.trim().split(/\s+/).pop(), "i"),
         );
         const third = cards.nth(2);
         assert.match(await third.innerText(), new RegExp(unknown));
