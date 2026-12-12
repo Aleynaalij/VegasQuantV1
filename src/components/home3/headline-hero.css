@@ -1,7 +1,7 @@
-/* Home headlines: one wide card per headline, swiped or advanced on a timer. */
+/* Home headlines: one compact card per headline, swiped or advanced on a timer (Mike, Dec 12). */
 .hh {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .hh-rail {
@@ -11,58 +11,111 @@
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
-  border-radius: 28px;
+  border-radius: 22px;
 }
 .hh-rail::-webkit-scrollbar {
   display: none;
 }
 .hh-card {
+  --hh-glow: rgb(184 51 107 / 55%);
+  --hh-tint: #e8c46a;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  min-height: 200px;
-  padding: 20px;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 18px 18px 16px;
   scroll-snap-align: start;
-  border-radius: 28px;
-  border: 1px solid rgb(255 255 255 / 14%);
-  background:
-    radial-gradient(100% 90% at 85% 10%, var(--hh-glow, rgb(184 51 107 / 50%)), transparent 62%),
-    linear-gradient(165deg, #22131f, #120b16 72%);
+  border-radius: 22px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: linear-gradient(160deg, #24141f 0%, #150c17 70%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
 }
 .hh-card[data-sport="nba"] {
-  --hh-glow: rgb(214 94 36 / 48%);
+  --hh-glow: rgb(226 104 40 / 50%);
+  --hh-tint: #f39a5b;
 }
 .hh-card[data-sport="nhl"] {
-  --hh-glow: rgb(70 140 220 / 45%);
+  --hh-glow: rgb(64 132 226 / 50%);
+  --hh-tint: #8fb8f2;
 }
 .hh-card[data-sport="soccer"] {
-  --hh-glow: rgb(46 160 98 / 45%);
+  --hh-glow: rgb(46 170 104 / 48%);
+  --hh-tint: #7fd3a4;
 }
 .hh-card[data-sport="ncaab"] {
-  --hh-glow: rgb(110 90 220 / 45%);
+  --hh-glow: rgb(122 98 230 / 50%);
+  --hh-tint: #b3a3f5;
+}
+/* Sport-colored light that drifts slowly behind the card. */
+.hh-glow {
+  position: absolute;
+  inset: -30% -20% -30% 25%;
+  z-index: -2;
+  background: radial-gradient(closest-side, var(--hh-glow), transparent 75%);
+  pointer-events: none;
+  animation: hh-drift 14s ease-in-out infinite alternate;
+}
+/* The player's team logo, large and faint, behind the headshot. */
+.hh-mark {
+  position: absolute;
+  z-index: -1;
+  right: -36px;
+  top: 50%;
+  width: 190px;
+  height: 190px;
+  translate: 0 -50%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.hh-card .hh-mark[data-loaded="true"] {
+  opacity: 0.12;
 }
 .hh-copy {
   display: grid;
-  gap: 8px;
+  justify-items: start;
+  gap: 7px;
   min-width: 0;
   z-index: 1;
 }
 .hh-eyebrow {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(232 196 106 / 28%);
+  background: rgb(232 196 106 / 8%);
+  font: 800 10.5px/1.2 var(--font-display, inherit);
+  letter-spacing: 0.11em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--gold, #e8c46a);
+}
+.hh-eyebrow i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hh-tint);
+  box-shadow: 0 0 0 0 var(--hh-tint);
+}
+.hh-card[data-active] .hh-eyebrow i {
+  animation: hh-pulse 2.4s ease-out infinite;
 }
 .hh-card h2 {
   margin: 0;
-  font: 800 clamp(24px, 6.4vw, 38px) / 1.05 var(--font-display, inherit);
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
+  font: 800 clamp(20px, 5.6vw, 34px) / 1.08 var(--font-display, inherit);
+  letter-spacing: -0.025em;
+  color: #fbf3e4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  text-wrap: balance;
 }
 .hh-card h2 a {
   color: inherit;
@@ -70,77 +123,165 @@
 }
 .hh-card p {
   margin: 0;
-  font-size: 14px;
-  color: rgb(255 255 255 / 72%);
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgb(255 255 255 / 68%);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .hh-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-top: 4px;
-  font-size: 13px;
+  gap: 6px 14px;
+  margin-top: 3px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .hh-foot a {
-  color: rgb(255 255 255 / 70%);
-  min-height: 36px;
+  color: rgb(255 255 255 / 68%);
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
 }
 .hh-foot .hh-action {
-  padding: 0 14px;
+  padding: 0 13px;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 7%);
   color: #fff;
   text-decoration: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+.hh-foot .hh-action span {
+  display: inline-block;
+  margin-left: 4px;
+  transition: translate 0.2s;
+}
+.hh-foot .hh-action:hover {
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 26%);
+}
+.hh-foot .hh-action:hover span {
+  translate: 3px 0;
 }
 .hh-art {
   display: grid;
-  place-items: end center;
+  place-items: center;
   align-self: stretch;
+  z-index: 1;
+}
+/* Images stay invisible until decoded, then fade in: no late pop. */
+.hh-card img {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.hh-card img[data-loaded="true"] {
+  opacity: 1;
 }
 .hh-photo {
-  margin: -20px -20px -20px 0;
-  width: clamp(110px, 32vw, 240px);
+  place-items: end center;
+  margin: -18px -18px -16px 0;
+  width: clamp(112px, 33vw, 250px);
 }
 .hh-photo img {
   width: 100%;
   height: auto;
-  max-height: 220px;
+  max-height: 200px;
   object-fit: contain;
   object-position: bottom;
-  filter: drop-shadow(0 10px 24px rgb(0 0 0 / 45%));
+  filter: drop-shadow(0 12px 22px rgb(0 0 0 / 50%));
 }
 .hh-logos {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.hh-logos img {
-  width: clamp(52px, 14vw, 84px);
-  height: auto;
-  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 40%));
+.hh-crest-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hh-crest-wrap em {
+  font: 700 12px/1 var(--font-display, inherit);
+  font-style: normal;
+  color: rgb(255 255 255 / 45%);
+}
+/* Phone: the headline gets the full width; team badges sit in the corner beside the button. */
+.hh-card:has(> .hh-logos) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hh-card > .hh-logos {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+}
+.hh-crest {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 8%);
+}
+.hh-crest[data-win] {
+  border-color: rgb(232 196 106 / 60%);
+  box-shadow: 0 0 0 3px rgb(232 196 106 / 12%);
+}
+.hh-crest img {
+  grid-area: 1 / 1;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 40%));
+}
+.hh-crest b {
+  grid-area: 1 / 1;
+  font: 800 10px/1 var(--font-display, inherit);
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 85%);
+}
+/* On phone the round badge shows the logo once it has loaded, else the abbreviation. */
+.hh-crest:has(img[data-loaded="true"]) b {
+  visibility: hidden;
 }
 .hh-initials {
   place-items: center;
-  width: 84px;
-  height: 84px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   border: 1px solid rgb(255 255 255 / 16%);
   background: rgb(255 255 255 / 6%);
-  font: 800 26px/1 var(--font-display, inherit);
+  font: 800 24px/1 var(--font-display, inherit);
   color: rgb(255 255 255 / 70%);
+}
+/* The card in view re-enters each time it becomes active: copy rises in order, art follows. */
+.hh-card[data-active] .hh-copy > * {
+  animation: hh-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.hh-card[data-active] .hh-copy > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.hh-card[data-active] .hh-copy > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.hh-card[data-active] .hh-copy > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.hh-card[data-active] .hh-art {
+  animation: hh-rise 0.65s 0.12s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 .hh-dots {
   display: flex;
   justify-content: center;
-  gap: 4px;
 }
 .hh-dots button {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -148,20 +289,126 @@
   display: grid;
   place-items: center;
 }
-.hh-dots button::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 28%);
-}
-.hh-dots button[aria-current="true"]::before {
-  width: 18px;
+.hh-dots i {
+  position: relative;
+  overflow: hidden;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
+  background: rgb(255 255 255 / 26%);
+  transition: width 0.3s ease;
+}
+.hh-dots button[aria-current="true"] i {
+  width: 20px;
+  background: rgb(232 196 106 / 30%);
+}
+.hh-dots button[aria-current="true"] i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--gold, #e8c46a);
+}
+/* While it advances on its own, the active dot fills as the timer runs. */
+.hh[data-auto] .hh-dots button[aria-current="true"] i::after {
+  transform-origin: left;
+  animation: hh-fill var(--hh-advance, 7s) linear both;
+}
+.hh[data-auto]:hover .hh-dots button[aria-current="true"] i::after,
+.hh[data-auto]:focus-within .hh-dots button[aria-current="true"] i::after {
+  animation-play-state: paused;
+}
+@keyframes hh-up {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes hh-rise {
+  from {
+    opacity: 0;
+    translate: 14px 8px;
+    scale: 0.96;
+  }
+}
+@keyframes hh-drift {
+  to {
+    translate: -12% 6%;
+    scale: 1.12;
+  }
+}
+@keyframes hh-pulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--hh-tint);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+@keyframes hh-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (min-width: 720px) {
+  .hh-card {
+    padding: 24px 26px 22px;
+    gap: 18px;
+  }
+  .hh-card p {
+    font-size: 14px;
+  }
+  .hh-photo {
+    margin: -24px -26px -22px 0;
+  }
+  .hh-photo img {
+    max-height: 230px;
+  }
+  .hh-mark {
+    width: 260px;
+    height: 260px;
+    right: -20px;
+  }
+  /* Wider screens: the badges become tiles in their own column. */
+  .hh-card:has(> .hh-logos) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hh-card > .hh-logos {
+    position: static;
+    gap: 10px;
+  }
+  .hh-crest {
+    grid-template-rows: auto auto;
+    gap: 8px;
+    width: 104px;
+    height: auto;
+    padding: 14px 6px 12px;
+    border-radius: 18px;
+  }
+  .hh-crest img {
+    grid-area: 1 / 1;
+    width: 64px;
+    height: 64px;
+  }
+  .hh-crest b,
+  .hh-crest:has(img[data-loaded="true"]) b {
+    grid-area: 2 / 1;
+    visibility: visible;
+    font-size: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .hh-rail {
     scroll-behavior: auto;
+  }
+  .hh-glow,
+  .hh-card[data-active] .hh-eyebrow i,
+  .hh-card[data-active] .hh-copy > *,
+  .hh-card[data-active] .hh-art {
+    animation: none;
+  }
+  .hh-card img {
+    transition: none;
   }
 }
