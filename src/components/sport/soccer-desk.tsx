@@ -21,6 +21,7 @@ import DeskResearch from "./desk-research";
 import { deskStats } from "@/lib/desk-stats";
 import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
 import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
+import SoccerLineups from "./soccer-lineups";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -258,6 +259,9 @@ function Match({
             : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
       </p>
+      {!game.start_time_tbd && state !== "off" ? (
+        <SoccerLineups event={game.provider_id} start={game.start_time} now={now} />
+      ) : null}
       {state === "upcoming" && !game.start_time_tbd && access ? (
         <dl className="soccer-lines">
           <div>
