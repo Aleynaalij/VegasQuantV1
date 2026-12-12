@@ -50,7 +50,8 @@
       "claude/nba-desk-build-a-lay-label": false,
       "claude/ufc-desk": false,
       "claude/live-board": false,
-      "claude/ufc-live-lines": false
+      "claude/ufc-live-lines": false,
+      "claude/boxing-live": false
     }
   },
   "headers": [

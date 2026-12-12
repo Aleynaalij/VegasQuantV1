@@ -158,7 +158,7 @@ export default function UfcDesk() {
   );
 }
 
-function LinesNote({ state }: { state: LinesState }) {
+export function LinesNote({ state }: { state: LinesState }) {
   if (state === "members")
     return (
       <p className="ufc-note">
@@ -246,7 +246,7 @@ function Form({ f }: { f: Fighter }) {
   );
 }
 
-function Price({ row, fallback }: { row: LineRow | null; fallback: string }) {
+export function Price({ row, fallback }: { row: LineRow | null; fallback: string }) {
   if (!row) return <span className="ufc-price ufc-none">{fallback}</span>;
   return (
     <span className="ufc-price">
@@ -617,7 +617,7 @@ function HowItEnds({ a, b }: { a: Fighter; b: Fighter }) {
   );
 }
 
-function Markets({
+export function Markets({
   boards,
   open = false,
 }: {
