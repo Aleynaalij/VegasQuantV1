@@ -28,10 +28,18 @@ async function load(event: string, e: Entry) {
   e.listeners.forEach((f) => f());
 }
 
-/** `now` defaults to the time the component mounted (the rows and cards re-mount on refresh). */
+/**
+ * `now` is the caller's clock; without one the hook keeps its own, ticking every minute, so a
+ * page opened hours before kickoff still starts asking once the two-hour window opens.
+ */
 export function useSoccerLineups(event: string, start: string, now?: number) {
-  const [mounted] = useState(() => Date.now());
-  const open = lineupWindow(start, now ?? mounted) && /^\d{6,12}$/.test(event);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (now !== undefined) return;
+    const id = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [now]);
+  const open = lineupWindow(start, now ?? clock) && /^\d{6,12}$/.test(event);
   const [, bump] = useState(0);
   useEffect(() => {
     if (!open) return;

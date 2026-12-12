@@ -157,3 +157,9 @@ test("lineup tags: starting, bench, out only for a known club, none while pendin
   assert.equal(lineupStatus("J Smith", named, "home"), null); // Jo or Jim: not guessed
   assert.equal(lineupStatus("John Smith", named, "home"), null);
 });
+
+test("lineup hook: keeps its own minute clock so the window opens on a page left open", () => {
+  const src = readFileSync("src/lib/use-soccer-lineups.ts", "utf8");
+  assert.match(src, /setInterval\(\(\) => setClock\(Date\.now\(\)\), 60_000\)/);
+  assert.match(src, /lineupWindow\(start, now \?\? clock\)/);
+});
