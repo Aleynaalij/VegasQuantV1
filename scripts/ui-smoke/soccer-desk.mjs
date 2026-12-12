@@ -11,6 +11,8 @@ export async function checkSoccerDesk(browser, base, session) {
     hasTouch: true,
   });
   const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", e => { errors.push(e.message); console.error(e.message); });
   const now = Date.parse("2026-12-11T20:00:00Z");
   const at = (hours) => new Date(now + hours * 3600000).toISOString();
   const games = [
@@ -304,6 +306,7 @@ export async function checkSoccerDesk(browser, base, session) {
     assert.equal(await page.locator(".soccer-club").count(), 0);
     await picker.selectOption("eng.1");
     await page.getByText("Sign in as a member to see sportsbook prices.").waitFor();
+    assert.deepEqual(errors, []);
     console.log(
       "ok  /soccer @320/390/1280 synthetic league tabs, matchdays, Back, viewer swap, logout and failure",
     );

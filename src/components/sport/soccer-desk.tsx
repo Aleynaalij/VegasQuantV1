@@ -361,7 +361,8 @@ function CompetitionDesk({ league }: { league: Competition }) {
       const state = matchState(game, Date.now());
       if (state !== "live" && state !== "final") return [];
       const team = (side: "away" | "home") => ({
-        name: game[side].name, abbreviation: game[side].abbreviation,
+        name: game[side].name,
+        abbreviation: game[side].abbreviation || game[side].short_name || game[side].name,
         logo: crestUrl(game[side].provider_id), score: game[`${side}_score`],
       });
       return [{ id: game.id, state: state === "live" ? "in" : "post",
