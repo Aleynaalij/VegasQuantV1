@@ -15,6 +15,7 @@
       "claude/headlines-tidy": false,
       "claude/headlines-polish": false,
       "claude/home-face-sized": false,
+      "claude/headliner-wait": false,
       "claude/nhl-player-faces": false,
       "claude/nhl-projection": false,
       "claude/nhl-projection-namesakes": false,

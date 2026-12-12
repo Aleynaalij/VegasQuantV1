@@ -111,3 +111,12 @@ test("home faces: NBA headshots use the sized ESPN render, then the full file, t
   assert.match(face, /src === full \? setFailed\(true\) : setSrc\(full\)/);
   assert.doesNotMatch(face, /src=\{`https:\/\/a\.espncdn\.com/);
 });
+
+test("home headliner: holds a placeholder while props load instead of flashing a game card", () => {
+  const src = readFileSync("src/components/home3/home3.tsx", "utf8");
+  const hl = src.slice(src.indexOf("function Headliner("));
+  const wait = hl.indexOf('if (edges.state === "loading")');
+  assert.ok(wait > 0, "loading guard present");
+  assert.ok(wait < hl.indexOf("shownGame?.live"), "guard runs before any game or score card");
+  assert.match(hl.slice(wait, wait + 400), /h3-hl-loading/);
+});
