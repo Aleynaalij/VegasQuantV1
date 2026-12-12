@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/soccer-props-disclosure": false,
       "codex/nba-matchup-live-tracker": false,
       "codex/nhl-scorer-freshness": false,
       "claude/nhl-props-budget": false,

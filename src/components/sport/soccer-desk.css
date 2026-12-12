@@ -138,14 +138,40 @@
 }
 .soccer-props summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   min-height: 44px;
-  align-content: center;
   font-weight: 700;
   font-size: 0.85rem;
   cursor: pointer;
+}
+.soccer-props summary small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+}
+.soccer-props-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--gold, #e8c46a);
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.soccer-props:not([open]) .soccer-props-action {
+  color: #271a08;
+  background: linear-gradient(#ffe69e, #e8c46a);
+  box-shadow: 0 0 14px rgb(232 196 106 / 38%);
+}
+.soccer-props:not([open]) .soccer-props-action span:last-of-type,
+.soccer-props[open] .soccer-props-action span:first-child {
+  display: none;
+}
+.soccer-props[open] .soccer-props-action svg {
+  transform: rotate(180deg);
 }
 .soccer-props-preview {
   display: grid;
