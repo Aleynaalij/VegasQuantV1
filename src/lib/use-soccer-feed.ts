@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { createHomeReadGate } from "@/lib/home3-read-gate";
 import { onUserChange } from "@/lib/auth-user";
 import type { SportPage } from "@/lib/sport-contract";
-import type { QuoteRow } from "@/lib/best-price";
+import { COMBINED_MAX_AGE, type QuoteRow } from "@/lib/best-price";
 import {
   LINE_MARKETS,
   LINES_MAX_AGE,
@@ -45,6 +45,8 @@ export function useSoccerFeed() {
         .in("game_id", ids)
         .in("market", markets as string[])
         .gte("observed_at", new Date(Date.now() - maxAge).toISOString())
+        // Keep frequent combined snapshots from crowding out the slower prop markets.
+        .or(`market.neq.goal_or_assist,observed_at.gte.${new Date(Date.now() - COMBINED_MAX_AGE).toISOString()}`)
         .order("observed_at", { ascending: false })
         .limit(1000);
     async function load(current: () => boolean) {
@@ -126,6 +128,9 @@ export function useSoccerFeed() {
       ...page.games.map((g) => Date.parse(g.start_time)),
       ...page.markets.map((m) => Date.parse(m.observed_at) + LINES_MAX_AGE + 1),
       ...quotes.map((q) => Date.parse(q.observed_at || "") + PROPS_MAX_AGE + 1),
+      ...quotes.flatMap(q => q.payload?.market === "goal_or_assist"
+        ? (q.payload.outcomes ?? []).map(o => Date.parse(o.provider_updated_at || "") + COMBINED_MAX_AGE + 1)
+        : []),
       ...lines.map((q) => Date.parse(q.observed_at || "") + LINES_MAX_AGE + 1),
     ];
     const next = Math.min(...deadlines.filter((t) => t > now));

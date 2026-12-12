@@ -1,3 +1,4 @@
+import { propLineSnapshots, readPropLine } from "../supabase/functions/sports-sync/propline";
 import { storeEventProps } from "../supabase/functions/sports-sync/event-props";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -535,7 +536,7 @@ test("Migration allows the two soccer prop markets in book quotes and turns socc
   assert.match(sql, /v_sport='soccer' and coalesce\(m,''\) not in \('h2h','totals','player_goal_scorer_anytime','player_shots_on_target'\)/);
   assert.match(sql, /props_enabled = true, max_prop_events = 10 where sport = 'soccer'/);
   assert.doesNotMatch(sql, /private\.ingest_sports\(jsonb\)/, "sports_markets stays match markets only");
-  assert.deepEqual([...PROP_MARKETS], soccerPropRequest(true, 3, 1).markets.split(","));
+  assert.deepEqual([...PROP_MARKETS], [...soccerPropRequest(true, 3, 1).markets.split(","), "goal_or_assist"]);
 });
 
 const quoteRow = (
@@ -591,7 +592,7 @@ test("Props show each player's best price across books, favourites first", () =>
     "Over lines only, most likely first",
   );
   assert.equal(p.scorers[0].best.observedAt, new Date(now - 2 * H).toISOString());
-  assert.deepEqual(matchProps([], "g1", now), { scorers: [], shots: [], assists: [] });
+  assert.deepEqual(matchProps([], "g1", now), { scorers: [], shots: [], assists: [], combined: [] });
 });
 
 test("selected prop keeps its own observation time even with a newer losing book and a newer shots market", () => {
@@ -619,7 +620,7 @@ test("The desk reads prop quotes for members' upcoming matches only, and labels 
   assert.match(feed, /read\(PROP_MARKETS, ids, PROPS_MAX_AGE\)/);
   assert.match(feed, /read\(LINE_MARKETS, ids, LINES_MAX_AGE\)/);
   // Prices render for members only; everyone else gets the price-free preview.
-  assert.match(desk, /access && \(props.scorers.length \|\| props.shots.length \|\| props.assists.length\)/);
+  assert.match(desk, /access && \(props.scorers.length \|\| props.shots.length \|\| props.assists.length \|\| props.combined.length\)/);
   assert.match(desk, /dateTime=\{r.best.observedAt\}/);
   assert.match(desk, /function PropsPreview\(\{ start, now, member \}: \{ start: string; now: number; member: boolean \}\)/);
   assert.match(desk, /not Vegas Quant picks/);
@@ -704,4 +705,47 @@ test("goal contributions match event, team and score; no implicit zero or duplic
   data.rosters[0].roster.pop();
   player.stats[0].displayValue = "3";
   assert.equal(read(), undefined);
+});
+
+test("PropLine bulk read uses server header only and never echoes failed responses", async () => {
+  const mock: typeof fetch = async (url, init) => {
+    assert.equal(String(url), "https://api.prop-line.com/v1/sports/soccer_epl/odds?markets=goal_or_assist&bookmakers=fanduel,fanatics");
+    assert.equal(new Headers(init?.headers).get("X-API-Key"), "synthetic");
+    assert.equal(init?.redirect, "error");
+    return Response.json([]);
+  };
+  assert.deepEqual(await readPropLine("synthetic", mock), []);
+  await assert.rejects(readPropLine("", mock), /missing/);
+  await assert.rejects(readPropLine("synthetic", async () => { throw Error("synthetic"); }),
+    { message: "PropLine request failed" });
+});
+
+test("direct Score or Assist is distinct, price-checked, fresh, and removed on withdrawal", () => {
+  const seen = new Date(now - 60000).toISOString();
+  const player = { name: "Sample Player", description: "", price: 180, point: null, side: null, last_seen_at: seen };
+  const market = { key: "goal_or_assist", period: null, suspended_at: null, line_type: "main",
+    last_update: seen, outcomes: [player] };
+  const event = { id: "777", sport_key: "soccer_epl", live: false, is_outright: false,
+    home_team_id: "espn.soccer:2", away_team_id: "espn.soccer:1", commence_time: game.start_time,
+    bookmakers: [{ key: "fanduel", markets: [market] }, { key: "fanatics", markets: [
+      { ...market, outcomes: [{ ...player, price: 155 }] }] }] };
+  const snapshots = (data: unknown, t = now) => propLineSnapshots(data, [game], t)
+    .map(s => ({ game_id: s.game_id, observed_at: s.observed_at, payload: s }));
+  const rows = snapshots([event]);
+  const result = matchProps(rows, game.id, now);
+  assert.deepEqual(result.combined[0].best, { book: "FanDuel", price: 180, observedAt: seen });
+  assert.equal(result.combined[0].quotes.length, 2);
+  assert.equal(result.assists.length + result.scorers.length, 0);
+  assert.equal(matchProps(rows, game.id, now + 30 * 60000).combined.length, 0);
+  assert.equal(matchProps([...rows, ...snapshots([], now + 1)], game.id, now + 1).combined.length, 0);
+  for (const data of [[event, event], [{ ...event, live: true }], [{ ...event, home_team_id: "espn.soccer:1" }],
+      [{ ...event, commence_time: seen }]]) {
+    assert.equal(matchProps(snapshots(data), game.id, now).combined.length, 0);
+  }
+  for (const change of [{ key: "player_assists" }, { suspended_at: seen }, { period: "first_half" },
+    { outcomes: [player, player] }, { outcomes: [{ ...player, side: "no" }] },
+    { outcomes: [{ ...player, last_seen_at: null }] }, { outcomes: [{ ...player, price: 1.8 }] }]) {
+    const changed = { ...event, bookmakers: [{ key: "fanduel", markets: [{ ...market, ...change }] }] };
+    assert.equal(matchProps(snapshots([changed]), game.id, now).combined.length, 0);
+  }
 });

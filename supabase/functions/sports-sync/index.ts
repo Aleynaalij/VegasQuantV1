@@ -43,6 +43,7 @@ import type {
   FeedSport as NewSport,
   SportGame,
 } from "../../../src/lib/sport-contract.ts";
+import { propLineSnapshots, readPropLine, upcomingEpl } from "./propline.ts";
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -138,10 +139,10 @@ Deno.serve(async (req: Request) => {
     try {
       settings = await rpc("sports_feed_settings", { p_sport: sport });
       if (!settings) throw Error("Sport settings missing");
-      if (
+      const scheduleDue =
         !settings.last_schedule_at ||
-        now - Date.parse(settings.last_schedule_at) >= 15 * 60000
-      ) {
+        now - Date.parse(settings.last_schedule_at) >= 15 * 60000;
+      if (scheduleDue) {
         const ds = dates(now, 1, SCHEDULE_DAYS[sport] ?? 7);
         for (let i = 0; i < ds.length; i += 3) {
           const batches = await Promise.allSettled(
@@ -199,6 +200,17 @@ Deno.serve(async (req: Request) => {
         ...g.payload,
         id: g.id,
       }));
+      // One bulk read per successful schedule refresh, independent of The Odds API.
+      if (sport === "soccer" && scheduleDue && !errors.length && settings.props_enabled &&
+          Deno.env.get("PROPLINE_EPL_ENABLED") === "true" && games.some(g => upcomingEpl(g, now))) {
+        try {
+          const data = await readPropLine(Deno.env.get("PROPLINE_API_KEY") ?? "");
+          const snapshots = propLineSnapshots(data, games, Date.now());
+          if (snapshots.length) await rpc("ingest_sports_books", { p: { sport, snapshots } });
+        } catch {
+          errors.push("PropLine soccer quotes unavailable");
+        }
+      }
       // Free matchup summaries carry provider-described injuries/rosters; no clearance inferred from absence.
       {
         const recent = await db

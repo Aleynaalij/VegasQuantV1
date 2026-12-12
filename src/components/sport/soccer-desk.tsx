@@ -338,7 +338,7 @@ function Match({
           <p role="status" className="soccer-props-none">
             {propState === "error" ? "Player prices could not load." : "Loading player prices…"}
           </p>
-        ) : access && (props.scorers.length || props.shots.length || props.assists.length) ? (
+        ) : access && (props.scorers.length || props.shots.length || props.assists.length || props.combined.length) ? (
           <Props props={props} game={game} />
         ) : (
           <PropsPreview start={game.start_time} now={now} member={access} />
@@ -397,7 +397,7 @@ function Props({
   props: ReturnType<typeof matchProps>;
   game: SportGame;
 }) {
-  const { scorers, shots, assists } = props;
+  const { scorers, shots, assists, combined } = props;
   return (
     <details className="soccer-props">
       <summary>
@@ -409,6 +409,8 @@ function Props({
             {shots.length ? `${shots.length} shots lines` : ""}
             {assists.length && (scorers.length || shots.length) ? " · " : ""}
             {assists.length ? `${assists.length} assist lines` : ""}
+            {combined.length && (scorers.length || shots.length || assists.length) ? " · " : ""}
+            {combined.length ? `${combined.length} score or assist` : ""}
           </small>
         </span>
         <span className="soccer-props-action">
@@ -419,6 +421,9 @@ function Props({
       </summary>
       {scorers.length ? (
         <PropList title="Anytime goalscorer" rows={scorers} game={game} />
+      ) : null}
+      {combined.length ? (
+        <PropList title="Score or Assist · PropLine" rows={combined} game={game} />
       ) : null}
       {assists.length ? (
         <PropList title="Player assists" rows={assists} game={game} />

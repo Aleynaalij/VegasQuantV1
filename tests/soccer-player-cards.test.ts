@@ -59,6 +59,7 @@ const row = (
 };
 const props = (scorers: PropRow[], shots: PropRow[] = []): MatchProps => ({
   scorers,
+  combined: [],
   assists: [],
   shots,
 });
@@ -297,6 +298,7 @@ test("no-photo cards: shirt name keeps particles, club colour and number come fr
           },
         ],
         shots: [],
+        combined: [],
         assists: [],
       } as unknown as MatchProps,
     ],

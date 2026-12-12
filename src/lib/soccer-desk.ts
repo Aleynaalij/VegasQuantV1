@@ -221,6 +221,7 @@ export const PROP_MARKETS = [
   "player_goal_scorer_anytime",
   "player_shots_on_target",
   "player_assists",
+  "goal_or_assist",
 ] as const;
 export type PropRow = {
   player: string;
@@ -234,6 +235,7 @@ export type PropRow = {
 };
 export type MatchProps = {
   scorers: PropRow[];
+  combined: PropRow[];
   assists: PropRow[];
   shots: PropRow[];
 };
@@ -257,6 +259,7 @@ export function matchProps(
       if (o?.description && !names.has(playerKey(o.description)))
         names.set(playerKey(o.description), o.description.trim());
   const scorers: PropRow[] = [],
+    combined: PropRow[] = [],
     assists: PropRow[] = [],
     shots: PropRow[] = [];
   for (const [key] of quotes) {
@@ -278,6 +281,8 @@ export function matchProps(
     };
     if (market === "player_goal_scorer_anytime" && side === "yes" && point === null)
       scorers.push(row);
+    else if (market === "goal_or_assist" && side === "yes" && point === null)
+      combined.push(row);
     else if (
       (market === "player_shots_on_target" || market === "player_assists") &&
       side === "over" &&
@@ -292,6 +297,7 @@ export function matchProps(
     b.implied - a.implied || a.player.localeCompare(b.player);
   return {
     scorers: scorers.sort(order),
+    combined: combined.sort(order),
     assists: assists.sort(order),
     shots: shots.sort(order),
   };
