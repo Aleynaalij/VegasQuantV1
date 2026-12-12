@@ -1,0 +1,67 @@
+name: EPL 395 disposable Auth
+on:
+  push:
+    branches: [codex/epl-integration-check]
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  sql396:
+    if: github.repository == 'Aleynaalij/VegasQuantV1' && github.event.repository.private == false && (github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/epl-integration-check'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Production-shape EPL access after #396
+        run: |
+          set -euo pipefail
+          sha=49246dd7b4fb1093cdac595a9bd1a4b85b4b75e0
+          test "$(git rev-parse "$sha^{tree}")" = 1136502d7ab70ac2aa4f62c113956af9f2b8d5a2
+          cp scripts/epl395/chain.mjs "$RUNNER_TEMP/chain.mjs"
+          git checkout --detach "$sha"
+          npm ci --ignore-scripts --no-audit --no-fund
+          mkdir -p scripts/epl395
+          cp "$RUNNER_TEMP/chain.mjs" scripts/epl395/
+          node scripts/epl395/chain.mjs
+          rm scripts/epl395/chain.mjs
+          node tests/sql/nhl-shots-on-goal.mjs
+      - name: Exact application tests and typecheck
+        run: |
+          git diff --exit-code HEAD
+          npm test
+          npm run typecheck
+  acceptance:
+    if: >-
+      github.repository == 'Aleynaalij/VegasQuantV1' &&
+      github.event.repository.private == false &&
+      (github.event_name == 'push' ||
+        (github.event.pull_request.head.repo.full_name == github.repository &&
+         github.head_ref == 'codex/epl-integration-check' &&
+         github.event.pull_request.base.sha == '16302395f978ae6c6998b0d333ec9a5e1739f9df'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run pinned candidate in a networkless namespace
+        run: bash scripts/epl395/run.sh
+      - name: Require signed-in browser receipt
+        run: grep -Fx '49246dd7b4fb1093cdac595a9bd1a4b85b4b75e0 1136502d7ab70ac2aa4f62c113956af9f2b8d5a2 EPL395 AUTH=3 CHROMIUM=390 DENIALS=2 RESEARCH=OK WITHDRAWAL=OK SHARED=OK' "$RUNNER_TEMP/epl395-receipt"
+      - if: always()
+        run: |
+          for c in test rest auth db; do
+            if docker inspect "epl395-$c" >/dev/null 2>&1; then docker rm -fv "epl395-$c"; fi
+          done
+          sudo rm -rf -- "$RUNNER_TEMP/epl395" "$RUNNER_TEMP/epl395-receipt"
