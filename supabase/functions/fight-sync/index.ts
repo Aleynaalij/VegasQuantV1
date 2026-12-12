@@ -1,0 +1,107 @@
+/**
+ * UFC lines from PropLine into fight_quotes, for the /ufc desk. Called by cron with the feed token.
+ * Reads the current ESPN card, then PropLine's MMA odds (every market it lists unless
+ * PROPLINE_MMA_MARKETS names a subset), and stores one snapshot per bout, book and market.
+ * Does nothing when no bout starts in the next seven days, so quiet weeks cost no credits.
+ */
+import { createClient } from "@supabase/supabase-js";
+import { parseCard, nextCardDate } from "../../../src/lib/ufc-card.ts";
+import { fightSnapshots, mmaKeys, readPropLine } from "./propline-fights.ts";
+
+const db = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  {
+    auth: { persistSession: false },
+  },
+);
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard";
+
+async function rpc(name: string, args?: Record<string, unknown>) {
+  const r = await db.rpc(name, args);
+  if (r.error) throw Error(r.error.message);
+  return r.data;
+}
+async function sha256(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)]
+    .map((x) => x.toString(16).padStart(2, "0"))
+    .join("");
+}
+async function espn(q = "") {
+  const r = await fetch(ESPN + q, {
+    headers: {
+      "User-Agent": "VegasQuant/1.0 (sports research; vegasquant.app)",
+      Accept: "application/json",
+    },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw Error(`ESPN ${r.status}`);
+  return r.json();
+}
+
+Deno.serve(async (req: Request) => {
+  const token =
+    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  if (
+    !token ||
+    (await rpc("feed_authorize", { p_digest: await sha256(token) })) !== true
+  )
+    return new Response("Unauthorized", { status: 401 });
+  const now = Date.now();
+  try {
+    const board = await espn();
+    let card = parseCard(board);
+    if (
+      !card ||
+      !card.bouts.some((b) => b.state === "pre" && Date.parse(b.start) > now)
+    ) {
+      const day = nextCardDate(board, now);
+      card = day ? parseCard(await espn(`?dates=${day}`)) : null;
+    }
+    const upcoming =
+      card?.bouts.filter(
+        (b) => b.state === "pre" && Date.parse(b.start) > now,
+      ) ?? [];
+    if (
+      !card ||
+      !upcoming.length ||
+      Math.min(...upcoming.map((b) => Date.parse(b.start))) - now > 7 * 86400000
+    )
+      return Response.json({ skipped: "no card this week" });
+
+    const key = Deno.env.get("PROPLINE_API_KEY") ?? "";
+    const pinned = Deno.env.get("PROPLINE_MMA_SPORT")?.trim();
+    const sports =
+      pinned && /^[a-z0-9_]{1,64}$/.test(pinned)
+        ? [pinned]
+        : mmaKeys(await readPropLine("sports", key));
+    const markets = (Deno.env.get("PROPLINE_MMA_MARKETS") ?? "")
+      .split(",")
+      .map((m) => m.trim())
+      .filter((m) => /^[a-z0-9_]{1,64}$/.test(m));
+    const q = markets.length ? `?markets=${markets.join(",")}` : "";
+    const events: unknown[] = [];
+    for (const s of sports.slice(0, 3)) {
+      const data = await readPropLine(`sports/${s}/odds${q}`, key);
+      if (Array.isArray(data)) events.push(...data);
+    }
+    const snapshots = fightSnapshots(events, card, Date.now());
+    const saved = snapshots.length
+      ? await rpc("ingest_fight_quotes", { p: { sport: "ufc", snapshots } })
+      : null;
+    return Response.json({
+      card: card.name,
+      sports,
+      events: events.length,
+      bouts: new Set(snapshots.map((s) => s.bout_id)).size,
+      markets: [...new Set(snapshots.map((s) => s.market))].sort(),
+      books: [...new Set(snapshots.map((s) => s.book))].sort(),
+      saved,
+    });
+  } catch (e) {
+    const m = e instanceof Error ? e.message : "failed";
+    // PropLine and ESPN errors carry no upstream body; database errors are short.
+    return Response.json({ error: m.slice(0, 120) }, { status: 502 });
+  }
+});

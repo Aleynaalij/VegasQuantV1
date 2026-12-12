@@ -97,12 +97,15 @@ export function Shell({
   active = "home",
   sport: requested,
   soccer = false,
+  ufc = false,
 }: {
   children: ReactNode;
   active?: string;
   sport?: Sport;
   /** The Premier League desk: not a Sport key yet, but it selects its own chip in the rail. */
   soccer?: boolean;
+  /** The UFC desk, beside soccer in the rail. */
+  ufc?: boolean;
 }) {
   // Only a page that names its (live) sport selects that chip and shows its sport-only card;
   // pages without one (the lobby, The Zone across sports, lays, profiles) select no sport.
@@ -251,6 +254,16 @@ export function Shell({
             >
               <SportIcon sport="soccer" className="sports-rail-icon" />
               Soccer
+            </Link>
+            <Link
+              href="/ufc"
+              aria-current={ufc ? "page" : undefined}
+              aria-label="UFC"
+              className={ufc ? "selected" : ""}
+              data-sport="ufc"
+            >
+              <SportIcon sport="ufc" className="sports-rail-icon" />
+              UFC
             </Link>
             {sport === "nba" && active !== "home" ? (
               <span>{active === "feed" ? "Legs we like" : "NBA research"}</span>
