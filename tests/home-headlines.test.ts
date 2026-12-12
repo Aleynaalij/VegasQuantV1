@@ -103,3 +103,11 @@ test("headlines: ESPN art is requested at its drawn size; team tiles read away @
   assert.match(hello.slice(0, 300), /var\(--font-display/);
   assert.doesNotMatch(hello.slice(0, 300), /Georgia/);
 });
+
+test("home faces: NBA headshots use the sized ESPN render, then the full file, then initials", () => {
+  const src = readFileSync("src/components/home3/home3.tsx", "utf8");
+  const face = src.slice(src.indexOf("function Face("), src.indexOf("function Strip("));
+  assert.match(face, /useState\(\(\) => sized\(full, w \* 2, h \* 2\)\)/);
+  assert.match(face, /src === full \? setFailed\(true\) : setSrc\(full\)/);
+  assert.doesNotMatch(face, /src=\{`https:\/\/a\.espncdn\.com/);
+});
