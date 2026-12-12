@@ -3,9 +3,9 @@ import { Shell } from "@/components/ui";
 import SoccerDesk from "@/components/sport/soccer-desk";
 
 export const metadata = {
-  title: "Premier League | Vegas Quant",
+  title: "Soccer | Vegas Quant",
   description:
-    "Premier League fixtures with FanDuel's match result and goals line.",
+    "Soccer fixtures and results across 15 competitions, with Premier League odds and research.",
 };
 export default function Page() {
   return (

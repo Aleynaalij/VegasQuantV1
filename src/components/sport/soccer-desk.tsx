@@ -4,7 +4,8 @@ import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
 import type { Market } from "@/lib/epl-player-form";
 import { EplReport, useReports } from "./epl-report";
 import type { Report } from "@/lib/epl-research";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { competitions, type Board, type Competition } from "@/lib/soccer-competitions";
 import type { QuoteRow } from "@/lib/best-price";
 import type { SportGame } from "@/lib/sport-contract";
 import { useSoccerFeed, type PropState } from "@/lib/use-soccer-feed";
@@ -52,13 +53,28 @@ const matchLabels = {
   off: "Match interrupted or cancelled",
 };
 
-/** Premier League desk on the shared sports_home contract (sport "soccer"). */
 export default function SoccerDesk({
   framed = false,
 }: {
   /** The tabbed desk: a pitch hero, then Fixtures / Research. */
   framed?: boolean;
 } = {}) {
+  const [league, select] = useState<Competition>("eng.1");
+  return (
+    <>
+      <label className="soccer-picker">
+        Competition
+        <select value={league} onChange={e => select(e.target.value as Competition)}>
+          {competitions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      {league === "eng.1" ? <PremierLeague framed={framed} /> :
+        <CompetitionDesk key={league} league={league} />}
+    </>
+  );
+}
+
+function PremierLeague({ framed }: { framed: boolean }) {
   const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
   const days = useMemo(
     () => (page ? byDay(soccerDesk(page, now, lines)) : []),
@@ -219,6 +235,153 @@ export default function SoccerDesk({
   );
 }
 
+function CompetitionDesk({ league }: { league: Competition }) {
+  const [week, setWeek] = useState(0);
+  const name = competitions.find(([id]) => id === league)![1];
+  return (
+    <section className="soccer-desk" aria-labelledby="competition-name">
+      <header>
+        <p className="soccer-desk-kicker">Soccer · Fixtures &amp; results</p>
+        <h1 id="competition-name">{name}</h1>
+        <p>
+          ESPN · Times in ET. Odds, player props and forecasts are currently
+          available for the Premier League only.
+        </p>
+      </header>
+      <nav className="soccer-weeks" aria-label="Fixture weeks">
+        <button disabled={week === -1} onClick={() => setWeek(week - 1)}>
+          ← Previous
+        </button>
+        <button aria-pressed={week === 0} onClick={() => setWeek(0)}>
+          Today
+        </button>
+        <button disabled={week === 3} onClick={() => setWeek(week + 1)}>
+          Next →
+        </button>
+      </nav>
+      <CompetitionWeek key={week} league={league} week={week} />
+    </section>
+  );
+}
+
+function CompetitionWeek({
+  league,
+  week,
+}: {
+  league: Competition;
+  week: number;
+}) {
+  const [board, setBoard] = useState<Board | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const control = new AbortController();
+    let busy = false;
+    async function refresh() {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const res = await fetch(
+          `/api/soccer/fixtures?league=${league}&week=${week}`,
+          {
+            signal: AbortSignal.any([
+              control.signal,
+              AbortSignal.timeout(12000),
+            ]),
+            cache: "no-store",
+          },
+        );
+        if (!res.ok) throw Error();
+        const data: Board = await res.json();
+        if (
+          data.league !== league ||
+          !Array.isArray(data.games) ||
+          data.days?.length !== 7 ||
+          !Array.isArray(data.missing)
+        )
+          throw Error();
+        if (!control.signal.aborted) {
+          setBoard(data);
+          setFailed(false);
+        }
+      } catch {
+        if (!control.signal.aborted) {
+          setBoard(null);
+          setFailed(true);
+        }
+      } finally {
+        busy = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, week === 0 ? 60000 : 3600000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      control.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [league, week, retry]);
+  const again = (
+    <button
+      onClick={() => {
+        setFailed(false);
+        setRetry(retry + 1);
+      }}
+    >
+      Retry
+    </button>
+  );
+  if (failed) return <p role="status">Schedule unavailable. {again}</p>;
+  if (!board) return <p role="status">Loading fixtures…</p>;
+  const days = byDay(
+    board.games.map((game) => ({
+      game,
+      state: matchState(game, Date.now()),
+      result: null,
+      total: null,
+    })),
+  );
+  const label = (day: string) =>
+    new Date(day).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  return (
+    <>
+      <strong>
+        {label(board.days[0])} – {label(board.days[6])}
+      </strong>
+      {board.missing.length ? (
+        <p role="status">
+          Schedule unavailable for {board.missing.map(label).join(", ")}.{" "}
+          {again}
+        </p>
+      ) : !days.length ? (
+        <p role="status">No fixtures listed this week.</p>
+      ) : null}
+      {days.map(({ day, matches }) => (
+        <section key={day} className="soccer-day" aria-label={day}>
+          <h2>{day}</h2>
+          <ul>
+            {matches.map(({ game, state }) => {
+              return (
+                <li key={game.id} className="soccer-match" data-state={state}>
+                  <FixtureHeader game={game} state={state} />
+                  <small>
+                    ESPN · {quotedAt.format(new Date(game.updated_at))} ET
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}
+
 function FixtureClub({ team }: { team: SportGame["home"] }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = team.id === `soccer:espn:${team.provider_id}` ? crestUrl(team.provider_id) : null;
@@ -244,6 +407,31 @@ function FixtureClub({ team }: { team: SportGame["home"] }) {
   );
 }
 
+function FixtureHeader({game,state}:Pick<SoccerMatch,"game"|"state">) {
+  const score = (state === "live" || state === "final") && game.home_score !== null && game.away_score !== null;
+  return <>
+      <div className="soccer-teams">
+        <FixtureClub team={game.home} />
+        <b aria-label={score ? "Score" : "Kickoff"}>
+          {score
+            ? `${game.home_score}–${game.away_score}`
+            : "v"}
+        </b>
+        <FixtureClub team={game.away} />
+      </div>
+      <p className="soccer-when">
+        {state === "upcoming"
+          ? game.start_time_tbd
+            ? "Kickoff time to be confirmed"
+            : `${eastern.format(new Date(game.start_time))} ET`
+          : state === "off" && /POSTPON/i.test(game.status)
+            ? "Postponed"
+            : matchLabels[state]}
+        {game.venue ? ` · ${game.venue}` : ""}
+      </p>
+  </>;
+}
+
 function Match({
   report,
   m,
@@ -264,28 +452,9 @@ function Match({
     () => matchProps(quotes, game.id, now),
     [quotes, game.id, now],
   );
-  const score = (state === "live" || state === "final") && game.home_score !== null && game.away_score !== null;
   return (
     <li className="soccer-match" data-state={state}>
-      <div className="soccer-teams">
-        <FixtureClub team={game.home} />
-        <b aria-label={score ? "Score" : "Kickoff"}>
-          {score
-            ? `${game.home_score}–${game.away_score}`
-            : "v"}
-        </b>
-        <FixtureClub team={game.away} />
-      </div>
-      <p className="soccer-when">
-        {state === "upcoming"
-          ? game.start_time_tbd
-            ? "Kickoff time to be confirmed"
-            : `${eastern.format(new Date(game.start_time))} ET`
-          : state === "off" && /POSTPON/i.test(game.status)
-            ? "Postponed"
-            : matchLabels[state]}
-        {game.venue ? ` · ${game.venue}` : ""}
-      </p>
+      <FixtureHeader game={game} state={state}/>
       {report ? <EplReport r={report} /> : null}
       {!game.start_time_tbd && state !== "off" ? (
         <SoccerLineups event={game.provider_id} start={game.start_time} now={now} />

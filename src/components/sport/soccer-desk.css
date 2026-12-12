@@ -1,3 +1,34 @@
+.soccer-picker {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 auto 16px;
+  max-width: 1100px;
+}
+.soccer-picker select,
+.soccer-weeks button {
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 8px;
+}
+.soccer-picker select {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  border-color: var(--gold);
+}
+.soccer-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.soccer-weeks button { flex: 1; }
+.soccer-weeks button:disabled { opacity: .5; }
+.soccer-weeks button[aria-pressed="true"] { border-color: var(--gold); }
 .soccer-desk {
   display: grid;
   gap: 16px;
