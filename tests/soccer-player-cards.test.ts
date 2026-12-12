@@ -57,7 +57,6 @@ const row = (
 const props = (scorers: PropRow[], shots: PropRow[] = []): MatchProps => ({
   scorers,
   shots,
-  observedAt: "2026-12-12T10:00:00Z",
 });
 
 const A = team("9001", "AAA"),
