@@ -1,7 +1,7 @@
 "use client";
 /**
  * Boxing headshot approval queue (Mike, Dec 12). boxing-headshots matches each fighter on the
- * desk to one Wikidata boxer with a freely licensed Commons photo; nothing shows on /boxing until
+ * desk to one Wikidata fighter with a freely licensed Commons photo; nothing shows on /boxing until
  * an MFA-verified admin checks the photo is the right fighter and approves it here.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -73,7 +73,7 @@ export default function BoxingPhotoQueue() {
         ) : (
           <>
             <p className="hq-note">
-              Each fighter on the boxing desk is matched to Wikidata by exact name, and only when exactly one boxer
+              Each fighter on the boxing desk is matched to Wikidata by exact name, and only when exactly one boxer, kickboxer or MMA fighter
               has that name and a freely licensed Commons photo. Open the Wikidata entry and check it is the same
               fighter (weight class, country, the card they are on) before approving. Approved photos show on /boxing
               with the photographer’s credit. A “personality” note means the photo must not suggest the fighter

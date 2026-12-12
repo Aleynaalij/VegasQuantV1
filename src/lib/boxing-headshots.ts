@@ -3,13 +3,18 @@
  * boxing-headshots edge function and the desk: matching a fighter to one Wikidata person, reading
  * a Commons photo's licence and author, and folding names so the desk finds approved photos.
  * A fighter is matched only when exactly one Wikidata person carries that exact name (label or
- * English alias), is a boxer, and has a photo; anything else keeps initials. Every match still
+ * English alias), is a boxer, kickboxer or MMA fighter, and has a photo; anything else keeps initials. Every match still
  * waits for an admin's approval before it shows.
  */
 
-/** Wikidata: occupation (P106) boxer, sport (P641) boxing, image (P18). */
+/**
+ * Wikidata occupations (P106) and sports (P641) that count as a fighter: PropLine's boxing list
+ * also carries kickboxers and MMA fighters in boxing matches. Image is P18.
+ */
 export const BOXER = "Q11338576";
 export const BOXING = "Q32112";
+export const FIGHTER_JOBS = [BOXER, "Q11296761", "Q11607585"]; // boxer, kickboxer, mixed martial artist
+export const FIGHT_SPORTS = [BOXING, "Q178678", "Q114466"]; // boxing, kickboxing, mixed martial arts
 /** A no-match fighter is looked up again after this long (a photo may have been added). */
 export const RECHECK = 7 * 86400000;
 
@@ -104,8 +109,8 @@ export function pickBoxer(name: string, entities: unknown): Match {
     });
     if (![label, ...aliases].some((n) => n && foldName(n) === want)) return [];
     const boxer =
-      claimIds(e, "P106").includes(BOXER) ||
-      claimIds(e, "P641").includes(BOXING);
+      claimIds(e, "P106").some((q) => FIGHTER_JOBS.includes(q)) ||
+      claimIds(e, "P641").some((q) => FIGHT_SPORTS.includes(q));
     if (!boxer) return [];
     const human = claimIds(e, "P31");
     if (human.length && !human.includes("Q5")) return [];
@@ -118,9 +123,9 @@ export function pickBoxer(name: string, entities: unknown): Match {
       },
     ];
   });
-  if (!hits.length) return { ok: false, reason: "No Wikidata boxer with this name" };
+  if (!hits.length) return { ok: false, reason: "No Wikidata fighter with this name" };
   if (hits.length > 1)
-    return { ok: false, reason: "More than one boxer with this name" };
+    return { ok: false, reason: "More than one fighter with this name" };
   const h = hits[0];
   if (!h.file) return { ok: false, reason: "Wikidata has no photo" };
   if (h.file.length > 240 || /[[\]{}|#<>]/.test(h.file))

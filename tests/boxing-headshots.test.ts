@@ -60,6 +60,11 @@ test("pickBoxer keeps the one exact-name boxer with a photo", () => {
     ents(entity("Q104", "Jonah Ardent", { occ: [], sport: [BOXING], alias: ["Kid Ardent"], file: "A.jpg" })),
   );
   assert.equal(a.ok && a.id, "Q104");
+  // Kickboxers and MMA fighters count (PropLine's boxing list carries them); others do not.
+  const k = pickBoxer("Lio Brask", ents(entity("Q105", "Lio Brask", { occ: ["Q11296761"], file: "L.jpg" })));
+  assert.equal(k.ok && k.id, "Q105");
+  const actor = pickBoxer("Lio Brask", ents(entity("Q106", "Lio Brask", { occ: ["Q33999"], file: "L.jpg" })));
+  assert.equal(actor.ok, false);
 });
 
 test("pickBoxer refuses ambiguous, photo-less, non-human and unknown names", () => {
@@ -67,7 +72,7 @@ test("pickBoxer refuses ambiguous, photo-less, non-human and unknown names", () 
     "Ray Quill",
     ents(entity("Q1", "Ray Quill", { file: "a.jpg" }), entity("Q2", "Ray Quill", { file: "b.jpg" })),
   );
-  assert.deepEqual(two, { ok: false, reason: "More than one boxer with this name" });
+  assert.deepEqual(two, { ok: false, reason: "More than one fighter with this name" });
   assert.deepEqual(pickBoxer("Ray Quill", ents(entity("Q1", "Ray Quill"))), {
     ok: false,
     reason: "Wikidata has no photo",
