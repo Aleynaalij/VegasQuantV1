@@ -88,10 +88,15 @@ try {
         assert.equal(await hero.locator(".hh-dots button").count(), 3);
         const first = hero.locator(".hh-card").nth(0);
         assert.match(await first.innerText(), /Big game · NBA[\s\S]*Fixture Scorer scores 54 in win over CCC[\s\S]*averaging 27\.5/i);
-        assert.match(await first.locator(".hh-photo img").getAttribute("src"), /\/headshots\/nba\/players\/full\/1001\.png$/);
+        // Asked for at the size it is drawn, through ESPN's resizer.
+        assert.match(await first.locator(".hh-photo img").getAttribute("src"), /^https:\/\/a\.espncdn\.com\/combiner\/i\?img=\/i\/headshots\/nba\/players\/full\/1001\.png&w=\d+&h=\d+$/);
+        await p.waitForFunction(() => document.querySelector(".hh-card .hh-photo img")?.getAttribute("data-loaded") === "true");
         assert.equal(await first.locator('a[href="/nba"]').count(), 2);
         const upset = hero.locator(".hh-card").nth(1);
         assert.equal(await upset.locator(".hh-logos img").count(), 2);
+        // Each team tile names its team, logo or not; the winner's tile is marked.
+        assert.deepEqual(await upset.locator(".hh-crest b").allTextContents(), ["DOG", "FAV"]);
+        assert.equal(await upset.locator(".hh-crest[data-win]").count(), 1);
         const custom = hero.locator(".hh-card").nth(2);
         const source = custom.locator('a:has-text("Source")');
         assert.equal(await source.getAttribute("href"), "https://example.com/fixture-fight");

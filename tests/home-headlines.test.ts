@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { headshotUrl, parseHeadlines, teamLogo } from "../src/lib/home-headlines";
+import { headshotUrl, parseHeadlines, sized, teamLogo } from "../src/lib/home-headlines";
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -82,4 +82,24 @@ test("headlines: the card drops a lead the eyebrow already says", () => {
   assert.equal(h.headline, "Hat trick: Fixture Sniper scores 3");
   // Too short once trimmed: dropped rather than shown as a stub.
   assert.equal(parseHeadlines([row({ kind: "result", headline: "Upset: A b" })]).length, 0);
+});
+
+test("headlines: ESPN art is requested at its drawn size; team tiles read away @ home", () => {
+  assert.equal(
+    sized("https://a.espncdn.com/i/headshots/nhl/players/full/1001.png", 420, 306),
+    "https://a.espncdn.com/combiner/i?img=/i/headshots/nhl/players/full/1001.png&w=420&h=306",
+  );
+  // Anything that is not a plain ESPN image path is left alone.
+  assert.equal(sized("https://example.com/a.png", 10, 10), "https://example.com/a.png");
+  const [m] = parseHeadlines([row({ kind: "matchup", athlete_id: null, team_abbr: "hhh", opp_abbr: "VVV" })]);
+  assert.deepEqual(m.teams.map((t) => t.abbr), ["VVV", "HHH"]);
+  const [r] = parseHeadlines([row({ kind: "result", sport: "ncaab", athlete_id: null, team_abbr: "DOG", opp_abbr: "FAV", team_id: "58", opp_id: "57" })]);
+  assert.deepEqual(r.teams, [
+    { abbr: "DOG", logo: "https://a.espncdn.com/i/teamlogos/ncaa/500/58.png" },
+    { abbr: "FAV", logo: "https://a.espncdn.com/i/teamlogos/ncaa/500/57.png" },
+  ]);
+  const css = readFileSync("src/app/burgundy-preview.css", "utf8");
+  const hello = css.slice(css.indexOf("html[data-vq-burgundy] .h3-hello h1 {"));
+  assert.match(hello.slice(0, 300), /var\(--font-display/);
+  assert.doesNotMatch(hello.slice(0, 300), /Georgia/);
 });

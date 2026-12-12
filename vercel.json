@@ -13,6 +13,7 @@
       "codex/soccer-crest-motion": false,
       "claude/home-headlines": false,
       "claude/headlines-tidy": false,
+      "claude/headlines-polish": false,
       "claude/nhl-player-faces": false,
       "claude/nhl-projection": false,
       "claude/nhl-projection-namesakes": false,

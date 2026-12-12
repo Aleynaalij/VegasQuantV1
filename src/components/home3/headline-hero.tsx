@@ -3,14 +3,20 @@
  * Home headlines (Mike, Dec 12): approved headlines only, as a swipeable hero that advances on its
  * own unless the viewer prefers reduced motion or is interacting. Renders nothing until an admin
  * has approved at least one headline, or if the read fails.
+ *
+ * Images: ESPN art is requested at the size it is drawn, the first card's art is fetched before the
+ * hero appears (or after a short wait at most), and every image fades in once decoded, so nothing
+ * pops in late. A team tile always shows its abbreviation, logo or not.
  */
 import Link from "next/link";
+import { preconnect } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { faceInitials } from "@/lib/zone-faces";
 import {
   KIND_LABEL,
   parseHeadlines,
+  sized,
   SPORT_LABEL,
   type Headline,
 } from "@/lib/home-headlines";
@@ -18,18 +24,54 @@ import "./headline-hero.css";
 
 const REFRESH_MS = 5 * 60_000;
 const ADVANCE_MS = 7_000;
+const FIRST_ART_WAIT_MS = 1_200;
+const PHOTO = [420, 306] as const;
+const LOGO = 160;
+
+/** The art a card draws, at the size it draws it. */
+function artUrls(h: Headline) {
+  if (h.photo) return [sized(h.photo, ...PHOTO)];
+  return h.teams.flatMap((t) => (t.logo ? [sized(t.logo, LOGO, LOGO)] : []));
+}
+
+function preload(urls: string[]) {
+  return Promise.all(
+    urls.map(
+      (src) =>
+        new Promise<void>((done) => {
+          const img = new Image();
+          img.decoding = "async";
+          img.onload = img.onerror = () => done();
+          img.src = src;
+        }),
+    ),
+  );
+}
 
 export default function HeadlineHero() {
+  preconnect("https://a.espncdn.com", { crossOrigin: "anonymous" });
   const [items, setItems] = useState<Headline[]>([]);
   const [at, setAt] = useState(0);
+  const [auto, setAuto] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
   useEffect(() => {
     let live = true;
+    let first = true;
     const load = async () => {
       try {
         const r = await supabase.rpc("home_headlines");
-        if (live && !r.error) setItems(parseHeadlines(r.data));
+        if (!live || r.error) return;
+        const next = parseHeadlines(r.data);
+        if (first && next.length) {
+          first = false;
+          // Hold the hero briefly for its first card's art; the rest load behind it.
+          const wait = new Promise((done) => setTimeout(done, FIRST_ART_WAIT_MS));
+          await Promise.race([preload(artUrls(next[0])), wait]);
+          void preload(next.slice(1).flatMap(artUrls));
+          if (!live) return;
+        }
+        setItems(next);
       } catch {
         // Nothing shown on failure; Home's own hero stays.
       }
@@ -53,6 +95,7 @@ export default function HeadlineHero() {
     const el = rail.current;
     if (!el || items.length < 2) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    setAuto(true);
     const timer = setInterval(() => {
       if (paused.current || document.visibilityState !== "visible") return;
       const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % items.length;
@@ -71,6 +114,8 @@ export default function HeadlineHero() {
       className="hh"
       aria-roledescription="carousel"
       aria-label="Headlines"
+      data-auto={auto ? "true" : undefined}
+      style={{ "--hh-advance": `${ADVANCE_MS}ms` } as React.CSSProperties}
       onPointerEnter={hold(true)}
       onPointerLeave={hold(false)}
       onTouchStart={hold(true)}
@@ -83,21 +128,32 @@ export default function HeadlineHero() {
             key={h.id}
             className="hh-card"
             data-sport={h.sport}
+            data-kind={h.kind}
+            data-active={i === at ? "true" : undefined}
             aria-roledescription="slide"
             aria-label={`${i + 1} of ${items.length}`}
           >
+            <span className="hh-glow" aria-hidden="true" />
+            {h.photo && h.teams[0]?.logo ? (
+              <FadeImg
+                className="hh-mark"
+                src={sized(h.teams[0].logo, 320, 320)}
+                width={320}
+                height={320}
+              />
+            ) : null}
             <div className="hh-copy">
               <span className="hh-eyebrow">
+                <i aria-hidden="true" />
                 {KIND_LABEL[h.kind]} · {SPORT_LABEL[h.sport]}
               </span>
-              <h2>
-                {h.link ? <Link href={h.link}>{h.headline}</Link> : h.headline}
-              </h2>
+              <h2>{h.link ? <Link href={h.link}>{h.headline}</Link> : h.headline}</h2>
               {h.dek ? <p>{h.dek}</p> : null}
               <div className="hh-foot">
                 {h.link ? (
                   <Link className="hh-action" href={h.link}>
                     Open {SPORT_LABEL[h.sport]} desk
+                    <span aria-hidden="true"> →</span>
                   </Link>
                 ) : null}
                 {h.sourceUrl ? (
@@ -120,7 +176,9 @@ export default function HeadlineHero() {
               aria-label={`Show headline ${i + 1}`}
               aria-current={i === at ? "true" : undefined}
               onClick={() => go(i)}
-            />
+            >
+              <i aria-hidden="true" />
+            </button>
           ))}
         </div>
       ) : null}
@@ -128,22 +186,70 @@ export default function HeadlineHero() {
   );
 }
 
+/** An image that fades in once decoded; on failure it tries the full-size original, then hides. */
+function FadeImg({
+  src,
+  className,
+  width,
+  height,
+  onGone,
+}: {
+  src: string;
+  className?: string;
+  width: number;
+  height: number;
+  onGone?: () => void;
+}) {
+  const [url, setUrl] = useState(src);
+  const [loaded, setLoaded] = useState(false);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  return (
+    // ESPN art: a plain img keeps the exact sized URL and needs no image proxy.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={className}
+      src={url}
+      alt=""
+      width={width}
+      height={height}
+      decoding="async"
+      data-loaded={loaded ? "true" : undefined}
+      ref={(el) => {
+        if (el?.complete && el.naturalWidth > 0 && !loaded) setLoaded(true);
+      }}
+      onLoad={() => setLoaded(true)}
+      onError={() => {
+        const full = url.match(/[?&]img=([^&]+)/)?.[1];
+        if (full) setUrl(`https://a.espncdn.com${full}`);
+        else {
+          setGone(true);
+          onGone?.();
+        }
+      }}
+    />
+  );
+}
+
 function Art({ h }: { h: Headline }) {
-  const [failed, setFailed] = useState<string[]>([]);
-  const ok = (s: string) => !failed.includes(s);
-  const drop = (s: string) => () => setFailed((f) => [...f, s]);
-  if (h.photo && ok(h.photo))
+  const [noPhoto, setNoPhoto] = useState(false);
+  if (h.photo && !noPhoto)
     return (
       <span className="hh-art hh-photo" aria-hidden="true">
-        <img src={h.photo} alt="" width={260} height={190} decoding="async" onError={drop(h.photo)} />
+        <FadeImg src={sized(h.photo, ...PHOTO)} width={PHOTO[0]} height={PHOTO[1]} onGone={() => setNoPhoto(true)} />
       </span>
     );
-  const logos = h.logos.filter(ok);
-  if (logos.length)
+  if (h.teams.length)
     return (
       <span className="hh-art hh-logos" aria-hidden="true">
-        {logos.map((src) => (
-          <img key={src} src={src} alt="" width={84} height={84} decoding="async" onError={drop(src)} />
+        {h.teams.map((t, i) => (
+          <span key={t.abbr + i} className="hh-crest-wrap">
+            {i > 0 ? <em>{h.kind === "matchup" ? "@" : "vs"}</em> : null}
+            <span className="hh-crest" data-win={h.kind === "result" && i === 0 ? "true" : undefined}>
+              {t.logo ? <FadeImg src={sized(t.logo, LOGO, LOGO)} width={LOGO} height={LOGO} /> : null}
+              <b>{t.abbr}</b>
+            </span>
+          </span>
         ))}
       </span>
     );
