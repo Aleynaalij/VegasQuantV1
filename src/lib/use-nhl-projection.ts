@@ -6,7 +6,11 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { projectSkaters, type ProjectionInputs } from "@/lib/nhl-projection";
+import {
+  projectSkaters,
+  rosterCounts,
+  type ProjectionInputs,
+} from "@/lib/nhl-projection";
 
 const REFRESH_MS = 10 * 60_000;
 
@@ -31,8 +35,8 @@ export function useNhlProjection(enabled: boolean) {
       window.clearInterval(poll);
     };
   }, [enabled]);
-  return useMemo(
-    () => projectSkaters(enabled ? inputs : null),
-    [enabled, inputs],
-  );
+  return useMemo(() => {
+    const read = enabled ? inputs : null;
+    return { projections: projectSkaters(read), roster: rosterCounts(read) };
+  }, [enabled, inputs]);
 }

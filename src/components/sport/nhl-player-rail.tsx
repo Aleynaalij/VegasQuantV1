@@ -7,6 +7,8 @@ import { scorerCards, scoredLine } from "@/lib/nhl-scorer-cards";
 import type { ScorerRead } from "@/lib/nhl-scorers";
 import { projectionFor } from "@/lib/nhl-projection";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
+import { sogLineFor } from "@/lib/nhl-sog-lines";
+import { useNhlSogLines } from "@/lib/use-nhl-sog-lines";
 import "./nhl-player-rail.css";
 
 const odds = (p: number) => (p > 0 ? `+${p}` : `${p}`);
@@ -36,12 +38,17 @@ export default function NhlPlayerRail({
   limit?: number;
 }) {
   const cards = scorerCards(rows, now, failed, limit);
-  const projections = useNhlProjection(cards.length > 0);
+  const { projections, roster } = useNhlProjection(cards.length > 0);
+  const sogLines = useNhlSogLines(cards.length > 0, now);
   if (!cards.length) return null;
   const anyProjection = cards.some(
     (c) => projectionFor(projections, c.read.game_id, c.read.player) !== null,
   );
   const anyCurrent = cards.some((c) => c.currentUntil !== null);
+  const anyShots = cards.some(
+    (c) =>
+      sogLineFor(sogLines, roster, c.read.game_id, c.read.player, now) !== null,
+  );
   return (
     <section className="nr" aria-label="NHL anytime goal scorer prices">
       <p className="nr-note">
@@ -59,6 +66,7 @@ export default function NhlPlayerRail({
                 : `${r.away} @ ${r.home}`;
           const scored = scoredLine(r);
           const proj = projectionFor(projections, r.game_id, r.player);
+          const sog = sogLineFor(sogLines, roster, r.game_id, r.player, now);
           return (
             <article
               key={`${r.game_id}:${r.player}`}
@@ -84,8 +92,35 @@ export default function NhlPlayerRail({
                     VQ projection <b>{Math.round(proj.goal * 100)}%</b>
                   </span>
                   <small>
-                    {proj.shots.toFixed(1)} shots on goal ·{" "}
-                    {Math.round(proj.toi)} min
+                    {sog
+                      ? `${Math.round(proj.toi)} min expected ice time`
+                      : `${proj.shots.toFixed(1)} shots on goal · ${Math.round(proj.toi)} min`}
+                  </small>
+                </div>
+              ) : null}
+              {sog ? (
+                <div
+                  className="nr-sog"
+                  aria-label={`Shots on goal: ${
+                    proj ? `VQ projects ${proj.shots.toFixed(1)}, ` : ""
+                  }FanDuel line ${sog.line}`}
+                >
+                  <span className="nr-sog-title">Shots on goal</span>
+                  <div className="nr-sog-row">
+                    {proj ? (
+                      <span>
+                        <small>VQ projects</small>
+                        <b className="nr-sog-vq">{proj.shots.toFixed(1)}</b>
+                      </span>
+                    ) : null}
+                    <span>
+                      <small>FanDuel line</small>
+                      <b>{sog.line}</b>
+                    </span>
+                  </div>
+                  <small>
+                    O {odds(sog.over)} · U {odds(sog.under)} · until{" "}
+                    {clock(sog.until)} ET
                   </small>
                 </div>
               ) : null}
@@ -113,6 +148,14 @@ export default function NhlPlayerRail({
           adjusted for the opponent. In testing it lands close to
           FanDuel&rsquo;s prices, not ahead of them: read it as context, not an
           edge.
+        </p>
+      ) : null}
+      {anyShots ? (
+        <p className="nr-foot">
+          Shots on goal: FanDuel&rsquo;s current line beside VQ&rsquo;s
+          projected shots. The shots projection has not been tested against
+          these lines yet, so a gap between them is not a signal to bet either
+          side.
         </p>
       ) : null}
     </section>

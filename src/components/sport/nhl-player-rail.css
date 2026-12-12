@@ -138,3 +138,41 @@
   font-size: 11px;
   line-height: 1.4;
 }
+/* Shots on goal: VQ's projected shots (gold) beside FanDuel's line, as context, not a pick. */
+.nr-sog {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 5%);
+  border: 1px solid var(--line);
+}
+.nr-sog-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.nr-sog-row {
+  display: flex;
+  gap: 16px;
+}
+.nr-sog-row span {
+  display: grid;
+  gap: 2px;
+}
+.nr-sog-row small {
+  color: var(--faint);
+  font-size: 11px;
+}
+.nr-sog-row b {
+  font: 800 18px/1 var(--font-display);
+}
+.nr-sog-row .nr-sog-vq {
+  color: var(--gold, #d6b15e);
+}
+.nr-sog > small {
+  color: var(--faint);
+  font-size: 11px;
+}
