@@ -128,7 +128,7 @@ export async function checkSoccerDesk(browser, base, session) {
       return route.fulfill({json: [{
         id: "g0", start: at(2), through: "2026-12-09", meetings: [],
         home: side("Home 0"), away: side("Away 0"),
-        model: {p: [0.51, 0.24, 0.25], h: 1.6, a: 1.1, over: 0.5, btts: 0.55, n: 800}
+        model: {p: [0.51, 0.24, 0.25], h: 1.6, a: 1.1, over15: 0.758, over: 0.5, btts: 0.55, n: 800}
       }]});
     });
     await page.goto(base + "/", { waitUntil: "networkidle" });
@@ -142,6 +142,8 @@ export async function checkSoccerDesk(browser, base, session) {
     assert.match(await page.locator(".soccer-contributions").innerText(), /Sample Player[\s\S]*1 G · 1 A[\s\S]*2 G\+A/);
     const report = page.locator(".soccer-match .epl-report");
     await report.getByText("51.0%", {exact:true}).waitFor();
+    await report.getByText("Over 1.5 75.8%", {exact:true}).waitFor();
+    await report.getByText("Over 2.5 50.0%", {exact:true}).waitFor();
     await report.locator("summary").first().click();
     await report.getByText("Recent results").waitFor();
     assert.equal(await collapse.isVisible(), false);

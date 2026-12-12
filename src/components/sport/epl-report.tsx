@@ -119,9 +119,12 @@ export function EplReport({ r }: { r: Report }) {
               {f.h.toFixed(2)} – {f.a.toFixed(2)}
             </b>
           </p>
-          <p>
-            Both teams score <b>{pct(f.btts)}</b> · Over 2.5{" "}
-            <b>{pct(f.over)}</b>
+          <p>Both teams score <b>{pct(f.btts)}</b></p>
+          <p className="epl-totals">
+            {Number.isFinite(f.over15) && (
+              <span>Over 1.5 <b>{pct(f.over15)}</b></span>
+            )}
+            <span>Over 2.5 <b>{pct(f.over)}</b></span>
           </p>
         </>
       ) : (
