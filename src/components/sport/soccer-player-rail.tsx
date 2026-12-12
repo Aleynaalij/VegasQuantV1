@@ -3,7 +3,8 @@
 // lowest shots-on-target line. Presentational: the soccer desk owns the read and member check.
 import { useState } from "react";
 import { faceInitials } from "@/lib/zone-faces";
-import type { SoccerCard } from "@/lib/soccer-player-cards";
+import { shirtName, type SoccerCard } from "@/lib/soccer-player-cards";
+import type { CSSProperties } from "react";
 import "./nhl-player-rail.css";
 import "./soccer-player-rail.css";
 
@@ -38,7 +39,15 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
               key={`${c.gameId}:${c.player}`}
               className="nr-card sr-card"
             >
-              <div className="nr-top sr-top">
+              <div
+                className="nr-top sr-top"
+                style={
+                  c.club?.color
+                    ? ({ "--club": c.club.color } as CSSProperties)
+                    : undefined
+                }
+                data-club={c.club?.color ? "" : undefined}
+              >
                 <Face card={c} />
               </div>
               <div className="nr-head">
@@ -105,20 +114,31 @@ function Face({ card }: { card: SoccerCard }) {
         />
       </span>
     );
+  // No headshot (ESPN has one for few Premier League players): dress the card like the back of
+  // a shirt in club colours, with the crest, surname and squad number. Unknown club: initials.
+  if (!crest)
+    return (
+      <span className="sr-crest" aria-hidden="true">
+        <span>{faceInitials(card.player)}</span>
+      </span>
+    );
+  const number = card.club?.number ?? null;
   return (
-    <span className="sr-crest" aria-hidden="true">
-      {crest ? (
-        <img
-          src={crest}
-          alt=""
-          width={64}
-          height={64}
-          loading="lazy"
-          decoding="async"
-          onError={drop(crest)}
-        />
-      ) : null}
-      <span>{faceInitials(card.player)}</span>
+    <span className="sr-kit" aria-hidden="true">
+      {number ? <b className="sr-kit-num">{number}</b> : null}
+      <img
+        src={crest}
+        alt=""
+        width={64}
+        height={64}
+        loading="lazy"
+        decoding="async"
+        onError={drop(crest)}
+      />
+      <span className="sr-kit-name">
+        {shirtName(card.player)}
+        {number ? <i>#{number}</i> : null}
+      </span>
     </span>
   );
 }

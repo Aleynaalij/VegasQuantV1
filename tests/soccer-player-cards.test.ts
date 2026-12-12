@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   crestUrl,
   identify,
   roster,
   soccerCards,
   type RosterEntry,
+  clubColor,
+  shirtName,
 } from "../src/lib/soccer-player-cards";
 import type { MatchProps, PropRow } from "../src/lib/soccer-desk";
 import type { SportGame, SportTeam } from "../src/lib/sport-contract";
@@ -106,6 +109,8 @@ test("photo, crest and club only for one unambiguous roster entry in this match"
     id: "9001",
     abbr: "AAA",
     side: "home",
+    color: null,
+    number: null,
   });
   assert.equal(by["Nia Nophoto"].photo, null);
   assert.equal(by["Nia Nophoto"].crest, crestUrl("9002"));
@@ -250,4 +255,61 @@ test("loose matches never reach a club outside this match", () => {
   ]);
   assert.equal(identify("Ola Braut Nord", g1, m), null);
   assert.equal(identify("Oliver Nord", g1, m), null);
+});
+
+test("no-photo cards: shirt name keeps particles, club colour and number come from the ESPN registry", () => {
+  assert.equal(shirtName("Erling Braut Haaland"), "Haaland");
+  assert.equal(shirtName("Virgil van Dijk"), "van Dijk");
+  assert.equal(shirtName("Kevin De Bruyne"), "De Bruyne");
+  assert.equal(shirtName("Rodri"), "Rodri");
+  // Every Premier League club has a colour; white primaries fall back to the alternate.
+  const reg = JSON.parse(readFileSync("src/lib/soccer-portraits.json", "utf8"));
+  for (const id of Object.keys(reg.clubs))
+    assert.match(clubColor(id) ?? "", /^#[0-9a-f]{6}$/);
+  assert.notEqual(clubColor("367"), "#ffffff");
+  assert.equal(clubColor("999999"), null);
+  const numbered = Object.values(reg.players)
+    .flat()
+    .filter((e: any) => /^\d{1,2}$/.test(e[3] ?? ""));
+  assert.ok(numbered.length > 300, "most players carry a squad number");
+  const clubs = new Map([
+    [
+      faceKey("Nia Nophoto"),
+      [{ id: "502", club: "367", photo: false, jersey: "9" }],
+    ],
+  ]);
+  const game = {
+    home: { provider_id: "367", abbreviation: "TOT" },
+    away: { provider_id: "1", abbreviation: "BBB" },
+  } as unknown as SportGame;
+  const props = new Map([
+    [
+      "g",
+      {
+        scorers: [
+          {
+            player: "Nia Nophoto",
+            implied: 0.4,
+            line: null,
+            best: { price: 150, book: "X", observedAt: "2026-12-12T00:00:00Z" },
+            quotes: [],
+          },
+        ],
+        shots: [],
+      } as unknown as MatchProps,
+    ],
+  ]);
+  const [card] = soccerCards(
+    [{ ...game, id: "g" } as SportGame],
+    props,
+    1,
+    clubs,
+  );
+  assert.deepEqual(card.club, {
+    id: "367",
+    abbr: "TOT",
+    side: "home",
+    color: clubColor("367"),
+    number: "9",
+  });
 });

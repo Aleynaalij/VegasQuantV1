@@ -90,3 +90,77 @@
   height: 24px;
   object-fit: contain;
 }
+/* No headshot, club known: the back of a shirt in club colours. Crest, surname, squad number,
+   with the number large and faint behind. --club comes from the ESPN club colour. */
+.sr-top[data-club] {
+  background:
+    radial-gradient(
+      85% 80% at 50% 110%,
+      color-mix(in srgb, var(--club) 62%, transparent),
+      transparent 72%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--club) 22%, rgb(255 255 255 / 4%)),
+      rgb(255 255 255 / 3%)
+    );
+}
+.sr-kit {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  isolation: isolate;
+}
+.sr-kit-num {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: -1;
+  transform: translate(-50%, -54%);
+  font: 900 118px/1 var(--font-board, var(--font-display));
+  letter-spacing: -0.04em;
+  color: rgb(255 255 255 / 9%);
+  pointer-events: none;
+}
+.sr-kit img {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 40%));
+  animation: sr-kit-in 0.45s ease-out both;
+}
+.sr-kit-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  font: 800 15px/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 92%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 45%);
+}
+.sr-kit-name i {
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 60%);
+}
+@keyframes sr-kit-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-kit img {
+    animation: none;
+  }
+}
