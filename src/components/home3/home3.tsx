@@ -54,6 +54,7 @@ import HeadlineHero from "./headline-hero";
 import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
+import { sized } from "@/lib/home-headlines";
 import "./home3.css";
 
 export type Home3Props = {
@@ -274,6 +275,11 @@ function Face({
   name: string;
   size?: "sm" | "hero";
 }) {
+  // Sized ESPN render first: the full PNG is ~1000px and can arrive cut off on a phone
+  // connection. If the resizer fails, try the full file once, then fall back to initials.
+  const full = `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
+  const [w, h] = size === "hero" ? [350, 254] : [96, 70];
+  const [src, setSrc] = useState(() => sized(full, w * 2, h * 2));
   const [failed, setFailed] = useState(false);
   const initials = name
     .split(/\s+/)
@@ -287,13 +293,13 @@ function Face({
         <span>{initials}</span>
       ) : (
         <img
-          src={`https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`}
+          src={src}
           alt=""
-          width={size === "hero" ? 350 : 96}
-          height={size === "hero" ? 254 : 70}
+          width={w}
+          height={h}
           loading={size === "hero" ? "eager" : "lazy"}
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={() => (src === full ? setFailed(true) : setSrc(full))}
         />
       )}
     </span>
