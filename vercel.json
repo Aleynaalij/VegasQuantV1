@@ -45,7 +45,8 @@
       "elo/headliner-player-first": false,
       "claude/dvp-inline-averages-refresh": false,
       "claude/nba-desk-build-a-lay-label": false,
-      "claude/ufc-desk": false
+      "claude/ufc-desk": false,
+      "claude/live-board": false
     }
   },
   "headers": [

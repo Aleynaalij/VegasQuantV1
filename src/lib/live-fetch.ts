@@ -1,5 +1,7 @@
 import {
   LIVE_PATHS,
+  SCORE_PATHS,
+  type ScoreSport,
   parseScoreboard,
   sameGame,
   scoreboardDays,
@@ -10,11 +12,11 @@ import { parseGameSummary, type LiveSummary } from "./live-game";
 import { boxIsFinal, parseLiveBox, type LiveBox } from "./live-sweat";
 
 /** Server-side ESPN reads shared by the live routes. Cached 20 seconds by the fetch layer. */
-export async function fetchLiveGames(sport: LiveSport): Promise<LiveGame[]> {
+export async function fetchLiveGames(sport: ScoreSport): Promise<LiveGame[]> {
   const boards = await Promise.all(
     scoreboardDays().map(async (day) => {
       const r = await fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/${LIVE_PATHS[sport]}/scoreboard?dates=${day}&limit=500${sport === "ncaab" ? "&groups=50" : ""}`,
+        `https://site.api.espn.com/apis/site/v2/sports/${SCORE_PATHS[sport]}/scoreboard?dates=${day}&limit=500${sport === "ncaab" ? "&groups=50" : ""}`,
         { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) },
       );
       if (!r.ok) throw Error(`Scores ${r.status}`);

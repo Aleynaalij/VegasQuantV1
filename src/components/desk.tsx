@@ -303,9 +303,6 @@ export default function DeskApp({
   const nflStats = deskStats(d.games.map((g) => ({ start: g.kickoff })));
   const nflGamesPanel = (
     <>
-      <SectionBoundary name="Next kickoff">
-        <HomeBrief games={d.games} />
-      </SectionBoundary>
       <SectionBoundary name="Live scores">
         <LiveNow
           sport="nfl"
@@ -316,6 +313,9 @@ export default function DeskApp({
             href: `/matchups/${g.slug}`,
           }))}
         />
+      </SectionBoundary>
+      <SectionBoundary name="Next kickoff">
+        <HomeBrief games={d.games} />
       </SectionBoundary>
       <SectionBoundary name="Game props">
         <HomeGameList games={d.games} />
@@ -479,10 +479,6 @@ export default function DeskApp({
             <SectionBoundary name="Past contributor results">
               <RubyHub resultsOnly />
             </SectionBoundary>
-            <SectionBoundary name="Next kickoff">
-              {/* The simulator returns here when it ships; until then the kickoff card leads Home. */}
-              <HomeBrief games={d.games} />
-            </SectionBoundary>
             <SectionBoundary name="Live scores">
               <LiveNow
                 sport="nfl"
@@ -493,6 +489,10 @@ export default function DeskApp({
                   href: `/matchups/${g.slug}`,
                 }))}
               />
+            </SectionBoundary>
+            <SectionBoundary name="Next kickoff">
+              {/* The simulator returns here when it ships; until then the kickoff card leads Home. */}
+              <HomeBrief games={d.games} />
             </SectionBoundary>
             <ReplaysEntry sport="nfl" />
             <SectionBoundary name="Game props">

@@ -17,12 +17,12 @@ const get = async (url: string, revalidate: number) => {
 };
 
 // The current UFC card from ESPN's public feed, with each fighter's profile (headshot, tale of the
-// tape, last five fights). Cached two minutes at the edge so results land during the card; a card
+// tape, last five fights). Cached 30 seconds at the edge so live fights and results land fast; a card
 // that finished more than twelve hours ago gives way to the next one on ESPN's calendar.
 export async function GET() {
   try {
     const now = Date.now();
-    const board = await get(`${BASE}/site/v2/sports/mma/ufc/scoreboard`, 120);
+    const board = await get(`${BASE}/site/v2/sports/mma/ufc/scoreboard`, 30);
     let card = parseCard(board);
     const done =
       !card ||
@@ -66,7 +66,7 @@ export async function GET() {
       { card: filled, source: "ESPN", fetchedAt: new Date(now).toISOString() },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=120",
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
         },
       },
     );

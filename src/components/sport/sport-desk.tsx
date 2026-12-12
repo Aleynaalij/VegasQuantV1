@@ -141,8 +141,8 @@ export default function SportDesk({
       count: page ? stats.today : null,
       panel: (
         <>
-          {brief}
           <LiveNow sport={sport} />
+          {brief}
           {error ? (
             <p role="status" className="vq-slate-empty">
               The {info.name} schedule could not load.{" "}
@@ -262,6 +262,7 @@ export default function SportDesk({
   return (
     <div className="sport-home" data-sport={sport}>
       {sport === "nhl" && page && !error ? <FrankAnniversaryFireworks /> : null}
+      <LiveNow sport={sport} />
       <SportBrief
         sport={sport}
         games={games}
@@ -274,7 +275,6 @@ export default function SportDesk({
               : "Loading the slate."
         }
       />
-      <LiveNow sport={sport} />
       {sport === "nhl" && !burgundyShortcuts ? (
         <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
           Anytime goal scorers: price vs his season →

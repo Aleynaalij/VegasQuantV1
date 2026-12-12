@@ -15,10 +15,26 @@ export const LIVE_PATHS: Record<LiveSport, string> = {
 export const isLiveSport = (s: unknown): s is LiveSport =>
   typeof s === "string" && Object.prototype.hasOwnProperty.call(LIVE_PATHS, s);
 
+/**
+ * Sports with a live scoreboard on their desk: the live sports plus the Premier League (Mike, Dec 12:
+ * live games hard to track on the soccer page). Soccer has scores only; box scores, sweats and the
+ * game hub stay with LiveSport.
+ */
+export type ScoreSport = LiveSport | "soccer";
+export const SCORE_PATHS: Record<ScoreSport, string> = {
+  ...LIVE_PATHS,
+  soccer: "soccer/eng.1",
+};
+export const isScoreSport = (s: unknown): s is ScoreSport =>
+  typeof s === "string" && Object.prototype.hasOwnProperty.call(SCORE_PATHS, s);
+const LOGO = /^https:\/\/a\.espncdn\.com\/[\w./-]+\.png$/;
+
 export type LiveTeam = {
   name: string;
   abbreviation: string;
   score: number | null;
+  /** ESPN's team logo, when it is one of ESPN's own images. */
+  logo?: string | null;
 };
 
 export type LiveGame = {
@@ -60,6 +76,10 @@ export function parseScoreboard(data: unknown): LiveGame[] {
               team.abbreviation || team.shortDisplayName || team.displayName,
             ),
             score: score(t.score),
+            logo:
+              typeof team.logo === "string" && LOGO.test(team.logo)
+                ? team.logo
+                : null,
           }
         : null;
     };

@@ -20,6 +20,7 @@ import {
   type MarketBoard,
 } from "@/lib/ufc-odds";
 import "./ufc-desk.css";
+import "./live-board.css";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -112,6 +113,7 @@ export default function UfcDesk() {
             {card.city ? `, ${card.city}` : ""}
             {card.broadcast ? ` · ${card.broadcast}` : ""}
           </p>
+          <UfcLive bouts={card.bouts} />
           <LinesNote state={lines} />
           {main ? (
             <Headliner bout={main} quotes={quotes} now={now} lines={lines} />
@@ -255,6 +257,80 @@ function Price({ row, fallback }: { row: LineRow | null; fallback: string }) {
 }
 
 const finished = (b: Bout) => b.state === "post";
+
+/**
+ * Fight night: the bout in the cage now, then the latest results, at the top of the desk (Mike,
+ * Dec 12: live action easy to track). The card refreshes every 30 seconds.
+ */
+function UfcLive({ bouts }: { bouts: Bout[] }) {
+  const live = bouts.filter((b) => b.state === "in");
+  const done = bouts
+    .filter(finished)
+    .sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
+    .slice(0, live.length ? 2 : 3);
+  // Before the first bout, or long after the card, the desk itself says it all.
+  if (!live.length && !done.length) return null;
+  if (!live.length && bouts.every(finished)) return null;
+  return (
+    <section
+      className={`live-now live-board ufc-live${live.length ? " is-live" : ""}`}
+      aria-label="Fights in progress and latest results"
+    >
+      <header className="live-board-head">
+        <h2 className="live-now-title">
+          {live.length ? (
+            <>
+              <i className="live-beacon" aria-hidden="true" />
+              In the cage
+            </>
+          ) : (
+            "Latest results"
+          )}
+        </h2>
+      </header>
+      <ul className="live-board-list">
+        {[...live, ...done].map((b) => (
+          <li key={b.id} className={`live-now-game live-card is-${b.state}`}>
+            <div>
+              <span className="live-card-top">
+                {b.state === "in" ? (
+                  <b className="live-pill">
+                    <i aria-hidden="true" />
+                    LIVE
+                  </b>
+                ) : (
+                  <b className="live-pill is-final">FINAL</b>
+                )}
+                <span className="live-clock">
+                  {b.state === "post" ? (b.result ?? "Final") : b.status}
+                </span>
+                <span className="live-books">{b.weightClass}</span>
+              </span>
+              {b.fighters.map((f) => (
+                <span
+                  key={f.id}
+                  className={`live-card-row${b.winner === f.id ? " is-leading" : ""}`}
+                >
+                  <span className="live-team">
+                    <Face f={f} won={b.winner === f.id} />
+                    <span className="live-name">
+                      <b>{f.name}</b>
+                      <small>{f.record}</small>
+                    </span>
+                    {b.winner === f.id ? (
+                      <strong className="live-score ufc-win">W</strong>
+                    ) : null}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="live-now-note">ESPN results, refreshed every 30 seconds.</p>
+    </section>
+  );
+}
 
 function Headliner({
   bout,
