@@ -253,7 +253,9 @@ export function normalizeMarkets(
           // Quarter lines (2.25, 2.75) settle half-and-half; only whole and half goals are shown.
           if (sport === "soccer" && line !== null && !Number.isInteger(line * 2))
             continue;
-          if (m.key === "player_assists" && (line == null || Number.isInteger(line))) continue;
+          if (m.key === "player_assists" && (line == null || Number.isInteger(line) ||
+              typeof o.description !== "string" || !["Over", "Under"].includes(o.name) ||
+              Math.abs(o.price) > 100000 || o.suspended_at != null || m.suspended_at != null)) continue;
           const settlement = isPlayer && sport !== "soccer"
             ? "skater_stats_excluding_shootout"
             : sport === "soccer"
@@ -319,6 +321,7 @@ export function dates(now = Date.now(), back = 1, ahead = 7) {
   );
 }
 export function scoreboardUrl(sport: NewSport, day: string) {
+  if (sport === "soccer" && !/^\d{8}$/.test(day)) throw Error("Expected one soccer schedule day");
   return `https://site.api.espn.com/apis/site/v2/sports/${paths[sport]}/scoreboard?dates=${day}&limit=1000${sport === "ncaab" ? "&groups=50" : ""}`;
 }
 export function summaryUrl(sport: NewSport, id: string) {
@@ -335,11 +338,12 @@ export type BookSnapshot = {
     name: string;
     description?: string;
     point?: number;
+    provider_updated_at?: string;
     price: number;
   }[];
 };
 /**
- * The other five books' quotes, held to exactly FanDuel's matching and validation, as one snapshot
+ * Comparison quotes, including explicitly requested FanDuel soccer assists, as one snapshot
  * per game, book and market. Outcomes are keyed the way Vegas Quant compares them: the side (home or
  * away) or direction (Over, Under, Yes), the player and the line.
  *
@@ -363,29 +367,26 @@ export function bookSnapshots(
       !(sport === "nhl" && m === "player_shots_on_goal") &&
       (allowedMarkets[sport] as readonly string[]).includes(m),
   );
+  const includeFanDuel = sport === "soccer" && markets.includes("player_assists");
   for (const e of array(Array.isArray(events) ? events : [events])) {
     if (e.sport_key !== oddsKeys[sport]) continue;
     const g = gameForEvent(e, games);
-    if (
-      !g ||
-      Date.parse(g.start_time) <= now ||
-      g.start_time_tbd ||
-      g.completed
-    )
-      continue;
-    for (const bookKey of Object.keys(BOOK_NAMES) as BookKey[])
-      if (bookKey !== "fanduel")
-        for (const market of markets)
-          out.set(JSON.stringify([g.id, bookKey, market]), {
-            game_id: g.id,
-            book: BOOK_NAMES[bookKey],
-            market,
-            observed_at: at,
-            outcomes: [],
-          });
+    if (!g || Date.parse(g.start_time) <= now || g.start_time_tbd || g.completed) continue;
+    for (const bookKey of Object.keys(BOOK_NAMES) as BookKey[]) {
+      for (const market of markets) {
+        if (bookKey === "fanduel" && !(includeFanDuel && market === "player_assists")) continue;
+        out.set(JSON.stringify([g.id, bookKey, market]), {
+          game_id: g.id,
+          book: BOOK_NAMES[bookKey],
+          market,
+          observed_at: at,
+          outcomes: [],
+        });
+      }
+    }
   }
   for (const bookKey of Object.keys(BOOK_NAMES) as BookKey[]) {
-    if (bookKey === "fanduel") continue;
+    if (bookKey === "fanduel" && !includeFanDuel) continue;
     for (const m of normalizeMarkets(
       events,
       sport,
@@ -394,6 +395,7 @@ export function bookSnapshots(
       now,
       bookKey,
     )) {
+      if (bookKey === "fanduel" && m.market !== "player_assists") continue;
       if (m.market === "player_assists" && !markets.includes(m.market)) continue;
       const k = JSON.stringify([m.game_id, bookKey, m.market]);
       const snap = out.get(k) || {
@@ -407,6 +409,7 @@ export function bookSnapshots(
         name: (m.side || m.direction)!,
         ...(m.player ? { description: m.player } : {}),
         ...(m.line === null ? {} : { point: m.line }),
+        ...(bookKey === "fanduel" ? {provider_updated_at: m.observed_at} : {}),
         price: m.odds,
       });
       out.set(k, snap);

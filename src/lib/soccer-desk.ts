@@ -304,7 +304,7 @@ export function matchProps(
 }
 
 /** Books that post Premier League player props. */
-export const PROP_BOOKS = ["DraftKings", "BetMGM", "Caesars", "BetRivers", "Fanatics"] as const;
+export const PROP_BOOKS = ["FanDuel", "DraftKings", "BetMGM", "Caesars", "BetRivers", "Fanatics"] as const;
 
 /**
  * When a match's player-prop prices are due: the feed pulls each match once inside 24 hours of

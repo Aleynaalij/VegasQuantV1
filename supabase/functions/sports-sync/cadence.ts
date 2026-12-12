@@ -15,9 +15,7 @@ export function linesAllowed(sport: string, linesReserved: number, cost: number)
   const cap = LINES_CAP[sport];
   return cap === undefined || linesReserved + cost <= cap;
 }
-/** Player markets per event pull. The Odds API bills one credit per market returned. FanDuel posts
- *  no Premier League player markets; DraftKings neither. BetMGM, Caesars, BetRivers and Fanatics
- *  price anytime scorers; BetRivers prices shots on target (probe, Dec 8). */
+/** Base player markets per event pull. Optional assists share the same soccer prop cap. */
 export const PROP_MARKETS: Record<string, string> = {
   nhl: "player_points,player_goals,player_goal_scorer_anytime",
   soccer: "player_goal_scorer_anytime,player_shots_on_target",
