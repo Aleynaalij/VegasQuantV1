@@ -8,8 +8,9 @@ test("production Home renders the new Home directly, with no client-side swap fr
   const home = readFileSync("src/app/page.tsx", "utf8");
   const gate = home.indexOf("if (productionOwnerPreviewConfigured())");
   assert.ok(gate > 0);
-  const branch = home.slice(gate, home.indexOf(");", gate) + 2);
-  assert.match(branch, /<Home3Experience/);
+  const branch = home.slice(gate, home.indexOf(";", gate) + 1);
+  assert.match(branch, /<Home3Experience\s+schedule=\{schedule\}/);
+  assert.doesNotMatch(home.slice(home.indexOf("const schedule ="), gate), /\bawait\b/);
   assert.doesNotMatch(branch, /VqLobby|ProductionOwnerExperience/);
   assert.doesNotMatch(home, /ProductionOwnerExperience/);
   // The redirect for old ?game= links still runs before any Home renders.

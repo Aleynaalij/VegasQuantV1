@@ -629,7 +629,7 @@ html[data-theme] body .top-actions .top-profile:focus-visible { outline: 3px sol
   background:radial-gradient(ellipse at 50% 44%, #10382b99, transparent 55%),
     repeating-linear-gradient(45deg, #ffffff04 0 1px, transparent 1px 26px),
     repeating-linear-gradient(-45deg, #ffffff04 0 1px, transparent 1px 26px), #07080b;
-  pointer-events:none; animation:vq-opening-exit 1.8s ease both;
+  pointer-events:none; animation:vq-opening-exit .5s ease both;
 }
 .vq-opening-emblem {
   width:min(61vw,260px); aspect-ratio:1; display:grid; place-items:center;
@@ -643,7 +643,7 @@ html[data-theme] body .top-actions .top-profile:focus-visible { outline: 3px sol
   font-size:clamp(20px,5vw,27px); letter-spacing:.18em; margin-top:30px;
 }
 .vq-welcome-mark { width:110px; height:auto; margin-bottom:18px; }
-@keyframes vq-opening-exit { 0%,82% { opacity:1; } 100% { opacity:0; visibility:hidden; } }
+@keyframes vq-opening-exit { 0%,60% { opacity:1; } 100% { opacity:0; visibility:hidden; } }
 @media (prefers-reduced-motion:reduce) { .vq-brand-opening { animation:vq-opening-exit .25s step-end both !important; } }
 /* Installed app: the OS launch screen already showed the mark, so don't repeat it. */
 @media (display-mode:standalone), (display-mode:fullscreen) { .vq-brand-opening { display:none; } }

@@ -31,8 +31,8 @@ export default async function Home({
         params.append(key, v);
     permanentRedirect(`/nfl?${params.toString()}#home-games`);
   }
-  const desk = await getDeskOrEmpty();
-  if (consumerExperienceEnabled(process.env))
+  if (consumerExperienceEnabled(process.env)) {
+    const desk = await getDeskOrEmpty();
     return (
       <Suspense fallback={<p role="status">Opening Home…</p>}>
         <HomeExperience
@@ -41,24 +41,20 @@ export default async function Home({
         />
       </Suspense>
     );
+  }
+  // Start one request per page. Stream only the schedule to modern Home so
+  // the account check, headlines and other sports can start independently.
+  const schedule = getDeskOrEmpty().then((desk) => ({
+    games: desk.games,
+    unavailable: Boolean(desk.unavailable),
+  }));
   if (burgundyPresentationEnabled())
-    return (
-      <Home3Experience
-        burgundyPreview
-        nflGames={desk.games}
-        nflUnavailable={Boolean(desk.unavailable)}
-      />
-    );
+    return <Home3Experience burgundyPreview schedule={schedule} />;
   // Production: the new Home for everyone, rendered by the server, so the classic lobby never
   // flashes first (Mike, 2026-11-28: "remove the old one entirely"). Signed-out visitors get it too;
   // member-only sections lock themselves. Unsetting HOME2_PRODUCTION restores the classic lobby.
   if (productionOwnerPreviewConfigured())
-    return (
-      <Home3Experience
-        nflGames={desk.games}
-        nflUnavailable={Boolean(desk.unavailable)}
-      />
-    );
+    return <Home3Experience schedule={schedule} />;
   // The glass redesign's own preview deployment (and VQ_GLASS_HOME=1 locally) shows the same Home as
   // production so it can be reviewed on a link. Staging, CI and every other preview keep the lobby.
   if (
@@ -66,12 +62,8 @@ export default async function Home({
       process.env.VERCEL_GIT_COMMIT_REF === "claude/glass-redesign") ||
     process.env.VQ_GLASS_HOME === "1"
   )
-    return (
-      <Home3Experience
-        nflGames={desk.games}
-        nflUnavailable={Boolean(desk.unavailable)}
-      />
-    );
+    return <Home3Experience schedule={schedule} />;
+  const desk = await schedule;
   return (
     <VqLobby nflGames={desk.games} nflUnavailable={Boolean(desk.unavailable)} />
   );
