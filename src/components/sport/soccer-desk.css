@@ -1,5 +1,123 @@
+.soccer-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 auto 16px;
+  max-width: 1100px;
+}
+.soccer-picker-title, .soccer-picker-title label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.soccer-picker-title strong {
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.soccer-picker-title label {
+  position: relative;
+  min-height: 44px;
+  gap: 5px;
+  color: var(--gold);
+}
+.soccer-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+}
+.soccer-picker-title label:focus-within {
+  outline: 2px solid var(--gold);
+  border-radius: 8px;
+}
+.soccer-leagues, .soccer-dates {
+  display: flex;
+  position: relative;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  padding-block: 3px;
+}
+.soccer-leagues {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 9px;
+}
+html[data-theme] body :is(.soccer-leagues, .soccer-dates) button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--panel);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html[data-theme] body .soccer-leagues button[aria-selected="true"] {
+  background: linear-gradient(170deg, #ffe9ad, #eac267);
+  border-color: #ffe4a1;
+  color: #24170c;
+}
+html[data-theme] body .soccer-dates button {
+  display: grid;
+  gap: 3px;
+  border-radius: 12px;
+  max-width: 150px;
+}
+html[data-theme] body .soccer-dates button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+html[data-theme] body :is(.soccer-leagues, .soccer-dates) button:hover {
+  border-color: var(--gold);
+}
+html[data-theme] body :is(.soccer-leagues, .soccer-dates) button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+.soccer-day h2 span, .soccer-dates small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+#soccer-board, .soccer-day { min-width: 0; }
+.soccer-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.soccer-weeks button {
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 8px;
+}
+.soccer-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.soccer-weeks button { flex: 1; }
+.soccer-weeks button:disabled { opacity: .5; }
+.soccer-weeks button[aria-pressed="true"] { border-color: var(--gold); }
 .soccer-desk {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   max-width: 1100px;
   margin-inline: auto;

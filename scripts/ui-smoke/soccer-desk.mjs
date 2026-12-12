@@ -199,7 +199,7 @@ export async function checkSoccerDesk(browser, base, session) {
     await changeViewer("B");
     // The match's own prop list (the player cards above repeat the name).
     await page
-      .locator(".soccer-day")
+      .locator(".soccer-match")
       .getByText("Sample Player B", { exact: true })
       .waitFor({ state: "attached" });
     release.resolve();
@@ -219,8 +219,64 @@ export async function checkSoccerDesk(browser, base, session) {
       .waitFor();
     assert.equal(await report.count(), 0);
     assert.equal(await page.locator(".soccer-match dl").count(), 0);
+    const picker = page.getByRole("combobox", { name: "Competition", exact: true });
+    assert.equal(await picker.locator("option").count(), 15);
+    const featured = [
+      ["eng.1", "Premier League"], ["esp.1", "LaLiga"], ["fra.1", "Ligue 1"],
+      ["ita.1", "Serie A"], ["ger.1", "Bundesliga"], ["uefa.champions", "UEFA Champions League"],
+      ["por.1", "Liga Portugal"], ["ned.1", "Eredivisie"],
+    ];
+    assert.deepEqual(await picker.locator("option").evaluateAll(options =>
+      options.slice(0, 8).map(o => [o.value, o.textContent])), featured);
+    let unavailable = false;
+    await page.route("**/api/soccer/fixtures?*", route => {
+      const league = new URL(route.request().url()).searchParams.get("league");
+      if (unavailable) return route.fulfill({ status: 503 });
+      return route.fulfill({ json: {
+        league, days: Array.from({ length: 7 }, (_, i) => at(24*i).slice(0,10)),
+        missing: [], games: [{ ...games[4], home: { name: "Home " + league },
+          away: { name: "Sample Barcelona" }, updated_at: at(0), home_score: 2, away_score: 1 },
+          { ...games[4], id: "second", start_time: at(26), updated_at: at(0),
+            home_score: 3, away_score: 0 }],
+      } });
+    });
+    await page.setViewportSize({width:320,height:844});
+    const tabs = page.getByRole("tablist", {name: "Featured competitions"}).getByRole("tab");
+    assert.equal(await tabs.count(), 8);
+    for (const [id, name] of featured.slice(1)) {
+      const tab = tabs.filter({hasText: name.replace("UEFA ", "")});
+      await tab.tap();
+      await page.getByRole("heading", {name, exact:true}).waitFor();
+      assert.equal(await tab.getAttribute("aria-selected"), "true");
+      assert.equal(await picker.inputValue(), id);
+      assert.equal(new URL(page.url()).searchParams.get("league"), id);
+      await page.locator(".soccer-club").filter({hasText: "Home " + id}).waitFor();
+      await page.getByText("2–1", {exact:true}).waitFor();
+      assert.equal(await page.locator(".epl-report, .soccer-props, .soccer-lines").count(), 0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), name);
+    }
+    const dates = page.getByRole("group", {name: "Match dates in Eastern time"}).getByRole("button");
+    assert.equal(await dates.count(), 2);
+    await dates.last().tap();
+    await page.getByText("3–0", {exact:true}).waitFor();
+    assert.equal(await page.locator(".soccer-match").count(), 1);
+    await page.setViewportSize({width:1280,height:900});
+    await tabs.last().press("ArrowLeft");
+    await page.getByRole("heading", {name:"Liga Portugal",exact:true}).waitFor();
+    await page.goBack();
+    await page.getByRole("heading", {name:"Eredivisie",exact:true}).waitFor();
+    await picker.selectOption("eng.fa");
+    await page.getByRole("tab", {name:"FA Cup", selected:true}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.setViewportSize({width:320,height:844});
+    unavailable = true;
+    await picker.selectOption("ger.1");
+    await page.getByText(/Schedule unavailable/).waitFor();
+    assert.equal(await page.locator(".soccer-club").count(), 0);
+    await picker.selectOption("eng.1");
+    await page.getByText("Sign in as a member to see sportsbook prices.").waitFor();
     console.log(
-      "ok  /soccer @390 synthetic viewer swap, logout, timing, status and failure",
+      "ok  /soccer @320/390/1280 synthetic league tabs, matchdays, Back, viewer swap, logout and failure",
     );
   } finally {
     release.resolve();
