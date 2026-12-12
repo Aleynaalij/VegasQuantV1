@@ -469,3 +469,18 @@ test("the read: books' view from the boards and record facts", () => {
   );
   assert.equal(foldName("Zoë  Marr"), "zoe marr");
 });
+
+test("Commons v2 accepts one attributed page and still rejects unsafe assets", () => {
+  const v1 = info({ LicenseShortName: "CC BY 3.0", Artist: "Synthetic photographer" });
+  const page = v1.query.pages["9"];
+  const v2 = (...pages: unknown[]) => ({ query: { pages } });
+  assert.equal(commonsPhoto(v2(page)).ok, true);
+  assert.deepEqual(commonsPhoto(v2(page)), commonsPhoto(v1));
+  for (const bad of [
+    v2(), v2(page, page), v2({ ...page, missing: true }),
+    v2(info({ LicenseShortName: "CC BY 3.0" }).query.pages["9"]),
+    v2(info({ LicenseShortName: "CC BY-NC 4.0", Artist: "X" }).query.pages["9"]),
+    v2(info({ LicenseShortName: "CC BY-ND 4.0", Artist: "X" }).query.pages["9"]),
+    v2(info({ LicenseShortName: "CC BY 3.0", Artist: "X" }, { thumburl: "https://example.test/portrait.jpg" }).query.pages["9"]),
+  ]) assert.equal(commonsPhoto(bad).ok, false);
+});

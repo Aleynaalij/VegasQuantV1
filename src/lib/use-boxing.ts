@@ -11,6 +11,7 @@ import { onUserChange } from "@/lib/auth-user";
 import { FIGHT_QUOTES_MAX_AGE, type FightQuoteRow } from "@/lib/ufc-odds";
 import type { LinesState } from "@/lib/use-ufc";
 import { fighterIndex, type ApprovedFighter } from "@/lib/boxing-fighters";
+import { boxingPricesAllowed, filterBoxingPrices, verifyBoxingBout } from "@/lib/boxing-bout-identity";
 
 export type BoxingBout = {
   id: string;
@@ -31,6 +32,10 @@ export function boxingBoard(bouts: BoxingBout[], now: number): BoxingBout[] {
         /^[0-9]{1,12}$/.test(b.id) &&
         now - Date.parse(b.seen_at) <= BOXING_SEEN_MAX_AGE,
     )
+    .flatMap((bout) => {
+      const verified = verifyBoxingBout(bout);
+      return verified ? [verified] : [];
+    })
     .sort(
       (a, b) =>
         Number(b.live) - Number(a.live) ||
@@ -96,7 +101,7 @@ export function useBoxing() {
   }, [retry]);
 
   const ids = bouts
-    .filter((b) => !b.live)
+    .filter((b) => !b.live && boxingPricesAllowed(b.id))
     .map((b) => b.id)
     .join();
   useEffect(() => {
@@ -130,7 +135,7 @@ export function useBoxing() {
           .limit(2000);
         if (mine !== seq) return;
         if (r.error || !Array.isArray(r.data)) throw new Error("lines");
-        setQuotes(r.data as FightQuoteRow[]);
+        setQuotes(filterBoxingPrices(r.data as FightQuoteRow[]));
         setLines("ready");
       } catch {
         if (mine !== seq) return;
