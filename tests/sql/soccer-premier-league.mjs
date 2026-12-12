@@ -209,6 +209,16 @@ await run("20261212150000_soccer_propline.sql");
 const combined = { ...snap, book: "FanDuel", market: "goal_or_assist",
   outcomes: [{ name: "Yes", description: "Sample Player", price: 175, event_id: "777", provider_updated_at: at }] };
 const collect = (row) => rpc("ingest_sports_books", { sport: "soccer", snapshots: [row] });
+const fdAssist = { ...assist, book: "FanDuel", outcomes: [{ ...assist.outcomes[0], name: "Over", provider_updated_at: at }] };
+await assert.rejects(collect(fdAssist), /invalid/i);
+await run("20261212160000_soccer_fanduel_assists.sql");
+assert.equal((await collect(fdAssist)).book_quotes_inserted, 1);
+assert.equal((await collect(fdAssist)).book_quotes_inserted, 0);
+for (const change of [{provider_updated_at:null}, {provider_updated_at:new Date(now - 3600000).toISOString()}, {name:"Yes"}, {point:1}, {point:0.25}, {point:null}, {description:" "}]) {
+  await assert.rejects(collect({ ...fdAssist, outcomes: [{...fdAssist.outcomes[0], ...change}] }), /invalid/i);
+}
+await assert.rejects(collect({ ...fdAssist, market: "player_goal_scorer_anytime" }), /invalid/i);
+assert.equal((await collect({ ...fdAssist, outcomes: [] })).book_quotes_inserted, 1);
 assert.equal((await collect(combined)).book_quotes_inserted, 1);
 await assert.rejects(collect({ ...snap, book: "FanDuel" }), /invalid/i);
 await assert.rejects(collect({ ...combined, book: "DraftKings" }), /invalid/i);

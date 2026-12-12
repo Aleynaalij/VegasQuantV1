@@ -83,7 +83,8 @@ export function propLineSnapshots(
           o.name.length > 120 ||
           o.point !== null ||
           o.side !== null ||
-          o.description !== "" ||
+          // FanDuel repeats the player name. Reject any other qualifier.
+          (o.description !== "" && !(key === "fanduel" && o.description === o.name)) ||
           o.suspended_at != null ||
           typeof o.price !== "number" ||
           !Number.isInteger(o.price) ||

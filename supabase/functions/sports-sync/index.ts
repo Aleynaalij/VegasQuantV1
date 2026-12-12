@@ -1,3 +1,4 @@
+import { read } from "./source.ts";
 import { storeEventProps } from "./event-props.ts";
 import { createClient } from "@supabase/supabase-js";
 import { contextBatch } from "./context-schedule.ts";
@@ -90,33 +91,6 @@ async function books(
     errors.push("books: " + msg(e).slice(0, 100));
   }
 }
-async function read(url: string) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(15000),
-    headers: {
-      "User-Agent": "VegasQuant/1.0 (sports research; vegasquant.app)",
-      Accept: "application/json",
-    },
-  });
-  if (!res.ok) throw Error(`Source HTTP ${res.status}`);
-  const body = await res.text();
-  const retrievedAt = new Date().toISOString();
-  if (body.length > 10000000) throw Error("Source too large");
-  const clean = new URL(url);
-  clean.searchParams.delete("apiKey");
-  return {
-    data: JSON.parse(body),
-    source: {
-      url: clean.toString(),
-      sha256: await sha256(body),
-      retrieved_at: retrievedAt,
-      body,
-    },
-    remaining: res.headers.has("x-requests-remaining")
-      ? Number(res.headers.get("x-requests-remaining"))
-      : null,
-  };
-}
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST")
     return new Response("Method not allowed", { status: 405 });
@@ -161,8 +135,10 @@ Deno.serve(async (req: Request) => {
                     await rpc("ingest_sports", { p: { sport, source: summary.source,
                       details: { soccer_contributions: game.provider_id } } });
                     game.contributions = stats;
-                  } catch {
-                    console.warn("Soccer contributions unavailable", game.provider_id);
+                  } catch (error) {
+                    const reason = error instanceof Error && /^Summary HTTP [0-9]{3}$/.test(error.message)
+                      ? error.message : "summary or storage unavailable";
+                    console.warn("Soccer contributions unavailable", game.provider_id, reason);
                   }
                 }));
               }
@@ -568,8 +544,7 @@ Deno.serve(async (req: Request) => {
             const r = await read(
               `https://api.the-odds-api.com/v4/sports/${oddsKeys[sport]}/events/${e.id}/odds?apiKey=${encodeURIComponent(key)}&bookmakers=${BOOKMAKERS}&markets=${markets}&oddsFormat=american`,
             );
-            // FanDuel posts no Premier League player markets, so soccer props are other books only
-            // (sports_book_quotes); sports_markets keeps soccer to FanDuel's match markets.
+            // Soccer player props, including FanDuel assists, are comparison quotes only.
             await storeEventProps(
               sport,
               async () => {

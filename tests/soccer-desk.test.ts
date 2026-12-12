@@ -1,3 +1,4 @@
+import { read } from "../supabase/functions/sports-sync/source";
 import { propLineSnapshots, readPropLine } from "../supabase/functions/sports-sync/propline";
 import { storeEventProps } from "../supabase/functions/sports-sync/event-props";
 import test from "node:test";
@@ -10,6 +11,7 @@ import {
   normalizeMarkets,
   bookSnapshots,
   scoreboardUrl,
+  summaryUrl,
 } from "../supabase/functions/sports-sync/normalize";
 import {
   DAILY_CAP,
@@ -731,6 +733,14 @@ test("direct Score or Assist is distinct, price-checked, fresh, and removed on w
       { ...market, outcomes: [{ ...player, price: 155 }] }] }] };
   const snapshots = (data: unknown, t = now) => propLineSnapshots(data, [game], t)
     .map(s => ({ game_id: s.game_id, observed_at: s.observed_at, payload: s }));
+  const labelled = (description: unknown, key = "fanduel") => snapshots([{
+    ...event, bookmakers: [{key, markets: [{...market, outcomes: [{...player, description}]}]}],
+  }]).flatMap(s => s.payload.outcomes);
+  assert.equal(labelled(player.name)[0].description, player.name);
+  assert.equal(labelled(player.name, "fanatics").length, 0);
+  for (const label of [game.home.name, "To Score or Assist", "First half", "No", "Other player", "2+ goals", null, 1]) {
+    assert.equal(labelled(label).length, 0);
+  }
   const rows = snapshots([event]);
   const result = matchProps(rows, game.id, now);
   assert.deepEqual(result.combined[0].best, { book: "FanDuel", price: 180, observedAt: seen });
@@ -748,4 +758,42 @@ test("direct Score or Assist is distinct, price-checked, fresh, and removed on w
     const changed = { ...event, bookmakers: [{ key: "fanduel", markets: [{ ...market, ...change }] }] };
     assert.equal(matchProps(snapshots([changed]), game.id, now).combined.length, 0);
   }
+});
+
+test("FanDuel assists are opt-in comparisons, including withdrawals, never match prices", () => {
+  const outcome = { name: "Over", description: "Test Player", point: 0.5, price: 220 };
+  const market = { key: "player_assists", last_update: source.retrieved_at, outcomes: [outcome] };
+  const read = (markets: unknown[], enabled = true) =>
+    bookSnapshots(booksEvent([{key:"fanduel", markets}]), "soccer", [game], source, now,
+      soccerPropRequest(enabled, 3, 1).markets.split(",")).filter(s => s.book === "FanDuel");
+  assert.deepEqual(read([market], false), []);
+  const snaps = read([market, scorer, shotsOnTarget]);
+  assert.equal(snaps.length, 1);
+  assert.equal(snaps[0].market, market.key);
+  assert.deepEqual(snaps[0].outcomes, [{...outcome, provider_updated_at:source.retrieved_at}]);
+  const rows = [quoteRow("FanDuel", market.key, snaps[0].outcomes, now)];
+  assert.equal(matchProps(rows, game.id, now).assists[0].best.book, "FanDuel");
+  for (const changed of [[], [{...market, last_update: null}], [{...market, suspended_at: source.retrieved_at}],
+    [{...market, outcomes:[{...outcome, point:1}]}]]) {
+    const withdrawn = read(changed);
+    assert.deepEqual(withdrawn[0].outcomes, []);
+    assert.deepEqual(matchProps([...rows, quoteRow("FanDuel", market.key, withdrawn[0].outcomes, now+1)],
+      game.id, now+1).assists, []);
+  }
+});
+
+test("ESPN probe and worker use a single day and identify failing endpoint without URLs", async () => {
+  assert.throws(() => scoreboardUrl("soccer", "20261205-20261212"), /one soccer schedule day/);
+  const deny: typeof fetch = async (_input, init) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("Accept"), "application/json");
+    assert.match(headers.get("User-Agent") || "", /^VegasQuant\//);
+    return new Response("private response", {status:403});
+  };
+  await assert.rejects(read(scoreboardUrl("soccer", "20261212"), deny), {message:"Scoreboard HTTP 403"});
+  await assert.rejects(read(summaryUrl("soccer", "401878742"), deny), {message:"Summary HTTP 403"});
+  const result = await read("https://example.invalid/odds?apiKey=private", async () =>
+    new Response("{}", {headers:{"x-requests-remaining":"1001"}}));
+  assert.equal(result.source.url, "https://example.invalid/odds");
+  assert.equal(result.remaining, 1001);
 });
