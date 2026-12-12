@@ -338,6 +338,9 @@ for (const width of [390, 1280]) {
         "NBA",
         "NHL",
         "NCAAB",
+        "Soccer",
+        "UFC",
+        "Boxing",
       ]);
       assert.equal(await sports.first().getAttribute("aria-pressed"), "true");
       await sports.nth(2).click();
