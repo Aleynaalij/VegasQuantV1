@@ -93,6 +93,20 @@ function nested(a: string[], b: string[]) {
   return short.length >= 2 && short.every((w) => long.includes(w));
 }
 
+/** Photo and crest for a player in this match: only from an unambiguous roster match (identify). */
+export function playerFace(
+  player: string,
+  game: SportGame,
+  clubs: Map<string, RosterEntry[]> = roster(),
+) {
+  const who = identify(player, game, clubs);
+  return {
+    who,
+    photo: who?.e.photo ? photoUrl(who.e.id) : null,
+    crest: who ? crestUrl(who.e.club) : null,
+  };
+}
+
 /**
  * Cards for every upcoming match with prices, most likely scorers first. Players quoted only for
  * shots follow, by their shots price. `props` is matchProps per game id.
@@ -119,14 +133,14 @@ export function soccerCards(
       scorer: PropRow | null,
       shots: PropRow | null,
     ) => {
-      const who = identify(player, game, clubs);
+      const { who, photo, crest } = playerFace(player, game, clubs);
       return {
         gameId: game.id,
         game,
         player,
         club: who ? { id: who.e.club, abbr: who.abbr, side: who.side } : null,
-        photo: who?.e.photo ? photoUrl(who.e.id) : null,
-        crest: who ? crestUrl(who.e.club) : null,
+        photo,
+        crest,
         scorer,
         shots,
       };

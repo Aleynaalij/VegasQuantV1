@@ -64,16 +64,61 @@ const game = {
   },
   updated_at: iso(-60),
 };
+// FanDuel's match snapshot is two hours old (its rows expired long ago): it still competes, and
+// loses to the other books below.
+const fanduel = ["home", "draw", "away"].map((side, i) => ({
+  id: "fd-" + side,
+  game_id: game.id,
+  sport: "soccer",
+  book: "FanDuel",
+  market: "h2h",
+  period: "full_game",
+  selection: side,
+  player: null,
+  athlete_id: null,
+  side,
+  direction: null,
+  line: null,
+  odds: [180, 240, 110][i],
+  observed_at: iso(-120),
+  expires_at: iso(-90),
+  settlement: "regulation_90",
+  settlement_note: "",
+  source: game.source,
+}));
 const page = (access) => ({
   version: 1,
   sport: "soccer",
   access,
   games: [game],
-  markets: [],
+  markets: access ? fanduel : [],
   facts: [],
 });
 const unknown = "Fixture Unknown Striker";
+const line = (book, market, outcomes) => ({
+  game_id: game.id,
+  observed_at: iso(-45),
+  payload: { book, market, outcomes },
+});
 const quotes = [
+  line("DraftKings", "h2h", [
+    { name: "home", price: 200 },
+    { name: "draw", price: 250 },
+    { name: "away", price: 120 },
+  ]),
+  line("BetMGM", "h2h", [
+    { name: "home", price: 190 },
+    { name: "draw", price: 270 },
+    { name: "away", price: 115 },
+  ]),
+  line("DraftKings", "totals", [
+    { name: "Over", point: 2.5, price: -135 },
+    { name: "Under", point: 2.5, price: 105 },
+  ]),
+  line("BetMGM", "totals", [
+    { name: "Over", point: 2.5, price: -140 },
+    { name: "Under", point: 2.5, price: 100 },
+  ]),
   {
     game_id: game.id,
     observed_at: iso(-30),
@@ -206,8 +251,30 @@ try {
         assert.equal(await third.locator(".sr-crest > span").innerText(), "FS");
         await p.getByText(/Player photos and club crests: ESPN/).waitFor();
         assert.ok(quoteReads >= 1);
+        // Match lines: the best price per outcome across books, FanDuel's old snapshot included.
+        const three = await p.locator(".soccer-three").innerText();
+        assert.match(three, /\+200[\s\S]*DraftKings[\s\S]*\+270[\s\S]*BetMGM[\s\S]*\+120[\s\S]*DraftKings/);
+        assert.match(await p.locator(".soccer-lines dt").first().innerText(), /Best of 3 books/);
+        assert.match(
+          await p.locator(".soccer-total").innerText(),
+          /Over 2\.5[\s\S]*-135[\s\S]*DraftKings[\s\S]*Under 2\.5[\s\S]*\+105[\s\S]*DraftKings/,
+        );
+        assert.equal(await p.getByText("No recent quote").count(), 0);
+        // Prop rows: photo, crest or initials, and the book line on one line.
+        await p.locator("details.soccer-props summary").click();
+        const rows = p.locator(".soccer-prop-list").first().locator("li");
+        assert.equal(await rows.count(), 3);
+        assert.deepEqual(
+          await rows.locator(".sr-avatar").evaluateAll((a) => a.map((e) => e.dataset.kind)),
+          ["photo", "crest", "initials"],
+        );
+        for (const h of await rows
+          .locator(".soccer-prop-who > small")
+          .evaluateAll((a) => a.map((e) => e.getBoundingClientRect().height)))
+          assert.ok(h < 20, "book, count and time on one line");
       } else {
         assert.equal(await cards.count(), 0);
+        assert.equal(await p.locator(".soccer-match dl").count(), 0);
         assert.equal(quoteReads, 0, "no price read without access");
       }
       assert.equal(await overflow(p), false);
@@ -217,6 +284,28 @@ try {
         await p
           .locator(".sr")
           .screenshot({ path: `${shots}/soccer-player-cards-${width}.png` });
+        await p
+          .locator(".soccer-match")
+          .first()
+          .screenshot({ path: `${shots}/soccer-match-${width}.png` });
+      }
+      // Home (the production Home needs VQ_GLASS_HOME=1 outside production): a Premier League
+      // section under the NHL one, members only.
+      if (process.env.UI_SMOKE_HOME === "1") {
+        await p.goto(base + "/", { waitUntil: "networkidle" });
+        const home = p.locator('section[aria-labelledby="h3-soccer-title"]');
+        if (access) {
+          await home.locator(".sr-card").first().waitFor();
+          assert.equal(await home.locator(".sr-card").count(), 3);
+          assert.equal(await home.locator('a[href="/soccer"]').count() > 0, true);
+          if (shots)
+            await home.screenshot({ path: `${shots}/soccer-home-${width}.png` });
+        } else {
+          await p.locator(".h3-section").first().waitFor();
+          assert.equal(await home.count(), 0);
+        }
+        assert.equal(await overflow(p), false);
+        assert.deepEqual(errors, []);
       }
       await ctx.close();
       console.log(

@@ -25,14 +25,15 @@ import {
 } from "../supabase/functions/sports-sync/cadence";
 import {
   byDay,
-  goalsTotal,
+  fanduelRows,
+  LINES_MAX_AGE,
+  matchLines,
   matchProps,
   matchState,
   PROP_MARKETS,
   PROPS_MAX_AGE,
   propsEta,
   soccerDesk,
-  threeWay,
 } from "../src/lib/soccer-desk";
 import type { QuoteRow } from "../src/lib/best-price";
 import type { SportGame, SportMarket } from "../src/lib/sport-contract";
@@ -253,38 +254,77 @@ const trio = [
   m({ side: "away", odds: 210 }),
 ];
 
-test("Three-way prices come from one snapshot and the fair chances sum to one", () => {
-  const r = threeWay(trio, now)!;
-  const sum = r.fair.home + r.fair.draw + r.fair.away;
-  assert.ok(Math.abs(sum - 1) < 1e-9);
-  assert.ok(r.fair.home > r.fair.away && r.fair.away > r.fair.draw);
-  assert.equal(r.current, true);
-  // The newest snapshot is missing the draw: no backfill from an older one.
-  const newer = m({
-    side: "home",
-    odds: 115,
-    observed_at: new Date(now - 60000).toISOString(),
-  });
-  assert.equal(threeWay([...trio, newer], now), null);
-  assert.equal(threeWay(trio.slice(0, 2), now), null);
-  assert.equal(threeWay(trio, now + 4 * 3600000), null, "too old");
+const HOUR = 3600000;
+const lineRow = (
+  book: string,
+  market: "h2h" | "totals",
+  outcomes: { name: string; price: number; point?: number }[],
+  at = now - 5 * 60000,
+): QuoteRow => ({
+  game_id: "g1",
+  observed_at: new Date(at).toISOString(),
+  payload: { book, market, outcomes },
+});
+const h2h = (book: string, home: number, draw: number, away: number, at?: number) =>
+  lineRow(book, "h2h", [
+    { name: "home", price: home },
+    { name: "draw", price: draw },
+    { name: "away", price: away },
+  ], at);
+const ou = (book: string, point: number, over: number, under: number, at?: number) =>
+  lineRow(book, "totals", [
+    { name: "Over", point, price: over },
+    { name: "Under", point, price: under },
+  ], at);
+
+test("FanDuel's match snapshot competes as one more book", () => {
+  const rows = fanduelRows(trio);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].payload?.outcomes?.map((o) => o.name), ["home", "draw", "away"]);
+  const { result } = matchLines(rows, "g1", now);
+  assert.equal(result?.home.book, "FanDuel");
+  assert.equal(result?.home.price, 120);
+  // Other books' rows in sports_markets, or other settlements, never count.
+  assert.equal(fanduelRows(trio.map((r) => ({ ...r, settlement: "extra_time" as never }))).length, 0);
 });
 
-test("The goals line is the balanced Over/Under pair from the newest snapshot", () => {
-  const t = (direction: "Over" | "Under", line: number, odds: number) =>
-    m({ market: "totals", direction, line, odds });
-  const total = goalsTotal(
-    [
-      t("Over", 1.5, -300),
-      t("Under", 1.5, 220),
-      t("Over", 2.5, -110),
-      t("Under", 2.5, -110),
-      t("Over", 3.5, 200),
-    ],
-    now,
-  )!;
-  assert.equal(total.line, 2.5);
-  assert.equal(goalsTotal([t("Over", 2.5, -110)], now), null);
+test("The match result is the best price per outcome across books, with a consensus no-vig chance", () => {
+  const rows = [h2h("DraftKings", 215, 250, 125), h2h("BetMGM", 195, 270, 115), ...fanduelRows(trio)];
+  const r = matchLines(rows, "g1", now).result!;
+  assert.deepEqual([r.home.book, r.home.price], ["DraftKings", 215]);
+  assert.deepEqual([r.draw.book, r.draw.price], ["BetMGM", 270]);
+  assert.deepEqual([r.away.book, r.away.price], ["FanDuel", 210]);
+  assert.equal(r.books, 3);
+  assert.ok(Math.abs(r.fair.home + r.fair.draw + r.fair.away - 1) < 1e-9);
+  // The oldest of the three prices shown is the time on screen.
+  const old = matchLines([h2h("DraftKings", 300, 200, 100, now - 6 * HOUR), h2h("BetMGM", 195, 270, 115)], "g1", now).result!;
+  assert.equal(old.observedAt, new Date(now - 6 * HOUR).toISOString());
+  // Only a book's newest snapshot counts, and quotes past LINES_MAX_AGE are gone.
+  assert.equal(matchLines([h2h("BetMGM", 500, 270, 115, now - 2 * HOUR), h2h("BetMGM", 195, 270, 115)], "g1", now).result!.home.price, 195);
+  assert.equal(matchLines([h2h("BetMGM", 195, 270, 115, now - LINES_MAX_AGE - 1)], "g1", now).result, null);
+  // A side nobody quotes: no result. Another game's rows never count.
+  assert.equal(matchLines([lineRow("BetMGM", "h2h", [{ name: "home", price: 195 }, { name: "away", price: 115 }])], "g1", now).result, null);
+  assert.equal(matchLines([h2h("BetMGM", 195, 270, 115)], "g2", now).result, null);
+});
+
+test("The goals line is the half-goal line most books quote both ways", () => {
+  const rows = [
+    ou("DraftKings", 2.5, -135, 105),
+    ou("BetMGM", 2.5, -140, 100),
+    ou("Caesars", 2.5, -130, 110),
+    ou("Caesars", 3.5, 160, -210),
+    ou("BetRivers", 2.25, -105, -115),
+  ];
+  const t = matchLines(rows, "g1", now).total!;
+  assert.equal(t.line, 2.5);
+  assert.deepEqual([t.over.book, t.over.price], ["Caesars", -130]);
+  assert.deepEqual([t.under.book, t.under.price], ["Caesars", 110]);
+  assert.equal(t.books, 3);
+  // Quarter and whole lines never show; one side alone is no line.
+  assert.equal(matchLines([ou("BetRivers", 2.25, -105, -115), ou("BetMGM", 3, -105, -115)], "g1", now).total, null);
+  assert.equal(matchLines([lineRow("BetMGM", "totals", [{ name: "Over", point: 2.5, price: -110 }])], "g1", now).total, null);
+  // Same book count: the balanced pair wins.
+  assert.equal(matchLines([ou("Caesars", 1.5, -300, 220), ou("BetMGM", 2.5, -110, -110)], "g1", now).total!.line, 2.5);
 });
 
 test("The desk lists every match, prices only for members before kickoff", () => {
@@ -349,7 +389,9 @@ test("only a confirmed future schedule can show offers, and only a provider live
 
 test("The soccer page is linked from the lobby and reads sports_home plus prop quotes", () => {
   const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
-  assert.match(desk, /rpc\("sports_home", \{\s*p_sport: "soccer"/);
+  const feed = readFileSync("src/lib/use-soccer-feed.ts", "utf8");
+  assert.match(desk, /useSoccerFeed\(\)/);
+  assert.match(feed, /rpc\("sports_home", \{\s*p_sport: "soccer"/);
   assert.match(desk, /not Vegas Quant picks/);
   assert.match(
     readFileSync("src/components/vq-lobby.tsx", "utf8"),
@@ -376,7 +418,7 @@ test("Soccer research queries the Dealer by sport and labels the general Zone li
 });
 
 test("Fixtures are collected as far ahead as the desk shows", () => {
-  const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
+  const desk = readFileSync("src/lib/use-soccer-feed.ts", "utf8");
   const shown = Number(/p_days: (\d+)/.exec(desk)![1]);
   assert.equal(SCHEDULE_DAYS.soccer, shown);
   // Yesterday through the last shown day, in New York dates.
@@ -569,9 +611,11 @@ test("selected prop keeps its own observation time even with a newer losing book
 
 test("The desk reads prop quotes for members' upcoming matches only, and labels them as book prices", () => {
   const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
-  assert.match(desk, /\.from\("sports_book_quotes"\)/);
-  assert.match(desk, /data\.access\s*\?\s*data\.games/);
-  assert.match(desk, /\.in\("market", PROP_MARKETS/);
+  const feed = readFileSync("src/lib/use-soccer-feed.ts", "utf8");
+  assert.match(feed, /\.from\("sports_book_quotes"\)/);
+  assert.match(feed, /data\.access\s*\?\s*data\.games/);
+  assert.match(feed, /read\(PROP_MARKETS, ids, PROPS_MAX_AGE\)/);
+  assert.match(feed, /read\(LINE_MARKETS, ids, LINES_MAX_AGE\)/);
   // Prices render for members only; everyone else gets the price-free preview.
   assert.match(desk, /access && \(props.scorers.length \|\| props.shots.length\)/);
   assert.match(desk, /dateTime=\{r.best.observedAt\}/);

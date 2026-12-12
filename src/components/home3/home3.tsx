@@ -49,6 +49,10 @@ import { NhlChipHold } from "@/components/frank-anniversary-gate";
 import NhlPlayerRail from "@/components/sport/nhl-player-rail";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
+import SoccerPlayerRail from "@/components/sport/soccer-player-rail";
+import { useSoccerFeed } from "@/lib/use-soccer-feed";
+import { matchProps, matchState } from "@/lib/soccer-desk";
+import { soccerCards } from "@/lib/soccer-player-cards";
 import "./home3.css";
 
 export type Home3Props = {
@@ -564,6 +568,42 @@ function NhlScorerSection() {
         link={{ href: "/nhl?tab=scorers", label: "Every skater" }}
       />
       <NhlPlayerRail rows={rows} now={now} failed={failed} limit={10} />
+    </section>
+  );
+}
+
+/** Premier League player prices with faces, members only; nothing at all without a priced card. */
+function SoccerSection() {
+  const { page, quotes, now } = useSoccerFeed();
+  const cards = useMemo(() => {
+    if (!page?.access) return [];
+    const games = page.games.filter(
+      (g) =>
+        g.sport === "soccer" &&
+        !g.start_time_tbd &&
+        matchState(g, now) === "upcoming",
+    );
+    return soccerCards(
+      games,
+      new Map(games.map((g) => [g.id, matchProps(quotes, g.id, now)])),
+      10,
+    );
+  }, [page, quotes, now]);
+  if (!cards.length) return null;
+  return (
+    <section className="h3-section" aria-labelledby="h3-soccer-title">
+      <SectionHead
+        id="h3-soccer-title"
+        icon={<Sparkles size={13} />}
+        eyebrow="Premier League · goal scorers"
+        title={
+          <>
+            <span>Anytime</span> goal prices
+          </>
+        }
+        link={{ href: "/soccer", label: "Every match" }}
+      />
+      <SoccerPlayerRail cards={cards} />
     </section>
   );
 }
@@ -1143,6 +1183,7 @@ export function Home3View({
             <NhlChipHold>
               <NhlScorerSection />
             </NhlChipHold>
+            <SoccerSection />
             <StreakRail
               rows={edges.rows}
               now={clock}

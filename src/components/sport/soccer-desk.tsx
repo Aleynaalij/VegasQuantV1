@@ -1,18 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { createHomeReadGate } from "@/lib/home3-read-gate";
-import { onUserChange } from "@/lib/auth-user";
-import type { SportPage } from "@/lib/sport-contract";
+import { useMemo, useState } from "react";
 import type { QuoteRow } from "@/lib/best-price";
+import type { SportGame } from "@/lib/sport-contract";
+import { useSoccerFeed, type PropState } from "@/lib/use-soccer-feed";
 import {
   byDay,
   matchProps,
   matchState,
   PROP_BOOKS,
-  PROP_MARKETS,
-  PROPS_MAX_AGE,
   propsEta,
   soccerDesk,
   type PropRow,
@@ -23,8 +19,8 @@ import { CalendarDays, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import { deskStats } from "@/lib/desk-stats";
-import { soccerCards } from "@/lib/soccer-player-cards";
-import SoccerPlayerRail from "./soccer-player-rail";
+import { playerFace, soccerCards } from "@/lib/soccer-player-cards";
+import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -55,107 +51,10 @@ export default function SoccerDesk({
   /** The tabbed desk: a pitch hero, then Fixtures / Research. */
   framed?: boolean;
 } = {}) {
-  const [page, setPage] = useState<SportPage | null>(null),
-    [error, setError] = useState(false),
-    [now, setNow] = useState(Date.now),
-    [retry, setRetry] = useState(0),
-    [quotes, setQuotes] = useState<QuoteRow[]>([]),
-    [propState, setPropState] = useState<"loading" | "ready" | "error">("loading");
-  useEffect(() => {
-    const gate = createHomeReadGate();
-    function clear() {
-      setPage(null);
-      setQuotes([]);
-      setPropState("loading");
-      setError(false);
-    }
-    async function load(current: () => boolean) {
-      if (!current()) return;
-      setNow(Date.now());
-      try {
-        const r = await supabase.rpc("sports_home", {
-          p_sport: "soccer",
-          p_days: 10,
-        });
-        if (!current()) return;
-        const data = r.data as SportPage;
-        if (r.error || data?.version !== 1 || data.sport !== "soccer" ||
-            typeof data.access !== "boolean" || !Array.isArray(data.games) ||
-            !Array.isArray(data.markets)) throw new Error("Invalid soccer schedule");
-        setError(false);
-        setNow(Date.now());
-        setPage(data);
-        const ids = data.access
-          ? data.games
-              .filter((g) => !g.start_time_tbd && matchState(g, Date.now()) === "upcoming")
-              .map((g) => g.id)
-          : [];
-        if (!ids.length) {
-          setQuotes([]);
-          setPropState("ready");
-          return;
-        }
-        try {
-          const q = await supabase
-            .from("sports_book_quotes")
-            .select("game_id,observed_at,payload")
-            .in("game_id", ids)
-            .in("market", PROP_MARKETS as unknown as string[])
-            .gte("observed_at", new Date(Date.now() - PROPS_MAX_AGE).toISOString())
-            .order("observed_at", { ascending: false })
-            .limit(1000);
-          if (!current()) return;
-          if (q.error || !Array.isArray(q.data)) throw new Error("Unavailable quotes");
-          setNow(Date.now());
-          setQuotes(q.data as QuoteRow[]);
-          setPropState("ready");
-        } catch {
-          if (!current()) return;
-          setQuotes([]);
-          setPropState("error");
-        }
-      } catch {
-        if (!current()) return;
-        clear();
-        setError(true);
-      }
-    }
-    const refresh = () => void load(gate.begin());
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    const stop = onUserChange(() => {
-      const current = gate.begin();
-      clear();
-      // Release the auth notification lock before issuing another SDK request.
-      setTimeout(() => void load(current), 0);
-    });
-    refresh();
-    const timer = setInterval(refresh, 60000);
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      gate.stop();
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-      stop();
-    };
-  }, [retry]);
-  // Close pregame offers at kickoff even when a refresh is slow.
-  useEffect(() => {
-    if (!page) return;
-    const deadlines = [
-      ...page.games.map((g) => Date.parse(g.start_time)),
-      ...page.markets.map((m) => Date.parse(m.expires_at)),
-      ...quotes.map((q) => Date.parse(q.observed_at || "") + PROPS_MAX_AGE + 1),
-    ];
-    const next = Math.min(...deadlines.filter((t) => t > now));
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
-    return () => clearTimeout(timer);
-  }, [page, quotes, now]);
+  const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
   const days = useMemo(
-    () => (page ? byDay(soccerDesk(page, now)) : []),
-    [page, now],
+    () => (page ? byDay(soccerDesk(page, now, lines)) : []),
+    [page, now, lines],
   );
   // Player cards: members only, upcoming matches with a confirmed kickoff.
   const cards = useMemo(() => {
@@ -187,7 +86,7 @@ export default function SoccerDesk({
       {error ? (
         <p role="status" className="soccer-desk-note">
           The Premier League schedule could not load.{" "}
-          <button type="button" onClick={() => setRetry((n) => n + 1)}>
+          <button type="button" onClick={retry}>
             Retry
           </button>
         </p>
@@ -260,8 +159,8 @@ export default function SoccerDesk({
                 <>
                   {fixtures}
                   <p className="desk-fine">
-                    Sportsbook prices, not picks · % = no-vig chance · 90 min +
-                    stoppage
+                    Sportsbook prices, not picks · best price across books ·
+                    % = books’ no-vig consensus · 90 min + stoppage
                   </p>
                 </>
               ),
@@ -282,10 +181,10 @@ export default function SoccerDesk({
         <p className="soccer-desk-kicker">Soccer</p>
         <h1 id="soccer-desk-title">Premier League</h1>
         <p>
-          This week’s fixtures with FanDuel’s match result and goals line, plus
-          the best recorded player prices from available books.
+          This week’s fixtures with the best match result, goals and player
+          prices across sportsbooks.
           These are sportsbook prices, not Vegas Quant picks. Match percentages
-          are the chances the prices imply once FanDuel’s margin is removed.
+          are the books’ consensus chances with their margin removed.
           Everything settles on 90 minutes plus stoppage time.
         </p>
       </header>
@@ -304,7 +203,7 @@ function Match({
   m: SoccerMatch;
   access: boolean;
   quotes: QuoteRow[];
-  propState: "loading" | "ready" | "error";
+  propState: PropState;
   now: number;
 }) {
   const { game, state, result, total } = m;
@@ -335,9 +234,12 @@ function Match({
         {game.venue ? ` · ${game.venue}` : ""}
       </p>
       {state === "upcoming" && !game.start_time_tbd && access ? (
-        <dl>
+        <dl className="soccer-lines">
           <div>
-            <dt>Match result</dt>
+            <dt>
+              Match result
+              {result ? <Books n={result.books} /> : null}
+            </dt>
             {result ? (
               <dd className="soccer-three">
                 {(
@@ -349,30 +251,42 @@ function Match({
                 ).map(([side, label]) => (
                   <span key={side}>
                     <small>{label}</small>
-                    <b>{signed(result[side].odds)}</b>
-                    <small>{pct(result.fair[side])}</small>
+                    <b>{signed(result[side].price)}</b>
+                    <small className="soccer-book">{result[side].book}</small>
+                    <small className="soccer-pct">{pct(result.fair[side])}</small>
                   </span>
                 ))}
-                <Quoted at={result.observedAt} current={result.current} />
+                <Quoted at={result.observedAt} />
               </dd>
             ) : (
-              <dd>No recent quote</dd>
+              <dd className="soccer-none">No recent quote</dd>
             )}
           </div>
           <div>
-            <dt>Goals</dt>
+            <dt>
+              Goals
+              {total ? <Books n={total.books} /> : null}
+            </dt>
             {total ? (
               <dd className="soccer-total">
-                <span>
-                  O {total.line} <b>{signed(total.over.odds)}</b>
-                </span>
-                <span>
-                  U {total.line} <b>{signed(total.under.odds)}</b>
-                </span>
-                <Quoted at={total.observedAt} current={total.current} />
+                {(
+                  [
+                    ["Over", total.over],
+                    ["Under", total.under],
+                  ] as const
+                ).map(([label, q]) => (
+                  <span key={label}>
+                    <small>
+                      {label} {total.line}
+                    </small>
+                    <b>{signed(q.price)}</b>
+                    <small className="soccer-book">{q.book}</small>
+                  </span>
+                ))}
+                <Quoted at={total.observedAt} />
               </dd>
             ) : (
-              <dd>No recent quote</dd>
+              <dd className="soccer-none">No recent quote</dd>
             )}
           </div>
         </dl>
@@ -383,7 +297,7 @@ function Match({
             {propState === "error" ? "Player prices could not load." : "Loading player prices…"}
           </p>
         ) : access && (props.scorers.length || props.shots.length) ? (
-          <Props props={props} />
+          <Props props={props} game={game} />
         ) : (
           <PropsPreview start={game.start_time} now={now} member={access} />
         )
@@ -392,11 +306,14 @@ function Match({
   );
 }
 
-function Quoted({ at, current }: { at: string; current: boolean }) {
+function Books({ n }: { n: number }) {
+  return <small>{n > 1 ? `Best of ${n} books` : "1 book"}</small>;
+}
+
+function Quoted({ at }: { at: string }) {
   return (
     <small className="soccer-quoted">
-      {current ? "Quoted" : "Older snapshot · refresh needed"}{" "}
-      <time dateTime={at}>{eastern.format(new Date(at))} ET</time>
+      Quoted <time dateTime={at}>{quotedAt.format(new Date(at))} ET</time>
     </small>
   );
 }
@@ -430,7 +347,13 @@ function PropsPreview({ start, now, member }: { start: string; now: number; memb
 }
 
 /** Best price per player across books, favourites first; one book quoting is still shown. */
-function Props({ props }: { props: ReturnType<typeof matchProps> }) {
+function Props({
+  props,
+  game,
+}: {
+  props: ReturnType<typeof matchProps>;
+  game: SportGame;
+}) {
   const { scorers, shots } = props;
   return (
     <details className="soccer-props">
@@ -443,10 +366,10 @@ function Props({ props }: { props: ReturnType<typeof matchProps> }) {
         </small>
       </summary>
       {scorers.length ? (
-        <PropList title="Anytime goalscorer" rows={scorers} />
+        <PropList title="Anytime goalscorer" rows={scorers} game={game} />
       ) : null}
       {shots.length ? (
-        <PropList title="Shots on target" rows={shots} shots />
+        <PropList title="Shots on target" rows={shots} game={game} shots />
       ) : null}
     </details>
   );
@@ -455,10 +378,12 @@ function Props({ props }: { props: ReturnType<typeof matchProps> }) {
 function PropList({
   title,
   rows,
+  game,
   shots = false,
 }: {
   title: string;
   rows: PropRow[];
+  game: SportGame;
   shots?: boolean;
 }) {
   const [all, setAll] = useState(false);
@@ -468,23 +393,7 @@ function PropList({
       <h3>{title}</h3>
       <ol>
         {list.map((r) => (
-          <li key={`${r.player}|${r.line}`}>
-            <span>
-              {r.player}
-              {shots && r.line !== null ? (
-                <small> {Math.ceil(r.line)}+ on target</small>
-              ) : null}
-            </span>
-            <b>{signed(r.best.price)}</b>
-            <small>
-              {r.best.book}
-              {r.quotes.length > 1 ? ` · best of ${r.quotes.length}` : ""}
-              <br />
-              <time dateTime={r.best.observedAt}>
-                {quotedAt.format(new Date(r.best.observedAt))} ET
-              </time>
-            </small>
-          </li>
+          <PropItem key={`${r.player}|${r.line}`} r={r} game={game} shots={shots} />
         ))}
       </ol>
       {rows.length > SHOWN ? (
@@ -493,5 +402,33 @@ function PropList({
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** One player: face, name and line, then the best price with its book, book count and quote time. */
+function PropItem({ r, game, shots }: { r: PropRow; game: SportGame; shots: boolean }) {
+  const face = useMemo(() => playerFace(r.player, game), [r.player, game]);
+  return (
+    <li>
+      <PlayerAvatar player={r.player} photo={face.photo} crest={face.crest} />
+      <span className="soccer-prop-who">
+        <b>
+          {r.player}
+          {shots && r.line !== null ? <small> {Math.ceil(r.line)}+</small> : null}
+        </b>
+        <small>
+          {face.who ? `${face.who.abbr} · ` : ""}
+          {r.best.book}
+          {r.quotes.length > 1 ? ` · best of ${r.quotes.length}` : ""} ·{" "}
+          <time dateTime={r.best.observedAt}>
+            {quotedAt.format(new Date(r.best.observedAt))}
+          </time>
+        </small>
+      </span>
+      <span className="soccer-prop-price">
+        <b>{signed(r.best.price)}</b>
+        <small>{pct(r.implied)}</small>
+      </span>
+    </li>
   );
 }
