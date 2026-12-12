@@ -1,30 +1,23 @@
-/* One labeled control keeps the seven desks discoverable without a clipped chip row. */
-.zone-sport-filter {
-  padding: 0.375rem 1rem 0.625rem;
+/* Keep the existing grouped toggles. Give all eight choices two rows on phones. */
+.zone-feed .zone-sports {
+  flex-wrap: wrap;
 }
 
-.zone-sport-filter label {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  width: fit-content;
-  max-width: 100%;
-  font-weight: 600;
-}
+@media (max-width: 580px) {
+  .zone-feed .zone-sports {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    max-width: 100%;
+    overflow: visible !important;
+  }
 
-.zone-sport-filter select {
-  color-scheme: dark;
-  font: inherit;
-  color: inherit;
-  background: #211a24;
-  border: 1px solid #69546a;
-  border-radius: 0.65rem;
-  min-height: 44px;
-  min-width: 0;
-  padding: 0.3rem 2rem 0.3rem 0.65rem;
-}
-
-.zone-sport-filter select:focus-visible {
-  outline: 2px solid #e9cb8c;
-  outline-offset: 2px;
+  .zone-feed .zone-sports button,
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports button[aria-pressed] {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 44px !important;
+    width: 100%;
+    padding-inline: 0.15rem !important;
+  }
 }

@@ -1572,40 +1572,39 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       </button>
     </div>
   );
-  const sportFilter = (
-    <div className="zone-sport-filter">
-      <label>
-        <span>Sport</span>
-        <select
-          aria-label="Filter Zone by sport"
-          value={sport}
-          onChange={(event) => {
-            const key = event.target.value;
-            if (key !== "all" && !isZoneSport(key, combinedViewer)) return;
-            if (key === sport) return;
-            epoch.current++;
-            setRows([]);
-            setLays([]);
-            setFeedError("");
-            setSport(key);
-            if (key !== "all") setPostSport(key);
-            setLimit(20);
-            const q = new URLSearchParams(searchParams.toString());
-            if (key === "all") q.delete("sport");
-            else q.set("sport", key);
-            q.delete("post");
-            router.replace(`${basePath}${q.size ? `?${q}` : ""}`, {
-              scroll: false,
-            });
-          }}
-        >
-          <option value="all">All sports</option>
-          {zoneSports.map((key) => (
-            <option key={key} value={key}>{zoneSportLabel(key)}</option>
-          ))}
-        </select>
-      </label>
-    </div>
+  const sportChips = (
+zoneSports.length > 1 ? (
+              <div className="zone-sports" role="group" aria-label="Sport">
+                {(["all", ...zoneSports] as const).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={sport === key}
+                    className={sport === key ? "is-active" : ""}
+                    onClick={() => {
+                      if (key !== sport) {
+                        epoch.current++;
+                        setRows([]);
+                        setLays([]);
+                        setFeedError("");
+                      }
+                      setSport(key);
+                      if (key !== "all") setPostSport(key);
+                      setLimit(20);
+                      const q = new URLSearchParams(searchParams.toString());
+                      if (key === "all") q.delete("sport");
+                      else q.set("sport", key);
+                      q.delete("post");
+                      router.replace(`${basePath}${q.size ? `?${q}` : ""}`, {
+                        scroll: false,
+                      });
+                    }}
+                  >
+                    {key === "all" ? "All" : zoneSportLabel(key)}
+                  </button>
+                ))}
+              </div>
+            ) : null
   );
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
@@ -1685,7 +1684,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
             {zone2 && (
               <div className="zx-top">
                 {feedTabs}
-                {sportFilter}
+                {sportChips}
               </div>
             )}
             <form className="zone-composer" onSubmit={post}>
