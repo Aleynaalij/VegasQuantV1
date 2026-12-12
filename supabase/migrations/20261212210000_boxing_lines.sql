@@ -78,6 +78,8 @@ end $$;
 -- UFC is unchanged (its start is ESPN's own). Otherwise identical to the original ingest.
 create or replace function private.ingest_fight_quotes(p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare r jsonb; o jsonb; n integer:=0; v_sport text:=p->>'sport';
+ -- Earliest listed start accepted: now for UFC, 12 hours back for boxing.
+ v_floor timestamptz:=now()-(case when p->>'sport'='boxing' then interval '12 hours' else interval '0' end);
 begin
  if v_sport is null or v_sport not in ('ufc','boxing') or octet_length(p::text)>5000000
   or jsonb_typeof(p->'snapshots') is distinct from 'array' or jsonb_array_length(p->'snapshots')>2000
@@ -87,7 +89,7 @@ begin
    or r->>'book' is null or r->>'book' not in ('DraftKings','FanDuel','BetMGM','Caesars','BetRivers','Fanatics','ESPN BET','bet365','Hard Rock Bet')
    or coalesce(r->>'market','') !~ '^[a-z0-9_]{1,64}$'
    or r->>'starts_at' is null or (r->>'starts_at')::timestamptz>now()+interval '30 days'
-   or (r->>'starts_at')::timestamptz<=now()-case when v_sport='boxing' then interval '12 hours' else interval '0' end
+   or (r->>'starts_at')::timestamptz<=v_floor
    or r->>'observed_at' is null
    or (r->>'observed_at')::timestamptz>now()+interval '5 minutes' or (r->>'observed_at')::timestamptz<now()-interval '30 minutes'
    or jsonb_typeof(r->'outcomes') is distinct from 'array' or jsonb_array_length(r->'outcomes') not between 1 and 200
