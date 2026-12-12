@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isLiveSport } from "@/lib/live-scores";
+import { isScoreSport } from "@/lib/live-scores";
 import { fetchLiveGames } from "@/lib/live-fetch";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
  */
 export async function GET(req: Request) {
   const sport = new URL(req.url).searchParams.get("sport");
-  if (!isLiveSport(sport))
+  if (!isScoreSport(sport))
     return NextResponse.json({ error: "Unknown sport" }, { status: 400 });
   // UI checks run against synthetic data; real live games would make them depend on the clock.
   if (process.env.LIVE_SCORES_DISABLED === "1")

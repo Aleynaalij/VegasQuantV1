@@ -38,7 +38,10 @@ export function useUfc() {
       }
     }
     void load();
-    const t = setInterval(load, 120000);
+    // Every 30 seconds while the page is in view, so a fight night reads live.
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 30000);
     return () => {
       live = false;
       clearInterval(t);

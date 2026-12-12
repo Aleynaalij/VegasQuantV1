@@ -17,6 +17,7 @@ import {
   type SoccerMatch,
 } from "@/lib/soccer-desk";
 import "./soccer-desk.css";
+import LiveNow from "./live-now";
 import { CalendarDays, ChevronDown, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
@@ -93,6 +94,7 @@ export default function SoccerDesk({
   );
   const fixtures = (
     <>
+      <LiveNow sport="soccer" showPicks={false} />
       {error ? (
         <p role="status" className="soccer-desk-note">
           The Premier League schedule could not load.{" "}

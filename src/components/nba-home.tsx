@@ -419,8 +419,8 @@ export default function NbaHome({
         count: loaded ? stats.today : null,
         panel: (
           <>
-            {brief}
             <LiveNow sport="nba" />
+            {brief}
             {failed}
             {slate}
           </>
@@ -499,9 +499,9 @@ export default function NbaHome({
   }
   return (
     <div className="nba-home sport-home">
+      <LiveNow sport="nba" />
       {brief}
       {showPropFinderPromo && <PropFinderLink />}
-      <LiveNow sport="nba" />
       <ReplaysEntry sport="nba" />
       {failed}
       {slate}

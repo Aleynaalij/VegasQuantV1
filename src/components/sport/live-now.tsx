@@ -1,14 +1,24 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Lock } from "lucide-react";
+import "./live-board.css";
 import { supabase } from "@/lib/supabase";
 import {
   liveStrip,
   sameGame,
   sportGameHref,
   type LiveGame,
-  type LiveSport,
+  type ScoreSport,
 } from "@/lib/live-scores";
+import {
+  american,
+  liveLines,
+  pointText,
+  type LiveMarketBoard,
+  type LiveSide,
+} from "@/lib/live-lines";
+import { useLiveLines } from "@/lib/use-live-lines";
 import {
   sweat,
   type LiveBox,
@@ -49,8 +59,8 @@ type SportPick = {
  * games and unexpired picks, and picks expire at the start, so live games are looked up here. Picks
  * are member reads: others simply see none.
  */
-async function lookup(sport: LiveSport, ids: string[]): Promise<Ours> {
-  if (sport === "nfl" || !ids.length) return NONE;
+async function lookup(sport: ScoreSport, ids: string[]): Promise<Ours> {
+  if (sport === "nfl" || sport === "soccer" || !ids.length) return NONE;
   const out: Ours = { picks: new Map(), hrefs: new Map() };
   for (let i = 0; i < ids.length; i += 100) {
     const part = ids.slice(i, i + 100);
@@ -128,17 +138,22 @@ export default function LiveNow({
   showPicks = true,
   renderGame,
 }: {
-  sport: LiveSport;
+  sport: ScoreSport;
   /** NFL's slate, to link a live game to its matchup. */
   ours?: OurGame[];
   gameId?: string;
   showPicks?: boolean;
-  renderGame?: (game: LiveGame | null, tracker: ReactNode, stale: boolean) => ReactNode;
+  renderGame?: (
+    game: LiveGame | null,
+    tracker: ReactNode,
+    stale: boolean,
+  ) => ReactNode;
 }) {
   const scoped = Boolean(renderGame);
   const [games, setGames] = useState<LiveGame[]>([]),
     [stale, setStale] = useState(false),
-    [clock, setClock] = useState(() => Date.now());
+    [clock, setClock] = useState(() => Date.now()),
+    [loadedAt, setLoadedAt] = useState(() => Date.now());
   useEffect(() => {
     if (scoped && !gameId) return;
     let live = true;
@@ -148,8 +163,11 @@ export default function LiveNow({
         const d = await r.json();
         if (!live) return;
         if (!r.ok || !Array.isArray(d.games)) throw Error();
-        setGames(gameId ? d.games.filter((g: LiveGame) => g.id === gameId) : d.games);
+        setGames(
+          gameId ? d.games.filter((g: LiveGame) => g.id === gameId) : d.games,
+        );
         setStale(false);
+        setLoadedAt(Date.now());
       } catch {
         if (live) setStale(true);
       }
@@ -184,13 +202,62 @@ export default function LiveNow({
   }, [sport, shown, showPicks]);
   const isPicked = (g: LiveGame) => showPicks && known.picks.has(g.id);
   const { live, finals, more } = liveStrip(games, clock, 12, isPicked);
+  const soccer = sport === "soccer";
+  // In-game prices for the games in progress on the board (members; the hook checks).
+  const quotes = useLiveLines(sport, scoped ? [] : live.map((g) => g.id));
+  // A score just went up: flash that team's row and pop the points for a few seconds.
+  const lastScores = useRef(new Map<string, [number | null, number | null]>());
+  const mounted = useRef(true);
+  const [scored, setScored] = useState<
+    Record<string, { side: "away" | "home"; by: number; at: number }>
+  >({});
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const next: typeof scored = {};
+    const at = Date.now();
+    for (const g of games) {
+      const before = lastScores.current.get(g.id);
+      lastScores.current.set(g.id, [g.away.score, g.home.score]);
+      if (!before || g.state !== "in") continue;
+      (["away", "home"] as const).forEach((side, i) => {
+        const now = g[side].score;
+        const was = before[i];
+        if (now !== null && was !== null && now > was)
+          next[g.id] = { side, by: now - was, at };
+      });
+    }
+    if (!Object.keys(next).length) return;
+    setScored((s) => ({ ...s, ...next }));
+    setTimeout(() => {
+      if (!mounted.current) return;
+      setScored((s) => {
+        const c = { ...s };
+        for (const id of Object.keys(next)) if (c[id]?.at === at) delete c[id];
+        return c;
+      });
+    }, 6000);
+  }, [games]);
   // Player props need the live box score: read it for the picked NBA/NHL games the strip shows,
   // live games first, on the same 30-second rhythm as the scores.
   const boxIds =
     sport === "nba" || sport === "nhl"
-      ? [...new Set((gameId ? games.filter((g) => g.state !== "pre") : [...live, ...finals]).map((g) => g.id))]
-          .filter((id) =>
-            showPicks && known.picks.get(id)?.some((p) => p.market.startsWith("player_")),
+      ? [
+          ...new Set(
+            (gameId
+              ? games.filter((g) => g.state !== "pre")
+              : [...live, ...finals]
+            ).map((g) => g.id),
+          ),
+        ]
+          .filter(
+            (id) =>
+              showPicks &&
+              known.picks.get(id)?.some((p) => p.market.startsWith("player_")),
           )
           .slice(0, 6)
           .join(",")
@@ -246,8 +313,13 @@ export default function LiveNow({
       }),
     }));
   if (renderGame) {
-    const game = games.find((g) => g.id === gameId && g.state !== "pre") ?? null;
-    return renderGame(game, game && isPicked(game) ? <PickLines lines={sweats(game)} /> : null, stale);
+    const game =
+      games.find((g) => g.id === gameId && g.state !== "pre") ?? null;
+    return renderGame(
+      game,
+      game && isPicked(game) ? <PickLines lines={sweats(game)} /> : null,
+      stale,
+    );
   }
   if (!live.length && !finals.length) return null;
   const href = (g: LiveGame) =>
@@ -255,7 +327,9 @@ export default function LiveNow({
       ? sportGameHref(sport, g)
       : sport === "nba"
         ? known.hrefs.get(g.id) || null
-        : ours.find((o) => sameGame(g, o))?.href || null;
+        : sport === "soccer"
+          ? null
+          : ours.find((o) => sameGame(g, o))?.href || null;
   const card = (g: LiveGame) => {
     const to = href(g);
     const lead =
@@ -266,28 +340,96 @@ export default function LiveNow({
             ? "home"
             : null
         : null;
+    const lines = g.state === "in" ? liveLines(quotes.rows, g.id, clock) : null;
+    const hit = scored[g.id];
     const body = (
       <>
-        <span className="live-now-status">
-          {g.state === "in" ? <b className="live-now-dot">LIVE</b> : null}
-          {g.detail || (g.state === "post" ? "Final" : "")}
+        <span className="live-card-top">
+          {g.state === "in" ? (
+            <b className="live-pill">
+              <i aria-hidden="true" />
+              LIVE
+            </b>
+          ) : (
+            <b className="live-pill is-final">FINAL</b>
+          )}
+          <span className="live-clock">
+            {g.state === "post" && /^final$/i.test(g.detail) ? "" : g.detail}
+          </span>
+          {lines ? (
+            <span className="live-books">
+              {lines.books} {lines.books === 1 ? "book" : "books"}
+            </span>
+          ) : null}
         </span>
+        {lines ? (
+          <span className="live-heads" aria-hidden="true">
+            <span />
+            <span>Spread</span>
+            <span>Total</span>
+            <span>{soccer ? "Result" : "Money"}</span>
+          </span>
+        ) : null}
         {(["away", "home"] as const).map((side) => (
           <span
             key={side}
-            className={`live-now-team${lead === side ? " is-leading" : ""}`}
+            className={`live-card-row${lead === side ? " is-leading" : ""}${
+              hit && hit.side === side ? " is-scored" : ""
+            }`}
           >
-            <span>{g[side].abbreviation}</span>
-            <strong>{g[side].score ?? "–"}</strong>
+            <span className="live-team">
+              <TeamLogo team={g[side]} />
+              <span className="live-name">
+                <b>{g[side].abbreviation}</b>
+                <small>{g[side].name}</small>
+              </span>
+              <strong
+                className="live-score"
+                key={`${g[side].score}`}
+                aria-label={`${g[side].name} ${g[side].score ?? "no score"}`}
+              >
+                {g[side].score ?? "–"}
+              </strong>
+              {hit && hit.side === side ? (
+                <em className="live-pop" key={hit.at} aria-hidden="true">
+                  +{hit.by}
+                </em>
+              ) : null}
+            </span>
+            {lines ? (
+              <>
+                <PriceCell m={lines.spread} side={side} kind="spread" />
+                <PriceCell
+                  m={lines.total}
+                  side={side === "away" ? "over" : "under"}
+                  kind="total"
+                />
+                <PriceCell m={lines.money} side={side} kind="money" />
+              </>
+            ) : null}
           </span>
         ))}
+        {lines && soccer && lines.money?.cells.draw ? (
+          <span className="live-card-row is-draw">
+            <span className="live-team">
+              <span className="live-name">
+                <b>Draw</b>
+              </span>
+            </span>
+            <span />
+            <span />
+            <PriceCell m={lines.money} side="draw" kind="money" />
+          </span>
+        ) : null}
         {isPicked(g) ? <PickLines lines={sweats(g)} /> : null}
       </>
     );
     return (
       <li
         key={g.id}
-        className={`live-now-game is-${g.state}${isPicked(g) ? " is-picked" : ""}`}
+        className={`live-now-game live-card is-${g.state}${lines ? " has-lines" : ""}${
+          isPicked(g) ? " is-picked" : ""
+        }`}
       >
         {to ? (
           <Link
@@ -302,21 +444,111 @@ export default function LiveNow({
       </li>
     );
   };
+  const updated = Math.max(0, Math.round((clock - loadedAt) / 1000));
   return (
-    <section className="live-now" aria-label="Live scores">
-      <h2 className="live-now-title">
-        {live.length ? "Live now" : "Today’s finals"}
-      </h2>
-      <ul className="live-now-list">
+    <section
+      className={`live-now live-board${live.length ? " is-live" : ""}`}
+      aria-label="Live scores"
+      data-sport={sport}
+    >
+      <header className="live-board-head">
+        <h2 className="live-now-title">
+          {live.length ? (
+            <>
+              <i className="live-beacon" aria-hidden="true" />
+              Live now
+              <span className="live-count">{live.length + more}</span>
+            </>
+          ) : (
+            "Today’s finals"
+          )}
+        </h2>
+        {live.length && quotes.state === "members" ? (
+          <Link prefetch={false} className="live-members" href="/membership">
+            Live lines for members →
+          </Link>
+        ) : null}
+      </header>
+      <ul className="live-board-list">
         {live.map(card)}
         {finals.map(card)}
       </ul>
       <p className="live-now-note">
         {more ? `${more} more games live. ` : ""}
-        ESPN scores, refreshed every 30 seconds
-        {stale ? "; the last refresh failed, so scores may be behind" : ""}.
+        ESPN scores every 30 seconds
+        {live.length && quotes.state === "ready"
+          ? " · in-game sportsbook prices every 20 seconds, best price across books, not picks"
+          : ""}
+        {stale ? "; the last refresh failed, so scores may be behind" : ""}
+        {updated > 45 ? ` · updated ${updated}s ago` : ""}.
       </p>
     </section>
+  );
+}
+
+function TeamLogo({ team }: { team: LiveGame["home"] }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="live-logo" aria-hidden="true">
+      {team.logo && !failed ? (
+        <img
+          src={team.logo}
+          alt=""
+          width={28}
+          height={28}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        team.abbreviation.slice(0, 3)
+      )}
+    </span>
+  );
+}
+
+/** One price box, FanDuel style: the line on top, the best price under it, and a move arrow. */
+function PriceCell({
+  m,
+  side,
+  kind,
+}: {
+  m: LiveMarketBoard | null;
+  side: LiveSide;
+  kind: "spread" | "total" | "money";
+}) {
+  if (!m) return <span className="live-price is-empty">—</span>;
+  if (m.suspended)
+    return (
+      <span className="live-price is-locked" title="Suspended by the books">
+        <Lock size={13} aria-hidden="true" />
+        <span className="sr-only">Suspended</span>
+      </span>
+    );
+  const c = m.cells[side];
+  if (!c) return <span className="live-price is-empty">—</span>;
+  const label =
+    kind === "spread"
+      ? pointText(c.point)
+      : kind === "total"
+        ? `${side === "over" ? "O" : "U"} ${pointText(c.point, false)}`
+        : null;
+  return (
+    <span
+      key={`${c.price}:${c.point}:${c.movedAt ?? 0}`}
+      className={`live-price${c.move > 0 ? " is-up" : c.move < 0 ? " is-down" : ""}`}
+      title={`Best price: ${c.book}`}
+    >
+      {label ? <small>{label}</small> : null}
+      <b>
+        {american(c.price)}
+        {c.move ? (
+          <i aria-label={c.move > 0 ? "price lengthened" : "price shortened"}>
+            {c.move > 0 ? "▲" : "▼"}
+          </i>
+        ) : null}
+      </b>
+    </span>
   );
 }
 
