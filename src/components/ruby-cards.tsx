@@ -951,14 +951,12 @@ function ResultPrompt({
 export default function RubyHub({
   home = false,
   resultsOnly = false,
-  leaderboardOnly = false,
   zone = false,
   selectedId = "",
   contributorsOnly = false,
 }: {
   home?: boolean;
   resultsOnly?: boolean;
-  leaderboardOnly?: boolean;
   zone?: boolean;
   selectedId?: string;
   /** Show only to contributors and admins; everyone else opens it from the Contributors tab. */
@@ -992,20 +990,6 @@ export default function RubyHub({
       setState(homeState.data || {});
       setSlips(card.data ? [card.data] : []);
       setError(card.error ? "Contributor card could not load." : "");
-      return;
-    }
-    if (leaderboardOnly) {
-      const homeState = await supabase.rpc("ruby_home");
-      if (version !== epoch.current) return;
-      const next = (homeState.data || {}) as RubyHomeState;
-      setState(next);
-      if (!next.contributor) {
-        setRecords([]);
-        return;
-      }
-      const record = await supabase.rpc("ruby_record_summary");
-      if (version !== epoch.current) return;
-      setRecords(record.error ? [] : record.data || []);
       return;
     }
     const [s, r] = await Promise.all([
@@ -1049,7 +1033,7 @@ export default function RubyHub({
       window.removeEventListener("focus", focus);
       window.removeEventListener("vq:ruby-result-saved", focus);
     };
-  }, [home, leaderboardOnly, limit, selectedId, resultsOnly]); // account epochs reject stale reads
+  }, [home, limit, selectedId, resultsOnly]); // account epochs reject stale reads
   useEffect(() => {
     if (selectedId && slips.some((s) => s.id === selectedId))
       document
@@ -1068,62 +1052,6 @@ export default function RubyHub({
   const ranked = rankCappers(records);
   const profile =
     selected === "All" ? null : ranked.find((r) => r.brand === selected);
-  if (leaderboardOnly)
-    return (
-      <div className="ruby-hub">
-        {state.contributor && ranked.length > 0 && (
-          <section className="ruby-board" aria-labelledby="ruby-board-title">
-            <header>
-              <span className="ruby-board-kicker" id="ruby-board-title">
-                <i aria-hidden="true" /> CAPPER BOARD
-              </span>
-              <span className="ruby-board-chip">SELF-REPORTED</span>
-            </header>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Capper</th>
-                  <th scope="col">W</th>
-                  <th scope="col">L</th>
-                  <th scope="col">
-                    <abbr title="Void">V</abbr>
-                  </th>
-                  <th scope="col">
-                    <abbr title="Pending">P</abbr>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {ranked.map((r) => (
-                  <tr key={r.brand}>
-                    <td className="ruby-board-rank">{r.rank}</td>
-                    <th scope="row">{r.brand}</th>
-                    <td>
-                      <b>{r.wins}</b>
-                    </td>
-                    <td>
-                      <b>{r.losses}</b>
-                    </td>
-                    <td>
-                      <b>{r.voids}</b>
-                    </td>
-                    <td>
-                      <b>{r.pending}</b>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p>
-              Results are reported by each capper the day after, not
-              independently verified. Voids and pending slips stay out of wins
-              and losses. Small samples aren’t proof of future performance.
-            </p>
-          </section>
-        )}
-      </div>
-    );
   if (selectedId)
     return (
       <div className="ruby-hub">
