@@ -17,6 +17,9 @@ export type Headline = {
   /** Headshot, else the two teams' logos, else nothing. */
   photo: string | null;
   logos: string[];
+  /** Teams in reading order (away then home for a matchup), each with its abbreviation so a
+   * tile still says who it is before, or without, its logo. */
+  teams: { abbr: string; logo: string | null }[];
 };
 
 const KINDS: HeadlineKind[] = ["big_game", "result", "matchup", "custom"];
@@ -43,6 +46,17 @@ export function teamLogo(sport: HeadlineSport, abbr: unknown, id: unknown) {
     if (sport === "soccer") return `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
   }
   return null;
+}
+
+const abbr = (v: unknown) => (typeof v === "string" && ABBR.test(v) ? v.toUpperCase() : "");
+
+/**
+ * ESPN serves its full-size PNGs (headshots are about 1000px wide) through a resizing endpoint
+ * too; Home asks for the size it draws, so images arrive with the card instead of after it.
+ */
+export function sized(url: string, w: number, h: number) {
+  const m = url.match(/^https:\/\/a\.espncdn\.com(\/i\/[a-z0-9/_-]+\.png)$/i);
+  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${w}&h=${h}` : url;
 }
 
 /** A safe https source link for "Source", or null. */
@@ -72,6 +86,9 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
       teamLogo(sport, r.team_abbr, r.team_id),
       teamLogo(sport, r.opp_abbr, r.opp_id),
     ].filter((x): x is string => !!x);
+    const team = { abbr: abbr(r.team_abbr), logo: teamLogo(sport, r.team_abbr, r.team_id) };
+    const opp = { abbr: abbr(r.opp_abbr), logo: teamLogo(sport, r.opp_abbr, r.opp_id) };
+    const teams = (kind === "matchup" ? [opp, team] : [team, opp]).filter((t) => t.abbr);
     out.push({
       id,
       kind,
@@ -83,6 +100,7 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
       sourceUrl: source(r.source_url),
       photo: headshotUrl(sport, athlete),
       logos: logos.length === 2 ? logos : logos.slice(0, 1),
+      teams,
     });
     if (out.length >= max) break;
   }
@@ -98,7 +116,7 @@ export const KIND_LABEL: Record<HeadlineKind, string> = {
 export const SPORT_LABEL: Record<HeadlineSport, string> = {
   nba: "NBA",
   nhl: "NHL",
-  ncaab: "College basketball",
+  ncaab: "NCAAB",
   soccer: "Premier League",
   nfl: "NFL",
   other: "Sports",

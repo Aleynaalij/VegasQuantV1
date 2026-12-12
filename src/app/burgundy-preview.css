@@ -59,10 +59,15 @@ html[data-vq-burgundy] .home3 {
 html[data-vq-burgundy] .h3-hello {
   padding-top: 4px;
 }
+/* Greeting in the app's display face, like the headlines under it (Mike, Dec 12): a light
+   "Good morning," and the member's name in heavy weight. */
 html[data-vq-burgundy] .h3-hello h1 {
-  font:
-    700 clamp(28px, 5.5vw, 46px) / 1.05 Georgia,
-    serif;
+  font: 500 clamp(28px, 7.4vw, 46px) / 1.04 var(--font-display, sans-serif);
+  letter-spacing: -0.035em;
+  color: var(--muted);
+}
+html[data-vq-burgundy] .h3-hello h1 b {
+  font-weight: 800;
   color: var(--text);
 }
 html[data-vq-burgundy] .h3-hello p {
