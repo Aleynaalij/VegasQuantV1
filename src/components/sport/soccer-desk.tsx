@@ -258,6 +258,23 @@ function Match({
             : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
       </p>
+      {state === "live" || state === "final" ? (
+        game.contributions?.players.length ? (
+          <section className="soccer-contributions" aria-label="Goal contributions">
+            <strong>Goals + assists</strong>
+            {game.contributions.players.map(({ id, name, side, goals, assists }) => (
+              <div key={id}>
+                <span>{game[side].abbreviation || game[side].name} · {name}</span>
+                <b>{goals ?? "—"} G · {assists ?? "—"} A</b>
+                <small>{goals !== null && assists !== null ? goals + assists : "—"} G+A</small>
+              </div>
+            ))}
+            <small>ESPN · {quotedAt.format(new Date(game.contributions.source.retrieved_at))} ET · Reported stats only</small>
+          </section>
+        ) : game.home_score || game.away_score ? (
+          <p className="soccer-none">Scorer and assist details unavailable</p>
+        ) : null
+      ) : null}
       {state === "upcoming" && !game.start_time_tbd && access ? (
         <dl className="soccer-lines">
           <div>
@@ -321,7 +338,7 @@ function Match({
           <p role="status" className="soccer-props-none">
             {propState === "error" ? "Player prices could not load." : "Loading player prices…"}
           </p>
-        ) : access && (props.scorers.length || props.shots.length) ? (
+        ) : access && (props.scorers.length || props.shots.length || props.assists.length) ? (
           <Props props={props} game={game} />
         ) : (
           <PropsPreview start={game.start_time} now={now} member={access} />
@@ -357,6 +374,7 @@ function PropsPreview({ start, now, member }: { start: string; now: number; memb
       </p>
       <ul className="soccer-props-markets" aria-label="Player prop markets">
         <li>Anytime goalscorer</li>
+        <li>Assists when available</li>
         <li>Shots on target</li>
       </ul>
       <p className="soccer-props-none">
@@ -379,7 +397,7 @@ function Props({
   props: ReturnType<typeof matchProps>;
   game: SportGame;
 }) {
-  const { scorers, shots } = props;
+  const { scorers, shots, assists } = props;
   return (
     <details className="soccer-props">
       <summary>
@@ -389,6 +407,8 @@ function Props({
             {scorers.length ? `${scorers.length} scorers` : ""}
             {scorers.length && shots.length ? " · " : ""}
             {shots.length ? `${shots.length} shots lines` : ""}
+            {assists.length && (scorers.length || shots.length) ? " · " : ""}
+            {assists.length ? `${assists.length} assist lines` : ""}
           </small>
         </span>
         <span className="soccer-props-action">
@@ -400,8 +420,11 @@ function Props({
       {scorers.length ? (
         <PropList title="Anytime goalscorer" rows={scorers} game={game} />
       ) : null}
+      {assists.length ? (
+        <PropList title="Player assists" rows={assists} game={game} />
+      ) : null}
       {shots.length ? (
-        <PropList title="Shots on target" rows={shots} game={game} shots />
+        <PropList title="Shots on target" rows={shots} game={game} />
       ) : null}
     </details>
   );
@@ -411,12 +434,10 @@ function PropList({
   title,
   rows,
   game,
-  shots = false,
 }: {
   title: string;
   rows: PropRow[];
   game: SportGame;
-  shots?: boolean;
 }) {
   const [all, setAll] = useState(false);
   const list = all ? rows : rows.slice(0, SHOWN);
@@ -425,7 +446,7 @@ function PropList({
       <h3>{title}</h3>
       <ol>
         {list.map((r) => (
-          <PropItem key={`${r.player}|${r.line}`} r={r} game={game} shots={shots} />
+          <PropItem key={`${r.player}|${r.line}`} r={r} game={game} />
         ))}
       </ol>
       {rows.length > SHOWN ? (
@@ -438,7 +459,7 @@ function PropList({
 }
 
 /** One player: face, name and line, then the best price with its book, book count and quote time. */
-function PropItem({ r, game, shots }: { r: PropRow; game: SportGame; shots: boolean }) {
+function PropItem({ r, game }: { r: PropRow; game: SportGame }) {
   const face = useMemo(() => playerFace(r.player, game), [r.player, game]);
   return (
     <li>
@@ -446,7 +467,7 @@ function PropItem({ r, game, shots }: { r: PropRow; game: SportGame; shots: bool
       <span className="soccer-prop-who">
         <b>
           {r.player}
-          {shots && r.line !== null ? <small> {Math.ceil(r.line)}+</small> : null}
+          {r.line !== null ? <small> {Math.ceil(r.line)}+</small> : null}
         </b>
         <small>
           {face.who ? `${face.who.abbr} · ` : ""}

@@ -25,7 +25,7 @@ export const allowedMarkets = {
     "player_goal_scorer_anytime",
   ],
   ncaab: ["h2h", "spreads", "totals"],
-  soccer: ["h2h", "totals", "player_goal_scorer_anytime", "player_shots_on_target"],
+  soccer: ["h2h", "totals", "player_goal_scorer_anytime", "player_shots_on_target", "player_assists"],
 } as const;
 export const sha256 = async (s: string) =>
   Array.from(
@@ -194,7 +194,7 @@ export function normalizeMarkets(
         // time can be newer than the shots line itself.
         const sog = sport === "nhl" && m.key === "player_shots_on_goal";
         if (sog && bookKey !== "fanduel") continue;
-        const at = iso(sog ? m.last_update : m.last_update || b.last_update);
+        const at = iso(sog || m.key === "player_assists" ? m.last_update : m.last_update || b.last_update);
         if (!at || Date.parse(at) > now || now - Date.parse(at) > 30 * 60000)
           continue;
         // A three-way market is not the requested overtime-inclusive NHL moneyline. Soccer's match
@@ -253,6 +253,7 @@ export function normalizeMarkets(
           // Quarter lines (2.25, 2.75) settle half-and-half; only whole and half goals are shown.
           if (sport === "soccer" && line !== null && !Number.isInteger(line * 2))
             continue;
+          if (m.key === "player_assists" && (line == null || Number.isInteger(line))) continue;
           const settlement = isPlayer && sport !== "soccer"
             ? "skater_stats_excluding_shootout"
             : sport === "soccer"
@@ -287,7 +288,9 @@ export function normalizeMarkets(
             settlement_note: isPlayer && sport === "soccer"
               ? m.key === "player_goal_scorer_anytime"
                 ? "Player scores in 90 minutes plus stoppage time; own goals, extra time and shootouts do not count."
-                : "Shots on target in 90 minutes plus stoppage time; extra time and shootouts do not count."
+                : m.key === "player_assists"
+                  ? "Player assists in regulation plus stoppage time. Book rules apply."
+                  : "Shots on target in 90 minutes plus stoppage time; extra time and shootouts do not count."
               : sog
               ? "Official shots on goal; player must take the ice. Overtime counts; shootout attempts do not."
               : isPlayer
@@ -391,6 +394,7 @@ export function bookSnapshots(
       now,
       bookKey,
     )) {
+      if (m.market === "player_assists" && !markets.includes(m.market)) continue;
       const k = JSON.stringify([m.game_id, bookKey, m.market]);
       const snap = out.get(k) || {
         game_id: m.game_id,
@@ -409,4 +413,56 @@ export function bookSnapshots(
     }
   }
   return [...out.values()];
+}
+
+// Scoreboard and summary are independent snapshots. Never attach a different event,
+// a different score, or an inferred assist to the fixture.
+export function soccerContributions(
+  data: unknown,
+  game: Omit<SportGame, "id">,
+  source: SportSource,
+): SportGame["contributions"] {
+  const d = obj(data);
+  const header = obj(d.header);
+  const comp = array(header.competitions)[0];
+  if (game.sport !== "soccer" || !comp ||
+      String(header.id ?? comp.id) !== game.provider_id ||
+      (comp.id != null && String(comp.id) !== game.provider_id) ||
+      (game.completed && comp.status?.type?.completed !== true)) return;
+  const players: NonNullable<SportGame["contributions"]>["players"] = [];
+  const ids = new Set<string>();
+  const count = (v: unknown) =>
+    (typeof v === "number" || typeof v === "string") && Number.isSafeInteger(integer(v))
+      ? integer(v) : null;
+  for (const side of ["home", "away"] as const) {
+    const teams = array(comp.competitors).filter(c => c.homeAway === side);
+    const rosters = array(d.rosters).filter(r => r.homeAway === side);
+    const score = game[`${side}_score`];
+    const teamId = game[side].provider_id;
+    if (score == null || teams.length !== 1 || rosters.length !== 1 ||
+        String(teams[0].team?.id) !== teamId || count(teams[0].score) !== score ||
+        String(rosters[0].team?.id) !== teamId) return;
+    let goalsSum = 0, assistsSum = 0;
+    for (const p of array(rosters[0].roster)) {
+      const stats = array(p.stats);
+      const stat = (...keys: string[]) => {
+        const hits = stats.filter(s => keys.includes(s.name));
+        if (hits.length !== 1) return null;
+        const s = hits[0];
+        return count(s.value ?? s.displayValue);
+      };
+      const goals = stat("totalGoals", "goals");
+      const assists = stat("goalAssists", "assists");
+      if (!goals && !assists) continue;
+      const id = String(p.athlete?.id);
+      const name = p.athlete?.displayName;
+      if (!/^\d+$/.test(id) || ids.has(id) || typeof name !== "string" || !name.trim()) return;
+      ids.add(id);
+      goalsSum += goals ?? 0;
+      assistsSum += assists ?? 0;
+      if ((goals ?? 0) + (assists ?? 0) > score || goalsSum > score || assistsSum > score) return;
+      players.push({ id, name: name.trim(), side, goals, assists });
+    }
+  }
+  if (players.length) return { players, source: meta(source) };
 }

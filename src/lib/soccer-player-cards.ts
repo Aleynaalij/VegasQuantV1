@@ -37,6 +37,7 @@ export type SoccerCard = {
   scorer: PropRow | null;
   /** His lowest shots-on-target line (1+ before 2+). */
   shots: PropRow | null;
+  assist: PropRow | null;
 };
 
 let index: Map<string, RosterEntry[]> | null = null;
@@ -164,16 +165,19 @@ export function soccerCards(
   clubs: Map<string, RosterEntry[]> = roster(),
 ): SoccerCard[] {
   const withScorer: SoccerCard[] = [],
-    shotsOnly: SoccerCard[] = [];
+    shotsOnly: SoccerCard[] = [], assistOnly: SoccerCard[] = [];
   for (const game of games) {
     const p = props.get(game.id);
     if (!p) continue;
-    const lowest = new Map<string, PropRow>();
-    for (const r of p.shots) {
-      const k = playerKey(r.player),
-        cur = lowest.get(k);
-      if (!cur || (r.line ?? 0) < (cur.line ?? 0)) lowest.set(k, r);
-    }
+    const lowestLines = (rows: PropRow[]) => {
+      const lowest = new Map<string, PropRow>();
+      for (const r of rows) {
+        const k = playerKey(r.player), cur = lowest.get(k);
+        if (!cur || (r.line ?? 0) < (cur.line ?? 0)) lowest.set(k, r);
+      }
+      return lowest;
+    };
+    const lowest = lowestLines(p.shots), assists = lowestLines(p.assists);
     const card = (
       player: string,
       scorer: PropRow | null,
@@ -199,6 +203,7 @@ export function soccerCards(
         crest,
         scorer,
         shots,
+        assist: assists.get(playerKey(player)) ?? null,
       };
     };
     const seen = new Set<string>();
@@ -210,6 +215,8 @@ export function soccerCards(
     }
     for (const [k, r] of lowest)
       if (!seen.has(k)) shotsOnly.push(card(r.player, null, r));
+    for (const [k, r] of assists)
+      if (!seen.has(k) && !lowest.has(k)) assistOnly.push(card(r.player, null, null));
   }
   const by =
     (pick: (c: SoccerCard) => PropRow | null) =>
@@ -218,5 +225,6 @@ export function soccerCards(
   return [
     ...withScorer.sort(by((c) => c.scorer)),
     ...shotsOnly.sort(by((c) => c.shots)),
+    ...assistOnly.sort(by((c) => c.assist)),
   ].slice(0, limit);
 }

@@ -30,8 +30,12 @@ export async function checkSoccerDesk(browser, base, session) {
     start_time_tbd: false,
     status: "STATUS_" + status,
     completed: status === "FINAL",
-    home_score: null,
-    away_score: null,
+    home_score: index === 3 ? 2 : null,
+    away_score: index === 3 ? 0 : null,
+    contributions: index === 3 ? {
+      source: { retrieved_at: at(-0.1) },
+      players: [{ id: "55", name: "Sample Player", side: "home", goals: 1, assists: 1 }],
+    } : undefined,
   }));
   const markets = ["home", "draw", "away", "Over", "Under"].map((side, i) => ({
     game_id: "g0",
@@ -127,6 +131,7 @@ export async function checkSoccerDesk(browser, base, session) {
     const expand = summary.getByText("Expand", { exact: true });
     const collapse = summary.getByText("Collapse", { exact: true });
     await expand.waitFor({ state: "visible" });
+    assert.match(await page.locator(".soccer-contributions").innerText(), /Sample Player[\s\S]*1 G · 1 A[\s\S]*2 G\+A/);
     assert.equal(await collapse.isVisible(), false);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });

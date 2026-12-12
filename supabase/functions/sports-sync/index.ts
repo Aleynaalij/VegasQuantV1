@@ -8,8 +8,7 @@ import {
   LINES_CAP,
   MARKETS,
   PROP_CAP,
-  PROP_COST,
-  PROP_MARKETS,
+  soccerPropRequest,
   nhlPropsDue,
   closingFirst,
   triedKey,
@@ -35,6 +34,7 @@ import {
   oddsKeys,
   paths,
   scoreboardGames,
+  soccerContributions,
   scoreboardUrl,
   sha256,
   summaryUrl,
@@ -148,6 +148,23 @@ Deno.serve(async (req: Request) => {
             ds.slice(i, i + 3).map(async (day) => {
               const r = await read(scoreboardUrl(sport, day));
               const games = scoreboardGames(r.data, sport, r.source);
+              if (sport === "soccer" && Deno.env.get("SOCCER_CONTRIBUTIONS_ENABLED") === "true") {
+                await Promise.all(games.map(async (game) => {
+                  if (!(game.completed || /IN_PROGRESS|HALFTIME|END_PERIOD|LIVE|FIRST_HALF|SECOND_HALF|FULL_TIME|FINAL/.test(game.status))
+                    || !game.home_score && !game.away_score) return;
+                  try {
+                    const summary = await read(summaryUrl("soccer", game.provider_id));
+                    const stats = soccerContributions(summary.data, game, summary.source);
+                    if (!stats) return;
+                    // Archive the supporting body separately. The game carries metadata only.
+                    await rpc("ingest_sports", { p: { sport, source: summary.source,
+                      details: { soccer_contributions: game.provider_id } } });
+                    game.contributions = stats;
+                  } catch {
+                    console.warn("Soccer contributions unavailable", game.provider_id);
+                  }
+                }));
+              }
               await rpc("ingest_sports", {
                 p: {
                   sport,
@@ -463,6 +480,10 @@ Deno.serve(async (req: Request) => {
         // NHL shots on goal are a server-only opt-in; off, every request is the three-market pull.
         const sog =
           sport === "nhl" && Deno.env.get("NHL_SOG_ENABLED") === "true";
+        const assists = sport === "soccer" && Deno.env.get("SOCCER_ASSISTS_ENABLED") === "true";
+        const dueCount = assists ? events.filter((e: any) =>
+          soccerPropsDue(Date.parse(e.commence_time), now, cache[e.id] ? Date.parse(cache[e.id]) : null)
+          && gameForEvent(e, games)).length : 0;
         for (const e of events) {
           const start = Date.parse(e.commence_time);
           const last = cache[e.id] ? Date.parse(cache[e.id]) : null;
@@ -477,7 +498,7 @@ Deno.serve(async (req: Request) => {
             const request =
               sport === "nhl"
                 ? nhlPropRequest({ sog, start, now })
-                : { markets: PROP_MARKETS[sport], cost: PROP_COST[sport] };
+                : soccerPropRequest(assists, PROP_CAP.soccer - propCreditsToday(cache, now), dueCount - checked + 1);
             const { markets, cost } = request;
             if (
               sport === "soccer" &&

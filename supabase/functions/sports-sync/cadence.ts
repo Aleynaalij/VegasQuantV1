@@ -25,6 +25,13 @@ export const PROP_MARKETS: Record<string, string> = {
 export const PROP_COST: Record<string, number> = { nhl: 3, soccer: 2 };
 /** NHL shots on goal (FanDuel only). The Odds API bills one credit per market for up to ten named
  *  books, so a pull with shots costs 4 instead of 3. */
+/** Reserve the base pair for the other due events before adding a third market. */
+export function soccerPropRequest(enabled: boolean, remaining: number, dueIncludingThis: number) {
+  const extra = enabled && remaining > PROP_COST.soccer * Math.max(1, dueIncludingThis);
+  const markets = PROP_MARKETS.soccer + (extra ? ",player_assists" : "");
+  return { markets, cost: markets.split(",").length };
+}
+
 export const NHL_SOG = "player_shots_on_goal";
 /** Game-line markets per sport; The Odds API charges one credit per market per refresh. NCAAB
  *  totals share the same 50-credit day, so they cost refreshes, not extra credits. */

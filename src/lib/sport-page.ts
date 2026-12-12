@@ -137,6 +137,7 @@ export const MARKET_LABEL: Record<SportMarket["market"], string> = {
   player_goals: "Player goals",
   player_shots_on_goal: "Shots on goal",
   player_goal_scorer_anytime: "Anytime goal scorer",
+  player_assists: "Player assists",
   player_shots_on_target: "Shots on target",
 };
 

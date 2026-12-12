@@ -59,6 +59,7 @@ const row = (
 };
 const props = (scorers: PropRow[], shots: PropRow[] = []): MatchProps => ({
   scorers,
+  assists: [],
   shots,
 });
 
@@ -296,6 +297,7 @@ test("no-photo cards: shirt name keeps particles, club colour and number come fr
           },
         ],
         shots: [],
+        assists: [],
       } as unknown as MatchProps,
     ],
   ]);
@@ -312,4 +314,14 @@ test("no-photo cards: shirt name keeps particles, club colour and number come fr
     color: clubColor("367"),
     number: "9",
   });
+});
+
+test("assist quotes stay on the right match and support assist-only players", () => {
+  const p = props([row("Pat Photo", 180)]);
+  p.assists = [row("Pat Photo", 600, 1.5), row("Pat Photo", 210, 0.5), row("Other", 350, 0.5)];
+  const cards = soccerCards([g1], new Map([["g1", p]]), 12, clubs);
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].assist?.best.price, 210);
+  assert.equal(cards[1].scorer, null);
+  assert.equal(cards[1].assist?.player, "Other");
 });

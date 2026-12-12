@@ -153,6 +153,15 @@ const quotes = [
       ],
     },
   },
+  {
+    game_id: game.id,
+    observed_at: iso(-25),
+    payload: {
+      book: "Caesars",
+      market: "player_assists",
+      outcomes: [{ name: "Over", description: withPhoto, point: 0.5, price: 270 }],
+    },
+  },
 ];
 const svg = (label, fill) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${fill}"/><text x="100" y="110" font-size="22" text-anchor="middle" fill="#fff" font-family="sans-serif">${label}</text></svg>`;
@@ -251,7 +260,7 @@ try {
         assert.match(await first.locator(".nr-pick").innerText(), /\+150/);
         assert.match(await first.innerText(), /BetMGM · best of 2 books/);
         assert.match(
-          await first.locator(".sr-shots").innerText(),
+          await first.locator(".sr-shots:not(.sr-assist)").innerText(),
           /1\+[\s\S]*BetRivers[\s\S]*-160/,
         );
         assert.match(
@@ -293,6 +302,8 @@ try {
         assert.equal(await p.getByText("No recent quote").count(), 0);
         // Prop rows: photo, crest or initials, and the book line on one line.
         await p.locator("details.soccer-props summary").click();
+        assert.match(await first.locator(".sr-assist").innerText(), /Assists[\s\S]*1\+[\s\S]*Caesars[\s\S]*\+270/);
+        assert.match(await p.locator(".soccer-prop-list").filter({ hasText: /Player assists/i }).innerText(), /\+270/);
         const rows = p.locator(".soccer-prop-list").first().locator("li");
         assert.equal(await rows.count(), 3);
         assert.deepEqual(
