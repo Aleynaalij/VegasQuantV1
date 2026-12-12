@@ -59,7 +59,8 @@
       "claude/boxing-headshots": false,
       "elo/boxing-identity-photo-review": false,
       "elo/zone-new-sports": false,
-      "claude/zone-new-sports-ci": false
+      "claude/zone-new-sports-ci": false,
+      "claude/remove-capper-board": false
     }
   },
   "headers": [

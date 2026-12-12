@@ -348,17 +348,9 @@ for (const { width, photoOnly } of [
     .getByRole("region", { name: "Confirm your slip result" })
     .waitFor({ state: "detached" });
   assert.equal(reported, "WIN");
-  // The standings live only at the bottom of Home for contributors.
-  await go(page, base + "/nfl"); // contributor pieces are on the NFL desk
-  const board = page.locator(".ruby-board");
-  await board.waitFor();
-  assert.deepEqual(
-    await board
-      .locator("tbody tr")
-      .first()
-      .evaluate((row) => [...row.cells].map((c) => c.textContent.trim())),
-    ["1", "The GOAT", "3", "1", "0", "1"],
-  );
+  // The self-reported capper board is retired: not even contributors see it on the NFL desk.
+  await go(page, base + "/nfl");
+  assert.equal(await page.locator(".ruby-board").count(), 0);
   reviewing = false;
   reported = null;
   // Older links still open the exact historical card, with moderation restricted to admins.
