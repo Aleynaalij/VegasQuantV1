@@ -15,7 +15,7 @@ import {
   type SoccerMatch,
 } from "@/lib/soccer-desk";
 import "./soccer-desk.css";
-import { CalendarDays, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronDown, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import { deskStats } from "@/lib/desk-stats";
@@ -383,12 +383,19 @@ function Props({
   return (
     <details className="soccer-props">
       <summary>
-        Player props
-        <small>
-          {scorers.length ? `${scorers.length} scorers` : ""}
-          {scorers.length && shots.length ? " · " : ""}
-          {shots.length ? `${shots.length} shots lines` : ""}
-        </small>
+        <span>
+          Player props
+          <small>
+            {scorers.length ? `${scorers.length} scorers` : ""}
+            {scorers.length && shots.length ? " · " : ""}
+            {shots.length ? `${shots.length} shots lines` : ""}
+          </small>
+        </span>
+        <span className="soccer-props-action">
+          <span>Expand</span>
+          <span>Collapse</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </span>
       </summary>
       {scorers.length ? (
         <PropList title="Anytime goalscorer" rows={scorers} game={game} />

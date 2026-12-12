@@ -1,0 +1,105 @@
+/**
+ * Home headlines (Mike, Dec 12): approved headlines from public.home_headlines(), shaped for the
+ * Home hero. Only fields Home needs survive, the link stays in-app, and the picture is an ESPN
+ * headshot (by ESPN athlete id) or team logos, never an arbitrary URL from the row.
+ */
+export type HeadlineKind = "big_game" | "result" | "matchup" | "custom";
+export type HeadlineSport = "nba" | "nhl" | "ncaab" | "soccer" | "nfl" | "other";
+export type Headline = {
+  id: string;
+  kind: HeadlineKind;
+  sport: HeadlineSport;
+  headline: string;
+  dek: string | null;
+  player: string | null;
+  link: string | null;
+  sourceUrl: string | null;
+  /** Headshot, else the two teams' logos, else nothing. */
+  photo: string | null;
+  logos: string[];
+};
+
+const KINDS: HeadlineKind[] = ["big_game", "result", "matchup", "custom"];
+const SPORTS: HeadlineSport[] = ["nba", "nhl", "ncaab", "soccer", "nfl", "other"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID = /^\d{1,12}$/;
+const ABBR = /^[A-Za-z0-9]{1,6}$/;
+const LINK = /^\/[A-Za-z0-9/_?=&-]{0,120}$/;
+
+const text = (v: unknown, max: number) =>
+  typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
+
+export const headshotUrl = (sport: HeadlineSport, id: string) =>
+  (sport === "nba" || sport === "nhl" || sport === "nfl") && ID.test(id)
+    ? `https://a.espncdn.com/i/headshots/${sport}/players/full/${id}.png`
+    : null;
+
+/** ESPN logos: NBA and NHL by abbreviation; college and soccer by ESPN team id. */
+export function teamLogo(sport: HeadlineSport, abbr: unknown, id: unknown) {
+  if ((sport === "nba" || sport === "nhl") && typeof abbr === "string" && ABBR.test(abbr))
+    return `https://a.espncdn.com/i/teamlogos/${sport}/500/${abbr.toLowerCase()}.png`;
+  if (typeof id === "string" && ID.test(id)) {
+    if (sport === "ncaab") return `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+    if (sport === "soccer") return `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
+  }
+  return null;
+}
+
+/** A safe https source link for "Source", or null. */
+function source(v: unknown) {
+  if (typeof v !== "string") return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Parse the RPC payload; anything malformed is dropped, never shown half-formed. */
+export function parseHeadlines(data: unknown, max = 6): Headline[] {
+  if (!Array.isArray(data)) return [];
+  const out: Headline[] = [];
+  for (const r of data as Record<string, unknown>[]) {
+    if (!r || typeof r !== "object") continue;
+    const id = typeof r.id === "string" && UUID.test(r.id) ? r.id : null;
+    const kind = KINDS.includes(r.kind as HeadlineKind) ? (r.kind as HeadlineKind) : null;
+    const sport = SPORTS.includes(r.sport as HeadlineSport) ? (r.sport as HeadlineSport) : null;
+    const headline = text(r.headline, 90);
+    if (!id || !kind || !sport || !headline || headline.length < 8) continue;
+    const athlete = typeof r.athlete_id === "string" ? r.athlete_id : "";
+    const logos = [
+      teamLogo(sport, r.team_abbr, r.team_id),
+      teamLogo(sport, r.opp_abbr, r.opp_id),
+    ].filter((x): x is string => !!x);
+    out.push({
+      id,
+      kind,
+      sport,
+      headline,
+      dek: text(r.dek, 160),
+      player: text(r.player, 60),
+      link: typeof r.link === "string" && LINK.test(r.link) ? r.link : null,
+      sourceUrl: source(r.source_url),
+      photo: headshotUrl(sport, athlete),
+      logos: logos.length === 2 ? logos : logos.slice(0, 1),
+    });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export const KIND_LABEL: Record<HeadlineKind, string> = {
+  big_game: "Big game",
+  result: "Result",
+  matchup: "Big matchup",
+  custom: "Headline",
+};
+export const SPORT_LABEL: Record<HeadlineSport, string> = {
+  nba: "NBA",
+  nhl: "NHL",
+  ncaab: "College basketball",
+  soccer: "Premier League",
+  nfl: "NFL",
+  other: "Sports",
+};
