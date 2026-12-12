@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowRight,
-  BarChart3,
   CalendarDays,
   Clapperboard,
   Sparkles,
@@ -298,7 +297,7 @@ export default function DeskApp({
     URL.revokeObjectURL(url);
   }
   const access = (d as Desk & { access?: Access }).access || noAccess;
-  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Results / Research / Replays.
+  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Research / Replays.
   const framedHome = burgundyPreview && page === "home";
   const nflStats = deskStats(d.games.map((g) => ({ start: g.kickoff })));
   const nflGamesPanel = (
@@ -329,16 +328,6 @@ export default function DeskApp({
       icon: CalendarDays,
       count: nflStats.today,
       panel: nflGamesPanel,
-    },
-    {
-      id: "results",
-      label: "Results",
-      icon: BarChart3,
-      panel: (
-        <SectionBoundary name="Past contributor results">
-          <RubyHub resultsOnly />
-        </SectionBoundary>
-      ),
     },
     {
       id: "research",
@@ -476,9 +465,6 @@ export default function DeskApp({
         )}
         {page === "home" && !framedHome && (
           <>
-            <SectionBoundary name="Past contributor results">
-              <RubyHub resultsOnly />
-            </SectionBoundary>
             <SectionBoundary name="Live scores">
               <LiveNow
                 sport="nfl"

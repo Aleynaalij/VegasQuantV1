@@ -950,13 +950,11 @@ function ResultPrompt({
 
 export default function RubyHub({
   home = false,
-  resultsOnly = false,
   zone = false,
   selectedId = "",
   contributorsOnly = false,
 }: {
   home?: boolean;
-  resultsOnly?: boolean;
   zone?: boolean;
   selectedId?: string;
   /** Show only to contributors and admins; everyone else opens it from the Contributors tab. */
@@ -979,7 +977,7 @@ export default function RubyHub({
       setError("");
       return;
     }
-    if (selectedId || resultsOnly) {
+    if (selectedId) {
       const [homeState, card] = await Promise.all([
         supabase.rpc("ruby_home"),
         selectedId
@@ -1033,7 +1031,7 @@ export default function RubyHub({
       window.removeEventListener("focus", focus);
       window.removeEventListener("vq:ruby-result-saved", focus);
     };
-  }, [home, limit, selectedId, resultsOnly]); // account epochs reject stale reads
+  }, [home, limit, selectedId]); // account epochs reject stale reads
   useEffect(() => {
     if (selectedId && slips.some((s) => s.id === selectedId))
       document
@@ -1059,19 +1057,6 @@ export default function RubyHub({
           <RubyCard slip={slips[0]} admin={state.admin} onFeatured={() => void refresh()} />
         ) : error ? (
           <p role="status">{error} <button onClick={() => void refresh()}>Retry</button></p>
-        ) : null}
-      </div>
-    );
-  if (resultsOnly)
-    return (
-      <div className="ruby-hub">
-        {state.due?.length ? (
-          <ResultPrompt
-            state={state}
-            onSaved={() =>
-              window.dispatchEvent(new Event("vq:ruby-result-saved"))
-            }
-          />
         ) : null}
       </div>
     );
