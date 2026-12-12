@@ -1,0 +1,23 @@
+/* Keep the existing grouped toggles. Give all eight choices two rows on phones. */
+.zone-feed .zone-sports {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 580px) {
+  .zone-feed .zone-sports {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    max-width: 100%;
+    overflow: visible !important;
+  }
+
+  .zone-feed .zone-sports button,
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports button[aria-pressed] {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 44px !important;
+    width: 100%;
+    padding-inline: 0.15rem !important;
+  }
+}
