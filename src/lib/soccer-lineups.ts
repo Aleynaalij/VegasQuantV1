@@ -129,3 +129,53 @@ export function rows(side: LineupSide): LineupPlayer[][] {
     .map((r) => r.sort((a, b) => lane(a.pos) - lane(b.pos)))
     .filter((r) => r.length);
 }
+
+export type LineupStatus = "starting" | "bench" | "out";
+
+/**
+ * Where a book's player name sits in the confirmed teams: in an XI, on a bench, or (only when his
+ * club is known to be in this match) left out. Null while lineups are pending or the name cannot
+ * be matched to one player. Matching: same folded name, or one name's words all in the other's
+ * (two words at least), or same surname and first initial; it must point to exactly one player.
+ */
+export function lineupStatus(
+  player: string,
+  lineups: Lineups | null,
+  clubSide: "home" | "away" | null,
+): LineupStatus | null {
+  if (lineups?.state !== "confirmed") return null;
+  const fold = (s: string) =>
+    s
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+  const want = fold(player);
+  if (!want.length) return null;
+  const all = lineups.teams.flatMap((t) => [
+    ...t.starters.map((p) => ({ w: fold(p.name), s: "starting" as const })),
+    ...t.bench.map((p) => ({ w: fold(p.name), s: "bench" as const })),
+  ]);
+  const pick = (ok: (w: string[]) => boolean) => {
+    const hits = all.filter((p) => ok(p.w));
+    return hits.length === 1 ? hits[0].s : hits.length > 1 ? "many" : null;
+  };
+  const exact = pick((w) => w.join(" ") === want.join(" "));
+  if (exact) return exact === "many" ? null : exact;
+  const nested = pick((w) => {
+    const [a, b] = w.length <= want.length ? [w, want] : [want, w];
+    return a.length >= 2 && a.every((x) => b.includes(x));
+  });
+  if (nested) return nested === "many" ? null : nested;
+  const initial = pick(
+    (w) =>
+      want.length >= 2 &&
+      w.length >= 2 &&
+      w[w.length - 1] === want[want.length - 1] &&
+      w[0][0] === want[0][0],
+  );
+  if (initial) return initial === "many" ? null : initial;
+  return clubSide ? "out" : null;
+}

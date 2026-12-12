@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { lineupWindow, parseLineups, rows } from "../src/lib/soccer-lineups";
+import {
+  lineupStatus,
+  lineupWindow,
+  parseLineups,
+  rows,
+} from "../src/lib/soccer-lineups";
 
 // Synthetic ESPN-shaped summary: two clubs, 4-2-3-1, eleven starters each plus two on the bench.
 const side = (homeAway: string, abbr: string, xi = 11) => ({
@@ -105,4 +110,50 @@ test("lineups route: numeric ESPN event only, cached a minute, ESPN summary sour
     /site\.api\.espn\.com\/apis\/site\/v2\/sports\/soccer\/eng\.1\/summary\?event=/,
   );
   assert.match(src, /s-maxage=60/);
+});
+
+test("lineup tags: starting, bench, out only for a known club, none while pending or ambiguous", () => {
+  const got = parseLineups(
+    { rosters: [side("home", "HHH"), side("away", "AAA")] },
+    at,
+  );
+  assert.equal(lineupStatus("HHH Player 9", got, "home"), "starting");
+  assert.equal(lineupStatus("hhh player 9", got, null), "starting");
+  assert.equal(lineupStatus("AAA Sub A", got, "away"), "bench");
+  // Not in either 20: "Not in squad" only when his club is known to be in this match.
+  assert.equal(lineupStatus("Zed Nobody", got, "home"), "out");
+  assert.equal(lineupStatus("Zed Nobody", got, null), null);
+  // Pending lineups never tag anyone.
+  assert.equal(
+    lineupStatus("HHH Player 9", { state: "pending", retrievedAt: at }, "home"),
+    null,
+  );
+  assert.equal(lineupStatus("HHH Player 9", null, "home"), null);
+  // A fuller book name still matches one player; a name matching two is left untagged.
+  const named = parseLineups(
+    {
+      rosters: [
+        {
+          ...side("home", "HHH"),
+          roster: [
+            ...side("home", "HHH").roster.slice(0, 10),
+            {
+              starter: true,
+              jersey: "9",
+              formationPlace: "9",
+              position: { abbreviation: "F" },
+              athlete: { displayName: "Erling Haaland" },
+            },
+            { starter: false, athlete: { displayName: "Jo Smith" } },
+            { starter: false, athlete: { displayName: "Jim Smith" } },
+          ],
+        },
+        side("away", "AAA"),
+      ],
+    },
+    at,
+  );
+  assert.equal(lineupStatus("Erling Braut Haaland", named, "home"), "starting");
+  assert.equal(lineupStatus("J Smith", named, "home"), null); // Jo or Jim: not guessed
+  assert.equal(lineupStatus("John Smith", named, "home"), null);
 });
