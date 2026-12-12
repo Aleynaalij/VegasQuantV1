@@ -73,4 +73,43 @@ begin
  return jsonb_build_object('live_quotes_saved',n);
 end $$;
 
+-- Boxing pregame prices keep coming after PropLine's listed start (often the card start, not the
+-- bout's), until the bout goes live: boxing quotes may carry a listed start up to 12 hours past.
+-- UFC is unchanged (its start is ESPN's own). Otherwise identical to the original ingest.
+create or replace function private.ingest_fight_quotes(p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
+declare r jsonb; o jsonb; n integer:=0; v_sport text:=p->>'sport';
+begin
+ if v_sport is null or v_sport not in ('ufc','boxing') or octet_length(p::text)>5000000
+  or jsonb_typeof(p->'snapshots') is distinct from 'array' or jsonb_array_length(p->'snapshots')>2000
+ then raise exception 'Invalid fight batch';end if;
+ for r in select value from jsonb_array_elements(p->'snapshots') loop
+  if coalesce(r->>'event_id','') !~ '^[0-9]{1,12}$' or coalesce(r->>'bout_id','') !~ '^[0-9]{1,12}$'
+   or r->>'book' is null or r->>'book' not in ('DraftKings','FanDuel','BetMGM','Caesars','BetRivers','Fanatics','ESPN BET','bet365','Hard Rock Bet')
+   or coalesce(r->>'market','') !~ '^[a-z0-9_]{1,64}$'
+   or r->>'starts_at' is null or (r->>'starts_at')::timestamptz>now()+interval '30 days'
+   or (r->>'starts_at')::timestamptz<=now()-case when v_sport='boxing' then interval '12 hours' else interval '0' end
+   or r->>'observed_at' is null
+   or (r->>'observed_at')::timestamptz>now()+interval '5 minutes' or (r->>'observed_at')::timestamptz<now()-interval '30 minutes'
+   or jsonb_typeof(r->'outcomes') is distinct from 'array' or jsonb_array_length(r->'outcomes') not between 1 and 200
+  then raise exception 'Invalid or stale fight quote';end if;
+  for o in select value from jsonb_array_elements(r->'outcomes') loop
+   if jsonb_typeof(o->'price') is distinct from 'number' or (o->>'price')::numeric<>trunc((o->>'price')::numeric)
+    or abs((o->>'price')::numeric)<100 or abs((o->>'price')::numeric)>100000
+    or coalesce(trim(o->>'name'),'')='' or length(o->>'name')>120
+    or (o ? 'point' and jsonb_typeof(o->'point') not in ('number','null'))
+    or (o ? 'description' and jsonb_typeof(o->'description') not in ('string','null'))
+    or length(coalesce(o->>'description',''))>120
+   then raise exception 'Invalid fight price';end if;
+  end loop;
+  insert into public.fight_quotes(sport,event_id,bout_id,starts_at,book,market,observed_at,payload,fingerprint)
+  values(v_sport,r->>'event_id',r->>'bout_id',(r->>'starts_at')::timestamptz,r->>'book',r->>'market',(r->>'observed_at')::timestamptz,
+   jsonb_build_object('outcomes',r->'outcomes'),
+   encode(sha256(convert_to(jsonb_build_array(r->>'bout_id',r->>'book',r->>'market',r->>'observed_at',r->'outcomes')::text,'UTF8')),'hex'))
+  on conflict(fingerprint) do nothing;
+  if found then n:=n+1;end if;
+ end loop;
+ -- The board reads the last two hours; keep two days for audits.
+ delete from public.fight_quotes where observed_at<now()-interval '2 days';
+ return jsonb_build_object('fight_quotes_inserted',n);
+end $$;
 commit;

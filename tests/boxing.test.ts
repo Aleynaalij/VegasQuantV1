@@ -125,6 +125,14 @@ test("boxing pregame: our books' moneyline, rounds and distance stored under the
   assert.equal(snaps[0].starts_at, iso(26 * H));
 });
 
+test("boxing pregame: a bout past its listed start but not live keeps its prices", () => {
+  const data = [event({ commence_time: iso(-2 * H) })];
+  const [b] = boxingBouts(data, NOW);
+  assert.equal(fightSnapshots(data, boxingCard(b), NOW, true).length, 3);
+  // UFC (ESPN start times) still stops at the start.
+  assert.equal(fightSnapshots(data, boxingCard(b), NOW).length, 0);
+});
+
 test("boxing live: in-fight moneyline and rounds total by PropLine side; suspensions kept", () => {
   const data = [
     event({ id: "700002", live: true, commence_time: iso(-H) }),
@@ -175,7 +183,7 @@ test("boxing live: in-fight moneyline and rounds total by PropLine side; suspens
   assert.equal(fd?.suspended, true);
   assert.deepEqual(fd?.outcomes, []);
   // A live bout is never stored as a pregame price.
-  assert.equal(fightSnapshots(data, boxingCard(bouts[0]), NOW).length, 0);
+  assert.equal(fightSnapshots(data, boxingCard(bouts[0]), NOW, true).length, 0);
 });
 
 test("boxing gate: PropLine is asked on refresh minutes or while a listed bout is due", () => {

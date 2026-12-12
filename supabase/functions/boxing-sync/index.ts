@@ -77,22 +77,15 @@ Deno.serve(async (req: Request) => {
       );
       if (up.error) throw Error(up.error.message);
     }
-    // A bout PropLine no longer lists is no longer live (the fight is over or off).
-    const off = await db
-      .from("boxing_bouts")
-      .update({ live: false })
-      .eq("live", true)
-      .lt("seen_at", seen);
-    if (off.error) throw Error(off.error.message);
-    await db
-      .from("boxing_bouts")
-      .delete()
-      .lt("starts_at", new Date(at - 2 * 86400000).toISOString());
+    // A bout PropLine no longer lists is over or off: it leaves the desk at once rather than
+    // falling back into the upcoming list.
+    const gone = await db.from("boxing_bouts").delete().lt("seen_at", seen);
+    if (gone.error) throw Error(gone.error.message);
 
     const events = data as unknown[];
     const pregame = bouts
       .filter((b) => !b.live && Date.parse(b.starts_at) <= at + AHEAD)
-      .flatMap((b) => fightSnapshots(events, boxingCard(b), at));
+      .flatMap((b) => fightSnapshots(events, boxingCard(b), at, true));
     const fight = pregame.length
       ? await rpc("ingest_fight_quotes", {
           p: { sport: "boxing", snapshots: pregame },

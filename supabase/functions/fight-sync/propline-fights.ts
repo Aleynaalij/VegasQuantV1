@@ -123,6 +123,11 @@ export function fightSnapshots(
   data: unknown,
   card: FightCard,
   now: number,
+  /**
+   * Boxing: PropLine's listed start is often the card start, so a bout past it that PropLine still
+   * shows as pregame (not live) keeps its prices. UFC bouts carry ESPN's own start and state.
+   */
+  pastListedStart = false,
 ): FightSnapshot[] {
   if (!Array.isArray(data) || rows(data).length !== data.length)
     throw Error("Invalid PropLine response");
@@ -131,7 +136,12 @@ export function fightSnapshots(
   for (const e of rows(data)) {
     if (e.live === true || e.is_outright === true) continue;
     const b = boutFor(e, card);
-    if (!b || b.state !== "pre" || Date.parse(b.start) <= now) continue;
+    if (
+      !b ||
+      b.state !== "pre" ||
+      (!pastListedStart && Date.parse(b.start) <= now)
+    )
+      continue;
     // Two PropLine events for one bout: keep neither.
     if (taken.has(b.id)) {
       for (let i = out.length - 1; i >= 0; i--)
