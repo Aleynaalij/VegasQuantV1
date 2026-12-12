@@ -123,7 +123,26 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.locator(".vq-brand-opening").waitFor({ state: "hidden" });
     await page.locator('a[href="/soccer"]').first().click();
     const props = page.locator("details.soccer-props");
-    await props.locator("summary").click();
+    const summary = props.locator("summary");
+    const expand = summary.getByText("Expand", { exact: true });
+    const collapse = summary.getByText("Collapse", { exact: true });
+    await expand.waitFor({ state: "visible" });
+    assert.equal(await collapse.isVisible(), false);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(
+        await summary.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth && el.offsetHeight >= 44,
+        ),
+      );
+      await expand.tap();
+      assert.ok(await collapse.isVisible());
+      assert.ok(await props.locator("h3").first().isVisible());
+      await summary.press("Enter");
+      assert.ok(await expand.isVisible());
+      assert.equal(await props.locator("h3").first().isVisible(), false);
+    }
+    await summary.click();
     assert.equal(await props.locator("time").getAttribute("datetime"), at(-8));
     assert.equal(await page.locator(".soccer-match dl").count(), 1);
     for (const state of [
