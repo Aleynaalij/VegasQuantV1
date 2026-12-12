@@ -332,24 +332,14 @@ for (const { width, photoOnly } of [
     ),
     false,
   );
-  // The next day, Home asks about each earlier slip one at a time; results feed the standings.
+  // The NFL desk has no Results tab and no self-reported result prompt, even with a contributor slip due.
   reviewing = true;
-  await go(page, base + "/nfl"); // contributor pieces are on the NFL desk
-  const prompt = page.getByRole("region", { name: "Confirm your slip result" });
-  await prompt.getByRole("heading", { name: "Did this slip clear?" }).waitFor();
-  assert.ok((await prompt.innerText()).includes("Yesterday’s lay"));
-  const cleared = prompt.getByRole("button", { name: "Cleared", exact: true });
-  assert.equal(await cleared.isDisabled(), true);
-  await prompt
-    .getByLabel("All legs have settled; I checked the ticket.")
-    .check();
-  await cleared.click();
-  await page
-    .getByRole("region", { name: "Confirm your slip result" })
-    .waitFor({ state: "detached" });
-  assert.equal(reported, "WIN");
-  // The self-reported capper board is retired: not even contributors see it on the NFL desk.
   await go(page, base + "/nfl");
+  await page.locator("main").waitFor();
+  assert.equal(await page.getByRole("tab", { name: /Results/ }).count(), 0);
+  assert.equal(await page.getByRole("region", { name: "Confirm your slip result" }).count(), 0);
+  assert.equal(reported, null);
+  // The self-reported capper board is retired too.
   assert.equal(await page.locator(".ruby-board").count(), 0);
   reviewing = false;
   reported = null;

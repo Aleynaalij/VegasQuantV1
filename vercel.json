@@ -60,7 +60,8 @@
       "elo/boxing-identity-photo-review": false,
       "elo/zone-new-sports": false,
       "claude/zone-new-sports-ci": false,
-      "claude/remove-capper-board": false
+      "claude/remove-capper-board": false,
+      "claude/remove-nfl-results-tab": false
     }
   },
   "headers": [
