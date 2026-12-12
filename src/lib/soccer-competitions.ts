@@ -23,7 +23,7 @@ export type Board = {
   league: Competition;
   days: string[];
   missing: string[];
-  games: SportGame[];
+  games: (SportGame & { detail?: string })[];
 };
 export const easternDay = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/New_York",

@@ -34,7 +34,7 @@ export async function readDay(
     throw Error("Unconfirmed scoreboard");
   const rows = scoreboardGames(data, "soccer", source);
   if (rows.length !== data.events.length) throw Error("Incomplete schedule");
-  return rows.map((g) => {
+  return rows.map((g, i) => {
     if (
       ![g.home, g.away].every((t) =>
         [t.name, t.abbreviation, t.short_name].every(
@@ -45,7 +45,10 @@ export async function readDay(
       (g.venue !== null && typeof g.venue !== "string")
     )
       throw Error("Invalid fixture");
-    return { ...g, id: league + ":" + g.provider_id };
+    const type = data.events[i]?.competitions?.[0]?.status?.type;
+    const detail = type?.shortDetail || type?.detail;
+    return { ...g, id: league + ":" + g.provider_id,
+      detail: typeof detail === "string" ? detail.slice(0, 48) : "" };
   });
 }
 
