@@ -1,3 +1,4 @@
+import { checkSoccerDesk } from "./soccer-desk.mjs";
 // UI smoke test: every key page renders at phone and desktop width, signed out and in,
 // without crashing, without sideways scroll, and with its main content.
 // Needs the app on :3100 built with NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 and the stub running.
@@ -35,7 +36,8 @@ const admin = [
   { path: "/history", expect: ["Vegas Quant published record", "Profit at published prices", "1 graded pick was published without a price", "Beat the close", "1–1–1"] },
   { path: "/performance", expect: ["By sport", "Research model vs the market", "Too close to call"] },
 ];
-const session = () => {
+const session = (returning = false) => {
+  if (returning) sessionStorage.setItem("vq-prompt-shown", "profile");
   const exp = Math.floor(Date.now() / 1000) + 86400 * 400;
   localStorage.setItem(
     "sb-127-auth-token",
@@ -51,7 +53,7 @@ const session = () => {
         role: "authenticated",
         email: "smoke@example.com",
         app_metadata: {},
-        user_metadata: {},
+        user_metadata: returning ? { vq_welcome_version: 1 } : {},
         created_at: "2026-10-01T00:00:00Z",
       },
     }),
@@ -168,7 +170,11 @@ for (const [list, auth, isAdmin] of [
     }
     await ctx.close();
   }
-await browser.close();
+try {
+  await checkSoccerDesk(browser, BASE, session);
+} finally {
+  await browser.close();
+}
 if (failures.length) {
   console.error(
     `\n${failures.length} UI smoke failure(s):\n- ${failures.join("\n- ")}`,

@@ -29,17 +29,25 @@ export function useReplayAccess() {
   const [ok, setOk] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
+    let generation = 0;
     let current: string | null | undefined;
     const sync = (session: Session | null) => {
       const key = sessionKey(session);
       if (key === current) return;
+      if (current !== undefined) cached = null;
       current = key;
       setOk(null);
-      void accessFor(key).then((a) => {
-        if (live && current === key) setOk(a);
-      });
+      const read = ++generation;
+      setTimeout(() => {
+        if (!live || read !== generation) return;
+        void accessFor(key).then((a) => {
+          if (live && read === generation) setOk(a);
+        });
+      }, 0);
     };
-    void supabase.auth.getSession().then((r) => sync(r.data.session));
+    void supabase.auth.getSession().then((r) => {
+      if (live && current === undefined) sync(r.data.session);
+    });
     const { data } = supabase.auth.onAuthStateChange((_e, session) => sync(session));
     return () => {
       live = false;
