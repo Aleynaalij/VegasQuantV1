@@ -206,3 +206,48 @@ test("the shipped ESPN roster registry loads with ids and clubs", () => {
       assert.match(e.club, /^\d+$/);
     }
 });
+
+test("a fuller or shorter form of the name matches one player at these two clubs", () => {
+  const m = new Map<string, RosterEntry[]>([
+    [faceKey("Ola Nord"), [{ id: "601", club: "9001", photo: false }]],
+    [faceKey("Rui Costa Lima"), [{ id: "602", club: "9002", photo: false }]],
+  ]);
+  // Book prints a middle name ESPN leaves out, and the reverse.
+  assert.equal(identify("Ola Braut Nord", g1, m)?.e.id, "601");
+  assert.equal(identify("Rui Lima", g1, m)?.e.id, "602");
+  // One word in common is not enough.
+  assert.equal(identify("Nord", g1, m), null);
+});
+
+test("a first-name spelling variant matches on surname and initial", () => {
+  const m = new Map<string, RosterEntry[]>([
+    [faceKey("Brenden Vale"), [{ id: "611", club: "9001", photo: false }]],
+  ]);
+  assert.equal(identify("Brendan Vale", g1, m)?.e.id, "611");
+  assert.equal(identify("Kevin Vale", g1, m), null, "different initial");
+});
+
+test("a loose match that fits two players at these clubs shows no face", () => {
+  const m = new Map<string, RosterEntry[]>([
+    [faceKey("Jon Moss"), [{ id: "621", club: "9001", photo: true }]],
+    [faceKey("Jake Moss"), [{ id: "622", club: "9002", photo: true }]],
+    [faceKey("Ana Ruiz Gil"), [{ id: "623", club: "9001", photo: true }]],
+    [faceKey("Ana Gil"), [{ id: "624", club: "9002", photo: true }]],
+  ]);
+  assert.equal(identify("Joe Moss", g1, m), null);
+  // Both "Ana Ruiz Gil" and "Ana Gil" are inside this fuller name: no face.
+  assert.equal(identify("Ana Maria Ruiz Gil", g1, m), null);
+  assert.equal(
+    identify("Ana Gil Ruiz", g1, m),
+    null,
+    "both Ana Ruiz Gil and Ana Gil fit",
+  );
+});
+
+test("loose matches never reach a club outside this match", () => {
+  const m = new Map<string, RosterEntry[]>([
+    [faceKey("Ola Nord"), [{ id: "631", club: "9003", photo: true }]],
+  ]);
+  assert.equal(identify("Ola Braut Nord", g1, m), null);
+  assert.equal(identify("Oliver Nord", g1, m), null);
+});

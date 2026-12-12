@@ -3,7 +3,7 @@
  * prices per player across books, with an ESPN headshot where ESPN has one and the club crest
  * otherwise. Identity comes from ESPN club rosters (soccer-portraits.json): a player gets a club,
  * and so a photo or crest, only when exactly one roster entry of the two clubs in that match carries
- * his name. Anyone else keeps his prices but shows initials, never a guessed face or club.
+ * his name (or, failing that, a shorter or fuller form of it: see identify). Anyone else keeps his prices but shows initials, never a guessed face or club.
  */
 import registry from "./soccer-portraits.json";
 import { faceKey } from "./zone-faces";
@@ -59,12 +59,38 @@ export function identify(
     ["home", game.home],
     ["away", game.away],
   ] as const;
-  const hits = (clubs.get(faceKey(player)) ?? []).flatMap((e) =>
-    sides
-      .filter(([, t]) => t.provider_id === e.club)
-      .map(([side, t]) => ({ e, side, abbr: t.abbreviation })),
+  const at = (list: RosterEntry[]) =>
+    list.flatMap((e) =>
+      sides
+        .filter(([, t]) => t.provider_id === e.club)
+        .map(([side, t]) => ({ e, side, abbr: t.abbreviation })),
+    );
+  const key = faceKey(player);
+  const exact = at(clubs.get(key) ?? []);
+  if (exact.length) return exact.length === 1 ? exact[0] : null;
+  // Books often print a fuller legal name than ESPN ("Erling Braut Haaland" / "Erling Haaland",
+  // "Igor Thiago Nascimento Rodrigues" / "Igor Thiago"). Accept one name's words all appearing in
+  // the other's, two words at least, and only when exactly one player at these two clubs fits.
+  const words = key.split(" ");
+  const loose = [...clubs].flatMap(([k, list]) =>
+    nested(words, k.split(" ")) ? at(list) : [],
   );
-  return hits.length === 1 ? hits[0] : null;
+  if (loose.length) return loose.length === 1 ? loose[0] : null;
+  // Then spelling variants of the first name ("Brendan"/"Brenden", "Joseph"/"Joe"): same surname
+  // and first initial, again only when exactly one player at these two clubs fits.
+  const sur = (w: string[]) => `${w[0]?.[0]}|${w[w.length - 1]}`;
+  if (words.length < 2) return null;
+  const initial = [...clubs].flatMap(([k, list]) => {
+    const w = k.split(" ");
+    return w.length >= 2 && sur(w) === sur(words) ? at(list) : [];
+  });
+  return initial.length === 1 ? initial[0] : null;
+}
+
+/** Every word of the shorter name is in the longer one, and the shorter has two words or more. */
+function nested(a: string[], b: string[]) {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length >= 2 && short.every((w) => long.includes(w));
 }
 
 /**
