@@ -1027,6 +1027,15 @@ html[data-theme] body:has(.home3)::before {
     grid-column: 1 / -1;
     margin-top: 0;
   }
+  /* Greeting and sports share the top row; approved headlines span the row under them. */
+  .home3 > .h3-hello,
+  .home3 > .h3-sports {
+    grid-row: 1;
+  }
+  .home3 > .hh {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
   .home3 > .h3-ticker {
     padding-bottom: 8px;
   }

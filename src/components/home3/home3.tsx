@@ -1156,6 +1156,8 @@ export function Home3View({
             )}
           </p>
         </header>
+        {/* Approved headlines lead Home, above the sports and tools (Mike, Dec 12). */}
+        <HeadlineHero />
         {burgundyPreview ? (
           <SportChips />
         ) : (
@@ -1168,7 +1170,6 @@ export function Home3View({
         )}
         <div className="h3-workspace">
           <div className="h3-workspace-main">
-            <HeadlineHero />
             <Headliner
               edges={edges}
               rows={rows}

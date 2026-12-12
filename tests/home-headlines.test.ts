@@ -63,10 +63,23 @@ test("headlines: Home reads approved headlines only, admin page needs MFA admin,
   const drafter = sql.slice(sql.indexOf("create function private.draft_home_headlines"), sql.indexOf("create function private.require_headline_admin"));
   assert.doesNotMatch(drafter, /'approved'/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
-  assert.match(home, /<HeadlineHero \/>\s*<Headliner/);
+  assert.match(home, /<\/header>\s*\{\/\*[^*]*\*\/\}\s*<HeadlineHero \/>\s*\{burgundyPreview/);
   const hero = readFileSync("src/components/home3/headline-hero.tsx", "utf8");
   assert.match(hero, /rpc\("home_headlines"\)/);
   assert.match(hero, /prefers-reduced-motion: reduce/);
   const queue = readFileSync("src/components/headline-queue.tsx", "utf8");
   assert.match(queue, /useIsAdmin\(\)/);
+});
+
+test("headlines: the card drops a lead the eyebrow already says", () => {
+  const [m, u, h] = parseHeadlines([
+    row({ id: "00000000-0000-4000-8000-000000000011", kind: "matchup", headline: "Big matchup: Fixture Away at Fixture Home" }),
+    row({ id: "00000000-0000-4000-8000-000000000012", kind: "result", headline: "Upset: Underdog beat Favourite 66-60" }),
+    row({ id: "00000000-0000-4000-8000-000000000013", kind: "big_game", headline: "Hat trick: Fixture Sniper scores 3" }),
+  ]);
+  assert.equal(m.headline, "Fixture Away at Fixture Home");
+  assert.equal(u.headline, "Underdog beat Favourite 66-60");
+  assert.equal(h.headline, "Hat trick: Fixture Sniper scores 3");
+  // Too short once trimmed: dropped rather than shown as a stub.
+  assert.equal(parseHeadlines([row({ kind: "result", headline: "Upset: A b" })]).length, 0);
 });
