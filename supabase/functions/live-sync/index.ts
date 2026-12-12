@@ -2,17 +2,19 @@
  * In-game lines for the live board, every minute by cron with the feed token. For each sport, ESPN's
  * scoreboard says whether any game is in progress; only then is PropLine asked for that sport's
  * live spread, total and moneyline (one request per live sport), so quiet minutes cost no credits.
- * LIVE_LINE_SPORTS (comma list) limits the sports; it defaults to all five.
+ * LIVE_LINE_SPORTS (comma list) limits the sports; it defaults to all six (UFC included: one
+ * request a minute while a bout is in the cage).
  */
 import { createClient } from "@supabase/supabase-js";
 import {
   BOOKS,
   ESPN_PATHS,
   espnLive,
-  LIVE_MARKETS,
   liveSnapshots,
+  marketsFor,
   PROPLINE_KEYS,
   readPropLine,
+  ufcLive,
   type BoardSport,
 } from "./propline-live.ts";
 
@@ -55,14 +57,15 @@ async function espnGames(sport: BoardSport, now: number) {
         },
       );
       if (!r.ok) throw Error(`ESPN ${r.status}`);
-      return espnLive(await r.json());
+      const body = await r.json();
+      return sport === "ufc" ? ufcLive(body) : espnLive(body);
     }),
   );
   const seen = new Set<string>();
   return boards.flat().filter((g) => !seen.has(g.id) && seen.add(g.id));
 }
 
-const ALL: BoardSport[] = ["nfl", "nba", "nhl", "ncaab", "soccer"];
+const ALL: BoardSport[] = ["nfl", "nba", "nhl", "ncaab", "soccer", "ufc"];
 
 Deno.serve(async (req: Request) => {
   const token =
@@ -90,15 +93,10 @@ Deno.serve(async (req: Request) => {
       }
       requests++;
       const data = await readPropLine(
-        `sports/${PROPLINE_KEYS[sport]}/odds?markets=${LIVE_MARKETS.join(",")}&bookmakers=${books}`,
+        `sports/${PROPLINE_KEYS[sport]}/odds?markets=${marketsFor(sport).join(",")}&bookmakers=${books}`,
         key,
       );
-      const snapshots = liveSnapshots(
-        data,
-        games,
-        Date.now(),
-        sport === "soccer",
-      );
+      const snapshots = liveSnapshots(data, games, Date.now(), sport);
       const saved = snapshots.length
         ? await rpc("ingest_live_quotes", { p: { sport, snapshots } })
         : null;

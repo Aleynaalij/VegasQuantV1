@@ -163,6 +163,11 @@
   gap: 6px;
   align-items: center;
 }
+/* A fight has two columns: rounds total and moneyline. */
+.ufc-lines .live-heads,
+.live-card.ufc-lines .live-card-row {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 64px);
+}
 .live-heads span {
   font-size: 0.6rem;
   font-weight: 700;
@@ -379,6 +384,10 @@
   .live-heads,
   .live-card.has-lines .live-card-row {
     grid-template-columns: minmax(0, 1fr) repeat(3, 56px);
+  }
+  .ufc-lines .live-heads,
+  .live-card.ufc-lines .live-card-row {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 56px);
     gap: 4px;
   }
   .live-name small {

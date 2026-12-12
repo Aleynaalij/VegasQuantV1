@@ -21,6 +21,9 @@ import {
 } from "@/lib/ufc-odds";
 import "./ufc-desk.css";
 import "./live-board.css";
+import { PriceCell } from "./live-now";
+import { useLiveLines } from "@/lib/use-live-lines";
+import { liveLines } from "@/lib/live-lines";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -260,10 +263,16 @@ const finished = (b: Bout) => b.state === "post";
 
 /**
  * Fight night: the bout in the cage now, then the latest results, at the top of the desk (Mike,
- * Dec 12: live action easy to track). The card refreshes every 30 seconds.
+ * Dec 12: live action easy to track). The card refreshes every 30 seconds. Members also see the
+ * in-fight moneyline and rounds total, best price across books, every 20 seconds. The fighter
+ * ESPN lists first is the "away" side in live_quotes, the other "home" (see live-sync).
  */
 function UfcLive({ bouts }: { bouts: Bout[] }) {
   const live = bouts.filter((b) => b.state === "in");
+  const quotes = useLiveLines(
+    "ufc",
+    live.map((b) => b.id),
+  );
   const done = bouts
     .filter(finished)
     .sort((a, b) => Date.parse(b.start) - Date.parse(a.start))
@@ -289,45 +298,90 @@ function UfcLive({ bouts }: { bouts: Bout[] }) {
         </h2>
       </header>
       <ul className="live-board-list">
-        {[...live, ...done].map((b) => (
-          <li key={b.id} className={`live-now-game live-card is-${b.state}`}>
-            <div>
-              <span className="live-card-top">
-                {b.state === "in" ? (
-                  <b className="live-pill">
-                    <i aria-hidden="true" />
-                    LIVE
-                  </b>
-                ) : (
-                  <b className="live-pill is-final">FINAL</b>
-                )}
-                <span className="live-clock">
-                  {b.state === "post" ? (b.result ?? "Final") : b.status}
-                </span>
-                <span className="live-books">{b.weightClass}</span>
-              </span>
-              {b.fighters.map((f) => (
-                <span
-                  key={f.id}
-                  className={`live-card-row${b.winner === f.id ? " is-leading" : ""}`}
-                >
-                  <span className="live-team">
-                    <Face f={f} won={b.winner === f.id} />
-                    <span className="live-name">
-                      <b>{f.name}</b>
-                      <small>{f.record}</small>
-                    </span>
-                    {b.winner === f.id ? (
-                      <strong className="live-score ufc-win">W</strong>
-                    ) : null}
+        {[...live, ...done].map((b) => {
+          const lines =
+            b.state === "in" && quotes.at
+              ? liveLines(quotes.rows, b.id, quotes.at)
+              : null;
+          return (
+            <li
+              key={b.id}
+              className={`live-now-game live-card is-${b.state}${lines ? " has-lines ufc-lines" : ""}`}
+            >
+              <div>
+                <span className="live-card-top">
+                  {b.state === "in" ? (
+                    <b className="live-pill">
+                      <i aria-hidden="true" />
+                      LIVE
+                    </b>
+                  ) : (
+                    <b className="live-pill is-final">FINAL</b>
+                  )}
+                  <span className="live-clock">
+                    {b.state === "post" ? (b.result ?? "Final") : b.status}
+                  </span>
+                  <span className="live-books">
+                    {lines
+                      ? `${lines.books} ${lines.books === 1 ? "book" : "books"}`
+                      : b.weightClass}
                   </span>
                 </span>
-              ))}
-            </div>
-          </li>
-        ))}
+                {lines ? (
+                  <span className="live-heads" aria-hidden="true">
+                    <span />
+                    <span>Rounds</span>
+                    <span>Money</span>
+                  </span>
+                ) : null}
+                {b.fighters.map((f, i) => (
+                  <span
+                    key={f.id}
+                    className={`live-card-row${b.winner === f.id ? " is-leading" : ""}`}
+                  >
+                    <span className="live-team">
+                      <Face f={f} won={b.winner === f.id} />
+                      <span className="live-name">
+                        <b>{f.name}</b>
+                        <small>{f.record}</small>
+                      </span>
+                      {b.winner === f.id ? (
+                        <strong className="live-score ufc-win">W</strong>
+                      ) : null}
+                    </span>
+                    {lines ? (
+                      <>
+                        <PriceCell
+                          m={lines.total}
+                          side={i === 0 ? "over" : "under"}
+                          kind="total"
+                        />
+                        <PriceCell
+                          m={lines.money}
+                          side={i === 0 ? "away" : "home"}
+                          kind="money"
+                        />
+                      </>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+            </li>
+          );
+        })}
       </ul>
-      <p className="live-now-note">ESPN results, refreshed every 30 seconds.</p>
+      {live.length && quotes.state === "members" ? (
+        <p className="live-now-note">
+          <a href="/membership">Live fight odds for members →</a>
+        </p>
+      ) : null}
+      <p className="live-now-note">
+        ESPN results, refreshed every 30 seconds
+        {quotes.state === "ready" && live.length
+          ? " · in-fight prices every 20 seconds, best price across books, not picks"
+          : ""}
+        .
+      </p>
     </section>
   );
 }

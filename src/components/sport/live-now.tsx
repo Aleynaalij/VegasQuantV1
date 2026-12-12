@@ -508,7 +508,7 @@ function TeamLogo({ team }: { team: LiveGame["home"] }) {
 }
 
 /** One price box, FanDuel style: the line on top, the best price under it, and a move arrow. */
-function PriceCell({
+export function PriceCell({
   m,
   side,
   kind,
