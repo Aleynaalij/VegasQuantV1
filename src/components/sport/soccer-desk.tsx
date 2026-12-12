@@ -1,5 +1,7 @@
 "use client";
 
+import { EplReport, useReports } from "./epl-report";
+import type { Report } from "@/lib/epl-research";
 import { useMemo, useState } from "react";
 import type { QuoteRow } from "@/lib/best-price";
 import type { SportGame } from "@/lib/sport-contract";
@@ -59,6 +61,11 @@ export default function SoccerDesk({
     () => (page ? byDay(soccerDesk(page, now, lines)) : []),
     [page, now, lines],
   );
+  const reports = useReports(page?.access ? page.games : undefined);
+  const active = page?.access ? reports.filter(r => page.games.some(g =>
+    g.id === r.id && g.start_time === r.start && g.home.name === r.home.name &&
+    g.away.name === r.away.name && !g.start_time_tbd && matchState(g, now) === "upcoming"
+  )) : [];
   // Player cards: members only, upcoming matches with a confirmed kickoff.
   const cards = useMemo(() => {
     if (!page?.access) return [];
@@ -117,6 +124,7 @@ export default function SoccerDesk({
                   <Match
                     key={m.game.id}
                     m={m}
+                    report={active.find(r => r.id === m.game.id)}
                     access={page.access}
                     quotes={quotes}
                     propState={propState}
@@ -163,7 +171,7 @@ export default function SoccerDesk({
                   {fixtures}
                   <p className="desk-fine">
                     Sportsbook prices, not picks · best price across books ·
-                    % = books’ no-vig consensus · 90 min + stoppage
+                    Match odds % = books’ no-vig consensus · 90 min + stoppage
                   </p>
                 </>
               ),
@@ -172,7 +180,18 @@ export default function SoccerDesk({
               id: "research",
               label: "Research",
               icon: Sparkles,
-              panel: <DeskResearch sport="soccer" />,
+              panel: <>
+                {active.map(r => <EplReport key={r.id} r={r} />)}
+                {page?.access && !active.length ? <p className="desk-fine">No pregame forecasts available right now.</p> : null}
+                {active[0]?.records?.length ? <details className="epl-report">
+                  <summary>League records · through {active[0].through}</summary>
+                  <small>W–D–L · points from results before deductions</small>
+                  {active[0].records.map(t => <div className="epl-form" key={t.name}>
+                    {t.name} <b>{t.wins}–{t.draws}–{t.losses} · {t.points} pts</b>
+                  </div>)}
+                </details> : null}
+                <DeskResearch sport="soccer" />
+              </>,
             },
           ]}
         />
@@ -222,12 +241,14 @@ function FixtureClub({ team }: { team: SportGame["home"] }) {
 }
 
 function Match({
+  report,
   m,
   access,
   quotes,
   propState,
   now,
 }: {
+  report?: Report;
   m: SoccerMatch;
   access: boolean;
   quotes: QuoteRow[];
@@ -261,6 +282,7 @@ function Match({
             : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
       </p>
+      {report ? <EplReport r={report} /> : null}
       {!game.start_time_tbd && state !== "off" ? (
         <SoccerLineups event={game.provider_id} start={game.start_time} now={now} />
       ) : null}
@@ -285,7 +307,7 @@ function Match({
         <dl className="soccer-lines">
           <div>
             <dt>
-              Match result
+              Match result · books
               {result ? <Books n={result.books} /> : null}
             </dt>
             {result ? (

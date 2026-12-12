@@ -226,6 +226,13 @@ try {
       await ctx.route("**/rest/v1/rpc/sports_home", (r) =>
         r.fulfill({ json: page(access) }),
       );
+      // The player desk must remain usable when independent research is unavailable.
+      // Keep the synthetic session local, just like the sports_home and quotes fixtures.
+      let researchReads = 0;
+      await ctx.route("**/api/soccer/research", (r) => {
+        researchReads++;
+        return r.fulfill({ status: 503, json: [] });
+      });
       let quoteReads = 0;
       await ctx.route("**/rest/v1/sports_book_quotes*", (r) => {
         quoteReads++;
@@ -236,6 +243,8 @@ try {
       p.on("pageerror", (e) => errors.push(e.message));
       await p.goto(base + "/soccer", { waitUntil: "networkidle" });
       await p.locator(".soccer-match").first().waitFor();
+      assert.equal(await p.locator(".epl-report").count(), 0);
+      assert.equal(researchReads > 0, access);
       const match = p.locator(".soccer-match").first();
       const badges = match.locator(".soccer-crest");
       await match.scrollIntoViewIfNeeded();

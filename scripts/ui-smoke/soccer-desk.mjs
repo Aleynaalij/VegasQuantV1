@@ -123,6 +123,14 @@ export async function checkSoccerDesk(browser, base, session) {
         });
       },
     );
+    await page.route("**/api/soccer/research", route => {
+      const side = name => ({ name, recent: [], overall: null, venue: null });
+      return route.fulfill({json: [{
+        id: "g0", start: at(2), through: "2026-12-09", meetings: [],
+        home: side("Home 0"), away: side("Away 0"),
+        model: {p: [0.51, 0.24, 0.25], h: 1.6, a: 1.1, over: 0.5, btts: 0.55, n: 800}
+      }]});
+    });
     await page.goto(base + "/", { waitUntil: "networkidle" });
     await page.locator(".vq-brand-opening").waitFor({ state: "hidden" });
     await page.locator('a[href="/soccer"]').first().click();
@@ -132,6 +140,10 @@ export async function checkSoccerDesk(browser, base, session) {
     const collapse = summary.getByText("Collapse", { exact: true });
     await expand.waitFor({ state: "visible" });
     assert.match(await page.locator(".soccer-contributions").innerText(), /Sample Player[\s\S]*1 G · 1 A[\s\S]*2 G\+A/);
+    const report = page.locator(".soccer-match .epl-report");
+    await report.getByText("51.0%", {exact:true}).waitFor();
+    await report.locator("summary").first().click();
+    await report.getByText("Recent results").waitFor();
     assert.equal(await collapse.isVisible(), false);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -140,6 +152,7 @@ export async function checkSoccerDesk(browser, base, session) {
           (el) => el.scrollWidth <= el.clientWidth && el.offsetHeight >= 44,
         ),
       );
+      assert.ok(await report.evaluate(el => el.scrollWidth <= el.clientWidth));
       await expand.tap();
       assert.ok(await collapse.isVisible());
       assert.ok(await props.locator("h3").first().isVisible());
@@ -202,6 +215,7 @@ export async function checkSoccerDesk(browser, base, session) {
     await page
       .getByText("Sign in as a member to see sportsbook prices.")
       .waitFor();
+    assert.equal(await report.count(), 0);
     assert.equal(await page.locator(".soccer-match dl").count(), 0);
     console.log(
       "ok  /soccer @390 synthetic viewer swap, logout, timing, status and failure",
