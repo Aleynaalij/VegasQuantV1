@@ -1,0 +1,133 @@
+/* Confirmed XIs on each Premier League match. */
+.soccer-lineups-wait {
+  display: grid;
+  gap: 2px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.soccer-lineups-wait b {
+  color: var(--text);
+}
+.soccer-lineups {
+  margin-top: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 4%);
+  overflow: hidden;
+}
+.soccer-lineups summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+}
+.soccer-lineups summary::-webkit-details-marker {
+  display: none;
+}
+.soccer-lineups summary > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.soccer-lineups summary em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #0c2b18;
+  background: #5fd38d;
+}
+.soccer-lineups summary small {
+  flex-basis: 100%;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
+}
+.soccer-lineups[open] summary svg {
+  transform: rotate(180deg);
+}
+.soccer-lineups-grid {
+  display: grid;
+  gap: 14px;
+  padding: 0 14px 14px;
+}
+@media (min-width: 720px) {
+  .soccer-lineups-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.soccer-lineups h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font: 800 15px/1 var(--font-display);
+}
+.soccer-lineups h4 small {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+}
+.soccer-lineups ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.soccer-lineups-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.soccer-lineups-line span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px 5px 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 6%);
+  font-size: 13px;
+  font-weight: 600;
+}
+.soccer-lineups-line i {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font: 800 11px/1 var(--font-display);
+  font-style: normal;
+  background: rgb(255 255 255 / 12%);
+}
+.soccer-lineups-line small {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.soccer-lineups-bench {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.soccer-lineups-bench b {
+  color: var(--text);
+  margin-right: 4px;
+}
+.soccer-lineups-line + .soccer-lineups-line {
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 6%);
+}
