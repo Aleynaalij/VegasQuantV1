@@ -94,3 +94,14 @@ test("matchday: the prop list CSS never hides cards the finder counts as shown",
   // nth-child cap on top of that would hide a card with no way to reveal it.
   assert.doesNotMatch(css, /sd-props[^{]*nth-child/);
 });
+
+test("matchday: associates each goal average with its team and labels bookmaker consensus", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile("src/components/sport/soccer-matchday.tsx", "utf8");
+  const forecast = src.slice(src.indexOf("function Forecast("), src.indexOf("function Form("));
+  assert.match(forecast, /Projected goals · model average/);
+  assert.match(forecast, /game\.home\.short_name \|\| game\.home\.name\}<\/dt>[\s\S]*?model\.h\.toFixed\(2\)/);
+  assert.match(forecast, /game\.away\.short_name \|\| game\.away\.name\}<\/dt>[\s\S]*?model\.a\.toFixed\(2\)/);
+  assert.match(forecast, /"Sportsbook consensus"/);
+  assert.doesNotMatch(forecast, /Projected score/i);
+});

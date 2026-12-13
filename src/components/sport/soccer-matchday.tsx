@@ -250,7 +250,7 @@ function Forecast({
         source: "VQ forecast",
       }
     : m.result
-      ? { ...m.result.fair, source: "Books’ no-vig consensus" }
+      ? { ...m.result.fair, source: "Sportsbook consensus (no vig)" }
       : null;
   const home = clubColor(game.home.provider_id);
   const away = clubColor(game.away.provider_id);
@@ -260,7 +260,12 @@ function Forecast({
       area="fore"
       title={
         <>
-          VQ forecast &amp; match projections · {abbr(game.home)} v{" "}
+          {access && model
+            ? "VQ forecast"
+            : access && chances
+              ? "Sportsbook consensus"
+              : "Match outlook"}{" "}
+          · {abbr(game.home)} v{" "}
           {abbr(game.away)}
         </>
       }
@@ -316,10 +321,18 @@ function Forecast({
           {model ? (
             <>
               <div className="sd-proj">
-                <small>Projected score</small>
-                <b>
-                  {model.h.toFixed(2)} – {model.a.toFixed(2)}
-                </b>
+                <small>Projected goals · model average</small>
+                <dl aria-label="Projected goals by team">
+                  <div>
+                    <dt>{game.home.short_name || game.home.name}</dt>
+                    <dd><b>{model.h.toFixed(2)}</b></dd>
+                  </div>
+                  <div>
+                    <dt>{game.away.short_name || game.away.name}</dt>
+                    <dd><b>{model.a.toFixed(2)}</b></dd>
+                  </div>
+                </dl>
+                <p className="sd-fine">Average goals, not an exact score.</p>
               </div>
               <dl className="sd-tiles">
                 <div>
@@ -350,7 +363,7 @@ function Forecast({
             </>
           ) : (
             <p className="sd-fine">
-              No VQ forecast for this match yet · books’ no-vig consensus shown
+              No VQ forecast for this match yet. These probabilities come from sportsbooks, with the margin removed.
             </p>
           )}
         </>
