@@ -80,7 +80,9 @@ export default function SportBrief({
               )}
             </div>
             <div className="vq-hero-actions">
-              <Link className="vq-btn" href="#sport-games">
+              {/* The action opens the next game's room, where its props and lines are; it used to
+                  scroll to the same slate as "Full board" (audit, Dec 12). */}
+              <Link className="vq-btn" href={next.href || "#sport-games"}>
                 {action} <ArrowRight size={16} aria-hidden="true" />
               </Link>
               <Link className="vq-btn ghost" href="#sport-games">

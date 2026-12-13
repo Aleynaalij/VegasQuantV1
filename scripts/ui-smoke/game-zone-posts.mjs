@@ -114,13 +114,13 @@ for (const t of pages)
     await ctx.close();
   }
 
-// Signed out: nothing is requested and nothing is shown.
+// Signed out: nothing is requested and no posts are shown (only the sign-in prompt, if the tab is open).
 {
   const { ctx, page, calls } = await open({ signedIn: false, mode: "nfl" });
   await page.goto(base + pages[0].path, { waitUntil: "networkidle" });
-  assert.equal(await page.locator("section.game-zone-posts").count(), 0);
+  assert.equal(await page.locator("section.game-zone-posts:not(.game-zone-empty)").count(), 0);
   assert.equal(calls.length, 0, "signed-out pages do not call the reader");
-  console.log("ok   signed out: no Zone section, no request");
+  console.log("ok   signed out: no Zone posts, no request");
   await ctx.close();
 }
 
