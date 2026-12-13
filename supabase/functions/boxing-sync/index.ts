@@ -115,6 +115,7 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     // PropLine errors carry no upstream body; database errors are short.
     const m = e instanceof Error ? e.message : "failed";
+    console.error(`boxing-sync: ${m.slice(0, 120)}`);
     return Response.json({ error: m.slice(0, 120) }, { status: 502 });
   }
 });
