@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { reports, release } from "../src/lib/nfl-report-batch";
 import { belongs, counter } from "../src/lib/nfl-counter";
 import identities from "../src/lib/nfl-portraits.json";
-import { needsReports } from "../src/lib/nfl-report-games";
+import { needsReports, reportsActive } from "../src/lib/nfl-report-games";
 import { GET } from "../src/app/api/nfl/incentives/route";
 
 const now = Date.parse("2026-12-13T14:00:00Z");
@@ -105,6 +105,9 @@ test("owner claims in query or headers never authorize access. Member and age ch
 });
 
 test("only the desk and mapped Week 14 rooms request reports", () => {
+  assert.equal(reportsActive(Date.parse(release.checked) - 1), false);
+  assert.equal(reportsActive(now), true);
+  assert.equal(reportsActive(Date.parse(release.expires)), false);
   assert.ok(needsReports());
   assert.equal(needsReports("unrelated-game"), false);
   for (const row of rows) {

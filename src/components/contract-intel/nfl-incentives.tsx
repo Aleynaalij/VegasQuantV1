@@ -9,7 +9,7 @@ import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
 import { Counter } from "./nfl-counter";
 import { belongs, type Room } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
-import { needsReports } from "@/lib/nfl-report-games";
+import { needsReports, reportsActive } from "@/lib/nfl-report-games";
 import type { Report } from "@/lib/nfl-report-batch";
 import { markets } from "@/lib/nfl-credit";
 import { categoryLabel } from "@/lib/contract-intelligence";
@@ -76,7 +76,7 @@ async function read(gameId?: string) {
         a.category.localeCompare(b.category) ||
         a.threshold - b.threshold,
     );
-  if (!needsReports(gameId)) return verified;
+  if (!reportsActive(now) || !needsReports(gameId)) return verified;
   const leads = (await reported()).filter(
     (r) =>
       r.milestone ||

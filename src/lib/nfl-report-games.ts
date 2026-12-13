@@ -1,3 +1,13 @@
+export const reportWindow = {
+  checked: "2026-12-13T11:20:00Z",
+  expires: "2026-12-16T05:00:00Z",
+} as const;
+export function reportsActive(now: number) {
+  return (
+    now >= Date.parse(reportWindow.checked) &&
+    now < Date.parse(reportWindow.expires)
+  );
+}
 export const reportGames = {
   KCCIN: "37419aad-7f7e-4fbc-b55e-f89be6787251",
   TENDET: "67a7ee46-632b-44b9-b036-0d6a57967252",

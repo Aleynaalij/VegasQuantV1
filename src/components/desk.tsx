@@ -48,6 +48,7 @@ import GamePicksShortcut from "./game-picks-shortcut";
 import DecisionBoard from "./decision-board";
 import PickCard from "./pick-card";
 import PublishedLegBoard from "./published-leg-board";
+import { reportsActive } from "@/lib/nfl-report-games";
 import CandidateTracker from "./candidate-tracker";
 import HowItWorks from "./how-it-works";
 import SectionBoundary from "./section-boundary";
@@ -344,7 +345,7 @@ export default function DeskApp({
       icon: Sparkles,
       panel: (
         <>
-          {access.allowed && (
+          {access.allowed && reportsActive(Date.now()) && (
             <DeskLink
               href="/nfl?tab=games#nfl-incentives"
               title="NFL tracker"

@@ -1,6 +1,6 @@
 // Server release artifact. Only public factual references belong here.
 // Approval is external to the request. No client-selectable batch or write API.
-import { reportGames } from "./nfl-report-games";
+import { reportGames, reportWindow } from "./nfl-report-games";
 import type { ReportedBaseline } from "./nfl-counter";
 import { nflContractSeason } from "./nfl-incentives";
 
@@ -13,8 +13,7 @@ export const release = {
   task: "nfl-2026-w14-reported",
   assigned: "Codex",
   approved: "2026-12-13",
-  checked: "2026-12-13T11:20:00Z",
-  expires: "2026-12-16T05:00:00Z",
+  ...reportWindow,
   source: "Action Network",
 } as const;
 
