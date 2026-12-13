@@ -94,6 +94,7 @@ export function Stat({
 }
 export function Shell({
   deskSearch,
+  deskContext,
   children,
   active = "home",
   sport: requested,
@@ -102,6 +103,7 @@ export function Shell({
   boxing = false,
 }: {
   deskSearch?: ReactNode;
+  deskContext?: ReactNode;
   children: ReactNode;
   active?: string;
   sport?: Sport;
@@ -282,6 +284,7 @@ export function Shell({
               <SportIcon sport="boxing" className="sports-rail-icon" />
               Boxing
             </Link>
+            {deskContext}
             {sport === "nba" && active !== "home" ? (
               <span>{active === "feed" ? "Legs we like" : "NBA research"}</span>
             ) : null}

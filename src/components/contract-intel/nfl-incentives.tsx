@@ -211,7 +211,17 @@ export default function NflIncentives({
     <section className={styles.radar} aria-label={title} id="nfl-incentives">
       <header>
         <Award size={24} aria-hidden />
-        <h2>{title}</h2>
+        <div>
+          <h2>{title}</h2>
+          {selected && (
+            <span className={styles.context}>
+              {selected.week ? "Week " + selected.week + " · " : ""}
+              {active === "Selected game"
+                ? matchup(selected)
+                : "Contract targets & milestones"}
+            </span>
+          )}
+        </div>
       </header>
       <div className={styles.filters} data-no-tab-swipe>
         {filters.map((f) => (
@@ -227,9 +237,6 @@ export default function NflIncentives({
       </div>
       {active === "Within reach" && (
         <small>At least 90% complete · target still open</small>
-      )}
-      {active === "Selected game" && selected && (
-        <small>{matchup(selected)}</small>
       )}
       {!list.length && <p role="status">No matching incentives.</p>}
       {preview.map(render)}

@@ -304,6 +304,14 @@ export default function DeskApp({
   const access = (d as Desk & { access?: Access }).access || noAccess;
   // The tabbed NFL desk (Burgundy presentation): compact heading, then Games / Research / Replays.
   const framedHome = burgundyPreview && page === "home";
+  const slateDate = framedHome
+    ? new Date().toLocaleDateString("en-US", {
+        timeZone: "America/New_York",
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+    : "";
   const nflStats = deskStats(
     d.games
       .filter((g) => !g.sport || g.sport === "nfl")
@@ -419,6 +427,13 @@ export default function DeskApp({
       <Shell
         active={page}
         sport="nfl"
+        deskContext={
+          framedHome ? (
+            <span className={nflStyles.context}>
+              {slateDate} · NFL slate · {nflStats.today} today
+            </span>
+          ) : undefined
+        }
         deskSearch={
           framedHome ? (
             <input
@@ -495,13 +510,7 @@ export default function DeskApp({
             <div className={nflStyles.title}>
               <h1>NFL Desk</h1>
               <span>
-                {new Date().toLocaleDateString("en-US", {
-                  timeZone: "America/New_York",
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                })}{" "}
-                · {nflStats.today} today
+                {slateDate} · {nflStats.today} today
               </span>
             </div>
             <DeskTabs sport="nfl" tabs={nflTabs} label="NFL desk" />

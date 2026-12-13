@@ -328,3 +328,15 @@ section.kick {
     padding: 5px 8px !important;
   }
 }
+.radar > header .context {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #f4e3cc;
+}
+.radar > button.more {
+  background: linear-gradient(100deg, #53391266, #7d582033) !important;
+  border-radius: 0 0 12px 12px !important;
+  color: #ffd87f !important;
+}
