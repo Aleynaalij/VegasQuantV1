@@ -48,6 +48,7 @@ import GamePicksShortcut from "./game-picks-shortcut";
 import DecisionBoard from "./decision-board";
 import PickCard from "./pick-card";
 import PublishedLegBoard from "./published-leg-board";
+import { reportsActive } from "@/lib/nfl-report-games";
 import CandidateTracker from "./candidate-tracker";
 import HowItWorks from "./how-it-works";
 import SectionBoundary from "./section-boundary";
@@ -61,7 +62,8 @@ import ResearchPulse from "./research-pulse";
 import SourceStatus from "./source-status";
 import ResearchNotebook from "./research-notebook";
 import DeskResearch from "./sport/desk-research";
-import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
+import nflStyles from "./contract-intel/nfl-incentives.module.css";
+import { DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
 import { deskStats } from "@/lib/desk-stats";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
@@ -299,11 +301,17 @@ export default function DeskApp({
     URL.revokeObjectURL(url);
   }
   const access = (d as Desk & { access?: Access }).access || noAccess;
-  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Research / Replays.
+  // The tabbed NFL desk (Burgundy presentation): compact heading, then Games / Research / Replays.
   const framedHome = burgundyPreview && page === "home";
   const nflStats = deskStats(d.games.map((g) => ({ start: g.kickoff })));
+  const tracker = !checkingAccess && access.allowed && (
+    <SectionBoundary name="NFL tracker">
+      <NflIncentives />
+    </SectionBoundary>
+  );
   const nflGamesPanel = (
     <>
+      {tracker}
       <SectionBoundary name="Live scores">
         <LiveNow
           sport="nfl"
@@ -337,7 +345,14 @@ export default function DeskApp({
       icon: Sparkles,
       panel: (
         <>
-          {!checkingAccess && access.allowed && <NflIncentives />}
+          {access.allowed && reportsActive(Date.now()) && (
+            <DeskLink
+              href="/nfl?tab=games#nfl-incentives"
+              title="NFL tracker"
+              icon={Sparkles}
+              note="Incentives and milestones"
+            />
+          )}
           <DeskResearch sport="nfl">
             {access.admin ? (
               <DeskLink
@@ -458,18 +473,18 @@ export default function DeskApp({
         )}
         {framedHome && (
           <>
-            <DeskHero
-              sport="nfl"
-              stats={[
-                { label: "Today", value: nflStats.today },
-                { label: "This week", value: nflStats.ahead },
-              ]}
-            />
+            <div className={nflStyles.title}>
+              <h1>NFL</h1>
+              <span>
+                {nflStats.today} today · {nflStats.ahead} this week
+              </span>
+            </div>
             <DeskTabs sport="nfl" tabs={nflTabs} label="NFL desk" />
           </>
         )}
         {page === "home" && !framedHome && (
           <>
+            {tracker}
             <SectionBoundary name="Live scores">
               <LiveNow
                 sport="nfl"

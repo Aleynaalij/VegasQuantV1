@@ -1,33 +1,206 @@
-.radar {
-  display: grid;
-  gap: 12px;
-  margin-block: 16px;
-  overflow-wrap: anywhere;
+.title,
+.radar header,
+.filters,
+.kick,
+.name,
+.radar summary strong,
+.more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.radar article {
-  padding: 16px;
+.title,
+.radar header,
+.kick {
+  justify-content: space-between;
+}
+.title {
+  padding-block: 4px 8px;
+}
+.title h1,
+.radar header h2 {
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-size: 1.22rem;
+}
+.title span,
+.kick small,
+.radar header span,
+.stat,
+.status {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.radar,
+.kick {
+  margin-block: 10px;
+  border-radius: 18px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 145px;
 }
-.radar :is(h2, h3, p) {
-  margin: 0 0 6px;
+.radar {
+  --mint: #80edb2;
+  background: linear-gradient(135deg, #16332c55, transparent 55%), #1c1721;
+  color: #fff9f2;
+  --muted: #cfbfcd;
 }
-.radar :is(p, small) {
+.radar header span {
+  color: var(--mint);
+  font-weight: 700;
+}
+.filters {
+  margin-block: 8px;
+  gap: 4px;
+}
+.radar button {
+  cursor: pointer;
+  background: none;
+  font-size: 0.84rem;
   color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font-weight: 650;
+  min-height: 44px;
+  border: 0;
+  padding: 6px 9px;
+  border-radius: 12px;
+}
+.filters button[aria-pressed="true"] {
+  background: #254137;
+  color: var(--mint);
+}
+.radar article {
+  border-top: 1px solid #ffffff20;
+}
+.radar summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 8px;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 0;
+}
+.radar summary::-webkit-details-marker {
+  display: none;
+}
+.name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.name img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.radar summary strong,
+.status {
+  justify-self: end;
+  text-align: right;
+}
+.radar summary strong {
+  color: var(--mint);
+  font-size: 0.86rem;
+  gap: 2px;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 2px 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.meta,
+.radar progress,
+.mark {
+  grid-column: 1/-1;
 }
 .radar progress {
-  display: block;
+  appearance: none;
+  border: none;
   width: 100%;
-  height: 12px;
-  accent-color: #cd9d3a;
-  margin: 12px 0;
+  height: 8px;
+  background: #49414d;
+  border-radius: 12px;
+  overflow: hidden;
+  accent-color: #48df91;
 }
-.radar :is(summary, a) {
+.radar progress::-webkit-progress-bar {
+  background: #49414d;
+}
+.radar progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #10b972, #83efad);
+  border-radius: 12px;
+}
+.radar progress::-moz-progress-bar {
+  background: #48df91;
+  border-radius: 12px;
+}
+.mark {
+  font-size: 0.8rem;
+  color: #f6d893;
+}
+.detail {
+  font-size: 0.88rem;
+  color: var(--muted);
+  padding-bottom: 12px;
+}
+.detail p {
+  margin: 0;
+}
+.detail a,
+.kick a {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.86rem;
+  color: var(--gold);
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.detail small {
   display: block;
-  padding-block: 12px;
-  cursor: pointer;
-  text-decoration: underline;
+  line-height: 1.5;
+}
+.radar .more {
+  width: 100%;
+  justify-content: center;
+  color: #f6d893;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding-bottom: 0;
+}
+.radar [open] svg,
+.more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.radar :is(button, summary, a):focus-visible {
+  outline: 2px solid #ffe092;
+  outline-offset: 2px;
+}
+section.kick {
+  padding: 6px 12px;
+  gap: 0 8px;
+}
+.kick small {
+  flex-basis: 100%;
+}
+@media (max-width: 360px) {
+  .radar summary {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .radar summary strong {
+    justify-content: flex-end;
+  }
+  .filters button {
+    font-size: 0.78rem;
+    padding-inline: 5px;
+  }
 }

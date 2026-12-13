@@ -4,6 +4,12 @@
 
 This slice consumes the existing member-visible, active, verified registry. It has no writer, publication path, schedule or new network request to a sports provider. A draft term stays hidden. The source of a contract and the source of an official stat must be reviewed separately.
 
+## Week 14 desk
+
+Games previews three distinct players. Expand for all targets or switch to season milestones. The green bar shows progress toward the threshold, capped at 100%. It measures neither probability nor payout. Open a row for context and sources.
+
+Of 37 rows, 32 use Week 13 totals with a possible Game Room update across ten exact matchups. Minnesota includes the Thursday final. Three sack totals remain dated Week 13 snapshots without confirmed live identities. Omit career totals, unclear terms and duplicate reports. The dated batch expires at midnight ET entering December 16.
+
 ## Evidence
 
 Start with the [season ledger](https://www.spotrac.com/nfl/contracts/incentives/_/year/2026), [matchup list](https://www.spotrac.com/nfl/contracts/incentives/matchups) and [Action Network](https://www.actionnetwork.com/nfl/2026-nfl-contract-incentives-milestones-tracker-player-props-odds) for private discovery only. Do not scrape or import these tables. Trace each candidate back to a primary clause or independently sourced original reporting in accordance with the registry rules. Syndication, duplicate rows and a team announcement with no terms do not provide independent confirmation. Resolve amendments, payout type, total versus incremental tier, regular season definition, and every AND/OR condition before publication. Never sum tiers automatically.
