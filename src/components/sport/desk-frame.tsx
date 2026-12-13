@@ -1,5 +1,5 @@
 "use client";
-import { deskTabOrder } from "@/lib/desk-tabs";
+import { deskTabOrder, sameQueryBesidesTab } from "@/lib/desk-tabs";
 import Link from "next/link";
 import {
   useCallback,
@@ -247,8 +247,10 @@ export function DeskTabs({
         url.pathname !== window.location.pathname
       )
         return;
-      const t = url.searchParams.get("tab") ?? first;
-      if (!ids.includes(t)) return;
+      // Only a link that names one of this desk's tabs and changes nothing else in the query
+      // (?league= and the like): any other same-page link navigates normally.
+      const t = url.searchParams.get("tab");
+      if (!t || !ids.includes(t) || !sameQueryBesidesTab(url.search)) return;
       e.preventDefault();
       choose(t);
       const id = url.hash.slice(1);

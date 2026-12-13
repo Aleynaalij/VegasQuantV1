@@ -130,7 +130,7 @@ const page = (access) => ({
 const overflow = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 try {
-  for (const route of ["/nhl?tab=scorers", "/"])
+  for (const route of ["/nhl/scorers", "/"])
     for (const width of [390, 1440])
       for (const access of [true, false]) {
         const ctx = await browser.newContext({
@@ -217,7 +217,7 @@ try {
         }
         assert.equal(await overflow(p), false);
         assert.deepEqual(errors, []);
-        if (shots && access && route === "/nhl?tab=scorers") {
+        if (shots && access && route === "/nhl/scorers") {
           await p.locator(".nr").scrollIntoViewIfNeeded();
           await p
             .locator(".nr")

@@ -276,7 +276,7 @@ export default function SportDesk({
         }
       />
       {sport === "nhl" && !burgundyShortcuts ? (
-        <Link prefetch={false} className="vq-btn ghost" href="/nhl?tab=scorers">
+        <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
           Anytime goal scorers: price vs his season →
         </Link>
       ) : null}
