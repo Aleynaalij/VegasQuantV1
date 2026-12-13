@@ -327,7 +327,7 @@ async function replayNhl(starts: number[], o: { sog: boolean; fail?: (i: number,
     let checked = 0;
     const order = closingFirst([...starts.keys()], (i) => starts[i], (i) => last[i], (i) => tried[i], t);
     for (const i of order) {
-      if (!nhlPropsDue(starts[i], t, last[i])) continue;
+      if (!nhlPropsDue(starts[i], t, last[i], { remainingGames: starts.length, spent })) continue;
       if (checked++ >= 8) break;
       const { cost } = nhlPropRequest({ sog: o.sog, start: starts[i], now: t });
       const finalCost = nhlPropRequest({ sog: o.sog, start: t, now: t }).cost;
@@ -406,4 +406,17 @@ test("a failed closing request is retried, and further failures never take anoth
   assert.equal(three.failed, 3);
   assert.ok(three.spent <= 240, `spent ${three.spent}`);
   for (const [i, g] of three.stats.entries()) if (i > 2) assert.equal(g.closing, 1, `game ${i}`);
+});
+
+test("NHL light slates refresh between six and two hours with spare credits only", async () => {
+  const now = sevenPmSlate - 5 * H;
+  const due = (remainingGames: number, spent: number, age = 30) =>
+    nhlPropsDue(sevenPmSlate, now, now - age * 60000, { remainingGames, spent });
+  assert.equal(due(4, 27), true);
+  assert.equal(due(4, 27, 29), false);
+  assert.equal(due(5, 27), false);
+  assert.equal(due(4, 80), false);
+  const replay = await replayNhl(Array(4).fill(sevenPmSlate), { sog: true });
+  assert.ok(replay.spent <= 240);
+  assert.ok(replay.stats.every(g => g.closing === 1 && g.shots >= 3));
 });

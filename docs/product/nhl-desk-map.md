@@ -13,3 +13,9 @@ The framed /nhl route uses the existing SportDesk read. Both layouts share the s
 | Quick add and slip | nhlBuilderMarkets on the same home page for player_points, player_goals and player_shots_on_goal. nhlSogLines + sogLineFor require a unique roster match and line. useLaySlip legs carry key, sport, player, athleteId, stat, line, side, over, under, game, tipoff, addedAt, expiresAt. legClosed, combinedPrice and LaySlipDock preserve expiry, reference odds, side changes and member Save. No boost or joint forecast. |
 
 Reference code in src/lib/sport-contract.ts, sport-page.ts, nhl-context.ts, nhl-projection.ts, nhl-scorers.ts, builder-markets.ts and lay-slip.ts. The lightweight sports_home migration and the NHL shots migration define snapshot withdrawal behavior. No new data endpoint or provider work.
+
+## Recorded FanDuel prices
+
+Prop Finder sorts current quotes first. After expiry it displays the latest valid pregame snapshot with its Eastern observation date and time. Recorded pairs carry display values only. They never supply a slip leg. The normal builder and Save expiry checks still apply. A newer incomplete pair, a withdrawn scorer, ambiguous shots identity or puck drop removes the corresponding historical row.
+
+With one to four games remaining today and sufficient credits, sports-sync can refresh NHL props every 30 minutes between six and two hours before puck drop. The original schedule applies otherwise. The 240-credit prop cap, 60-credit lines allocation, closing reserves and shots window stay unchanged.

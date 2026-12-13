@@ -138,7 +138,11 @@ const page = (access) => ({
 const overflow = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 try {
-  for (const route of ["/nhl/scorers", "/", "/nhl"])
+  const routes =
+    process.env.NHL_BURGUNDY_DESK_SMOKE === "1"
+      ? ["/nhl"]
+      : ["/nhl/scorers", "/"];
+  for (const route of routes)
     for (const width of [390, 1440])
       for (const access of [true, false]) {
         const ctx = await browser.newContext({

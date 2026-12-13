@@ -35,6 +35,8 @@ const time = (iso: string) =>
     hour: "numeric",
     minute: "2-digit",
   }) + " ET";
+const recorded = (iso: string) =>
+  "Recorded " + easternDay(iso) + " · " + time(iso);
 function status(g: SportGame) {
   const live = isLiveStatus(g.status) && !g.completed;
   const score =
@@ -115,7 +117,7 @@ function Prop({
   slip: LaySlipApi;
   active: SlipLeg[];
 }) {
-  const { game, team, player, leg, projection: p, scorer: r } = row;
+  const { game, team, player, leg, quote, projection: p, scorer: r } = row;
   const picked = active.find((l) => l.key === row.key);
   const full =
     slip.legs.length >= SLIP_MAX &&
@@ -125,7 +127,7 @@ function Prop({
         l.player.toLowerCase() === player.toLowerCase() &&
         l.stat === leg?.stat,
     );
-  const delta = p && leg ? p.shots - leg.line : 0;
+  const delta = p && quote ? p.shots - quote.line : 0;
   return (
     <li className={s.row}>
       <Face name={player} team={team} />
@@ -137,18 +139,23 @@ function Prop({
         </small>
         <div className={s.quote}>
           <strong>
-            {labels[row.stat]} {leg?.line}
+            {labels[row.stat]} {quote?.line}
           </strong>
-          {leg && (
+          {quote && (
             <span>
-              Over {fmtOdds(leg.over)} · Under {fmtOdds(leg.under)}
+              Over {fmtOdds(quote.over)} · Under {fmtOdds(quote.under)}
             </span>
           )}
           {r && <span>{fmtOdds(r.odds)} · Research only</span>}
         </div>
+        {row.recordedAt && (
+          <small className={s.meta}>
+            <strong>{recorded(row.recordedAt)}</strong> · Awaiting refresh
+          </small>
+        )}
         {p && (
           <span className={s.model}>
-            {leg
+            {quote
               ? "VQ " +
                 p.shots.toFixed(1) +
                 " SOG · " +
@@ -231,12 +238,16 @@ function Finder({
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  const historical = matches.filter((r) => r.recordedAt).length;
   const start = offset >= matches.length ? 0 : offset;
   return (
     <section className={s.finder + " " + d.card} aria-label="NHL Prop Finder">
       <h2>NHL Prop Finder · Projection vs line</h2>
       <div className={s.intro}>
-        <span aria-live="polite">{matches.length} props · FanDuel</span>
+        <span aria-live="polite">
+          FanDuel · {matches.length - historical} current
+          {historical > 0 && " · " + historical + " recorded"}
+        </span>
         {scope ? (
           <button aria-label="Show all games" onClick={clear}>
             {scope} ×
@@ -266,7 +277,7 @@ function Finder({
           ))}
         </ul>
       ) : (
-        <p role="status">{message || "No current props for this selection."}</p>
+        <p role="status">{message || "No props for this selection."}</p>
       )}
       {matches.length > 4 && (
         <nav className={s.pages} aria-label="Prop pages">
@@ -291,7 +302,9 @@ function Finder({
       )}
       {matches.length > 0 && (
         <small>
-          + adds Over. Switch sides in your slip. Projections are research only.
+          Projections and recorded prices are for research only.{" "}
+          {matches.some((r) => r.leg) &&
+            "+ adds Over. Switch sides in your slip."}
         </small>
       )}
     </section>
@@ -409,8 +422,9 @@ function Match({
             {x.rows.map((m) => (
               <p key={m.id}>
                 {marketLine(m)} <b>{fmtOdds(m.odds)}</b> ·{" "}
-                {isStale(m, now) ? "Recorded " : ""}
-                {time(m.observed_at)}
+                {isStale(m, now)
+                  ? recorded(m.observed_at)
+                  : time(m.observed_at)}
               </p>
             ))}
           </div>

@@ -240,6 +240,75 @@ test("NHL Desk isolates the game, latest paired legs and research-only goal hist
     finderRows({ ...p, access: false }, p.games, board, model, now),
     [],
   );
-  assert.deepEqual(finderRows(p, p.games, board, model, now + 15 * 60000), []);
+  const expired = now + 15 * 60000;
+  const history = finderRows(p, p.games, board, model, expired);
+  assert.equal(history.length, 3);
+  assert.ok(
+    history.every((r) => !r.leg && r.recordedAt === time(r.scorer ? -1 : -5)),
+  );
+  assert.deepEqual(history.find((r) => r.stat === "SOG")?.quote, {
+    line: 2.5,
+    over: -130,
+    under: 105,
+  });
+  assert.equal(
+    finderRows(p, p.games, board, model, now + 60 * 60000).length,
+    1,
+  );
+  assert.deepEqual(
+    finderRows({ ...p, access: false }, p.games, board, model, expired),
+    [],
+  );
+  const withdrawn = {
+    failed: false,
+    rows: scorerReads([{ ...scorer, in_latest_snapshot: false }]),
+  };
+  const older = pair("early", "Skater One", 2.5, "a");
+  const newer = { ...older[0], observed_at: time(-2) };
+  assert.deepEqual(
+    finderRows(page([...older, newer]), p.games, withdrawn, model, expired),
+    [],
+  );
+  assert.deepEqual(
+    finderRows(
+      page(older),
+      p.games,
+      withdrawn,
+      { ...model, roster: new Map() },
+      expired,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    finderRows(
+      page([...older, ...pair("early", "Skater One", 3.5, "b")]),
+      p.games,
+      withdrawn,
+      model,
+      expired,
+    ),
+    [],
+  );
+  const missingMarket = page([
+    ...older.map((m) => ({
+      ...m,
+      source: { ...m.source, retrieved_at: time(-4) },
+    })),
+    {
+      ...newer,
+      market: "player_points",
+      source: { ...newer.source, retrieved_at: time(-1) },
+    },
+  ]);
+  assert.deepEqual(
+    finderRows(missingMarket, p.games, withdrawn, model, expired),
+    [],
+  );
+  const refreshed = page(
+    older.map((m) => ({ ...m, observed_at: time(14), expires_at: time(44) })),
+  );
+  const mixed = finderRows(refreshed, p.games, board, model, expired);
+  assert.ok(mixed[0].leg && !mixed[0].recordedAt);
+  assert.ok(mixed[1].recordedAt && !mixed[1].leg);
   assert.equal(easternDay("2026-12-14T02:00:00Z"), "Dec 13, 2026");
 });

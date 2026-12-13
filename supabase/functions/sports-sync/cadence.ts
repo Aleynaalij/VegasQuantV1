@@ -155,10 +155,17 @@ export function soccerPropsDue(start: number, now: number, last: number | null) 
  * afternoon until the 6-hour window takes over (Mike, Dec 10). A game first pulled inside 9 hours
  * gets no separate midday pull.
  */
-export function nhlPropsDue(start: number, now: number, last: number | null) {
+export function nhlPropsDue(start: number, now: number, last: number | null,
+  budget?: { remainingGames: number; spent: number }) {
   if (!Number.isFinite(start) || start <= now) return false;
   const left = start - now;
   const pulled = last !== null && Number.isFinite(last);
+  // Extra refreshes on small slates only. Leave room per remaining game for eight
+  // early pulls, four full closing-window pulls and a retry, plus a shared spare.
+  if (budget && pulled && left > 2 * H && left <= 6 * H &&
+      budget.remainingGames > 0 && budget.remainingGames <= 4 &&
+      budget.spent + budget.remainingGames * (8 * PROP_COST.nhl + 5 * 4) + 4 <= PROP_CAP.nhl &&
+      start <= etDayEnd(now) && now - (last as number) >= 30 * 60000) return true;
   if (left > 6 * H) {
     if (left > 14 * H) return false;
     if (!pulled) return true;
