@@ -24,6 +24,8 @@
       "claude/soccer-name-match": false,
       "claude/soccer-match-lines": false,
       "codex/nfl-reported-policy": false,
+      "codex/nfl-green-meters": false,
+      "codex/nfl-slate-desk": false,
       "codex/nfl-live-counter": false,
       "codex/soccer-crest-motion": false,
       "claude/home-headlines": false,
@@ -78,7 +80,8 @@
       "claude/home-labels": false,
       "claude/account-owner-ufc": false,
       "claude/a11y-boxing-queue": false,
-      "claude/nhl-shots-nba-finder": false
+      "claude/nhl-shots-nba-finder": false,
+      "claude/a11y-reader-pass": false
     }
   },
   "headers": [

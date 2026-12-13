@@ -110,6 +110,7 @@ export default function SportDesk({
               ? `The ${info.name} schedule isn’t available right now.`
               : "Loading the slate."
         }
+        level={2}
       />
     );
     const slate = (

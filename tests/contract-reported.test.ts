@@ -3,25 +3,30 @@ import assert from "node:assert/strict";
 import { reports, release } from "../src/lib/nfl-report-batch";
 import { belongs, counter } from "../src/lib/nfl-counter";
 import identities from "../src/lib/nfl-portraits.json";
-import { needsReports } from "../src/lib/nfl-report-games";
+import { needsReports, reportsActive } from "../src/lib/nfl-report-games";
 import { GET } from "../src/app/api/nfl/incentives/route";
 
 const now = Date.parse("2026-12-13T14:00:00Z");
 const rows = reports(now);
 test("reported batch is dated, attributed, distinct and expires", () => {
-  assert.equal(rows.length, 8);
-  assert.equal(new Set(rows.map((r) => r.id)).size, 8);
+  assert.equal(rows.length, 37);
+  assert.equal(new Set(rows.map((r) => r.id)).size, 37);
   for (const r of rows) {
     assert.equal(new URL(r.url).hostname, "images.actionnetwork.com");
     assert.equal(new URL(r.source).hostname, "www.nfl.com");
-    assert.equal(
-      identities.portraits[
-        r.player.toLowerCase() as keyof typeof identities.portraits
-      ],
-      r.athlete,
-    );
+    if (!r.athlete) {
+      assert.equal(r.metric, "sacks");
+      assert.equal(r.baseline, null);
+    } else
+      assert.equal(
+        identities.portraits[
+          r.player.toLowerCase() as keyof typeof identities.portraits
+        ],
+        r.athlete,
+      );
     assert.ok(!("payout" in r || "verified" in r));
   }
+  assert.equal(rows.filter((r) => r.milestone).length, 14);
   assert.equal(rows.filter((r) => r.team === "MIN" && r.baseline).length, 0);
   assert.equal(rows.find((r) => r.threshold === 52)?.value, 55);
   assert.deepEqual(reports(Date.parse(release.checked) - 1), []);
@@ -100,6 +105,9 @@ test("owner claims in query or headers never authorize access. Member and age ch
 });
 
 test("only the desk and mapped Week 14 rooms request reports", () => {
+  assert.equal(reportsActive(Date.parse(release.checked) - 1), false);
+  assert.equal(reportsActive(now), true);
+  assert.equal(reportsActive(Date.parse(release.expires)), false);
   assert.ok(needsReports());
   assert.equal(needsReports("unrelated-game"), false);
   for (const row of rows) {

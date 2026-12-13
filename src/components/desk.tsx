@@ -48,6 +48,7 @@ import GamePicksShortcut from "./game-picks-shortcut";
 import DecisionBoard from "./decision-board";
 import PickCard from "./pick-card";
 import PublishedLegBoard from "./published-leg-board";
+import { reportsActive } from "@/lib/nfl-report-games";
 import CandidateTracker from "./candidate-tracker";
 import HowItWorks from "./how-it-works";
 import SectionBoundary from "./section-boundary";
@@ -61,7 +62,9 @@ import ResearchPulse from "./research-pulse";
 import SourceStatus from "./source-status";
 import ResearchNotebook from "./research-notebook";
 import DeskResearch from "./sport/desk-research";
-import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
+import NflSlate from "./nfl-slate";
+import nflStyles from "./nfl-slate.module.css";
+import { DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
 import { deskStats } from "@/lib/desk-stats";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
@@ -299,29 +302,42 @@ export default function DeskApp({
     URL.revokeObjectURL(url);
   }
   const access = (d as Desk & { access?: Access }).access || noAccess;
-  // The tabbed NFL desk (Burgundy presentation): a sport hero, then Games / Research / Replays.
+  // The tabbed NFL desk (Burgundy presentation): compact heading, then Games / Research / Replays.
   const framedHome = burgundyPreview && page === "home";
-  const nflStats = deskStats(d.games.map((g) => ({ start: g.kickoff })));
+  const slateDate = framedHome
+    ? new Date().toLocaleDateString("en-US", {
+        timeZone: "America/New_York",
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+    : "";
+  const nflStats = deskStats(
+    d.games
+      .filter((g) => !g.sport || g.sport === "nfl")
+      .map((g) => ({ start: g.kickoff })),
+  );
+  const tracker = !checkingAccess && access.allowed && (
+    <SectionBoundary name="NFL tracker">
+      <NflIncentives />
+    </SectionBoundary>
+  );
+  const [teamSearch, setTeamSearch] = useState("");
+  useEffect(() => {
+    if (!framedHome) return;
+    const compact = window.matchMedia("(max-width: 1050px)");
+    const clearHiddenSearch = () => {
+      if (compact.matches) setTeamSearch("");
+    };
+    compact.addEventListener("change", clearHiddenSearch);
+    return () => compact.removeEventListener("change", clearHiddenSearch);
+  }, [framedHome]);
   const nflGamesPanel = (
-    <>
-      <SectionBoundary name="Live scores">
-        <LiveNow
-          sport="nfl"
-          ours={d.games.map((g) => ({
-            away: g.away_team,
-            home: g.home_team,
-            start: g.kickoff,
-            href: `/matchups/${g.slug}`,
-          }))}
-        />
-      </SectionBoundary>
-      <SectionBoundary name="Next kickoff">
-        <HomeBrief games={d.games} />
-      </SectionBoundary>
-      <SectionBoundary name="Game props">
-        <HomeGameList games={d.games} />
-      </SectionBoundary>
-    </>
+    <NflSlate
+      desk={d}
+      member={!checkingAccess && access.allowed}
+      query={teamSearch}
+    />
   );
   const nflTabs: DeskTab[] = [
     {
@@ -337,7 +353,14 @@ export default function DeskApp({
       icon: Sparkles,
       panel: (
         <>
-          {!checkingAccess && access.allowed && <NflIncentives />}
+          {access.allowed && reportsActive(Date.now()) && (
+            <DeskLink
+              href="/nfl?tab=games#nfl-incentives"
+              title="NFL tracker"
+              icon={Sparkles}
+              note="Incentives and milestones"
+            />
+          )}
           <DeskResearch sport="nfl">
             {access.admin ? (
               <DeskLink
@@ -361,6 +384,7 @@ export default function DeskApp({
   if ((page === "history" || page === "performance") && admin !== true)
     return (
       <Shell active="home" sport="nfl">
+        <h1 className="sr-only">Records</h1>
         <p className="vq-soft-notice" role="status">
           {admin === null ? "Checking access…" : "Records are private."}
         </p>
@@ -388,7 +412,10 @@ export default function DeskApp({
     );
   return (
     <div
-      className={access.allowed && !access.admin ? "member-watermarked" : ""}
+      className={[
+        access.allowed && !access.admin ? "member-watermarked" : "",
+        framedHome ? nflStyles.frame : "",
+      ].join(" ")}
       style={
         {
           "--member-mark": JSON.stringify(
@@ -397,7 +424,29 @@ export default function DeskApp({
         } as React.CSSProperties
       }
     >
-      <Shell active={page} sport="nfl">
+      <Shell
+        active={page}
+        sport="nfl"
+        deskContext={
+          framedHome ? (
+            <span className={nflStyles.context}>
+              {slateDate} · NFL slate · {nflStats.today} today
+            </span>
+          ) : undefined
+        }
+        deskSearch={
+          framedHome ? (
+            <input
+              type="search"
+              className={nflStyles.search}
+              value={teamSearch}
+              onChange={(e) => setTeamSearch(e.target.value)}
+              aria-label="Search NFL matchups"
+              placeholder="Search teams or venues"
+            />
+          ) : undefined
+        }
+      >
         {access.allowed && !access.admin && (
           <div className="member-stamp">
             VEGAS QUANT · {access.member_code} · Personal access
@@ -458,18 +507,18 @@ export default function DeskApp({
         )}
         {framedHome && (
           <>
-            <DeskHero
-              sport="nfl"
-              stats={[
-                { label: "Today", value: nflStats.today },
-                { label: "This week", value: nflStats.ahead },
-              ]}
-            />
+            <div className={nflStyles.title}>
+              <h1>NFL Desk</h1>
+              <span>
+                {slateDate} · {nflStats.today} today
+              </span>
+            </div>
             <DeskTabs sport="nfl" tabs={nflTabs} label="NFL desk" />
           </>
         )}
         {page === "home" && !framedHome && (
           <>
+            {tracker}
             <SectionBoundary name="Live scores">
               <LiveNow
                 sport="nfl"

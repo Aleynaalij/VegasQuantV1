@@ -292,3 +292,55 @@ test("existing summary transport through rendered counter, no network or payment
   ])
     assert.ok(html.includes(text), text);
 });
+
+test("passing and rushing meters use separate credited columns even for one athlete", () => {
+  const f = fixture();
+  const [pass, rush] = f.boxscore.players[0].statistics;
+  for (const group of [pass, rush]) {
+    const a = group.athletes[0];
+    a.athlete.id = "102";
+    a.didNotPlay = false;
+    a.stats[group.keys.indexOf(group.name + "Yards")] =
+      group === pass ? "123" : "-2";
+    a.stats[group.keys.indexOf(group.name + "Touchdowns")] =
+      group === pass ? "2" : "0";
+  }
+  const box = parseCredits(f, m.event, now)!;
+  for (const [metric, amount] of [
+    ["passingYards", 123],
+    ["rushingYards", -2],
+    ["passingTouchdowns", 2],
+    ["rushingTouchdowns", 0],
+  ] as const) {
+    const input = {
+      kind: "reported",
+      athlete: "102",
+      team: b.team,
+      season: b.season,
+      threshold: 200,
+      value: 48,
+      source,
+      week: b.week,
+      throughWeek: b.throughWeek,
+      at: b.at,
+      before: b.before,
+      event: b.event,
+      game: b.game,
+      slug: b.slug,
+      start: b.start,
+      metric,
+    } as const;
+    assert.equal(counter(input, box, undefined, now).credit, amount);
+  }
+});
+test("recorded compact passing columns credit yards and TDs only with exact labels", () => {
+  const f = fixture(),
+    g = f.boxscore.players[0].statistics[0];
+  g.athletes[0].athlete.id = "999999";
+  const stats = () =>
+    parseCredits(f, m.event, now)?.credits.find((c) => c.player === "999999")
+      ?.stats;
+  assert.deepEqual(stats(), { passingYards: 195, passingTouchdowns: 1 });
+  g.labels.reverse();
+  assert.equal(stats(), undefined);
+});

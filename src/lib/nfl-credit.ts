@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 export const markets = {
+  rushingTouchdowns: "rushing_tds",
+  rushingYards: "rushing_yards",
+  passingTouchdowns: "passing_tds",
+  passingYards: "passing_yards",
+  sacks: "sacks",
   receptions: "receptions",
   receivingYards: "receiving_yards",
   receivingTouchdowns: "receiving_tds",
@@ -32,6 +37,7 @@ const boxes = z.array(
       z.object({
         name: z.string(),
         keys: z.array(z.string()),
+        labels: z.unknown().optional(),
         athletes: z.array(z.unknown()),
       }),
     ),
@@ -75,22 +81,44 @@ export function parseCredits(raw: unknown, event: string, observed: number) {
       return;
     for (const g of box.statistics) {
       const keys: Metric[] =
-        g.name === "receiving"
-          ? ["receptions", "receivingYards", "receivingTouchdowns"]
-          : g.name === "defensive"
-            ? ["soloTackles", "totalTackles"]
-            : [];
+        g.name === "passing"
+          ? ["passingYards", "passingTouchdowns"]
+          : g.name === "rushing"
+            ? ["rushingYards", "rushingTouchdowns"]
+            : g.name === "receiving"
+              ? ["receptions", "receivingYards", "receivingTouchdowns"]
+              : g.name === "defensive"
+                ? ["soloTackles", "totalTackles"]
+                : [];
       if (!keys.length) continue;
       if (new Set(g.keys).size !== g.keys.length) return;
+      // The recorded NFL passing table omits adjusted QBR in the rows
+      // and labels but retains that key. Only accept this exact alternate shape.
+      const compactPass =
+        g.name === "passing" &&
+        JSON.stringify(g.keys) ===
+          JSON.stringify([
+            "completions/passingAttempts",
+            "passingYards",
+            "yardsPerPassAttempt",
+            "passingTouchdowns",
+            "interceptions",
+            "sacks-sackYardsLost",
+            "adjQBR",
+            "QBRating",
+          ]) &&
+        JSON.stringify(g.labels) ===
+          JSON.stringify(["C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "RTG"]);
       for (const entry of g.athletes) {
         const a = row.safeParse(entry).data;
-        if (!a || a.stats.length !== g.keys.length) continue;
+        if (!a || a.stats.length !== (compactPass ? 7 : g.keys.length))
+          continue;
         const stats: Credit["stats"] = {};
         for (const k of keys) {
           const value = a.stats[g.keys.indexOf(k)];
           if (
             typeof value === "string" &&
-            (k === "receivingYards" ? /^-?\d{1,4}$/ : /^\d{1,3}$/).test(value)
+            (k.endsWith("Yards") ? /^-?\d{1,4}$/ : /^\d{1,3}$/).test(value)
           )
             stats[k] = Number(value);
         }

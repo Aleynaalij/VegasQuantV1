@@ -3,11 +3,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { viewerAuth } from "@/lib/viewer-auth";
 import { nflContractSeason, nflIncentiveCard } from "@/lib/nfl-incentives";
+import TeamLogo from "../team-logo";
+import { ChevronDown } from "lucide-react";
 import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
-import { Counter } from "./nfl-counter";
+import { Award } from "lucide-react";
+import NflSheet from "../nfl-sheet";
+import { code, fixture, matchup, near } from "@/lib/nfl-slate";
+import type { MatchupGame } from "@/lib/matchups";
+import { Counter, deskTotal } from "./nfl-counter";
 import { belongs, type Room } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
-import { needsReports } from "@/lib/nfl-report-games";
+import { needsReports, reportsActive } from "@/lib/nfl-report-games";
 import type { Report } from "@/lib/nfl-report-batch";
 import { markets } from "@/lib/nfl-credit";
 import { categoryLabel } from "@/lib/contract-intelligence";
@@ -74,12 +80,13 @@ async function read(gameId?: string) {
         a.category.localeCompare(b.category) ||
         a.threshold - b.threshold,
     );
-  if (!needsReports(gameId)) return verified;
+  if (!reportsActive(now) || !needsReports(gameId)) return verified;
   const leads = (await reported()).filter(
     (r) =>
+      r.milestone ||
       !verified.some(
         (v) =>
-          (v.athlete === r.athlete || v.player === r.player) &&
+          ((r.athlete && v.athlete === r.athlete) || v.player === r.player) &&
           v.stat === markets[r.metric] &&
           v.threshold === r.threshold,
       ),
@@ -88,173 +95,327 @@ async function read(gameId?: string) {
 }
 
 export default function NflIncentives({
+  selected,
   room,
   box,
   delayed,
 }: {
+  selected?: MatchupGame;
   room?: Room;
   box?: CreditBox;
   delayed?: boolean;
 }) {
+  const [filter, setFilter] = useState("All incentives");
   const [expanded, setExpanded] = useState(false);
   const [all, setCards] = useState<(Card | Report)[] | null>(null);
   useEffect(() => {
     let generation = 0;
     let timer: number;
-    function refresh() {
+    function refresh(reset = true) {
       const request = ++generation;
       window.clearTimeout(timer);
-      setCards(null);
+      if (reset) setCards(null);
       if (document.visibilityState === "hidden") return;
       timer = window.setTimeout(async () => {
         try {
           const { data } = await viewerAuth.getSession();
-          if (!data.session || request !== generation) return;
+          if (request !== generation) return;
+          if (!data.session) {
+            setCards(null);
+            return;
+          }
           const rows = await read(room?.id);
           if (request === generation) setCards(rows);
         } catch {
-          /* Hide the panel if access or data can't be confirmed. */
+          if (request === generation) setCards(null);
         }
       }, 0);
     }
-    const { data } = viewerAuth.onAuthStateChange(refresh);
-    document.addEventListener("visibilitychange", refresh);
-    const interval = window.setInterval(refresh, 60000);
+    const { data } = viewerAuth.onAuthStateChange(() => refresh());
+    const visibility = () => refresh();
+    document.addEventListener("visibilitychange", visibility);
+    const interval = window.setInterval(() => refresh(false), 60000);
     refresh();
     return () => {
       generation++;
       window.clearTimeout(timer);
       window.clearInterval(interval);
       data.subscription.unsubscribe();
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", visibility);
     };
   }, [room?.id]);
   const cards = room
     ? all?.filter((c) => c.baseline && belongs(c.baseline, room))
     : all;
-  if (!cards?.length) return null;
+  if (!cards?.length)
+    return selected ? (
+      <section className={styles.radar}>
+        <h2>NFL Player Incentive Tracker</h2>
+        <p role="status">
+          {cards
+            ? "No published targets for this slate."
+            : "Loading incentive progress…"}
+        </p>
+      </section>
+    ) : null;
+  const milestones = cards.filter((c) => "metric" in c && c.milestone);
+  const incentives = cards.filter((c) => !("metric" in c && c.milestone));
+  const at = Date.now();
+  const value = (c: Card | Report) =>
+    c.baseline
+      ? deskTotal(c.baseline, at)
+      : "metric" in c
+        ? c.value
+        : (c.progress?.current ?? null);
+  const matches = (c: Card | Report) =>
+    !!selected &&
+    (c.baseline
+      ? belongs(c.baseline, fixture(selected))
+      : ("metric" in c
+          ? selected.season === 2026
+          : selected.season === c.season) &&
+        [code(selected.away_team), code(selected.home_team)].includes(
+          code(c.team),
+        ));
+  const filters = [
+    ...(incentives.length
+      ? [
+          "All incentives",
+          ...(selected ? ["Selected game", "Within reach"] : []),
+        ]
+      : []),
+    ...(milestones.length ? ["Milestones"] : []),
+  ];
+  const active = filters.includes(filter) ? filter : filters[0];
+  const list =
+    active === "Milestones"
+      ? milestones
+      : active === "Selected game"
+        ? incentives.filter(matches)
+        : active === "Within reach"
+          ? incentives.filter((c) => near(value(c), c.threshold))
+          : incentives;
+  const priority = (c: Card | Report) => {
+    const v = value(c);
+    return (v === null ? 6 : v >= c.threshold ? 4 : 0) + (matches(c) ? 0 : 1);
+  };
+  const ordered = [...list].sort((a, b) => priority(a) - priority(b));
+  const preview = ordered
+    .filter((c, i) => ordered.findIndex((x) => x.player === c.player) === i)
+    .slice(0, selected ? 4 : 3);
+  const render = (c: Card | Report) => (
+    <TrackerRow key={c.id} card={c} box={box} desk={!room} delayed={delayed} />
+  );
+  const title = room ? "Game tracker" : "NFL Player Incentive Tracker";
   return (
-    <section className={styles.radar} aria-labelledby="nfl-incentives">
-      <h2 id="nfl-incentives">
-        {room ? "Game incentives" : "NFL incentive radar"}
-      </h2>
-      <p>{CONTRACT_DISCLAIMER}</p>
-      {(expanded ? cards : cards.slice(0, 2)).map((c) => {
-        if ("metric" in c)
-          return (
-            <article key={c.id}>
-              <small>{c.team} · 2026 · Reported incentive</small>
-              <h3>{c.player}</h3>
-              <strong>
-                {categoryLabel(markets[c.metric]).label} · {num(c.threshold)}
-              </strong>
-              <p>
-                Reported by{" "}
-                <a href={c.url} target="_blank" rel="noopener noreferrer">
-                  {c.publisher} ↗
-                </a>
-                Terms and eligibility unconfirmed. Checked {date(c.checked)}.
-              </p>
-              {c.baseline ? (
-                <Counter
-                  desk={!room}
-                  baseline={c.baseline}
-                  box={box}
-                  delayed={delayed}
-                />
-              ) : (
-                <>
-                  <progress
-                    aria-label="Season progress"
-                    max={c.threshold}
-                    value={Math.min(c.threshold, c.value)}
-                  />
-                  <b>
-                    {num(c.value)} of {num(c.threshold)} ·{" "}
-                    {c.value >= c.threshold
-                      ? "Stat target reached"
-                      : num(c.threshold - c.value) + " remaining"}
-                  </b>
-                  <a href={c.source}>NFL through Week {c.throughWeek} ↗</a>
-                  <small>Payment unconfirmed.</small>
-                </>
-              )}
-            </article>
-          );
-        const p = c.progress;
-        return (
-          <article key={c.id}>
-            <small>
-              {c.team} · {c.season} · Verified incentive · Tier {c.tier}
-            </small>
-            <h3>{c.player}</h3>
-            <strong>
-              {c.baseline?.metric === "soloTackles"
-                ? "Solo tackles"
-                : c.baseline?.metric === "totalTackles"
-                  ? "Combined tackles"
-                  : c.category}{" "}
-              · {num(c.threshold)}
-            </strong>
-            {c.baseline && (
-              <Counter
-                desk={!room}
-                baseline={c.baseline}
-                box={box}
-                delayed={delayed}
-              />
-            )}
-            {c.teamDependent && <b>Team result required</b>}
-            {c.conditions.map((v, i) => (
-              <p key={i}>{v.text}</p>
-            ))}
-            {c.baseline ? null : p ? (
-              <>
-                <progress aria-label={c.category} value={p.percent} max={100} />
-                <b>
-                  {num(p.current)} of {num(c.threshold)} · {num(p.percent)}%
-                </b>
-                <p>
-                  {p.remaining > 0
-                    ? num(p.remaining) + " remaining"
-                    : "Stat threshold reached"}{" "}
-                  · {p.left} team games left
-                </p>
-                {p.pace !== null && <p>Needed per team game · {num(p.pace)}</p>}
-                <small>
-                  nflverse · Week {p.week} data · {date(p.time)}
-                </small>
-              </>
-            ) : (
-              <p>Progress unavailable</p>
-            )}
-            <details>
-              <summary>Sources · Verified {date(c.verified)}</summary>
-              {c.sources.map((s, i) => (
-                <a
-                  key={i}
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {s.publisher} ↗
-                </a>
-              ))}
-            </details>
-          </article>
-        );
-      })}
-      {cards.length > 2 && (
+    <section className={styles.radar} aria-label={title} id="nfl-incentives">
+      <header>
+        <Award size={24} aria-hidden />
+        <div>
+          <h2>{title}</h2>
+          {selected && (
+            <span className={styles.context}>
+              {selected.week ? "Week " + selected.week + " · " : ""}
+              {active === "Selected game"
+                ? matchup(selected)
+                : "Contract targets & milestones"}
+            </span>
+          )}
+        </div>
+      </header>
+      <div className={styles.filters} data-no-tab-swipe>
+        {filters.map((f) => (
+          <button
+            type="button"
+            key={f}
+            aria-pressed={active === f}
+            onClick={() => setFilter(f)}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+      {active === "Within reach" && (
+        <small>At least 90% complete · target still open</small>
+      )}
+      {!list.length && <p role="status">No matching incentives.</p>}
+      {preview.map(render)}
+      {list.length > preview.length && (
         <button
           type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          className={styles.more}
+          aria-haspopup="dialog"
+          onClick={() => setExpanded(true)}
         >
-          {expanded
-            ? "Show fewer incentives"
-            : "Show all " + cards.length + " incentives"}
+          View all {list.length}{" "}
+          {active === "Milestones" ? "milestones" : "incentives"}{" "}
+          <ChevronDown size={16} aria-hidden />
         </button>
       )}
+      {expanded && (
+        <NflSheet
+          title={
+            active === "Selected game" && selected ? matchup(selected) : active
+          }
+          close={() => setExpanded(false)}
+        >
+          <div className={styles.radar}>{ordered.map(render)}</div>
+        </NflSheet>
+      )}
     </section>
+  );
+}
+
+function TrackerRow({
+  card: c,
+  box,
+  desk,
+  delayed,
+}: {
+  card: Card | Report;
+  box?: CreditBox;
+  desk: boolean;
+  delayed?: boolean;
+}) {
+  const reported = "metric" in c;
+  const milestone = reported ? c.milestone : undefined;
+  const stat = reported ? markets[c.metric] : c.stat;
+  const metric = c.baseline?.metric;
+  const label =
+    metric === "soloTackles"
+      ? "Solo tackles"
+      : metric === "totalTackles"
+        ? "Combined tackles"
+        : categoryLabel(stat).label.replace("touchdowns", "TDs");
+  const line = (
+    value: number | null,
+    status: string,
+    detail?: React.ReactNode,
+  ) => {
+    const left = value === null ? null : Math.max(0, c.threshold - value);
+    const units = categoryLabel(stat).unit;
+    const unit =
+      left === 1
+        ? units === "catches"
+          ? "catch"
+          : units.replace(/s$/, "")
+        : units;
+    const gap =
+      left === null
+        ? "No total"
+        : left === 0
+          ? "Target met"
+          : num(left) + " " + unit + " away";
+    return (
+      <article>
+        <details>
+          <summary>
+            <span className={styles.name}>
+              <TeamLogo team={c.team} size={24} />
+              <span>
+                {c.player} <small>{code(c.team)}</small>
+              </span>
+            </span>
+            <strong>
+              {!reported && c.payout !== null && (
+                <span className={styles.cash}>
+                  {c.baseline?.compensation === "salary escalator"
+                    ? "Escalator "
+                    : ""}
+                  ${num(c.payout)}
+                </span>
+              )}
+              {gap} <ChevronDown aria-hidden size={15} />
+            </strong>
+            {value !== null && (
+              <progress
+                aria-label={c.player + " · " + label}
+                aria-valuetext={
+                  num(value) + " of " + num(c.threshold) + ", " + gap
+                }
+                max={c.threshold}
+                value={Math.min(c.threshold, Math.max(value, 0))}
+              />
+            )}
+            <span className={styles.meta}>
+              <span className={styles.stat}>
+                {label} · {value === null ? "—" : num(value)} /{" "}
+                {num(c.threshold)}
+              </span>
+              <span className={styles.status}>{status}</span>
+            </span>
+            {milestone && (
+              <span className={styles.mark}>To pass {milestone}</span>
+            )}
+          </summary>
+          <div className={styles.detail}>
+            {reported ? (
+              <>
+                <p>
+                  {c.team} ·{" "}
+                  {milestone ? "Season milestone" : "Reported incentive"} ·
+                  Checked {date(c.checked)}
+                </p>
+                <a href={c.url} target="_blank" rel="noopener noreferrer">
+                  Action Network ↗
+                </a>
+                {!c.baseline && (
+                  <a href={c.source}>NFL through Week {c.throughWeek} ↗</a>
+                )}
+              </>
+            ) : (
+              <>
+                <p>
+                  {c.team} · Verified incentive · Tier {c.tier} ·{" "}
+                  {date(c.verified)}
+                </p>
+                {c.teamDependent && <b>Team result required</b>}
+                {c.conditions.map((v, i) => (
+                  <p key={i}>{v.text}</p>
+                ))}
+                {!c.baseline && c.progress && (
+                  <p>
+                    nflverse · Week {c.progress.week} · {date(c.progress.time)}{" "}
+                    · {c.progress.left} games left
+                    {c.progress.pace !== null
+                      ? " · " + num(c.progress.pace) + " needed per game"
+                      : ""}
+                  </p>
+                )}
+                {c.sources.map((s, i) => (
+                  <a
+                    key={i}
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {s.publisher} ↗
+                  </a>
+                ))}
+              </>
+            )}
+            {detail}
+            {!milestone && (
+              <small>
+                {reported ? "Terms and eligibility unconfirmed. " : ""}Payment
+                unconfirmed. {CONTRACT_DISCLAIMER}
+              </small>
+            )}
+          </div>
+        </details>
+      </article>
+    );
+  };
+  return c.baseline ? (
+    <Counter desk={desk} baseline={c.baseline} box={box} delayed={delayed}>
+      {line}
+    </Counter>
+  ) : reported ? (
+    line(c.value, "Through W" + c.throughWeek)
+  ) : (
+    line(
+      c.progress?.current ?? null,
+      c.progress ? "Through W" + c.progress.week : "Unavailable",
+    )
   );
 }
