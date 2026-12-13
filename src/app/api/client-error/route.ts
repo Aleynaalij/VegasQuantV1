@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clientErrorReport } from "@/lib/client-error-report";
+import { parseClientErrorBody } from "@/lib/client-error-report";
 
 /**
  * Receives a browser render crash (see src/lib/client-error-report.ts) and writes one log line, so
@@ -8,18 +8,10 @@ import { clientErrorReport } from "@/lib/client-error-report";
  */
 export async function POST(request: Request) {
   const text = await request.text().catch(() => "");
-  if (!text || text.length > 4000) return new NextResponse(null, { status: 204 });
-  let raw: Record<string, unknown>;
-  try {
-    raw = JSON.parse(text);
-  } catch {
+  if (!text || text.length > 4000)
     return new NextResponse(null, { status: 204 });
-  }
-  const error = Object.assign(new Error(String(raw.message ?? "unknown")), {
-    stack: ["Error", ...(Array.isArray(raw.stack) ? raw.stack.map(String) : [])].join("\n"),
-    digest: typeof raw.digest === "string" ? raw.digest : undefined,
-  });
-  const report = clientErrorReport(String(raw.where ?? "unknown"), error, String(raw.path ?? ""));
+  const report = parseClientErrorBody(text);
+  if (!report) return new NextResponse(null, { status: 204 });
   console.error(`client-error ${JSON.stringify(report)}`);
   return new NextResponse(null, { status: 204 });
 }

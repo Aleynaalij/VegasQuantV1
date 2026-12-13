@@ -32,3 +32,20 @@ test("client-error endpoint logs one re-shaped line and ignores junk", async () 
   const logged = JSON.parse(lines[0].replace(/^client-error /, ""));
   assert.deepEqual(logged, { where: "page", message: "boom", path: "/nfl", stack: ["at a"] });
 });
+
+test("malformed client error posts are ignored, never a server error", async () => {
+  const errors: string[] = [];
+  const original = console.error;
+  console.error = (m: string) => errors.push(m);
+  try {
+    for (const body of ["null", "[]", "7", '"x"', '{"message":{"toString":null},"where":{},"path":[],"stack":[{}]}']) {
+      const res = await POST(new Request("http://x/api/client-error", { method: "POST", body }));
+      assert.equal(res.status, 204, body);
+    }
+  } finally {
+    console.error = original;
+  }
+  // The object body is logged with fallbacks; the non-object bodies log nothing.
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /"where":"unknown","message":"unknown"/);
+});

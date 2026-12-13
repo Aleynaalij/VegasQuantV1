@@ -37,6 +37,36 @@ export function clientErrorReport(
   };
 }
 
+/**
+ * Server side: turns a posted body back into a capped report. Anything that is not a JSON object,
+ * and any field that is not a string, is ignored rather than coerced, so a malformed post can
+ * never throw on the server.
+ */
+export function parseClientErrorBody(text: string): ClientErrorReport | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const body = raw as Record<string, unknown>;
+  const str = (v: unknown, fallback: string) =>
+    typeof v === "string" ? v : fallback;
+  const frames = Array.isArray(body.stack)
+    ? body.stack.filter((f): f is string => typeof f === "string")
+    : [];
+  const error = Object.assign(new Error(str(body.message, "unknown")), {
+    stack: ["Error", ...frames].join("\n"),
+    digest: typeof body.digest === "string" ? body.digest : undefined,
+  });
+  return clientErrorReport(
+    str(body.where, "unknown"),
+    error,
+    str(body.path, ""),
+  );
+}
+
 export function reportClientError(where: string, error: unknown) {
   try {
     if (typeof window === "undefined") return;
@@ -45,8 +75,18 @@ export function reportClientError(where: string, error: unknown) {
     if (sent.has(key) || sent.size >= MAX_PER_LOAD) return;
     sent.add(key);
     const body = JSON.stringify(report);
-    if (!navigator.sendBeacon?.("/api/client-error", new Blob([body], { type: "application/json" })))
-      void fetch("/api/client-error", { method: "POST", body, keepalive: true, headers: { "Content-Type": "application/json" } }).catch(() => undefined);
+    if (
+      !navigator.sendBeacon?.(
+        "/api/client-error",
+        new Blob([body], { type: "application/json" }),
+      )
+    )
+      void fetch("/api/client-error", {
+        method: "POST",
+        body,
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+      }).catch(() => undefined);
   } catch {
     // Reporting must never cause a second failure.
   }
