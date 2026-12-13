@@ -11,7 +11,8 @@ create table public.nba_result_progress(game_id uuid,status text);
 create table public.nba_game_results(game_id uuid);
 create table private.nba_threes_posts(day date primary key,status text,detail text,updated_at timestamptz default now());
 create function private.nba_threes_post()returns jsonb language plpgsql as $$begin return '{"status":"POSTED"}'::jsonb;end$$;`);
-await db.exec("insert into public.nba_games values('00000000-0000-4000-8000-000000000002',2,now()+interval '1 hour','STATUS_SCHEDULED')");
+// Tonight's game sits at 11:30 PM ET today: "now() + 1 hour" crossed into tomorrow's ET date after 11 PM ET.
+await db.exec("insert into public.nba_games values('00000000-0000-4000-8000-000000000002',2,((now() at time zone 'America/New_York')::date+time '23:30') at time zone 'America/New_York','STATUS_SCHEDULED')");
 await db.exec(readFileSync('supabase/migrations/20261031150209_nba_live_readiness.sql','utf8'));
 await db.exec(readFileSync('supabase/migrations/20261031180000_nba_live_dispatch.sql','utf8'));
 const jobs=(await db.query('select * from cron.job order by jobid')).rows;
