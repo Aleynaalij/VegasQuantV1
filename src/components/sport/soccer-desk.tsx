@@ -6,7 +6,7 @@ import { EplReport, useReports } from "./epl-report";
 import type { Report } from "@/lib/epl-research";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { competitions, easternDay, type Board, type Competition } from "@/lib/soccer-competitions";
+import { competitions, easternDay, soccerCapabilities, type Board, type Competition } from "@/lib/soccer-competitions";
 import type { QuoteRow } from "@/lib/best-price";
 import type { SportGame } from "@/lib/sport-contract";
 import { useSoccerFeed, type PropState } from "@/lib/use-soccer-feed";
@@ -120,11 +120,22 @@ export default function SoccerDesk({
         </div>
       </nav>
       <div role="tabpanel" id="soccer-board" aria-labelledby={`league-${league}`}>
+        <LeagueCapabilities league={league} />
         {league === "eng.1" ? <PremierLeague framed={framed} /> :
           <CompetitionDesk key={league} league={league} />}
       </div>
     </>
   );
+}
+
+/** States what this league's desk carries, so a quiet league never reads as broken. */
+function LeagueCapabilities({ league }: { league: Competition }) {
+  const { has, lacks } = soccerCapabilities(league);
+  return <p className="soccer-caps" data-league={league}>
+    <b>On this desk:</b> {has.join(" · ")}.
+    {lacks.length ? <> No {lacks.join(", ")} for this league yet; those are on the{" "}
+      <Link href="/soccer">Premier League</Link> desk.</> : null}
+  </p>;
 }
 
 function Matchdays({ days, children }: {
@@ -383,7 +394,7 @@ function CompetitionDesk({ league }: { league: Competition }) {
     </nav>}
     {week === 0 ? <FixtureList key={filter} data={current} filter={filter} /> :
       <OtherWeek key={week} league={league} week={week} />}
-    <p className="desk-fine">ESPN · Times in ET. Sportsbook prices, props and forecasts are available for EPL only.</p>
+    <p className="desk-fine">ESPN · Times in ET.</p>
   </>;
   return <section className="soccer-desk" aria-labelledby="competition-name">
     <SoccerHero title={name} id="competition-name" span={7}

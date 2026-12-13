@@ -1191,3 +1191,7 @@ html[data-theme] body:has(.home3)::before {
     animation: none;
   }
 }
+.h3-board-scope {
+  margin-top: 10px;
+  font-size: 13px;
+}

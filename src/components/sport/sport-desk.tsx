@@ -1,4 +1,5 @@
 "use client";
+import { coverageNote, DATA_STATE, lineCoverage } from "@/lib/data-state";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -81,6 +82,19 @@ export default function SportDesk({
   );
   const info = SPORTS[sport];
   const stats = useMemo(() => deskStats(games, now), [games, now]);
+  // Coverage and freshness are separate numbers: a stored line is not a current one.
+  const coverage = useMemo(
+    () =>
+      lineCoverage(
+        quoteTimes,
+        games
+          .filter(
+            (g) => !g.status || !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status),
+          )
+          .map((g) => g.id),
+      ),
+    [quoteTimes, games],
+  );
   if (framed) {
     const brief = (
       <SportBrief
@@ -154,7 +168,8 @@ export default function SportDesk({
           {slate}
           {page?.access ? (
             <p className="desk-fine">
-              FanDuel lines · market lean, not a model edge
+              {coverageNote(coverage, "FanDuel", now)} Market lean, not a model
+              edge.
             </p>
           ) : null}
         </>
@@ -246,11 +261,11 @@ export default function SportDesk({
               live: stats.live > 0,
             },
             {
-              label: page && !page.access ? "This week" : "Priced",
+              label: page && !page.access ? "This week" : DATA_STATE.current,
               value: !page
                 ? null
                 : page.access
-                  ? Object.keys(faces).length
+                  ? coverage.current
                   : games.length,
             },
           ]}
@@ -290,15 +305,8 @@ export default function SportDesk({
       ) : null}
       {page?.access ? (
         <p className="vq-prop-note">
-          FanDuel moneylines for {Object.keys(faces).length} of{" "}
-          {
-            games.filter(
-              (g) =>
-                !g.status || !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status),
-            ).length
-          }{" "}
-          games.{" "}
-          {Object.values(quoteTimes).some((q) => q.stale)
+          {coverageNote(coverage, "FanDuel", now)}{" "}
+          {coverage.covered > coverage.current
             ? "Older quotes are labelled with their observation time. "
             : ""}
           Market lean comes from sportsbook prices, not a model edge.
