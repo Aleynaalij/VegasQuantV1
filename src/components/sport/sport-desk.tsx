@@ -191,10 +191,10 @@ export default function SportDesk({
     const tabs: DeskTab[] =
       sport === "nhl"
         ? [
-            { ...games$, id: "schedule", overview: true },
             {
               id: "games",
               label: "Prop Finder",
+              overview: true,
               icon: Crosshair,
               panel: (
                 <NhlDashboard
@@ -205,6 +205,7 @@ export default function SportDesk({
                 />
               ),
             },
+            { ...games$, id: "schedule" },
             {
               id: "scorers",
               label: "Goal scorers",
