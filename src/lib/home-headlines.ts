@@ -27,7 +27,7 @@ const SPORTS: HeadlineSport[] = ["nba", "nhl", "ncaab", "soccer", "nfl", "other"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = /^\d{1,12}$/;
 const ABBR = /^[A-Za-z0-9]{1,6}$/;
-const LINK = /^\/[A-Za-z0-9/_?=&-]{0,120}$/;
+const LINK = /^\/[A-Za-z0-9/_.?=&-]{0,120}$/;
 
 const text = (v: unknown, max: number) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
@@ -96,7 +96,7 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
       headline,
       dek: text(r.dek, 160),
       player: text(r.player, 60),
-      link: typeof r.link === "string" && LINK.test(r.link) ? r.link : null,
+      link: typeof r.link === "string" && LINK.test(r.link) && !r.link.includes("..") ? r.link : null,
       sourceUrl: source(r.source_url),
       photo: headshotUrl(sport, athlete),
       logos: logos.length === 2 ? logos : logos.slice(0, 1),
