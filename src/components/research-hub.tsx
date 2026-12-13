@@ -401,10 +401,16 @@ export default function ResearchHub() {
                 aria-pressed={filters.sport === s}
                 onClick={() => update({ sport: s })}
               >
-                {s === "all" ? "All sports" : SPORTS[s].label}
+                {s === "all" ? "All four" : SPORTS[s].label}
               </button>
             ))}
           </div>
+          {/* Research covers the four league desks; the rest keep their own (audit, Dec 13). */}
+          <p className="rh-scope">
+            Soccer, UFC and boxing reads live on their desks:{" "}
+            <Link href="/soccer">Soccer</Link> · <Link href="/ufc">UFC</Link> ·{" "}
+            <Link href="/boxing">Boxing</Link>
+          </p>
           <div className="rh-search-row">
             <form
               className="rh-search"

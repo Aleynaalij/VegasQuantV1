@@ -476,6 +476,12 @@ function BoutCard({
   const [a, b] = bout.fighters;
   const priced = lines === "ready" && !finished(bout);
   const count = boards.length;
+  // Coverage and capture time on the closed card, so a price is never shown without its time.
+  const books = new Set(boards.flatMap((m) => m.books)).size;
+  const newest = boards.reduce<string | null>(
+    (t, m) => (!t || Date.parse(m.observedAt) > Date.parse(t) ? m.observedAt : t),
+    null,
+  );
   return (
     <li className="ufc-bout" data-state={bout.state}>
       <button
@@ -508,8 +514,10 @@ function BoutCard({
           {bout.result
             ? resultLine(bout)
             : priced && count
-              ? `${count} market${count === 1 ? "" : "s"}`
-              : "Tale of the tape"}
+              ? `${count} market${count === 1 ? "" : "s"} · ${books} book${books === 1 ? "" : "s"}${newest ? ` · ${clock.format(new Date(newest))} ET` : ""}`
+              : priced
+                ? "No lines yet · tale of the tape"
+                : "Tale of the tape"}
           <ChevronDown aria-hidden="true" size={16} />
         </span>
       </button>

@@ -678,3 +678,15 @@
   font-weight: 600;
   color: var(--gold, #e8c46a);
 }
+.pf-picked {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #3ddc9755;
+  border-radius: 10px;
+  background: #3ddc9712;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pf-picked b {
+  color: var(--text);
+}

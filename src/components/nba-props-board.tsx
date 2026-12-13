@@ -26,6 +26,8 @@ import NbaPropCard from "./nba-prop-card";
 import { availabilityNote } from "@/lib/nba-availability";
 import { gameHubPath } from "@/lib/game-hub-path";
 import { loadLastOpponent } from "@/lib/nba-last-opponent";
+import { arrivalRow } from "@/lib/prop-arrival";
+import { capturedAt } from "@/lib/data-state";
 import "@/app/nba-research-tab.css";
 import "@/app/nba-props-board.css";
 // Builder rows and the slip dock: every route that renders the board in builder mode needs these.
@@ -220,6 +222,29 @@ export function PropRowItem({
         </button>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * The player's current FanDuel line for a deep link (Home's prop cards): book, side, line, price
+ * and capture time. The link carries player, game and stat only, not the clicked quote, so this
+ * names the line now on the board rather than claiming it is the one clicked; it updates on refresh.
+ */
+function PickedLine({ r }: { r: PropRow }) {
+  const s = side(r);
+  return (
+    <p className="pf-picked" role="status">
+      <b>Current FanDuel line:</b> {r.trend.player}{" "}
+      {s.over ? "over" : "under"} {r.trend.line} {SHORT[r.trend.market]}{" "}
+      {odds(s.price)},{" "}
+      {r.trend.observedAt
+        ? `captured ${capturedAt(r.trend.observedAt)}`
+        : "capture time unknown"}
+      {r.stale ? " (over an hour old)" : ""}.
+      {s.best && s.best.book !== "FanDuel"
+        ? ` Best price now: ${s.best.book} ${odds(s.best.price)}.`
+        : ""}
+    </p>
   );
 }
 
@@ -634,6 +659,13 @@ export function NbaPropsBoardView({
   );
   const [game, setGame] = useState(params.get("game") || "all");
   const [open, setOpen] = useState<string | null>(null);
+  // The link that brought someone here (Home's prop cards), read once: the note below names the
+  // exact line it points at, so the book, price and capture time are visible after the click.
+  const [arrival] = useState(() => ({
+    q: params.get("q"),
+    game: params.get("game"),
+    stat: params.get("stat"),
+  }));
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -760,6 +792,7 @@ export function NbaPropsBoardView({
     [rows, market, game, query, sort],
   );
   const active = rows.find((r) => r.key === open) || null;
+  const picked = useMemo(() => arrivalRow(rows, arrival), [rows, arrival]);
   const closeSheet = useCallback(() => setOpen(null), []);
 
   if (error)
@@ -860,6 +893,9 @@ export function NbaPropsBoardView({
           . Likely a late scratch: his teammates&rsquo; projections assumed him,
           so their projection gaps are held until the report updates.
         </p>
+      ) : null}
+      {picked && access.allowed && query.trim() === arrival.q?.trim() ? (
+        <PickedLine r={picked} />
       ) : null}
       {staleCount ? (
         <p className="pf-stale" role="status">
