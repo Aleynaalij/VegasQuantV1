@@ -115,7 +115,6 @@ try {
       const p = await ctx.newPage(), errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
       await p.goto(base + "/", { waitUntil: "networkidle" });
-      await p.locator(".h3-headliner").first().waitFor();
       const hero = p.locator("section.hh");
       if (mode === "approved") {
         await hero.waitFor();
@@ -136,11 +135,8 @@ try {
         const source = custom.locator('a:has-text("Source")');
         assert.equal(await source.getAttribute("href"), "https://example.com/fixture-fight");
         assert.match(await source.getAttribute("rel"), /noopener/);
-        // The hero sits above Home's own headliner.
-        assert.ok(await p.evaluate(() => {
-          const a = document.querySelector("section.hh"), b = document.querySelector(".h3-headliner");
-          return !!(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-        }));
+        // One lead story: while approved headlines show, Home's computed headliner steps aside.
+        await p.waitForFunction(() => !document.querySelector(".h3-headliner"));
         await hero.locator(".hh-dots button").nth(2).click();
         await p.waitForFunction(() => document.querySelector(".hh-dots button:nth-child(3)")?.getAttribute("aria-current") === "true");
         await hero.locator(".hh-dots button").nth(0).click();
@@ -170,6 +166,8 @@ try {
           await p.setViewportSize({ width, height: 1000 });
         }
       } else {
+        // Without headlines, Home's own headliner leads.
+        await p.locator(".h3-headliner").first().waitFor();
         await p.waitForTimeout(300);
         assert.equal(await hero.count(), 0, `${mode}: no hero`);
       }

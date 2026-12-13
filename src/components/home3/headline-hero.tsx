@@ -48,13 +48,22 @@ function preload(urls: string[]) {
   );
 }
 
-export default function HeadlineHero() {
+/** onShown reports whether approved headlines are on screen, so Home's own headliner can step aside. */
+export default function HeadlineHero({
+  onShown,
+}: {
+  onShown?: (shown: boolean) => void;
+} = {}) {
   preconnect("https://a.espncdn.com", { crossOrigin: "anonymous" });
   const [items, setItems] = useState<Headline[]>([]);
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
+  const report = useRef(onShown);
+  useEffect(() => {
+    report.current = onShown;
+  }, [onShown]);
   useEffect(() => {
     let live = true;
     let first = true;
@@ -72,6 +81,7 @@ export default function HeadlineHero() {
           if (!live) return;
         }
         setItems(next);
+        report.current?.(next.length > 0);
       } catch {
         // Nothing shown on failure; Home's own hero stays.
       }

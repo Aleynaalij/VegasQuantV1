@@ -1,4 +1,5 @@
 "use client";
+import { DATA_STATE } from "@/lib/data-state";
 import PropFinderLink from "./prop-finder-link";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -488,7 +489,8 @@ export default function NbaHome({
               live: stats.live > 0,
             },
             {
-              label: "Priced",
+              // Faces drop quotes past NBA_QUOTE_MAX_AGE_MS, so every one counted is current.
+              label: DATA_STATE.current,
               value: loaded ? Object.keys(faces).length : null,
             },
           ]}

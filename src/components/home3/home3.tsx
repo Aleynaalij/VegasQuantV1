@@ -610,7 +610,7 @@ function NhlScorerSection() {
         eyebrow="NHL · goal scorers"
         title={
           <>
-            <span>Anytime</span> goal prices
+            <span>NHL</span> anytime goal prices
           </>
         }
         link={{ href: "/nhl?tab=scorers", label: "Every skater" }}
@@ -646,7 +646,7 @@ function SoccerSection() {
         eyebrow="Premier League · goal scorers"
         title={
           <>
-            <span>Anytime</span> goal prices
+            <span>Premier League</span> anytime goal prices
           </>
         }
         link={{ href: "/soccer", label: "Every match" }}
@@ -1053,7 +1053,9 @@ function Board({
       <SectionHead
         id="h3-board-title"
         icon={<Radio size={13} />}
-        eyebrow="Every game · Eastern time"
+        eyebrow={`${liveSports()
+          .map((s) => SPORTS[s].label)
+          .join(" · ")} · Eastern time`}
         title={
           <>
             <span>Tonight&rsquo;s</span> board
@@ -1162,6 +1164,12 @@ function Board({
           {all ? "Show fewer" : `Show all ${shown.length} games`}
         </button>
       )}
+      {/* The board covers the sports above; the rest keep their own desks (audit, Dec 13). */}
+      <p className="h3-quiet h3-board-scope">
+        Soccer, UFC and boxing have their own desks:{" "}
+        <Link href="/soccer">Soccer</Link> · <Link href="/ufc">UFC</Link> ·{" "}
+        <Link href="/boxing">Boxing</Link>
+      </p>
     </section>
   );
 }
@@ -1201,6 +1209,9 @@ export function Home3View({
   // Rails filter on the later of the page clock and when the edge rows were last rebuilt.
   const clock = Math.max(now, edges.now);
   const t = tally(rows);
+  // One lead story: while approved headlines are on screen they lead, and the computed headliner
+  // steps aside (audit, Dec 13). It returns as soon as the headlines are empty or fail to load.
+  const [headlines, setHeadlines] = useState(false);
   return (
     <div className="h3-layout">
       <div className="home3">
@@ -1229,7 +1240,7 @@ export function Home3View({
           </p>
         </header>
         {/* Approved headlines lead Home, above the sports and tools (Mike, Dec 12). */}
-        <HeadlineHero />
+        <HeadlineHero onShown={setHeadlines} />
         {burgundyPreview ? (
           <SportChips />
         ) : (
@@ -1242,14 +1253,16 @@ export function Home3View({
         )}
         <div className="h3-workspace">
           <div className="h3-workspace-main">
-            <Headliner
-              edges={edges}
-              rows={rows}
-              now={clock}
-              zoneHref={zoneHref}
-              burgundyPreview={burgundyPreview}
-              scoreTimes={scoreTimes}
-            />
+            {headlines ? null : (
+              <Headliner
+                edges={edges}
+                rows={rows}
+                now={clock}
+                zoneHref={zoneHref}
+                burgundyPreview={burgundyPreview}
+                scoreTimes={scoreTimes}
+              />
+            )}
             <EdgeRail
               edges={edges}
               now={clock}
