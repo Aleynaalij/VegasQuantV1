@@ -1,3 +1,4 @@
+import { parseCredits } from "./nfl-credit";
 import {
   LIVE_PATHS,
   SCORE_PATHS,
@@ -73,5 +74,10 @@ export async function fetchGameSummary(
     { next: { revalidate: 15 }, signal: AbortSignal.timeout(8000) },
   );
   if (!r.ok) throw Error(`Summary ${r.status}`);
-  return parseGameSummary(sport, await r.json());
+  const raw = await r.json();
+  const summary = parseGameSummary(sport, raw);
+  if (summary && sport === "nfl") {
+    summary.nflCredits = parseCredits(raw, id, Date.parse(r.headers.get("date") || ""));
+  }
+  return summary;
 }

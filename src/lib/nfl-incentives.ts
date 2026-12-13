@@ -1,3 +1,4 @@
+import { baselineFor } from "./nfl-counter";
 import { z } from "zod";
 import { categoryLabel } from "./contract-intelligence";
 
@@ -43,6 +44,8 @@ const term = z.object({
     effective_to: z.string(),
     contract_players: z.object({
       league: z.literal("nfl"),
+      league_player_id: z.string().optional(),
+      espn_id: z.string().nullable().optional(),
       display_name: z.string().trim().min(1),
     }),
   }),
@@ -138,5 +141,6 @@ export function nflIncentiveCard(raw: unknown, now: number) {
     sources,
     verified,
     progress: progress(),
+    baseline: baselineFor(i, i.contract_incentive_progress[0], now),
   };
 }
