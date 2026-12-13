@@ -21,16 +21,41 @@ export type BoxingBout = {
   live: boolean;
   seen_at: string;
 };
-/** A bout PropLine stopped listing this long ago is over or off; it leaves the desk. */
+/**
+ * The schedule is older than this when the books' feed has not answered for a while (boxing-sync
+ * refreshes at least every 20 minutes). The desk then keeps the last schedule it had, says when it
+ * was checked, and does not present its prices as current (audit, Dec 12: a feed outage emptied
+ * the whole desk, schedule included).
+ */
 export const BOXING_SEEN_MAX_AGE = 45 * 60000;
+/** A fight that started this long ago without going live is over or off, even if the feed is down. */
+const BOXING_PAST_START = 6 * 3600000;
 
-/** The bouts to show: still listed, live ones first, then by start time. */
+/** When the schedule was last confirmed by the feed (the newest seen_at), or null. */
+export function boxingCheckedAt(bouts: Pick<BoxingBout, "seen_at">[]): number | null {
+  const t = bouts.map((b) => Date.parse(b.seen_at)).filter(Number.isFinite);
+  return t.length ? Math.max(...t) : null;
+}
+
+/** True when the schedule has not been confirmed recently: the feed is behind or down. */
+export function boxingStale(checkedAt: number | null, now: number): boolean {
+  return checkedAt != null && now - checkedAt > BOXING_SEEN_MAX_AGE;
+}
+
+/**
+ * The bouts to show, live first then by start time. Every successful sync stamps the bouts it
+ * listed and deletes the rest, so a bout older than the newest stamp was dropped by the books (over
+ * or off) and leaves. If the feed itself is down, the last schedule stays: a fight only leaves
+ * once its start is well past.
+ */
 export function boxingBoard(bouts: BoxingBout[], now: number): BoxingBout[] {
+  const latest = boxingCheckedAt(bouts) ?? now;
   return bouts
     .filter(
       (b) =>
         /^[0-9]{1,12}$/.test(b.id) &&
-        now - Date.parse(b.seen_at) <= BOXING_SEEN_MAX_AGE,
+        latest - Date.parse(b.seen_at) <= 5 * 60000 &&
+        (b.live || now - Date.parse(b.starts_at) <= BOXING_PAST_START),
     )
     .flatMap((bout) => {
       const verified = verifyBoxingBout(bout);
@@ -50,6 +75,7 @@ export function useBoxing() {
     [quotes, setQuotes] = useState<FightQuoteRow[]>([]),
     [lines, setLines] = useState<LinesState>("loading"),
     [now, setNow] = useState(Date.now),
+    [checkedAt, setCheckedAt] = useState<number | null>(null),
     [retry, setRetry] = useState(0),
     [fighters, setFighters] = useState<Map<string, ApprovedFighter>>(
       () => new Map(),
@@ -84,6 +110,7 @@ export function useBoxing() {
         if (!live) return;
         if (r.error || !Array.isArray(r.data)) throw new Error("bouts");
         setNow(Date.now());
+        setCheckedAt(boxingCheckedAt(r.data as BoxingBout[]));
         setBouts(boxingBoard(r.data as BoxingBout[], Date.now()));
         setState("ready");
       } catch {
@@ -162,12 +189,16 @@ export function useBoxing() {
     };
   }, [ids, retry]);
 
+  const stale = boxingStale(checkedAt, now);
   return {
     bouts,
     state,
-    quotes,
+    // Prices are held while the schedule is stale: they come from the same feed.
+    quotes: stale ? [] : quotes,
     lines,
     now,
+    checkedAt,
+    stale,
     fighters,
     retry: () => setRetry((n) => n + 1),
   };

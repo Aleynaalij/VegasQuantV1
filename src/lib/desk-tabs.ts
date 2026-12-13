@@ -1,0 +1,17 @@
+/**
+ * Every desk's tabs in the same order (audit, Dec 12): the day's games first, then the sport's own
+ * tool (props, scorers, lines, schedule, fighters), then Research, Replays and Record last.
+ */
+const TAB_RANK: Record<string, number> = {
+  games: 0,
+  fixtures: 0,
+  tonight: 0,
+  research: 2,
+  replays: 3,
+  record: 4,
+};
+export const deskTabOrder = <T extends { id: string }>(tabs: T[]): T[] =>
+  tabs
+    .map((t, i) => ({ t, i, r: TAB_RANK[t.id] ?? 1 }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map(({ t }) => t);

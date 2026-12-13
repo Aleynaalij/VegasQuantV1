@@ -698,15 +698,17 @@ export default function ParlayWorkshop({
       className={`parlay-workshop${open ? " workshop-building" : ""}`}
       aria-label="Published legs and parlay builder"
     >
-      <nav className="workshop-views" aria-label="Your lays">
-        <Link
-          href="/parlays"
-          aria-current={pathname === "/parlays" ? "page" : undefined}
-        >
-          My lays
-        </Link>
-        <Link href="/parlays/tailed">Tailed</Link>
-      </nav>
+      {mode !== "parlays" && (
+        <nav className="workshop-views" aria-label="Your lays">
+          <Link
+            href="/parlays"
+            aria-current={pathname === "/parlays" ? "page" : undefined}
+          >
+            My lays
+          </Link>
+          <Link href="/parlays/tailed">Tailed</Link>
+        </nav>
+      )}
       <div className="workshop-head">
         <div>
           <h2>
@@ -928,15 +930,13 @@ export default function ParlayWorkshop({
         !loading &&
         (mode === "parlays" || savedId) && (
           <section className="workshop-saved" id="my-parlays">
-            <h2>My lays</h2>
+            <h2>{mode === "parlays" ? "Saved NFL lays" : "My lays"}</h2>
             <p className="workshop-note">Most recently saved first.</p>
             <p className="workshop-note">
               Private saved combinations. Saving does not place a wager or add
               to your tail record.
             </p>
-            {!saved.length && !loading && (
-              <p>Your saved lays will appear here.</p>
-            )}
+            {!saved.length && !loading && <p>No NFL leg lays saved yet.</p>}
             {(mode === "parlays"
               ? saved
               : saved.filter((p) => p.id === savedId)

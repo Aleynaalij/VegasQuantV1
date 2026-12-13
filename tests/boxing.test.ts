@@ -8,7 +8,7 @@ import {
 } from "../supabase/functions/boxing-sync/propline-boxing";
 import { fightSnapshots } from "../supabase/functions/fight-sync/propline-fights";
 import { liveSnapshots } from "../supabase/functions/live-sync/propline-live";
-import { boxingBoard, type BoxingBout } from "../src/lib/use-boxing";
+import { boxingBoard, boxingCheckedAt, boxingStale, type BoxingBout } from "../src/lib/use-boxing";
 
 // Synthetic fighters and prices only.
 const NOW = Date.parse("2030-03-02T20:00:00Z");
@@ -231,4 +231,28 @@ test("boxing board: live first, then by start; bouts PropLine dropped leave", ()
     out.map((x) => x.id),
     ["2", "1", "3"],
   );
+});
+
+test("boxing board: a feed outage keeps the last schedule and marks it stale", () => {
+  const b = (id: string, start: number, seen: number, live = false): BoxingBout => ({
+    id,
+    away: "A " + id,
+    home: "B " + id,
+    starts_at: iso(start),
+    live,
+    seen_at: iso(seen),
+  });
+  // The feed last answered 3 hours ago (audit, Dec 12: the desk went empty in an outage).
+  const rows = [b("1", 2 * H, -3 * H), b("2", 26 * H, -3 * H), b("3", -7 * H, -3 * H)];
+  assert.deepEqual(
+    boxingBoard(rows, NOW).map((x) => x.id),
+    ["1", "2"],
+    "the schedule stays; a fight that started 7 hours ago has left",
+  );
+  const checked = boxingCheckedAt(rows);
+  assert.equal(checked, NOW - 3 * H);
+  assert.equal(boxingStale(checked, NOW), true);
+  // A fresh run: not stale.
+  assert.equal(boxingStale(NOW - 60000, NOW), false);
+  assert.equal(boxingStale(null, NOW), false);
 });

@@ -1,6 +1,6 @@
 import { replayAccess, replayHeaders } from "@/lib/replay-access-server";
 import { NFL_ABBR, parseCsv } from "@/lib/nfl-weekly-cards";
-import { nflverseSeason, nflverseText, type SeasonFile } from "@/lib/game-sim/replay-sources";
+import { nflverseLines, nflverseSeason, type SeasonFile } from "@/lib/game-sim/replay-sources";
 import { parseReplay } from "@/lib/game-sim/historical-replay";
 import {
   convertNflverse,
@@ -63,8 +63,10 @@ export async function GET(req: Request) {
   } catch {
     return reply({ status: "missing", reasons: ["The nflverse play-by-play file couldn't be downloaded right now. Try again shortly."] });
   }
+  // Only this game's lines are kept while the season file is unzipped; gameLines then checks them.
+  const tag = `_${key.away}_${key.home},`;
   const lines = gameLines(
-    nflverseText(file),
+    await nflverseLines(file, (line) => line.includes(tag) && line.includes(key.date)),
     key,
   );
   if (!lines)

@@ -2,7 +2,7 @@ import { replayAccess, replayHeaders } from "@/lib/replay-access-server";
 import { HOOPR, nbaSeason } from "@/lib/game-sim/nba-replay";
 import { NFLVERSE } from "@/lib/game-sim/nflverse-replay";
 import { hooprIndex, nflverseIndex, type ReplayGame } from "@/lib/game-sim/replay-index";
-import { hooprSeason, nflverseSeason, nflverseText, type SeasonFile } from "@/lib/game-sim/replay-sources";
+import { hooprSeason, nflverseLines, nflverseSeason, type SeasonFile } from "@/lib/game-sim/replay-sources";
 
 /**
  * The Replays list (REPLAY-004), for members: recent finished NFL or NBA games, read from the
@@ -25,7 +25,10 @@ async function index(sport: "nfl" | "nba", season: number): Promise<Index> {
   const key = `${sport}:${season}`;
   const hit = built.get(key);
   if (hit && hit.file === file) return hit;
-  const games = sport === "nfl" ? nflverseIndex(nflverseText(file)) : hooprIndex(file.bytes.toString("utf8"));
+  const games =
+    sport === "nfl"
+      ? nflverseIndex(await nflverseLines(file, (line) => line.includes("END GAME")))
+      : hooprIndex(file.bytes.toString("utf8"));
   const out = { games, file };
   built.set(key, out);
   return out;
@@ -46,6 +49,15 @@ function seasons(sport: "nfl" | "nba", now = new Date()) {
 }
 
 export async function GET(req: Request) {
+  try {
+    return await list(req);
+  } catch {
+    // Always answer in JSON, so the page can say what happened instead of a bare failure.
+    return reply({ status: "missing", reasons: ["Replays couldn't be loaded right now. Try again shortly."] }, 503);
+  }
+}
+
+async function list(req: Request) {
   const access = await replayAccess(req);
   if (!access.ok) return reply({ error: access.error }, access.status);
   const sport = new URL(req.url).searchParams.get("sport");

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
+import { createGunzip } from "node:zlib";
+import { StringDecoder } from "node:string_decoder";
 import { nflversePbpUrl } from "@/lib/game-sim/nflverse-replay";
 import { hooprPbpUrl } from "@/lib/game-sim/nba-replay";
 
@@ -42,5 +43,35 @@ export const nflverseSeason = cache(nflversePbpUrl, 6);
 /** hoopR / SportsDataverse NBA play-by-play (plain CSV). */
 export const hooprSeason = cache(hooprPbpUrl, 3);
 
-export const nflverseText = (f: SeasonFile) =>
-  gunzipSync(f.bytes, { maxOutputLength: 400_000_000 }).toString("utf8");
+
+/**
+ * The header plus the lines `keep` accepts, read from a gzipped nflverse season without
+ * decompressing it into one string. A full season unzips to well over 100 MB of text; holding that
+ * (and a split copy of it) is what made the NFL Replays list fail on the server (audit, Dec 12:
+ * "Replays couldn't be loaded" while NBA loaded). Here only the kept lines are held.
+ */
+export function nflverseLines(f: SeasonFile, keep: (line: string) => boolean): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const gz = createGunzip();
+    const text = new StringDecoder("utf8");
+    const out: string[] = [];
+    let header: string | null = null;
+    let rest = "";
+    const take = (line: string) => {
+      if (header === null) header = line;
+      else if (keep(line)) out.push(line);
+    };
+    gz.on("data", (chunk: Buffer) => {
+      const lines = (rest + text.write(chunk)).split("\n");
+      rest = lines.pop() ?? "";
+      for (const line of lines) take(line);
+    });
+    gz.on("end", () => {
+      rest += text.end();
+      if (rest) take(rest);
+      resolve([header ?? "", ...out].join("\n"));
+    });
+    gz.on("error", reject);
+    gz.end(f.bytes);
+  });
+}
