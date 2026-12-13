@@ -15,6 +15,12 @@ import {
 const statLabel = (leg: SavedLay["legs"][number]) =>
   propStat(leg.sport ?? "nba", leg.market) ?? "prop";
 
+/** The books a lay was priced at: older saves carry no book and were FanDuel. */
+const bookNote = (l: SavedLay) => {
+  const books = [...new Set(l.legs.map((g) => g.book || "FanDuel"))];
+  return books.length === 1 ? `${books[0]} prices` : "saved book prices";
+};
+
 type State =
   | { kind: "loading" }
   | { kind: "signed-out" }
@@ -85,9 +91,9 @@ export default function SavedPropLays() {
       l.title,
       ...l.legs.map(
         (g) =>
-          `${g.player} ${g.side} ${g.line} ${statLabel(g)} (${g.game}) ${fmtOdds(g.price)}`,
+          `${g.player} ${g.side} ${g.line} ${statLabel(g)} (${g.game}) ${fmtOdds(g.price)}${g.book && g.book !== "FanDuel" ? ` ${g.book}` : ""}`,
       ),
-      price == null ? "" : `Combined at saved FanDuel prices ${fmtOdds(price)}`,
+      price == null ? "" : `Combined at ${bookNote(l)} ${fmtOdds(price)}`,
       "Research, not a wager confirmation. 21+.",
     ]
       .filter(Boolean)
@@ -152,7 +158,7 @@ export default function SavedPropLays() {
                     hour: "numeric",
                     minute: "2-digit",
                   })}{" "}
-                  at FanDuel prices
+                  at {bookNote(l)}
                 </p>
                 <ul className="lay-mine-legs">
                   {l.legs.map((g) => (
@@ -162,6 +168,7 @@ export default function SavedPropLays() {
                         <small>
                           {g.side === "over" ? "O" : "U"} {g.line}{" "}
                           {statLabel(g)} · {g.game}
+                          {g.book && g.book !== "FanDuel" ? ` · ${g.book}` : ""}
                         </small>
                       </span>
                       <span>{fmtOdds(g.price)}</span>
