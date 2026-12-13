@@ -127,16 +127,19 @@ export async function readPropLine(
   request = fetch,
 ): Promise<unknown> {
   if (!key.trim()) throw Error("PropLine secret missing");
+  // Only the numeric HTTP status leaves this function: never a body, header or the key.
+  let status = 0;
   try {
     const response = await request(url, {
       headers: { "X-API-Key": key, Accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) throw Error();
-    return await response.json();
+    if (!response.ok) status = response.status;
+    else return await response.json();
   } catch {
     // Never forward a response body, request or upstream exception into feed logs.
     throw Error("PropLine request failed");
   }
+  throw Error(`PropLine request failed (HTTP ${status})`);
 }
