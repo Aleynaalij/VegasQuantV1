@@ -25,6 +25,7 @@ export async function checkSoccerDesk(browser, base, session) {
   ].map((status, index) => ({
     id: "g" + index,
     slug: "sample-" + index,
+    provider_id: String(401000001 + index),
     sport: "soccer",
     home: { name: "Home " + index },
     away: { name: "Away " + index },
@@ -142,6 +143,10 @@ export async function checkSoccerDesk(browser, base, session) {
     const collapse = summary.getByText("Collapse", { exact: true });
     await expand.waitFor({ state: "visible" });
     assert.match(await page.locator(".soccer-contributions").innerText(), /Sample Player[\s\S]*1 G · 1 A[\s\S]*2 G\+A/);
+    const eplHistory = page.locator('.soccer-match[data-state="upcoming"]').getByRole("link", {name: /Head-to-head/});
+    await eplHistory.waitFor();
+    assert.equal(await eplHistory.getAttribute("href"), "/soccer/matches/eng.1/401000001");
+    assert.equal(await page.locator('.soccer-match[data-state="off"] a[href*="/soccer/matches/"]').count(), 0);
     const report = page.locator(".soccer-match .epl-report");
     await report.getByText("51.0%", {exact:true}).waitFor();
     await report.getByText("Over 1.5 75.8%", {exact:true}).waitFor();
@@ -276,6 +281,8 @@ export async function checkSoccerDesk(browser, base, session) {
       assert.equal(await page.locator(".soccer-match").count(), 0);
       await filter("Upcoming").tap();
       assert.equal(await page.locator(".soccer-match").count(), 1);
+      const history = page.locator(".soccer-match").getByRole("link", {name: /Head-to-head/});
+      assert.equal(await history.getAttribute("href"), `/soccer/matches/${id}/401000001`);
       await filter("Today").tap();
       assert.equal(await page.locator(".soccer-match").count(), 3);
       await page.getByRole("button", {name:/All fixtures/}).tap();

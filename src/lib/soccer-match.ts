@@ -17,6 +17,14 @@ export type MatchEvent = {
   player: string | null;
   assist: string | null;
 };
+export type SoccerMeeting = {
+  event: string;
+  kickoff: string;
+  competition: string | null;
+  home: { name: string; score: number };
+  away: { name: string; score: number };
+  finish: string | null;
+};
 export type SoccerMatchPage = {
   league: Competition;
   event: string;
@@ -27,6 +35,7 @@ export type SoccerMatchPage = {
   home: MatchSide;
   away: MatchSide;
   events: MatchEvent[];
+  meetings: SoccerMeeting[];
   stats: { label: string; home: string; away: string }[];
   retrieved_at: string;
 };
@@ -55,7 +64,9 @@ const STATS: [string, string][] = [
 
 type Raw = {
   header?: {
+    id?: string;
     competitions?: {
+      id?: string;
       date?: string;
       status?: {
         type?: { state?: string; description?: string; detail?: string };
@@ -73,6 +84,7 @@ type Raw = {
       }[];
     }[];
   };
+  seasonseries?: unknown;
   gameInfo?: { venue?: { fullName?: string } };
   keyEvents?: {
     type?: { type?: string };
@@ -98,6 +110,90 @@ const kinds: Record<string, MatchEvent["kind"]> = {
   "yellow-card": "yellow-card",
 };
 
+const record = (value: unknown) =>
+  value !== null && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : null;
+const safeText = (value: unknown) =>
+  typeof value === "string" && value.trim() && value.length <= 120
+    ? value.trim()
+    : null;
+const numericScore = (value: unknown) =>
+  typeof value === "string" && /^\d{1,2}$/.test(value) ? Number(value) : null;
+
+function previousMeetings(
+  series: unknown,
+  event: string,
+  homeId: string | undefined,
+  awayId: string | undefined,
+  kickoff: string | undefined,
+  retrievedAt: string,
+): SoccerMeeting[] {
+  if (!Array.isArray(series) || !homeId || !awayId || homeId === awayId)
+    return [];
+  const cutoff = Math.min(Date.parse(kickoff ?? ""), Date.parse(retrievedAt));
+  if (!Number.isFinite(cutoff)) return [];
+  const byId = new Map<string, SoccerMeeting>();
+  for (const group of series.map(record)) {
+    if (group?.type !== "head-to-head" || !Array.isArray(group.events))
+      continue;
+    for (const row of group.events.map(record)) {
+      const id = typeof row?.id === "string" ? soccerEventId(row.id) : null;
+      const date = typeof row?.date === "string" ? Date.parse(row.date) : NaN;
+      const status = record(row?.statusType);
+      if (
+        !row ||
+        !id ||
+        id === event ||
+        byId.has(id) ||
+        row.timeValid === false ||
+        !Number.isFinite(date) ||
+        date >= cutoff ||
+        row.status !== "post" ||
+        status?.state !== "post" ||
+        status.completed !== true ||
+        !Array.isArray(row.competitors) ||
+        row.competitors.length !== 2
+      )
+        continue;
+      const finish =
+        status.name === "STATUS_FULL_TIME" || status.name === "STATUS_FINAL"
+          ? null
+          : status.name === "STATUS_FINAL_AET"
+            ? "After extra time"
+            : status.name === "STATUS_FINAL_PEN"
+              ? "Decided on penalties"
+              : undefined;
+      if (finish === undefined) continue;
+      const clubs = row.competitors.map(record);
+      const side = (position: "home" | "away") => {
+        const club = clubs.find((c) => c?.homeAway === position);
+        const team = record(club?.team);
+        const id = team?.id,
+          name = safeText(team?.displayName);
+        const score = numericScore(club?.score);
+        return (id === homeId || id === awayId) && name && score !== null
+          ? { id, name, score }
+          : null;
+      };
+      const home = side("home"),
+        away = side("away");
+      if (!home || !away || home.id === away.id) continue;
+      byId.set(id, {
+        event: id,
+        kickoff: new Date(date).toISOString(),
+        competition: safeText(row.competitionName),
+        home: { name: home.name, score: home.score },
+        away: { name: away.name, score: away.score },
+        finish,
+      });
+    }
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.kickoff.localeCompare(a.kickoff))
+    .slice(0, 5);
+}
+
 export function parseSoccerMatch(
   raw: Raw,
   league: Competition,
@@ -108,7 +204,14 @@ export function parseSoccerMatch(
   const sides = c?.competitors ?? [];
   const home = sides.find((s) => s.homeAway === "home");
   const away = sides.find((s) => s.homeAway === "away");
-  if (!c || !home?.team?.displayName || !away?.team?.displayName) return null;
+  if (
+    !c ||
+    !home?.team?.displayName ||
+    !away?.team?.displayName ||
+    (raw.header?.id != null && raw.header.id !== event) ||
+    (c.id != null && c.id !== event)
+  )
+    return null;
   const state =
     c.status?.type?.state === "post"
       ? "final"
@@ -177,6 +280,14 @@ export function parseSoccerMatch(
     home: side(home.team, home.score),
     away: side(away.team, away.score),
     events,
+    meetings: previousMeetings(
+      raw.seasonseries,
+      event,
+      home.team.id,
+      away.team.id,
+      c.date,
+      retrievedAt,
+    ),
     stats: state === "upcoming" ? [] : stats,
     retrieved_at: retrievedAt,
   };
