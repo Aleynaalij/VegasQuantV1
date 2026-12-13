@@ -1,9 +1,19 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { reportClientError } from "@/lib/client-error-report";
 import { Shell } from "@/components/ui";
-export default function ErrorPage({ reset }: { reset: () => void }) {
+export default function ErrorPage({
+  error,
+  retry,
+}: {
+  error: unknown;
+  /** Re-fetches the page's data, then re-renders (reset alone re-renders the same broken state). */
+  retry: () => void;
+}) {
   const nba = usePathname()?.startsWith("/nba") ?? false;
+  useEffect(() => reportClientError("page", error), [error]);
   return (
     <Shell active="error" sport={nba ? "nba" : "nfl"}>
       <div className="fatal" role="alert">
@@ -13,7 +23,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
           not been changed.
         </p>
         <div className="fatal-actions">
-          <button className="primary" onClick={reset}>
+          <button className="primary" onClick={() => retry()}>
             Try again
           </button>
           <Link className="text-link" href="/methodology">

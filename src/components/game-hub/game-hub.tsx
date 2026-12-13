@@ -1,4 +1,5 @@
 "use client";
+import SectionBoundary from "@/components/section-boundary";
 /**
  * The game hub (Mike, 2026-12-01: "let's get rid of going 30 places for one game"). Every game
  * page, every sport, is one place with the same tabs: Live (score, period scores, team stats, box
@@ -173,11 +174,13 @@ export default function GameHub({
     <section className="gh" aria-label="Game hub">
       {!liveFirst && status !== "loading" && matchupIntro?.(false)}
       {started && !liveFirst && summary ? (
-        <MatchupScoreboard
-          summary={summary}
-          delayed={status === "unavailable"}
-          fallbackNames={game}
-        />
+        <SectionBoundary name="The scoreboard">
+          <MatchupScoreboard
+            summary={summary}
+            delayed={status === "unavailable"}
+            fallbackNames={game}
+          />
+        </SectionBoundary>
       ) : null}
       {liveFirst && summary && (
         <header className="gh-matchup-live">
@@ -230,12 +233,14 @@ export default function GameHub({
             )}
           </div>
         ) : null}
-        <WatchReplay
-          sport={sport}
-          gameId={game.id}
-          game={{ away: game.away, home: game.home, start: game.start, providerId: game.providerId }}
-          state={summary?.state}
-        />
+        <SectionBoundary name="Replay">
+          <WatchReplay
+            sport={sport}
+            gameId={game.id}
+            game={{ away: game.away, home: game.home, start: game.start, providerId: game.providerId }}
+            state={summary?.state}
+          />
+        </SectionBoundary>
         <nav className="gh-tabs" aria-label="Game sections">
           {all.map((t) => (
             <a
@@ -256,7 +261,7 @@ export default function GameHub({
       {all.map((t) => (
         <section key={t.id} id={`game-${t.id}`} aria-label={t.label} className="gh-panel">
           {liveFirst && t.id === "research" && matchupIntro?.(true)}
-          {t.content}
+          <SectionBoundary name={t.label}>{t.content}</SectionBoundary>
         </section>
       ))}
     </section>
