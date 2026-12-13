@@ -37,10 +37,13 @@ page.on("console", (m) => {
     errors.push(m.text());
 });
 let required = false;
+let ageReadFails = false;
 await page.route("**/rest/v1/rpc/age_verification_status", (r) =>
-  r.fulfill({
-    json: { required, verified: false, state: "pending", version: 1 },
-  }),
+  ageReadFails
+    ? r.fulfill({ status: 503, json: { message: "unavailable" } })
+    : r.fulfill({
+        json: { required, verified: false, state: "pending", version: 1 },
+      }),
 );
 await page.route("**/rest/v1/rpc/membership_status", (r) =>
   r.fulfill({
@@ -112,8 +115,41 @@ for (const next of [false, true, false]) {
     );
   }
 }
+// A failed age read is "couldn't check", never "unverified", and Try again recovers.
+required = false;
+ageReadFails = true;
+await page.goto(
+  process.env.ACCOUNT_CHECK_URL || "http://127.0.0.1:3101/membership",
+  { waitUntil: "networkidle" },
+);
+await page
+  .getByRole("heading", { name: "We couldn’t check your account", exact: true })
+  .waitFor();
+assert.equal(
+  await page
+    .getByRole("heading", { name: "Verify your age to continue", exact: true })
+    .count(),
+  0,
+);
+assert.equal(
+  await page
+    .getByRole("heading", {
+      name: "Your complimentary Premium access",
+      exact: true,
+    })
+    .count(),
+  0,
+);
+ageReadFails = false;
+await page.getByRole("button", { name: "Try again", exact: true }).click();
+await page
+  .getByRole("heading", {
+    name: "Your complimentary Premium access",
+    exact: true,
+  })
+  .waitFor();
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(
-  "Account UI: one age panel in normal/blocked views, existing Premium state and deletion controls retained.",
+  "Account UI: one age panel in normal/blocked views, a failed age read shows a retryable check (not unverified), existing Premium state and deletion controls retained.",
 );

@@ -62,7 +62,8 @@
       "claude/zone-new-sports-ci": false,
       "claude/remove-capper-board": false,
       "claude/remove-zone-self-reported": false,
-      "claude/remove-nfl-results-tab": false
+      "claude/remove-nfl-results-tab": false,
+      "claude/account-age-state": false
     }
   },
   "headers": [
