@@ -479,7 +479,10 @@ Deno.serve(async (req: Request) => {
           const due =
             sport === "soccer"
               ? soccerPropsDue(start, now, last)
-              : nhlPropsDue(start, now, last);
+              : nhlPropsDue(start, now, last, {
+                  remainingGames: todays.length,
+                  spent: propCreditsToday(cache, now),
+                });
           const game = gameForEvent(e, games);
           if (!game || !due || !/^[a-zA-Z0-9_-]+$/.test(e.id)) continue;
           if (checked++ >= settings.max_prop_events) break;
