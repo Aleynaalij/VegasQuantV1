@@ -112,10 +112,12 @@ export default function GameHub({
   members: boolean;
   matchupIntro?: (live: boolean) => ReactNode;
   /** The live summary, for a page header that shows the score: one score per room. */
-  onSummary?: (summary: LiveSummary | null) => void;
+  /** The hub's live summary, and whether the feed is failing (the summary is then the last one it had). */
+  onSummary?: (summary: LiveSummary | null, delayed: boolean) => void;
 }) {
   const { summary, status } = useLiveSummary(sport, game);
-  useEffect(() => onSummary?.(summary), [summary, onSummary]);
+  const delayed = status === "unavailable";
+  useEffect(() => onSummary?.(summary, delayed), [summary, delayed, onSummary]);
   const liveFirst = !!matchupIntro && summary?.state === "in";
   const reads = READ_SPORTS.has(sport);
   const started = summary?.state === "in" || summary?.state === "post";

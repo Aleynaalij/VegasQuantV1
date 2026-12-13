@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
 import { BEST_MAX_AGE_MS, type QuoteRow } from "@/lib/best-price";
@@ -37,7 +37,15 @@ export default function SportGame({
     [retry, setRetry] = useState(0),
     [books, setBooks] = useState<QuoteRow[]>([]),
     // GameHub's live summary: once the game is under way the header shows the same score as the hub.
-    [live, setLive] = useState<LiveSummary | null>(null);
+    [live, setLive] = useState<{
+      summary: LiveSummary | null;
+      delayed: boolean;
+    }>({ summary: null, delayed: false });
+  const onSummary = useCallback(
+    (summary: LiveSummary | null, delayed: boolean) =>
+      setLive({ summary, delayed }),
+    [],
+  );
   useEffect(() => {
     let live = true,
       generation = 0;
@@ -87,7 +95,11 @@ export default function SportGame({
   const injuries = raw && page ? sportInjuries(page.facts, raw.id) : null;
   const info = SPORTS[sport];
   const score = raw
-    ? roomScore({ away: raw.away_score, home: raw.home_score }, live)
+    ? roomScore(
+        { away: raw.away_score, home: raw.home_score },
+        live.summary,
+        live.delayed,
+      )
     : null;
   return (
     <Shell active="game" sport={sport}>
@@ -180,7 +192,7 @@ export default function SportGame({
             </section>
             <GameHub
               sport={sport}
-              onSummary={setLive}
+              onSummary={onSummary}
               members={!!page!.access}
               game={{
                 id: raw.id,
