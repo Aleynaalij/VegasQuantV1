@@ -64,6 +64,7 @@
       "claude/remove-zone-self-reported": false,
       "claude/remove-nfl-results-tab": false,
       "claude/propline-status-logging": false,
+      "claude/one-score-per-room": false,
       "claude/account-age-state": false,
       "claude/room-section-boundaries": false
     }

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
 import { BEST_MAX_AGE_MS, type QuoteRow } from "@/lib/best-price";
@@ -13,6 +13,8 @@ import SportMarkets from "./sport-markets";
 import NhlGameReport from "./nhl-game-report";
 import GameZonePosts from "../game-zone-posts";
 import GameHub from "../game-hub/game-hub";
+import type { LiveSummary } from "@/lib/live-game";
+import { roomScore } from "@/lib/room-score";
 
 const RESULT: Record<string, string> = {
   AWAITING_FINAL: "Awaiting the final",
@@ -33,7 +35,17 @@ export default function SportGame({
   const [page, setPage] = useState<SportPage | null>(null),
     [state, setState] = useState<"loading" | "ready" | "error">("loading"),
     [retry, setRetry] = useState(0),
-    [books, setBooks] = useState<QuoteRow[]>([]);
+    [books, setBooks] = useState<QuoteRow[]>([]),
+    // GameHub's live summary: once the game is under way the header shows the same score as the hub.
+    [live, setLive] = useState<{
+      summary: LiveSummary | null;
+      delayed: boolean;
+    }>({ summary: null, delayed: false });
+  const onSummary = useCallback(
+    (summary: LiveSummary | null, delayed: boolean) =>
+      setLive({ summary, delayed }),
+    [],
+  );
   useEffect(() => {
     let live = true,
       generation = 0;
@@ -82,6 +94,13 @@ export default function SportGame({
   const result = raw ? page?.results.find((r) => r.game_id === raw.id) : null;
   const injuries = raw && page ? sportInjuries(page.facts, raw.id) : null;
   const info = SPORTS[sport];
+  const score = raw
+    ? roomScore(
+        { away: raw.away_score, home: raw.home_score },
+        live.summary,
+        live.delayed,
+      )
+    : null;
   return (
     <Shell active="game" sport={sport}>
       <div className="sport-game">
@@ -135,10 +154,8 @@ export default function SportGame({
                         size={64}
                       />
                       <b>{g[side].short}</b>
-                      {raw[`${side}_score`] !== null ? (
-                        <strong className="sport-score">
-                          {raw[`${side}_score`]}
-                        </strong>
+                      {score?.[side] != null ? (
+                        <strong className="sport-score">{score[side]}</strong>
                       ) : null}
                     </span>
                   ))}
@@ -161,18 +178,21 @@ export default function SportGame({
                   <span className="sport-status">
                     {result
                       ? RESULT[result.status]
-                      : raw.completed
-                        ? "Final"
-                        : raw.status
-                            .replace(/^STATUS_/, "")
-                            .replace(/_/g, " ")
-                            .toLowerCase()}
+                      : score?.status
+                        ? score.status
+                        : raw.completed
+                          ? "Final"
+                          : raw.status
+                              .replace(/^STATUS_/, "")
+                              .replace(/_/g, " ")
+                              .toLowerCase()}
                   </span>
                 </div>
               </div>
             </section>
             <GameHub
               sport={sport}
+              onSummary={onSummary}
               members={!!page!.access}
               game={{
                 id: raw.id,
@@ -189,8 +209,8 @@ export default function SportGame({
                     <SportMarkets page={page!} gameId={raw.id} books={books} />
                   ) : (
                     <p role="status" className="sport-empty">
-                      Sign in with research access to see this game’s markets and
-                      selections.
+                      Sign in with research access to see this game’s markets
+                      and selections.
                     </p>
                   ),
                 },
@@ -199,10 +219,14 @@ export default function SportGame({
                   label: "Injuries & report",
                   content: (
                     <>
-                      {sport === "nhl" && page!.access ? <NhlGameReport gameId={raw.id} /> : null}
+                      {sport === "nhl" && page!.access ? (
+                        <NhlGameReport gameId={raw.id} />
+                      ) : null}
                       {page!.access && injuries ? (
                         <section className="sport-injuries">
-                          <h2 className="sport-markets-title">Reported injuries</h2>
+                          <h2 className="sport-markets-title">
+                            Reported injuries
+                          </h2>
                           {injuries.lines.length ? (
                             <ul>
                               {injuries.lines.map((l) => (
@@ -227,7 +251,8 @@ export default function SportGame({
                         </section>
                       ) : !page!.access ? (
                         <p className="sport-empty">
-                          Injuries and the game report are part of research access.
+                          Injuries and the game report are part of research
+                          access.
                         </p>
                       ) : null}
                     </>
@@ -236,7 +261,13 @@ export default function SportGame({
                 {
                   id: "zone",
                   label: "Zone",
-                  content: <GameZonePosts key={`zone-${raw.id}`} sport={sport} gameId={raw.id} />,
+                  content: (
+                    <GameZonePosts
+                      key={`zone-${raw.id}`}
+                      sport={sport}
+                      gameId={raw.id}
+                    />
+                  ),
                 },
               ]}
             />
