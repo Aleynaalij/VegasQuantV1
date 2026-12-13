@@ -122,7 +122,8 @@ for (const width of [360, 390, 1280])
     const pickHref = await picks.getByRole("link", { name: /Sample pick/ }).getAttribute("href");
     if (pickHref !== `/feed?view=selection&leg=${encodeURIComponent(PUBLISHED.s1.leg_key)}`) fail(`pick links to ${pickHref}`);
     if ((await page.getByRole("link", { name: "Tailed" }).getAttribute("aria-current")) !== "page") fail("Tailed tab not current");
-    if ((await page.getByRole("link", { name: "My lays" }).getAttribute("href")) !== "/parlays") fail("My lays tab does not go to /parlays");
+    if ((await page.getByRole("link", { name: "Build" }).getAttribute("href")) !== "/parlays") fail("Build tab does not go to /parlays");
+    if ((await page.getByRole("link", { name: "Saved" }).getAttribute("href")) !== "/parlays#saved") fail("Saved tab does not go to /parlays#saved");
   });
 
 await open("signed out: asks to sign in, reads nothing", { uid: null }, async ({ page, fail }) => {

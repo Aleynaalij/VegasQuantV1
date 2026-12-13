@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import LaysTabs from "./lays-tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
@@ -137,12 +138,7 @@ export default function TailedLays() {
     <section className="vq-tailed" aria-labelledby="vq-tailed-title">
       <header className="vq-tailed-head">
         <h1 id="vq-tailed-title">Your lays</h1>
-        <nav className="vq-tailed-tabs" aria-label="Your lays">
-          <Link href="/parlays">My lays</Link>
-          <Link href="/parlays/tailed" aria-current="page">
-            Tailed
-          </Link>
-        </nav>
+        <LaysTabs current="tailed" />
         <p>
           Published picks and parlays you tailed, with their verified results. Separate from the lays you
           build and save. Tailing follows a pick; it never places a wager.

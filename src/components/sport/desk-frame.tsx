@@ -1,4 +1,5 @@
 "use client";
+import { deskTabOrder } from "@/lib/desk-tabs";
 import Link from "next/link";
 import {
   useCallback,
@@ -183,13 +184,14 @@ const readTab = (ids: string[]) => {
  */
 export function DeskTabs({
   sport,
-  tabs,
+  tabs: given,
   label,
 }: {
   sport: DeskSport;
   tabs: DeskTab[];
   label: string;
 }) {
+  const tabs = deskTabOrder(given);
   const ids = tabs.map((t) => t.id);
   const first = ids[0];
   const [active, setActive] = useState(first);

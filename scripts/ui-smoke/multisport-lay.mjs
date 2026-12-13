@@ -364,7 +364,7 @@ try {
     await p.getByRole("button", { name: /2 legs on your slip/ }).click();
     const slip = p.getByRole("dialog", { name: "Your slip" });
     await slip.getByRole("button", { name: /Save lay/i }).click();
-    await slip.getByText("Saved to My saved lays.").waitFor();
+    await slip.getByText("Saved to Saved prop lays.").waitFor();
     assert.deepEqual(
       saved.p_legs.map(({ sport, market, side }) => [sport, market, side]),
       [
@@ -425,7 +425,7 @@ try {
       .getByText("No current NHL player lines are available.", { exact: false })
       .waitFor();
     await p.getByRole("button", { name: /2 legs on your slip/ }).waitFor();
-    const stored = p.getByRole("region", { name: "My saved lays" });
+    const stored = p.getByRole("region", { name: "Saved prop lays" });
     await stored.getByText("Fixture Quarterback", { exact: false }).waitFor();
     await stored.getByText("Fixture Skater", { exact: false }).waitFor();
     if (sogSmoke) {
@@ -451,7 +451,7 @@ try {
       await p.reload({ waitUntil: "domcontentloaded" });
       await p.getByText("No current NHL player lines are available.", { exact: false }).waitFor();
       // Reopen: the saved lay is still in My saved lays with its recorded price.
-      await p.getByRole("region", { name: "My saved lays" }).getByText("Fixture Skater", { exact: false }).waitFor();
+      await p.getByRole("region", { name: "Saved prop lays" }).getByText("Fixture Skater", { exact: false }).waitFor();
     }
     const persisted = (
       await db.query("select legs from public.member_prop_lays")
@@ -473,8 +473,8 @@ try {
     await db.close();
     console.log(
       sogSmoke
-        ? `${width}px: shots on goal saved by the #396 writer, withdrawn market hidden and refused, repriced, expired, reopened from My saved lays`
-        : `${width}px: mixed slip saved by candidate SQL, reloaded from My saved lays, 21+ Gambly manual copy and empty NHL passed`,
+        ? `${width}px: shots on goal saved by the #396 writer, withdrawn market hidden and refused, repriced, expired, reopened from Saved prop lays`
+        : `${width}px: mixed slip saved by candidate SQL, reloaded from Saved prop lays, 21+ Gambly manual copy and empty NHL passed`,
     );
   }
 } finally {

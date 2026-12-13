@@ -81,7 +81,8 @@ type Card = {
  * fighters an admin has matched; everyone else shows a name and initials.
  */
 export default function BoxingDesk() {
-  const { bouts, state, quotes, lines, now, fighters, retry } = useBoxing();
+  const { bouts, state, quotes, lines, now, checkedAt, stale, fighters, retry } =
+    useBoxing();
   const books = useMemo(
     () => new Set(quotes.map((q) => q.book)).size,
     [quotes],
@@ -126,11 +127,24 @@ export default function BoxingDesk() {
         </button>
       </p>
     ) : !cards.length ? (
-      <p role="status" className="ufc-note">
-        No boxing is on the books right now. Fights show here as soon as the
-        sportsbooks post them.
+      <p role="status" className="ufc-note" data-boxing-state={stale ? "stale" : "none"}>
+        {stale && checkedAt
+          ? `The fight schedule hasn’t updated since ${short.format(new Date(checkedAt))} ET. We’ll show fights again as soon as it does.`
+          : "No fights are scheduled right now. Fights show here as soon as they are announced with a date."}
       </p>
     ) : (
+      <>
+      {stale && checkedAt ? (
+        <p role="status" className="ufc-note" data-boxing-state="stale">
+          Schedule last checked {short.format(new Date(checkedAt))} ET. The
+          feed is behind, so this is the last schedule we had: start times
+          may have moved and prices are held until it updates.
+        </p>
+      ) : lines === "ready" && !books && upcoming.length ? (
+        <p role="status" className="ufc-note" data-boxing-state="unpriced">
+          These fights are scheduled; no book has posted prices for them yet.
+        </p>
+      ) : null}
       <DeskTabs
         sport="boxing"
         label="Boxing desk"
@@ -174,6 +188,7 @@ export default function BoxingDesk() {
           },
         ]}
       />
+      </>
     );
 
   return (

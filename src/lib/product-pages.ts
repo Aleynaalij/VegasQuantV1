@@ -2,7 +2,7 @@ export const productPages = {
   about: {
     title: "Sports intelligence. Shared with purpose.",
     intro:
-      "Vegas Quant is a product of JourneyBuilt, LLC. We bring NFL and NBA research, transparent records and community conversation into one place.",
+      "Vegas Quant is a product of JourneyBuilt, LLC. We bring research across seven desks (NFL, NBA, NHL, college basketball, soccer, UFC and boxing), transparent records and community conversation into one place.",
     sections: [
       [
         "What we do",
