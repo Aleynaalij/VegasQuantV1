@@ -158,7 +158,9 @@ export function DeskHero({
               <dt>{s.label}</dt>
               <dd>
                 {s.value === null ? (
-                  <span className="desk-hero-wait" aria-label="Loading" />
+                  <span className="desk-hero-wait">
+                    <span className="sr-only">Loading</span>
+                  </span>
                 ) : (
                   s.value
                 )}

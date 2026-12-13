@@ -212,6 +212,7 @@ export default function NbaHome({
       games={games}
       action="Choose player props"
       emptyTitle={loaded ? "No NBA games this week." : "Loading the slate."}
+      level={framed ? 2 : 1}
     />
   );
   const failed = error ? (

@@ -441,6 +441,7 @@ function Headliner({
       className="ufc-headliner"
       aria-label={`Featured fight: ${a.name} vs ${b.name}`}
     >
+      <h2 className="sr-only">Featured fight</h2>
       <p className="ufc-kicker">
         Featured fight · {clock.format(new Date(bout.starts_at))} ET
         {division ? ` · ${division}` : ""}
@@ -703,7 +704,7 @@ function BoxingLive({ cards }: { cards: Card[] }) {
           In the ring
         </h2>
       </header>
-      <ul className="live-board-list">
+      <ul className="live-board-list" tabIndex={0} aria-label="Live fights">
         {cards.map(({ bout: b, a, b: h }) => {
           const pricesAllowed = boxingPricesAllowed(b.id);
           const l = pricesAllowed && quotes.at ? liveLines(quotes.rows, b.id, quotes.at) : null;

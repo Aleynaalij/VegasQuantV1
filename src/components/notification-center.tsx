@@ -362,7 +362,7 @@ function OrdinaryNotificationCenter({
                 You’re all caught up. New activity will appear here.
               </p>
             )}
-            <div aria-label="Notification history">
+            <section aria-label="Notification history">
               {rows
                 .filter((n) => n.recipient_id === uid)
                 .map((n) => (
@@ -427,7 +427,7 @@ function OrdinaryNotificationCenter({
                     </div>
                   </article>
                 ))}
-            </div>
+            </section>
             {more && (
               <button
                 className="secondary"

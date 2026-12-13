@@ -11,14 +11,18 @@ export default function SportBrief({
   games,
   action,
   emptyTitle,
+  level = 1,
 }: {
   sport: Sport;
   games: SlateGame[];
   /** Primary button text, e.g. "Choose player props" or "See the lines". */
   action: string;
   emptyTitle?: string;
+  /** 2 inside a desk frame, which already carries the page's h1. */
+  level?: 1 | 2;
 }) {
   const info = SPORTS[sport];
+  const Title = level === 2 ? "h2" : "h1";
   const upcoming = upcomingSlate(games);
   // A game with a set start leads; a TBD placeholder time can't count down.
   const next = upcoming.find((g) => !g.tbd) || upcoming[0];
@@ -46,10 +50,10 @@ export default function SportBrief({
         </div>
         {next ? (
           <>
-            <h1 id="vq-hero-title" className="vq-sr">
+            <Title id="vq-hero-title" className="vq-sr">
               {info.next}: {next.away.name} {next.neutral ? "vs" : "at"}{" "}
               {next.home.name}
-            </h1>
+            </Title>
             <Link className="vq-matchup" href="#sport-games">
               {team("away")}
               <span className="vq-at" aria-hidden="true">
@@ -93,11 +97,11 @@ export default function SportBrief({
           </>
         ) : (
           <>
-            <h1 id="vq-hero-title" className="vq-hero-title">
+            <Title id="vq-hero-title" className="vq-hero-title">
               {emptyTitle || "No games this week."}
               <br />
               <em>The Vegas Quant read.</em>
-            </h1>
+            </Title>
             <p className="vq-hero-sub">
               The next {info.name} games appear here as soon as they are
               scheduled.
