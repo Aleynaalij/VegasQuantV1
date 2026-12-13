@@ -84,3 +84,15 @@
   display: flex;
   align-items: center;
 }
+.hq-checks {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 176 90 / 45%);
+  background: rgb(255 176 90 / 10%);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.hq-checks ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

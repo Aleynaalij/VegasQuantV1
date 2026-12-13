@@ -1,0 +1,179 @@
+/* Accessibility floor (audit, Dec 13). Loaded last so it wins over the page layers.
+   1. Tap targets: every control people tap on a phone is at least 44px tall (Apple and WCAG 2.5.5).
+   2. 200% text: on a 390px phone, 200% zoom leaves 195 CSS px. Headers wrap instead of cutting
+      words off, and stat labels wrap instead of ending in "…". */
+
+@media (max-width: 950px) {
+  html[data-theme] body .topbar :is(.mobile-brand, .update-bell, .admin-link),
+  html[data-theme] body .topbar .top-actions :is(a, button) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  html[data-theme] body .topbar .mobile-brand {
+    display: inline-flex;
+    align-items: center;
+  }
+  html[data-theme] body .topbar .text-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  html[data-theme] body .h3-tools a,
+  html[data-theme] body .h3-chips button,
+  html[data-theme] body a.text-link {
+    min-height: 44px;
+  }
+  html[data-theme] body a.text-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Footer links sit in a list, not running text, so each one gets a full-height row. */
+  html[data-theme] body :is(.vq-footer-links, .vq-policy nav) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  html[data-theme] body main > footer.vq-footer .vq-footer-links {
+    gap: 0 16px;
+  }
+}
+
+/* Stat labels wrap at any size rather than truncating ("CURRENT LINES" became "C…"). */
+html[data-theme] body .desk-hero-stats dt {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+html[data-theme] body .desk-hero h1 {
+  overflow-wrap: anywhere;
+}
+
+/* 200% text on a phone, or any screen under 360px wide. */
+@media (max-width: 359px) {
+  html[data-theme] body .topbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    height: auto;
+  }
+  html[data-theme] body .topbar .top-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  html[data-theme] body .desk-hero {
+    padding: 16px 14px;
+  }
+  html[data-theme] body .desk-hero-id {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  html[data-theme] body .desk-hero-id > div {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  html[data-theme] body .desk-hero-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
+  html[data-theme] body .desk-hero-mark svg {
+    width: 24px;
+    height: 24px;
+  }
+  html[data-theme] body .desk-hero h1 {
+    font-size: 28px;
+  }
+  html[data-theme] body .desk-hero-stats {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+  html[data-theme] body .desk-hero-stats dd {
+    font-size: 24px;
+  }
+}
+
+/* Home sport chips: two per row at 200% text so "NBA" and "NCAAB" stay whole words. */
+@media (max-width: 359px) {
+  html[data-theme] body .g-rail.h3-sports > .h3-sport,
+  html[data-theme] body .g-rail.h3-sports > .h3-sport:nth-child(n + 5),
+  html[data-theme]
+    body
+    .g-rail.h3-sports:has(> :last-child:nth-child(6))
+    > .h3-sport {
+    grid-column: span 6;
+    overflow-wrap: normal;
+  }
+}
+
+/* Home section headings ("Prop Finder", "The Zone" links) wrap under the title on narrow screens. */
+@media (max-width: 950px) {
+  html[data-theme] body .h3-heading > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (max-width: 359px) {
+  html[data-theme] body .h3-heading {
+    flex-wrap: wrap;
+  }
+}
+
+/* Live cards: shrink to the screen and wrap their top line instead of pushing past the edge. */
+@media (max-width: 359px) {
+  html[data-theme] body .live-card,
+  html[data-theme] body .live-card.has-lines {
+    min-width: 0;
+    flex-basis: 92%;
+  }
+  html[data-theme] body .live-card .live-clock {
+    white-space: normal;
+  }
+  html[data-theme] body .live-card-top {
+    flex-wrap: wrap;
+  }
+  html[data-theme] body .live-card .live-books {
+    white-space: normal;
+  }
+}
+
+/* UFC and boxing main event at 200% text: corners stack, the tape fits the screen. */
+@media (max-width: 359px) {
+  html[data-theme] body .ufc-headliner {
+    padding: 12px 10px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-theme] body .ufc-faceoff {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-theme] body .ufc-faceoff .ufc-vs {
+    position: static;
+    translate: none;
+    justify-self: center;
+    order: 1;
+  }
+  html[data-theme] body .ufc-faceoff > .ufc-corner[data-corner="blue"] {
+    order: 2;
+  }
+  html[data-theme] body .ufc-tape {
+    font-size: 0.8rem;
+  }
+  html[data-theme] body .ufc-tape :is(th, td) {
+    padding: 4px 2px;
+  }
+  html[data-theme] body .live-card > :is(a, div) {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-theme] body .live-card :is(.live-card-row, .live-team, .live-name) {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  html[data-theme] body .live-card .ufc-face {
+    width: 28px;
+    height: 28px;
+    font-size: 0.7rem;
+  }
+}

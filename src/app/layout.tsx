@@ -32,6 +32,7 @@ import "./zone-feed.css";
 import "./sport.css";
 import "./glass.css";
 import "./burgundy-preview.css";
+import "./a11y.css";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import NotificationBootstrap from "@/components/notification-bootstrap";
 import ProfileSetupGate from "@/components/profile-setup-gate";

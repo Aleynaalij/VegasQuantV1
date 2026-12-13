@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useIsAdmin } from "@/lib/use-admin";
+import { fighterChecks } from "@/lib/boxing-checks";
 import { Shell } from "./ui";
 import "./headline-queue.css";
 
@@ -19,7 +20,14 @@ type Profile = {
   stance?: string | null;
   born?: string | null;
   from?: string | null;
-  fights?: { result: string; opponent: string; method: string | null; date: string | null }[];
+  fights?: {
+    no?: number | null;
+    result: string;
+    opponent: string;
+    method: string | null;
+    date: string | null;
+    record?: string | null;
+  }[];
   flags?: string[];
 };
 type Row = {
@@ -65,6 +73,15 @@ export default function BoxingFighterQueue() {
     if (admin) void load();
   }, [admin, load]);
   const review = async (id: string, action: "approve" | "reject") => {
+    const row = rows?.find((r) => r.id === id);
+    const warnings = action === "approve" ? fighterChecks(row?.profile) : [];
+    if (
+      warnings.length &&
+      !window.confirm(
+        `${row?.name}: ${warnings.length} check${warnings.length === 1 ? "" : "s"} failed.\n\n${warnings.join("\n")}\n\nApprove anyway? Their record will show on /boxing.`,
+      )
+    )
+      return;
     setBusy(id);
     setError(null);
     const r = await supabase.rpc("boxing_fighter_review", {
@@ -172,6 +189,7 @@ function Entry({ r, children }: { r: Row; children?: React.ReactNode }) {
   const p = r.profile;
   const rec = p?.record;
   const last = p?.fights?.[0];
+  const checks = r.status === "rejected" ? [] : fighterChecks(p);
   return (
     <article className="hq-row" data-status={r.status === "pending" ? "draft" : r.status}>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -232,6 +250,16 @@ function Entry({ r, children }: { r: Row; children?: React.ReactNode }) {
               {r.author ? ` · ${r.author}` : ""}
               {r.restrictions ? ` · Note: ${r.restrictions}` : ""}
             </small>
+          ) : null}
+          {checks.length ? (
+            <div className="hq-checks" role="note" data-checks={checks.length}>
+              <b>Needs a closer look:</b>
+              <ul>
+                {checks.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </div>
           ) : null}
           {p?.flags?.length ? (
             <small className="hq-meta" role="note">

@@ -1,5 +1,7 @@
 .ufc-desk {
   display: grid;
+  /* minmax(0) so one long row can't widen the page past a narrow screen (200% text). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   max-width: 1100px;
   margin-inline: auto;
