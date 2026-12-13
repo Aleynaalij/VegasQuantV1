@@ -22,7 +22,8 @@ export default function NhlShots() {
   const read = useNhlSogPage(true);
   const page = read?.page ?? null;
   const member = page?.access === true;
-  const { projections, roster, ready } = useNhlProjection(member);
+  const { projections, roster, ready, failed, retry } =
+    useNhlProjection(member);
   const [now, setNow] = useState(Date.now);
   // Lines expire between reads: re-check every 30 seconds so a stale line leaves on time.
   useEffect(() => {
@@ -49,7 +50,19 @@ export default function NhlShots() {
         </Link>
       </div>
     );
-  if (!ready) return <p role="status">Loading shots lines…</p>;
+  // Rows wait for the roster check: without it a line can't be tied to one skater.
+  if (!ready)
+    return failed ? (
+      <p role="status" className="notice">
+        The roster check for tonight&rsquo;s lines could not load, so no lines
+        are shown yet.{" "}
+        <button type="button" className="text-link" onClick={retry}>
+          Retry
+        </button>
+      </p>
+    ) : (
+      <p role="status">Loading shots lines…</p>
+    );
   const games = nhlShotsBoard(page, roster, projections, now);
   const count = games.reduce((n, g) => n + g.rows.length, 0);
   return (
