@@ -21,7 +21,7 @@ type State =
   | { kind: "error" }
   | { kind: "ready"; lays: SavedLay[] };
 
-/** My saved lays: the slips this account saved from Build a Lay, newest first. */
+/** Saved prop lays: the slips this account saved from Build a Lay, newest first. */
 export default function SavedPropLays() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [note, setNote] = useState("");
@@ -106,7 +106,7 @@ export default function SavedPropLays() {
   return (
     <section className="lay-mine" aria-labelledby="lay-mine-title">
       <h2 id="lay-mine-title" className="lay-mine-title">
-        My saved lays
+        Saved prop lays
       </h2>
       {state.kind === "loading" ? (
         <p className="lay-mine-empty" role="status">
@@ -127,7 +127,8 @@ export default function SavedPropLays() {
         </p>
       ) : !state.lays.length ? (
         <p className="lay-mine-empty">
-          Nothing saved yet. Add legs above, open your slip and tap Save lay.
+          No prop lays saved yet. Add legs above, open your slip and tap Save
+          lay. Saved NFL leg lays are listed under NFL legs below.
         </p>
       ) : (
         <ul className="lay-mine-list">

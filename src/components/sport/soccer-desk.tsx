@@ -540,7 +540,7 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
   );
 }
 
-function FixtureClub({ team }: { team: SportGame["home"] }) {
+function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "away" }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = team.id === `soccer:espn:${team.provider_id}` ? crestUrl(team.provider_id) : null;
   return (
@@ -560,7 +560,10 @@ function FixtureClub({ team }: { team: SportGame["home"] }) {
           team.abbreviation?.slice(0, 3) || team.name.slice(0, 1)
         )}
       </span>
-      {team.name}
+      <span className="soccer-club-name">
+        {team.name}
+        <small data-side={side}>{side === "home" ? "Home" : "Away"}</small>
+      </span>
     </span>
   );
 }
@@ -570,13 +573,13 @@ function FixtureHeader({game,state,league}:Pick<SoccerMatch,"game"|"state"> & {l
   const score = (state === "live" || state === "final") && game.home_score !== null && game.away_score !== null;
   return <>
       <div className="soccer-teams">
-        <FixtureClub team={game.home} />
+        <FixtureClub team={game.home} side="home" />
         <b aria-label={score ? "Score" : "Kickoff"}>
           {score
             ? `${game.home_score}–${game.away_score}`
             : "v"}
         </b>
-        <FixtureClub team={game.away} />
+        <FixtureClub team={game.away} side="away" />
       </div>
       <p className="soccer-when">
         {state === "upcoming"

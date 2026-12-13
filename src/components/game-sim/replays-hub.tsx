@@ -88,7 +88,11 @@ function GameList({ sport }: { sport: Sport }) {
           cache: "no-store",
         });
         const body = await res.json().catch(() => null);
-        if (!res.ok || !body) return done({ status: "missing", reasons: [body?.error ?? "Replays couldn’t be loaded."] });
+        if (!res.ok || !body)
+          return done({
+            status: "missing",
+            reasons: [body?.error ?? body?.reasons?.[0] ?? "Replays couldn’t be loaded. Try again shortly."],
+          });
         if (body.status === "ready" && Array.isArray(body.games)) return done(body as Found);
         done({ status: "missing", reasons: body.reasons ?? ["Replays couldn’t be loaded."] });
       } catch {

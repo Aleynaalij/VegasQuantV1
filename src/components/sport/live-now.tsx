@@ -383,7 +383,9 @@ export default function LiveNow({
             <span>{soccer ? "Result" : "Money"}</span>
           </span>
         ) : null}
-        {(["away", "home"] as const).map((side) => (
+        {/* Soccer lists the home side first, as fixtures are written, and says which is which
+            (audit, Dec 12: an EPL final read in the opposite order to the fixture). */}
+        {(soccer ? (["home", "away"] as const) : (["away", "home"] as const)).map((side) => (
           <span
             key={side}
             className={`live-card-row${lead === side ? " is-leading" : ""}${
@@ -393,8 +395,17 @@ export default function LiveNow({
             <span className="live-team">
               <TeamLogo team={g[side]} />
               <span className="live-name">
-                <b>{g[side].abbreviation}</b>
-                <small>{g[side].name}</small>
+                {soccer ? (
+                  <>
+                    <b>{g[side].name}</b>
+                    <small data-side={side}>{side === "home" ? "Home" : "Away"}</small>
+                  </>
+                ) : (
+                  <>
+                    <b>{g[side].abbreviation}</b>
+                    <small>{g[side].name}</small>
+                  </>
+                )}
               </span>
               <strong
                 className="live-score"
@@ -447,7 +458,11 @@ export default function LiveNow({
         {to ? (
           <Link
             href={to}
-            aria-label={`${g.away.name} ${g.away.score ?? ""}, ${g.home.name} ${g.home.score ?? ""}, ${g.detail}. Open the matchup`}
+            aria-label={
+              soccer
+                ? `${g.home.name} (home) ${g.home.score ?? ""}, ${g.away.name} (away) ${g.away.score ?? ""}, ${g.detail}. Open the matchup`
+                : `${g.away.name} ${g.away.score ?? ""}, ${g.home.name} ${g.home.score ?? ""}, ${g.detail}. Open the matchup`
+            }
           >
             {body}
           </Link>

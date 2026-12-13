@@ -147,7 +147,7 @@ for (const width of [360, 390, 1280]) {
   // A missing or RLS-denied ID must never manufacture a saved card.
   const missing = "66666666-6666-4666-8666-666666666666";
   await page.goto(`${BASE}/parlays?saved=${missing}`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { name: "My lays", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Saved NFL lays", exact: true }).waitFor();
   assert.equal(await page.locator(`#my-parlay-${missing}`).count(), 0);
   console.log(`ok journey contracts ${width}px: legacy route, exact ID, account draft, missing selection, round trip, failure/retry, duplicate guard, private save, missing ID`);
   await ctx.close();

@@ -1,0 +1,21 @@
+.lays-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+html body .lays-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #b69b4e55;
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+}
+html body .lays-tabs a[aria-current="page"] {
+  border-color: #e7cf86;
+  background: #e7cf8622;
+  font-weight: 700;
+}

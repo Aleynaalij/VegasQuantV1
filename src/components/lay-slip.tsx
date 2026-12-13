@@ -154,7 +154,7 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
         );
         return;
       }
-      setNote("Saved to My saved lays.");
+      setNote("Saved to Saved prop lays.");
       window.dispatchEvent(new Event(SAVED_LAYS_EVENT));
     } catch {
       setNote("Could not save. Check your connection and try again.");
@@ -263,7 +263,7 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
           <p className="lay-fine">
             Combined from each leg&rsquo;s quoted FanDuel price; books price
             same-game legs differently, so treat it as a reference. Tap O/U to
-            switch sides. Save lay keeps it in My saved lays. To use Gambly,
+            switch sides. Save lay keeps it in Saved prop lays. To use Gambly,
             copy your recorded selections and paste them there. This does not
             verify current lines or prices; review any changes before using them. Research, not a wager confirmation or a guarantee. 21+.
           </p>

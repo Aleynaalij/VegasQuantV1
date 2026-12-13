@@ -60,6 +60,7 @@ jobs:
           node scripts/ui-smoke/nba-game.mjs
           node scripts/ui-smoke/sports-live.mjs
           node scripts/ui-smoke/room-score.mjs
+          node scripts/ui-smoke/boxing-states.mjs
           node scripts/ui-smoke/slots-retired.mjs
           node scripts/ui-smoke/stories-retired.mjs
           node scripts/ui-smoke/frank-release.mjs

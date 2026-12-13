@@ -256,6 +256,17 @@ html[data-theme] body :is(.soccer-leagues, .soccer-dates) button:focus-visible {
   flex-direction: row-reverse;
   text-align: right;
 }
+.soccer-club-name {
+  display: grid;
+  min-width: 0;
+}
+.soccer-club-name small {
+  color: var(--muted, #a9a295);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .soccer-crest {
   flex: none;
   display: grid;
