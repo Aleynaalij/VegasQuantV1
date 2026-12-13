@@ -40,7 +40,7 @@ import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
 import { PlayerAvatar } from "./soccer-player-rail";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
 import { SLIP_MAX, hasLeg } from "@/lib/lay-slip";
-import { soccerSlipLeg } from "@/lib/soccer-slip";
+import { showSoccerSlip, soccerSlipLeg } from "@/lib/soccer-slip";
 import "./soccer-matchday.css";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -146,7 +146,7 @@ export default function SoccerMatchday(props: MatchdayProps) {
           <Books m={m} lines={props.lines} access={access} now={now} />
         </div>
       </div>
-      {access ? <LaySlipDock slip={slip} /> : null}
+      {showSoccerSlip(access, slip.legs, now) ? <LaySlipDock slip={slip} /> : null}
     </div>
   );
 }

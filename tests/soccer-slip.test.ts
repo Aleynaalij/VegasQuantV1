@@ -8,7 +8,7 @@ import {
   slipText,
   type SlipLeg,
 } from "../src/lib/lay-slip";
-import { soccerSlipLeg } from "../src/lib/soccer-slip";
+import { showSoccerSlip, soccerSlipLeg } from "../src/lib/soccer-slip";
 import type { PropRow } from "../src/lib/soccer-desk";
 import type { SoccerCard } from "../src/lib/soccer-player-cards";
 import type { SportGame } from "../src/lib/sport-contract";
@@ -208,10 +208,25 @@ test("stored soccer legs that Save could not take are dropped", () => {
     );
 });
 
+test("the Soccer dock stays hidden without an active soccer leg", () => {
+  const c = card();
+  const soccer = soccerSlipLeg(c, c.scorer!, NOW)!;
+  const nba: SlipLeg = { ...soccer, sport: "nba" };
+  const expired = { ...soccer, expiresAt: new Date(NOW).toISOString() };
+  const started = { ...soccer, tipoff: new Date(NOW).toISOString() };
+  assert.equal(showSoccerSlip(true, [], NOW), false);
+  assert.equal(showSoccerSlip(true, [nba], NOW), false);
+  assert.equal(showSoccerSlip(true, [expired, started, nba], NOW), false);
+  assert.equal(showSoccerSlip(false, [soccer], NOW), false);
+  assert.equal(showSoccerSlip(true, [soccer], NOW), true);
+  assert.equal(showSoccerSlip(true, [nba, soccer], NOW), true);
+  assert.equal(showSoccerSlip(true, [soccer], Date.parse(soccer.tipoff)), false);
+});
+
 test("the Soccer desk adds to the shared slip and only members see it", () => {
   const src = readFileSync("src/components/sport/soccer-matchday.tsx", "utf8");
   assert.match(src, /const slip = useLaySlip\(\);/);
-  assert.match(src, /\{access \? <LaySlipDock slip=\{slip\} \/> : null\}/);
+  assert.match(src, /\{showSoccerSlip\(access, slip\.legs, now\) \? <LaySlipDock slip=\{slip\} \/> : null\}/);
   // The "+" is inside the members-only Prop Finder list and re-checks the quote on tap.
   assert.match(
     src,
