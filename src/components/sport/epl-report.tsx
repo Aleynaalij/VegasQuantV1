@@ -47,7 +47,7 @@ export function useReports(games: SportGame[] | undefined) {
   return reports;
 }
 const pct = (n: number) => (100 * n).toFixed(1) + "%";
-function RecordRows({ r, venue }: { r: Report; venue: boolean }) {
+export function RecordRows({ r, venue }: { r: Pick<Report,"home"|"away">; venue: boolean }) {
   const values = (s: Report["home"]) => {
     const a = venue ? s.venue : s.overall;
     return a

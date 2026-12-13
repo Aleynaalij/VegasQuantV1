@@ -52,7 +52,7 @@ function score(m: ModelMatch) {
     ag: m.ag,
   };
 }
-function team(rows: ModelMatch[], name: string, side: "home" | "away") {
+export function team(rows: ModelMatch[], name: string, side: "home" | "away") {
   const games = rows.filter((m) => m.home === name || m.away === name);
   const stats = (sample: ModelMatch[]) => {
     const n = sample.length;
