@@ -1,3 +1,5 @@
+import shared from "./nfl-slate.module.css";
+import styles from "./nba-dashboard.module.css";
 import { NbaLineupsProvider } from "./nba-lineups";
 import NbaResearchFeed from "./nba-research-feed";
 import NbaGameBoard from "./nba-game-board";
@@ -57,12 +59,31 @@ function NbaDeskContent({
 }) {
   if (view === "home")
     return (
-      <Shell active="home" sport="nba">
-        <NbaHome
-          framed={burgundyPreview}
-          showPropFinderPromo={!burgundyPreview}
-        />
-      </Shell>
+      <div
+        className={
+          burgundyPreview ? shared.frame + " " + styles.frame : undefined
+        }
+      >
+        <Shell
+          active="home"
+          sport="nba"
+          deskSearch={
+            burgundyPreview ? (
+              <div id="nba-desk-search" className={styles.search} />
+            ) : undefined
+          }
+          deskContext={
+            burgundyPreview ? (
+              <span id="nba-desk-date" className={shared.context} />
+            ) : undefined
+          }
+        >
+          <NbaHome
+            framed={burgundyPreview}
+            showPropFinderPromo={!burgundyPreview}
+          />
+        </Shell>
+      </div>
     );
   const copy = views[view];
   return (

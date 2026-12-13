@@ -1,4 +1,5 @@
 /** Tonight's NBA slate for the research tab and the Prop Finder: season lines, injuries, FanDuel prop trends, every book's quotes. Browser-side reads only. */
+import { confirmedPace, type PlayedBox } from "./nba-desk-view";
 import { supabase } from "@/lib/supabase";
 import { lineMoves, type LineMove } from "./nba-line-moves";
 import { lateScratches, type LateScratch } from "./nba-late-news";
@@ -45,6 +46,7 @@ type Observation = {
   payload: Record<string, unknown>;
 };
 export type Slate = {
+  pace?: ReturnType<typeof teamPace>;
   games: SlateGame[];
   lines: PlayerLine[];
   injuries: Map<string, Injury[]>;
@@ -96,6 +98,7 @@ export async function loadSlate(
   /** An nba_games id to load that game's Eastern day instead of tonight's (per-game links). */
   forGame?: string,
   client = supabase,
+  withPace = false,
 ): Promise<Slate> {
   const now = Date.now();
   const upcoming = await client
@@ -158,7 +161,7 @@ export async function loadSlate(
     };
   const teams = [...new Set(games.flatMap((g) => [g.away_team, g.home_team]))];
   // This season's finished games only, so "season" numbers reset at the season boundary.
-  type Played = {
+  type Played = PlayedBox & {
     id: string;
     tipoff: string;
     away_team: string;
@@ -172,13 +175,16 @@ export async function loadSlate(
       const q = client
         .from("nba_games")
         .select(
-          "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation",
+          withPace && member && first.season != null
+            ? "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation,nba_game_results(nba_team_box(game_id,side,periods,fga,fta,oreb,tov))"
+            : "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation",
         )
         .eq("season_type", 2)
         .lt("tipoff", new Date(now).toISOString());
       return (first.season == null ? q : q.eq("season", first.season))
         .order("id")
-        .range(from, to);
+        .range(from, to)
+        .overrideTypes<Played[], { merge: false }>();
     }),
     // Confirmed results only, as recorded form counts them. Minor ESPN revisions keep a game FINAL
     // (20261118010000); a game still in CONFLICT has a larger dispute and does not count.
@@ -396,6 +402,7 @@ export async function loadSlate(
   }
   return {
     games,
+    pace: withPace && member ? confirmedPace(played) : undefined,
     lines,
     injuries,
     trends,

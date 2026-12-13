@@ -1,5 +1,5 @@
 "use client";
-import { DATA_STATE } from "@/lib/data-state";
+
 import PropFinderLink from "./prop-finder-link";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -14,9 +14,11 @@ import {
   Target,
 } from "lucide-react";
 import NbaPropsBoard from "./nba-props-board";
+import { DashboardContext } from "./nba-dashboard";
+import type { LiveGame } from "@/lib/live-scores";
 import { SportRecordsBody } from "./sport/sport-records";
 import DeskResearch from "./sport/desk-research";
-import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
+import { DeskLink, type DeskTab } from "./sport/desk-frame";
 import { deskStats } from "@/lib/desk-stats";
 import { supabase } from "@/lib/supabase";
 import { americanPrice, type MoneylineRead } from "@/lib/home-props";
@@ -70,6 +72,7 @@ export default function NbaHome({
   framed?: boolean;
   showPropFinderPromo?: boolean;
 } = {}) {
+  const [scores, setScores] = useState<LiveGame[] | null>(null);
   const [games, setGames] = useState<SlateGame[]>([]),
     [researchGames, setResearchGames] = useState<NbaGame[]>([]),
     [researchAllowed, setResearchAllowed] = useState(false),
@@ -421,8 +424,7 @@ export default function NbaHome({
         count: loaded ? stats.today : null,
         panel: (
           <>
-            <LiveNow sport="nba" />
-            {brief}
+            <LiveNow sport="nba" onScores={setScores} />
             {failed}
             {slate}
           </>
@@ -432,11 +434,7 @@ export default function NbaHome({
         id: "props",
         label: "Prop Finder",
         icon: Target,
-        panel: (
-          <Suspense fallback={null}>
-            <NbaPropsBoard builder />
-          </Suspense>
-        ),
+        panel: null,
       },
       {
         id: "research",
@@ -480,23 +478,24 @@ export default function NbaHome({
     ];
     return (
       <div className="nba-home sport-home">
-        <DeskHero
-          sport="nba"
-          stats={[
-            { label: "Today", value: loaded ? stats.today : null },
-            {
-              label: "Live",
-              value: loaded ? stats.live : null,
-              live: stats.live > 0,
-            },
-            {
-              // Faces drop quotes past NBA_QUOTE_MAX_AGE_MS, so every one counted is current.
-              label: DATA_STATE.current,
-              value: loaded ? Object.keys(faces).length : null,
-            },
-          ]}
-        />
-        <DeskTabs sport="nba" tabs={tabs} label="NBA desk" />
+        <DashboardContext.Provider
+          value={{
+            tabs,
+            games: researchGames,
+            scheduleError: error,
+            faces,
+            quotes,
+            scores,
+            clock,
+            loaded,
+            notice,
+            allowed: researchAllowed,
+          }}
+        >
+          <Suspense fallback={brief}>
+            <NbaPropsBoard builder />
+          </Suspense>
+        </DashboardContext.Provider>
       </div>
     );
   }

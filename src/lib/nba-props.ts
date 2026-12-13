@@ -277,6 +277,7 @@ export function filterRows(
       (opts.market === "all" || r.trend.market === opts.market) &&
       (opts.game === "all" || r.game.id === opts.game) &&
       (!q ||
+        (r.trend.market === "player_points" ? "points pts" : "rebounds reb").includes(q) ||
         r.trend.player.toLowerCase().includes(q) ||
         r.player.team.toLowerCase().includes(q) ||
         (
