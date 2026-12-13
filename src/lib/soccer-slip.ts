@@ -1,9 +1,14 @@
-import { PROP_MARKETS, SOCCER_BOOKS, type SlipLeg } from "./lay-slip";
+import { legClosed, PROP_MARKETS, SOCCER_BOOKS, type SlipLeg } from "./lay-slip";
 import type { PropRow } from "./soccer-desk";
 import type { SoccerCard } from "./soccer-player-cards";
 
 /** How long a soccer prop quote stays usable: the desk's PROPS_MAX_AGE, which Save also applies. */
 const QUOTE_LIFE_MS = 24 * 60 * 60_000;
+
+/** Hide the Soccer dock until there is a usable soccer selection. Keep the shared slip intact. */
+export function showSoccerSlip(access: boolean, legs: readonly SlipLeg[], now: number) {
+  return access && legs.some((leg) => leg.sport === "soccer" && !legClosed(leg, now));
+}
 
 type SoccerMarket = keyof typeof PROP_MARKETS.soccer;
 
