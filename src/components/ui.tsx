@@ -93,6 +93,7 @@ export function Stat({
   );
 }
 export function Shell({
+  deskSearch,
   children,
   active = "home",
   sport: requested,
@@ -100,6 +101,7 @@ export function Shell({
   ufc = false,
   boxing = false,
 }: {
+  deskSearch?: ReactNode;
   children: ReactNode;
   active?: string;
   sport?: Sport;
@@ -209,6 +211,7 @@ export function Shell({
               )[active] || "Workspace"}
             </b>
           </div>
+          {deskSearch}
           <div className="top-actions">
             {sport === "nfl" && !lobby && active !== "community" && (
               <LetsSweat />
@@ -225,6 +228,7 @@ export function Shell({
             className="sport-switch sports-rail"
             aria-label="Sport selection"
             data-swipe-tabs
+            data-no-tab-swipe={deskSearch ? true : undefined}
           >
             {liveSports().map((key) => {
               const chip = (

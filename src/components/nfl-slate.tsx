@@ -1,0 +1,586 @@
+"use client";
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  CloudSun,
+  Activity,
+} from "lucide-react";
+import { sameGame, type LiveGame } from "@/lib/live-scores";
+import {
+  searchMatchup,
+  type MatchupAnalysis,
+  type MatchupGame,
+} from "@/lib/matchups";
+import { researchFacts } from "@/lib/research-facts";
+import { memberResearchText } from "@/lib/game-research";
+import { supabase } from "@/lib/supabase";
+import { onUserChange } from "@/lib/auth-user";
+import type { Desk } from "@/lib/domain";
+import {
+  snapshot,
+  fixture,
+  weekly,
+  code,
+  matchup,
+  type Stored,
+  type Board,
+} from "@/lib/nfl-slate";
+import LiveNow from "./sport/live-now";
+import TeamLogo from "./team-logo";
+import HomeGameList from "./home-game-list";
+import NflIncentives from "./contract-intel/nfl-incentives";
+import SectionBoundary from "./section-boundary";
+import NflSheet from "./nfl-sheet";
+import s from "./nfl-slate.module.css";
+
+const date = (at: number | string) =>
+  new Date(at).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }) + " ET";
+const signed = (n: number) => (n > 0 ? "+" + n : String(n));
+const kick = (g: MatchupGame) =>
+  g.kickoff_tbd ? "Kickoff TBD" : date(g.kickoff);
+
+// Replaces HomeGameList's batched moneyline read in the framed view.
+// Pull only the desk fields and use a bounded lookback in the same request.
+function useBoard(ids: string) {
+  const [rows, setRows] = useState<Stored[]>([]);
+  useEffect(() => {
+    setRows([]);
+    if (!ids) return;
+    let generation = 0,
+      live = true;
+    async function refresh() {
+      if (!live || document.hidden) return;
+      const n = ++generation;
+      try {
+        const session = (await supabase.auth.getSession()).data.session;
+        if (!live || n !== generation) return;
+        if (!session) {
+          setRows([]);
+          return;
+        }
+        const { data, error } = await supabase
+          .from("source_observations")
+          .select("game_id,kind,recorded_at,observed_at,payload")
+          .in("game_id", ids.split(","))
+          .or(
+            `kind.eq.injury,and(kind.eq.odds,recorded_at.gte.${new Date(Date.now() - 6 * 3600000).toISOString()},payload->>book.eq.FanDuel,payload->>market.in.(h2h,spreads,totals))`,
+          )
+          .gte("recorded_at", new Date(Date.now() - 48 * 3600000).toISOString())
+          .order("recorded_at", { ascending: false })
+          .limit(1000);
+        if (live && n === generation) setRows(error ? [] : (data ?? []));
+      } catch {
+        if (live && n === generation) setRows([]);
+      }
+    }
+    void refresh();
+    const stop = onUserChange(() => {
+      generation++;
+      setRows([]);
+      setTimeout(refresh, 0);
+    });
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      live = false;
+      stop();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [ids]);
+  return rows;
+}
+
+export default function NflSlate({
+  desk,
+  member,
+  query,
+}: {
+  desk: Desk;
+  member: boolean;
+  query: string;
+}) {
+  const params = useSearchParams();
+  const rail = useRef<HTMLDivElement>(null);
+  const [scores, setScores] = useState<LiveGame[] | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const slug = params.get("game");
+  const now = Date.now();
+  const slate = weekly(desk.games, now, slug);
+  const rows = useBoard(
+    member
+      ? slate
+          .map((g) => g.id)
+          .sort()
+          .join(",")
+      : "",
+  );
+  const games = slate.map((game) => ({
+    game,
+    board: snapshot(game, rows, now),
+    score: scores?.find((x) => sameGame(x, fixture(game))),
+  }));
+  const filtered = games.filter(
+    ({ game }) =>
+      searchMatchup(game, query) ||
+      matchup(game).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const active =
+    filtered.find((x) => x.game.slug === slug) ??
+    filtered.find((x) => x.score?.state === "in") ??
+    filtered.find((x) => Date.parse(x.game.kickoff) > now) ??
+    filtered.at(-1);
+  const g = active?.game;
+  useEffect(() => {
+    const el = rail.current?.querySelector<HTMLElement>(
+      '[aria-pressed="true"]',
+    );
+    if (el && rail.current)
+      rail.current.scrollLeft =
+        el.offsetLeft - (rail.current.clientWidth - el.offsetWidth) / 2;
+  }, [g?.id]);
+  useEffect(() => {
+    if (slug && g?.slug === slug && window.location.hash === "#home-games")
+      setExpanded(true);
+  }, [slug, g?.slug]);
+  function select(game: MatchupGame) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("game", game.slug);
+    url.hash = "";
+    window.history.replaceState(null, "", url);
+  }
+  const a: MatchupAnalysis | undefined = member
+    ? desk.analyses.find((x) => x.game_id === g?.id)
+    : undefined;
+  const market = member
+    ? desk.markets.find((x) => x.game_id === g?.id && x.kind === "current")
+    : undefined;
+  const live =
+    active?.score && active.score.state !== "pre" ? active?.score : undefined;
+  return (
+    <>
+      <section
+        className={s.strip}
+        aria-label="Weekly matchups"
+        data-no-tab-swipe
+      >
+        <button
+          aria-label="Previous matchups"
+          onClick={() =>
+            rail.current?.scrollBy({ left: -340, behavior: "smooth" })
+          }
+        >
+          <ChevronLeft />
+        </button>
+        <div ref={rail}>
+          {filtered.map(({ game, score, board }) => (
+            <button
+              type="button"
+              key={game.id}
+              aria-label={
+                game.away_team + " at " + game.home_team + " · " + kick(game)
+              }
+              aria-pressed={g?.id === game.id}
+              onClick={() => select(game)}
+            >
+              <small>
+                {game.week ? "Week " + game.week : "NFL"}{" "}
+                <b>
+                  {score?.state === "in"
+                    ? "● LIVE"
+                    : score?.state === "post"
+                      ? "Final"
+                      : game.id === g?.id
+                        ? "Selected"
+                        : ""}
+                </b>
+              </small>
+              <strong>
+                <TeamLogo team={game.away_team} size={23} />
+                {code(game.away_team)} <span>@</span>{" "}
+                <TeamLogo team={game.home_team} size={23} />
+                {code(game.home_team)}
+              </strong>
+              <span>
+                {score && score.state !== "pre" ? score.detail : kick(game)}{" "}
+                {board.spreads && (!score || score.state === "pre") && (
+                  <>
+                    {" "}
+                    · {code(game.away_team)}{" "}
+                    {signed(board.spreads.first.point!)}
+                  </>
+                )}
+              </span>
+            </button>
+          ))}
+          {!g && (
+            <p role="status">
+              {query ? "No matching games." : "No games scheduled this week."}
+            </p>
+          )}
+        </div>
+        <button
+          aria-label="Next matchups"
+          onClick={() =>
+            rail.current?.scrollBy({ left: 340, behavior: "smooth" })
+          }
+        >
+          <ChevronRight />
+        </button>
+      </section>
+      {g && active && (
+        <div className={s.grid}>
+          <div className={s.hero}>
+            {member ? (
+              <SectionBoundary name="NFL tracker">
+                <NflIncentives selected={g} />
+              </SectionBoundary>
+            ) : (
+              <Card title="NFL Player Incentive Tracker">
+                <Link href="/membership">
+                  Sign in for player targets and progress →
+                </Link>
+              </Card>
+            )}
+          </div>
+          <Card area="versus" title={"Head-to-head · " + matchup(g)}>
+            <div className={s.duel}>
+              {[g.away_team, g.home_team].map((team, i) => (
+                <div key={team}>
+                  <TeamLogo team={team} size={48} />
+                  <strong>{team}</strong>
+                  {live && <b>{i ? live.home.score : live.away.score}</b>}
+                </div>
+              ))}
+            </div>
+            <p className={s.center}>{live?.detail || kick(g)}</p>
+            {active.board.h2h && !live && (
+              <Split game={g} quote={active.board.h2h} />
+            )}
+            <Link href={"/matchups/" + g.slug}>
+              Game research &amp; Game Room →
+            </Link>
+          </Card>
+          <Card area="book" title={"Book lines & projections"}>
+            <Prices
+              game={g}
+              board={active.board}
+              analysis={a}
+              market={market}
+              live={!!live}
+            />
+            <button
+              className={s.more}
+              onClick={() => setExpanded(true)}
+              aria-haspopup="dialog"
+            >
+              All markets &amp; player props <ChevronDown size={16} />
+            </button>
+          </Card>
+          <TeamFacts key={"teams" + g.id} game={g} analysis={a} />
+          <Conditions key={g.id} game={g} analysis={a} board={active.board} />
+          {expanded && (
+            <NflSheet
+              title={matchup(g) + " · Markets"}
+              close={() => {
+                setExpanded(false);
+                if (location.hash === "#home-games")
+                  history.replaceState(
+                    null,
+                    "",
+                    location.pathname + location.search,
+                  );
+              }}
+            >
+              <Prices
+                game={g}
+                board={active.board}
+                analysis={a}
+                market={market}
+                live={!!live}
+                full
+              />
+              {member &&
+              !live &&
+              !g.kickoff_tbd &&
+              Date.parse(g.kickoff) > now ? (
+                <HomeGameList key={g.id} games={[g]} focused />
+              ) : (
+                <Link href={"/matchups/" + g.slug}>Open Game Room →</Link>
+              )}
+            </NflSheet>
+          )}
+        </div>
+      )}
+      <SectionBoundary name="Live scores">
+        <LiveNow
+          sport="nfl"
+          ours={slate.map((x) => ({
+            ...fixture(x),
+            href: "/matchups/" + x.slug,
+          }))}
+          onScores={setScores}
+        />
+      </SectionBoundary>
+    </>
+  );
+}
+
+function Card({
+  title,
+  area,
+  children,
+}: {
+  title: ReactNode;
+  area?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={s.card} style={{ gridArea: area }}>
+      <h2>{title}</h2>
+      <div>{children}</div>
+    </section>
+  );
+}
+function Split({
+  game,
+  quote,
+}: {
+  game: MatchupGame;
+  quote: NonNullable<Board["h2h"]>;
+}) {
+  const away = Math.round(quote.split.away.probability * 100);
+  return (
+    <div className={s.split}>
+      <span>FanDuel · no-vig win probability</span>
+      <i
+        style={{
+          background:
+            "linear-gradient(90deg,#40d69b " +
+            away +
+            "%,#f6c253 " +
+            away +
+            "%)",
+        }}
+      />
+      <div>
+        <b>
+          {code(game.away_team)} {away}%
+        </b>
+        <b>
+          {100 - away}% {code(game.home_team)}
+        </b>
+      </div>
+      <small>{date(quote.at)}</small>
+    </div>
+  );
+}
+
+function Prices({
+  game: g,
+  board: b,
+  analysis: a,
+  market: m,
+  full,
+  live,
+}: {
+  game: MatchupGame;
+  board: Board;
+  analysis?: MatchupAnalysis;
+  market?: Desk["markets"][number];
+  full?: boolean;
+  live: boolean;
+}) {
+  const target = a?.intelligence?.targets?.[0];
+  const has = b.h2h || b.spreads || b.totals;
+  const spread = memberResearchText(a?.projections?.true_spread);
+  const total = memberResearchText(a?.projections?.true_total);
+  if (live || Date.parse(g.kickoff) <= Date.now())
+    return (
+      <Link href={"/matchups/" + g.slug}>
+        Pregame closed · Open Game Room →
+      </Link>
+    );
+  return (
+    <div className={s.prices}>
+      {has ? (
+        <>
+          <small>FanDuel · snapshots ET</small>
+          {(["spreads", "h2h", "totals"] as const).map((k) => {
+            const row = b[k];
+            if (!row) return null;
+            return (
+              <div key={k}>
+                <span>
+                  {k === "spreads"
+                    ? "Spread"
+                    : k === "totals"
+                      ? "Total"
+                      : "Moneyline"}{" "}
+                  <small>{date(row.at)}</small>
+                </span>
+                {[row.first, row.second].map((o) => (
+                  <b key={o.name}>
+                    {code(o.name)}{" "}
+                    {o.point != null
+                      ? k === "spreads"
+                        ? signed(o.point)
+                        : o.point
+                      : ""}{" "}
+                    {full || k === "h2h" ? signed(o.price) : ""}
+                  </b>
+                ))}
+              </div>
+            );
+          })}
+        </>
+      ) : m ? (
+        <p>
+          {m.source} · {date(m.observed_at)}
+          <br />
+          {[m.spread, m.moneyline, m.total].filter(Boolean).join(" · ")}
+        </p>
+      ) : (
+        <p>No recent book lines.</p>
+      )}
+      {(spread || total) && (
+        <p>VQ projection · {[spread, total].filter(Boolean).join(" · ")}</p>
+      )}
+      {target && (
+        <p>
+          {target.status} · {target.selection}
+        </p>
+      )}
+    </div>
+  );
+}
+function facts(raw: unknown) {
+  return researchFacts(raw)
+    .flat()
+    .filter((x) => x.kind === "text")
+    .map((x) => [x.label, x.value].filter(Boolean).join(" "));
+}
+function TeamFacts({
+  game: g,
+  analysis: a,
+}: {
+  game: MatchupGame;
+  analysis?: MatchupAnalysis;
+}) {
+  const lines = [
+    ...facts(a?.intelligence?.teams),
+    memberResearchText(a?.sections?.["Team Strength"]),
+    memberResearchText(a?.sections?.["Team form"]),
+  ].filter(Boolean);
+  return (
+    <Card
+      area="teams"
+      title={
+        <>
+          <Activity size={17} />
+          {lines.length ? "Team stats" : "Matchup details"}
+        </>
+      }
+    >
+      {lines.length ? (
+        <Notes rows={lines} />
+      ) : (
+        <div className={s.facts}>
+          {[
+            ["Away", g.away_team],
+            ["Home", g.home_team],
+            ["Slot", g.slot],
+            ["Rest", g.rest_differential],
+            ["Travel", g.travel],
+            ["Division", g.division_game ? "Same division" : null],
+          ].map(([k, v]) =>
+            (typeof v === "string" && v.trim()) || typeof v === "number" ? (
+              <div key={k}>
+                <span>{k}</span>
+                <b>{v}</b>
+              </div>
+            ) : null,
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+function Notes({ rows }: { rows: string[] }) {
+  return (
+    <>
+      {rows.slice(0, 2).map((v, i) => (
+        <p key={i}>{v}</p>
+      ))}
+      {rows.length > 2 && (
+        <details>
+          <summary>View {rows.length - 2} more</summary>
+          {rows.slice(2).map((v, i) => (
+            <p key={i}>{v}</p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
+function Conditions({
+  game: g,
+  analysis: a,
+  board: b,
+}: {
+  game: MatchupGame;
+  analysis?: MatchupAnalysis;
+  board: Board;
+}) {
+  const weather = [
+    ...facts(a?.intelligence?.weather),
+    memberResearchText(a?.sections?.Weather),
+  ].filter(Boolean);
+  const injuries = b.injuries.length
+    ? b.injuries.map((i) =>
+        [i.team + " · " + i.player, i.position, i.status, i.reason, date(i.at)]
+          .filter(Boolean)
+          .join(" · "),
+      )
+    : [
+        ...facts(a?.intelligence?.injuries),
+        memberResearchText(a?.sections?.Injuries),
+        memberResearchText(a?.sections?.Availability),
+      ].filter(Boolean);
+  return (
+    <Card
+      area="conditions"
+      title={
+        <>
+          <CloudSun size={18} /> {weather.length ? "Weather" : "Venue"} &amp;
+          injuries
+        </>
+      }
+    >
+      <strong>{g.venue}</strong>
+      <p>{[g.roof, g.surface].filter(Boolean).join(" · ")}</p>
+      <Notes rows={weather} />
+      {injuries.length ? (
+        <>
+          <small>
+            {b.injuries.length
+              ? "Reported injuries · snapshot"
+              : "Injury notes"}
+          </small>
+          <Notes rows={injuries} />
+        </>
+      ) : (
+        <p>No recent injury report.</p>
+      )}
+    </Card>
+  );
+}
