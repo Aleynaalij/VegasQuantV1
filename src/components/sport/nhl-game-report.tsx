@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import {
@@ -29,7 +29,15 @@ function leaders(players: NhlSkater[] | null, by: "goals" | "points") {
     : "None recorded in this verified window";
 }
 /** Mounted only when an NHL row opens. Reads saved context; never calls a provider from the UI. */
-export default function NhlGameReport({ gameId }: { gameId: string }) {
+export default function NhlGameReport({
+  gameId,
+  summary,
+}: {
+  gameId: string;
+  summary?: (
+    teams: import("@/lib/nhl-context").NhlReport["teams"],
+  ) => ReactNode;
+}) {
   const [data, setData] = useState<NhlContextResponse | null>(null),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
@@ -71,6 +79,22 @@ export default function NhlGameReport({ gameId }: { gameId: string }) {
     };
   }, [gameId, retry]);
   const report = data?.report;
+  if (summary)
+    return report ? (
+      summary(report.teams)
+    ) : (
+      <p role="status">
+        {error ? (
+          <button onClick={() => setRetry((n) => n + 1)}>
+            Retry team form
+          </button>
+        ) : data ? (
+          "Team form unavailable"
+        ) : (
+          "Loading team form…"
+        )}
+      </p>
+    );
   return (
     <section className="nhl-report" aria-label="NHL matchup report">
       <div className="nhl-report-heading">

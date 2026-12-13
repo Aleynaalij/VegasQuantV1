@@ -1,0 +1,359 @@
+.frame {
+  --inset: clamp(12px, 3vw, 68px);
+}
+.frame :global(.sport-home[data-sport="nhl"]) {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.frame :global(.desk-tabs),
+.frame :global(.desk-panel) {
+  min-width: 0;
+  max-width: 100%;
+}
+.frame :global(.desk-panel[hidden]),
+.frame:has(:global(#desk-panel-nhl-games[hidden])) :global(#nhl-search) {
+  display: none !important;
+}
+.frame :global(.sports-rail a[data-sport="nhl"]) {
+  border-radius: 99px !important;
+}
+.frame .strip > div button {
+  justify-items: center;
+  flex: 1 0 auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.95fr) minmax(0, 1fr);
+  grid-template-areas: "left hero builder" "left hero lines";
+  grid-template-rows: auto 1fr;
+  gap: clamp(12px, 1.3vw, 28px);
+  align-items: start;
+}
+.grid:not(:has([aria-label="Active slip builder"])) .lines {
+  grid-row: 1/-1;
+}
+.frame .grid section {
+  background: linear-gradient(120deg, #251f29, #1c181f);
+  border-color: #514551;
+  overflow: hidden;
+}
+.frame .grid section h2 {
+  color: var(--gold-desk) !important;
+  background: none;
+  border: 0;
+  font-size: 14px !important;
+}
+.left {
+  grid-area: left;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.left section,
+.lines {
+  padding: 0 14px 14px;
+}
+.frame .left section h2,
+.frame .lines h2 {
+  padding-inline: 0;
+}
+.duel {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+  margin-block: 10px 20px;
+  text-align: center;
+}
+.chance {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.chance > div {
+  margin: 9px 0;
+  height: 8px;
+  background: #efbe55;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.chance > div > div {
+  background: #32c692;
+  height: 100%;
+}
+.chance strong {
+  display: block;
+  color: var(--green-desk);
+}
+.chance span {
+  float: right;
+  color: var(--gold-desk);
+}
+.left a {
+  display: block;
+  margin-top: 16px;
+  color: var(--gold-desk);
+}
+.team + .team,
+.lines > div + div {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-desk);
+}
+.team > div {
+  display: flex;
+  gap: 6px;
+}
+.team span {
+  display: grid;
+  flex: 1;
+  text-align: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.team span b {
+  padding: 4px 0;
+  background: #752e3e;
+  border-radius: 5px;
+}
+.team span b[data-win="true"] {
+  background: #106650;
+}
+.lines {
+  grid-area: lines;
+}
+.frame .grid .finder {
+  grid-area: hero;
+  border-color: #a48243;
+  padding: clamp(12px, 1.35vw, 24px);
+}
+.frame .grid .finder h2 {
+  padding: 0;
+  color: #fff8ee !important;
+  font-size: clamp(16px, 1.35vw, 23px) !important;
+}
+.intro,
+.filters,
+.pages,
+.quote {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.intro {
+  justify-content: space-between;
+  color: var(--quiet);
+}
+.frame .intro button,
+.frame .pages button,
+.frame .filters button {
+  background: none !important;
+  color: var(--gold-desk) !important;
+  border: none;
+  min-height: 38px;
+  padding: 4px;
+  cursor: pointer;
+  font: inherit;
+}
+.filters {
+  overflow: auto;
+  scrollbar-width: thin;
+  margin: 8px 0 14px;
+}
+.frame .filters button {
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid #ffffff40 !important;
+  border-radius: 99px;
+  padding: 6px 12px;
+  text-transform: uppercase;
+  color: var(--quiet) !important;
+}
+.frame .filters button[aria-pressed="true"],
+.frame .row .add {
+  background: linear-gradient(135deg, #ffe599, #d6a642) !important;
+  color: #261a10 !important;
+}
+.finder ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff08;
+  border: 1px solid var(--line-desk);
+  border-radius: 12px;
+  padding: 14px;
+}
+.row :global(.nr-face) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #382e39;
+  align-items: center;
+}
+.row :global(.nr-face) > span {
+  font-size: 15px;
+}
+.row b {
+  font-size: 16px;
+}
+.meta {
+  display: block;
+  margin: 2px 0 6px;
+}
+.quote {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.quote strong {
+  background: #12524266;
+  color: #63e7b9;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.model,
+.hits {
+  display: inline-block;
+  font-size: 13px;
+  margin: 5px 10px 0 0;
+}
+.hits {
+  color: #76edbb;
+}
+.frame .row .add {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.frame .row .add[aria-pressed="true"] {
+  background: #56e6ac !important;
+}
+.add:disabled {
+  opacity: 0.5;
+}
+.pages {
+  justify-content: center;
+  background: #e1ac3312;
+  border-radius: 9px;
+  border: 1px solid #9c7c47;
+  margin: 12px 0 6px;
+}
+.mobile {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "hero" "left" "lines";
+    grid-template-rows: auto;
+  }
+  .grid:not(:has([aria-label="Active slip builder"])) .lines {
+    grid-row: auto;
+  }
+  .mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    padding-top: 6px;
+  }
+  .mobile label {
+    max-width: 45%;
+    padding-inline: 7px;
+  }
+  .frame .mobile input {
+    width: 100%;
+    min-width: 0;
+    background: none !important;
+    border: 0 !important;
+    color: white !important;
+    font-size: 16px;
+    padding: 6px !important;
+  }
+  .frame .strip > div button {
+    min-width: 140px;
+    padding: 7px !important;
+  }
+  .frame .strip strong {
+    font-size: 12px;
+  }
+  .row {
+    grid-template-columns: 36px minmax(0, 1fr) 44px;
+    gap: 7px;
+    padding: 11px 0;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--line-desk);
+    border-radius: 0;
+  }
+  .row b {
+    font-size: 14px;
+  }
+  .finder ul {
+    gap: 0;
+  }
+  .quote,
+  .model,
+  .hits {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .frame .filters button {
+    font-size: 11px;
+    padding-inline: 9px;
+  }
+  .frame .filters {
+    margin: 4px 0 8px;
+  }
+}
+.frame :global(.nhl-desk-title) {
+  font-size: 18px !important;
+  line-height: 42px;
+  margin: 0;
+  color: var(--nv-gold);
+}
+.frame :global(.desk-tabs .desk-tabs-bar) {
+  max-width: 100%;
+  min-width: 0;
+}
+.team span > i {
+  height: 48px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2px;
+}
+.team i i {
+  width: 30%;
+  max-width: 18px;
+  background: #39c695;
+  border-radius: 3px 3px 0 0;
+}
+.team i i + i {
+  background: var(--gold-desk);
+}
+@media (max-width: 1050px) {
+  .frame :global(.nhl-desk-title),
+  .team span > i,
+  .team:empty,
+  .left section > small {
+    display: none;
+  }
+}
