@@ -1,0 +1,44 @@
+name: Contract incentive progress
+# Nightly: reconcile tracked NFL contract incentives against nflverse weekly player stats and write
+# progress snapshots (scripts/contract-progress/run.ts). It connects as the least-privilege role
+# contract_progress_writer, never the service role: it can insert nflverse progress and nothing else.
+# Logs counts only (public repo). Without the CONTRACT_PROGRESS_DATABASE_URL secret it does nothing.
+# The schedule is OFF until the repository variable CONTRACT_PROGRESS_ENABLED is set to 'true' (Elo,
+# #340): merging alone starts nothing against production. A manual run (workflow_dispatch) still works.
+on:
+  schedule:
+    - cron: '41 11 * * *'
+  workflow_dispatch:
+    inputs:
+      season:
+        description: NFL season (YYYY); default the current one
+        type: string
+        default: ''
+      dry_run:
+        description: Reconcile without writing
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: contract-progress
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.event_name == 'workflow_dispatch' || vars.CONTRACT_PROGRESS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CONTRACT_PROGRESS_DATABASE_URL: ${{ secrets.CONTRACT_PROGRESS_DATABASE_URL }}
+      CONTRACT_PROGRESS_DATABASE_CA: ${{ secrets.CONTRACT_PROGRESS_DATABASE_CA }}
+      SEASON: ${{ inputs.season }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Reconcile
+        shell: bash
+        run: npx tsx scripts/contract-progress/run.ts ${SEASON:+--season="$SEASON"} ${{ inputs.dry_run && '--dry-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"

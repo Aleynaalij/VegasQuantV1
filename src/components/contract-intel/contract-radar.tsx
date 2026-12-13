@@ -41,6 +41,10 @@ export default function ContractRadar() {
               <b>Synthetic demonstration.</b> Invented players, contracts and sources. No real contract data is loaded until
               sourcing is licensed and the registry is approved.
             </p>
+            <p className="ci-muted">
+              <Link href="/admin/contract-intelligence/registry">Open the incentive registry</Link> to record sourced
+              incentives and work the review queue.
+            </p>
           </header>
 
           <div className="ci-controls">
