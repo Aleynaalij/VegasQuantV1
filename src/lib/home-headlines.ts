@@ -14,6 +14,7 @@ export type Headline = {
   player: string | null;
   link: string | null;
   sourceUrl: string | null;
+  publishUntil: number | null;
   /** Headshot, else the two teams' logos, else nothing. */
   photo: string | null;
   logos: string[];
@@ -98,6 +99,10 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
       player: text(r.player, 60),
       link: typeof r.link === "string" && LINK.test(r.link) && !r.link.includes("..") ? r.link : null,
       sourceUrl: source(r.source_url),
+      publishUntil:
+        typeof r.publish_until === "string" && Number.isFinite(Date.parse(r.publish_until))
+          ? Date.parse(r.publish_until)
+          : null,
       photo: headshotUrl(sport, athlete),
       logos: logos.length === 2 ? logos : logos.slice(0, 1),
       teams,
@@ -133,4 +138,9 @@ function trimLead(headline: string | null, kind: HeadlineKind | null) {
   const lead = LEADS[kind];
   const out = lead ? headline.replace(lead, "") : headline;
   return out ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+}
+
+/** Expiration is independent of successful refetches. Missing deadlines fail closed on Home. */
+export function currentHeadlines(items: Headline[], now: number): Headline[] {
+  return items.filter((h) => h.publishUntil !== null && h.publishUntil > now);
 }

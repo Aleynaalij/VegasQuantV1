@@ -32,6 +32,17 @@ grant execute on all functions in schema auth to anon, authenticated;
 await db.exec(fs.readFileSync("supabase/migrations/20261212120000_home_headlines.sql", "utf8"));
 await db.exec(fs.readFileSync("supabase/migrations/20261213030000_home_headline_room_links.sql", "utf8"));
 
+const existingPromo = "00000000-0000-4000-8000-0000000000f1";
+const held = (await db.query(
+  `insert into private.home_headlines
+    (id,kind,sport,status,headline,link,source_url,publish_until,reviewed_at,reviewed_by)
+    values ($1,'custom','nfl','approved','Existing NFL promo','/nfl','https://example.com/nfl',now()+interval '2 hours',now(),$2)
+    returning publish_until`, [existingPromo, admin],
+)).rows[0].publish_until;
+await db.exec(fs.readFileSync("supabase/migrations/20261213140500_home_headline_publication_window.sql", "utf8"));
+assert.deepEqual((await db.query("select publish_until from private.home_headlines where id=$1",[existingPromo])).rows[0].publish_until, held);
+await db.query("delete from private.home_headlines where id=$1",[existingPromo]);
+
 const now = "2026-12-12T12:00:00Z";
 const g = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 // NBA: season of 12 finals per team so averages and records exist.
@@ -126,7 +137,7 @@ assert.equal(home.length, 1);
 assert.equal(home[0].headline, "Fixture Scorer drops 34 on CCC");
 assert.equal(home[0].athlete_id, "1001");
 assert.equal(home[0].link, "/nba/games/x", "a headline links to its game's room, not the desk");
-assert.deepEqual(Object.keys(home[0]).sort(), ["athlete_id", "dek", "event_at", "headline", "id", "kind", "link", "opp_abbr", "opp_id", "player", "source_url", "sport", "team_abbr", "team_id"].sort());
+assert.deepEqual(Object.keys(home[0]).sort(), ["athlete_id", "dek", "event_at", "headline", "id", "kind", "link", "opp_abbr", "opp_id", "player", "publish_until", "source_url", "sport", "team_abbr", "team_id"].sort());
 
 // A hand-written headline needs a source, stays a draft until approved, and runs at most 7 days.
 await assert.rejects(as(admin, "aal2", "select public.headline_create($1)", [{ headline: "Fixture boxer wins the title", sport: "other" }]), /custom_source/);
@@ -140,9 +151,18 @@ await as(admin, "aal2", "select public.headline_review($1, 'approve')", [custom.
 home = (await as(null, null, "select public.home_headlines() h"))[0].h;
 assert.equal(home[0].headline, "Fixture boxer wins the title", "hand-written headlines lead");
 assert.equal(home[0].source_url, "https://example.com/fight");
+const cutoff = home[0].publish_until;
+const duration = (await db.query(
+  "select extract(epoch from (publish_until-reviewed_at))::int as seconds from private.home_headlines where id=$1",
+  [custom.id],
+)).rows[0].seconds;
+assert.equal(duration, 86400);
+await as(admin, "aal2", "select public.headline_review($1, 'approve', $2)", [custom.id, "Fixture boxer first to win three titles"]);
+assert.equal((await as(null, null, "select public.home_headlines() h"))[0].h[0].publish_until, cutoff);
 
 // Taking one down, and the window closing, both remove it from Home.
 await as(admin, "aal2", "select public.headline_review($1, 'reject')", [custom.id]);
+await assert.rejects(as(admin, "aal2", "select public.headline_review($1, 'approve')", [custom.id]), /taken down/);
 await db.exec(`update private.home_headlines set publish_until = now() - interval '1 minute' where status = 'approved'`);
 assert.deepEqual((await as(null, null, "select public.home_headlines() h"))[0].h, []);
 // A past-window draft cannot be approved.

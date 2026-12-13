@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { headshotUrl, parseHeadlines, sized, teamLogo } from "../src/lib/home-headlines";
+import { currentHeadlines, headshotUrl, parseHeadlines, sized, teamLogo } from "../src/lib/home-headlines";
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -123,4 +123,12 @@ test("home headliner: holds a placeholder while props load instead of flashing a
   assert.ok(wait > 0, "loading guard present");
   assert.ok(wait < hl.indexOf("shownGame?.live"), "guard runs before any game or score card");
   assert.match(hl.slice(wait, wait + 400), /h3-hl-loading/);
+});
+
+test("Home discards cards at the published deadline even without a fresh response", () => {
+  const deadline = "2026-12-14T13:39:00.000Z";
+  const now = Date.parse(deadline);
+  const cards = parseHeadlines([row({ publish_until: deadline }), row({ publish_until: "invalid" })]);
+  assert.equal(currentHeadlines(cards, now - 1).length, 1);
+  assert.deepEqual(currentHeadlines(cards, now), []);
 });

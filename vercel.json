@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/home-headline-window": false,
       "codex/nfl-incentive-radar": false,
       "codex/home-speed": false,
       "codex/home-sport-spacing": false,
