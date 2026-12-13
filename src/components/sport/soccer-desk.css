@@ -562,3 +562,8 @@ html[data-theme] body :is(.soccer-leagues, .soccer-dates) button:focus-visible {
 .epl-player-form table {width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
 .epl-player-form :is(td,th) {padding:6px 3px;border-bottom:1px solid var(--line)}
 .epl-player-form :is(td,th):first-child {text-align:left;width:52%}
+.soccer-match-link {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+}

@@ -1,0 +1,101 @@
+.soccer-match-page {
+  display: grid;
+  gap: 18px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.soccer-match-back {
+  justify-self: start;
+  color: var(--muted);
+  font-weight: 700;
+}
+.soccer-match-head {
+  display: grid;
+  gap: 10px;
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  text-align: center;
+}
+.soccer-match-head h1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: clamp(16px, 4.5vw, 24px);
+}
+.soccer-match-head h1 > b {
+  font:
+    800 clamp(28px, 9vw, 44px) / 1 var(--font-board),
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.soccer-match-side {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.soccer-match-side small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.soccer-match-status {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+.soccer-match-live {
+  color: var(--live, #ff5a5a);
+}
+.soccer-match-events ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.soccer-match-events li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.soccer-match-events time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.soccer-match-events
+  li:is([data-kind="goal"], [data-kind="penalty"], [data-kind="own-goal"])
+  b {
+  color: var(--gold);
+}
+.soccer-match-events li[data-kind="red-card"] b {
+  color: #ff6b6b;
+}
+.soccer-match-stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.soccer-match-stats :is(td, th) {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.soccer-match-stats tbody th {
+  color: var(--muted);
+  font-weight: 600;
+}
