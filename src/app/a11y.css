@@ -94,8 +94,9 @@ html[data-theme] body .desk-hero h1 {
   }
 }
 
-/* Home sport chips: two per row at 200% text so "NBA" and "NCAAB" stay whole words. */
-@media (max-width: 359px) {
+/* Home sport chips: two per row at 200% text (under 300px) so "NBA" and "NCAAB" stay whole words.
+   Real phones (320px and up) keep the 4 + 3 rows. */
+@media (max-width: 299px) {
   html[data-theme] body .g-rail.h3-sports > .h3-sport,
   html[data-theme] body .g-rail.h3-sports > .h3-sport:nth-child(n + 5),
   html[data-theme]
