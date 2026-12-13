@@ -21,8 +21,7 @@ export const competitions = [
 export type Competition = (typeof competitions)[number][0];
 
 /**
- * What each league's desk carries (audit, Dec 13). Only the Premier League has sportsbook prices,
- * goal-scorer props and forecasts; every other competition is ESPN fixtures, scores and results.
+ * What each league's desk carries (audit, Dec 13). Only the EPL has integrated sportsbook prices and props.
  */
 export function soccerCapabilities(league: Competition) {
   return league === "eng.1"
@@ -37,8 +36,8 @@ export function soccerCapabilities(league: Competition) {
         lacks: [] as string[],
       }
     : {
-        has: ["Fixtures", "Live scores", "Results"],
-        lacks: ["sportsbook prices", "props", "forecasts"],
+        has: ["Fixtures", "Live scores", "Results", "Match research"],
+        lacks: ["sportsbook prices", "props"],
       };
 }
 export type Board = {
