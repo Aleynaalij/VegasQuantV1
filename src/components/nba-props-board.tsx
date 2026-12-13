@@ -225,14 +225,18 @@ export function PropRowItem({
   );
 }
 
-/** The line a deep link pointed at: book, side, line, price and when FanDuel's quote was captured. */
+/**
+ * The player's current FanDuel line for a deep link (Home's prop cards): book, side, line, price
+ * and capture time. The link carries player, game and stat only, not the clicked quote, so this
+ * names the line now on the board rather than claiming it is the one clicked; it updates on refresh.
+ */
 function PickedLine({ r }: { r: PropRow }) {
   const s = side(r);
   return (
     <p className="pf-picked" role="status">
-      <b>The line you opened:</b> {r.trend.player}{" "}
+      <b>Current FanDuel line:</b> {r.trend.player}{" "}
       {s.over ? "over" : "under"} {r.trend.line} {SHORT[r.trend.market]}{" "}
-      {odds(s.price)} at FanDuel,{" "}
+      {odds(s.price)},{" "}
       {r.trend.observedAt
         ? `captured ${capturedAt(r.trend.observedAt)}`
         : "capture time unknown"}
