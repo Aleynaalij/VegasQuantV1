@@ -1,5 +1,5 @@
 import { isLiveStatus, isDoneStatus } from "./desk-stats";
-import { nhlBuilderMarkets } from "./builder-markets";
+import { nhlBuilderMarkets, nhlRecordedPairs } from "./builder-markets";
 import { nhlSogLines, sogLineFor } from "./nhl-sog-lines";
 import {
   playerKey,
@@ -25,6 +25,8 @@ export type HockeyRow = {
   team: string | null;
   stat: keyof typeof labels;
   projection: Projection | null;
+  quote?: Pick<SlipLeg, "line" | "over" | "under">;
+  recordedAt?: string;
   leg?: SlipLeg;
   scorer?: ScorerRead;
 };
@@ -67,7 +69,17 @@ export function finderRows(
     teams.set(key, teams.has(key) ? null : s.team_id);
   }
   const rows: HockeyRow[] = [];
-  for (const leg of nhlBuilderMarkets(page, now)) {
+  const quotes = [
+    ...nhlBuilderMarkets(page, now),
+    ...nhlRecordedPairs(page, now),
+  ];
+  const counts = new Map<string, number>();
+  for (const q of quotes) {
+    if (q.stat !== "SOG") continue;
+    const k = q.key.split("|")[0] + ":" + playerKey(q.player);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  for (const leg of quotes) {
     const id = leg.key.split("|")[0],
       game = eligible.get(id);
     if (
@@ -75,11 +87,15 @@ export function finderRows(
       (leg.stat !== "PTS" && leg.stat !== "GOALS" && leg.stat !== "SOG")
     )
       continue;
-    if (
-      leg.stat === "SOG" &&
-      !sogLineFor(lines, model.roster, id, leg.player, now)
-    )
-      continue;
+    if (leg.stat === "SOG") {
+      const k = id + ":" + playerKey(leg.player);
+      if (counts.get(k) !== 1 || model.roster.get(k) !== 1) continue;
+      if (
+        !("recordedAt" in leg) &&
+        !sogLineFor(lines, model.roster, id, leg.player, now)
+      )
+        continue;
+    }
     const teamId = teams.get(id + ":" + playerKey(leg.player));
     const team =
       [game.away, game.home].find((t) => t.provider_id === teamId)
@@ -93,7 +109,8 @@ export function finderRows(
       game,
       team,
       player: leg.player,
-      leg,
+      quote: { line: leg.line, over: leg.over, under: leg.under },
+      ...("recordedAt" in leg ? { recordedAt: leg.recordedAt } : { leg }),
       stat: leg.stat,
       projection,
     });
@@ -107,7 +124,10 @@ export function finderRows(
     const game = eligible.get(r.game_id);
     if (
       !game ||
-      !currentUntil ||
+      !(Date.parse(r.observed_at) <= now) ||
+      !(Date.parse(r.expires_at ?? "") > Date.parse(r.observed_at)) ||
+      !Number.isInteger(r.odds) ||
+      Math.abs(r.odds) < 100 ||
       Date.parse(game.start_time) !== Date.parse(r.start_time)
     )
       continue;
@@ -119,12 +139,14 @@ export function finderRows(
       team: r.team_abbr,
       stat: "Anytime",
       scorer: r,
+      recordedAt: currentUntil ? undefined : r.observed_at,
       projection:
         p && (!r.athlete_id || r.athlete_id === p.athleteId) ? p : null,
     });
   }
   return rows.sort(
     (a, b) =>
+      Number(!!a.recordedAt) - Number(!!b.recordedAt) ||
       Number(!!b.projection) - Number(!!a.projection) ||
       a.game.start_time.localeCompare(b.game.start_time) ||
       (b.projection?.goal ?? 0) - (a.projection?.goal ?? 0),

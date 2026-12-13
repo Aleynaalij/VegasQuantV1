@@ -153,7 +153,11 @@ export function nflBuilderMarkets(
   return pairs(rows, now);
 }
 
-export function nhlBuilderMarkets(page: SportPage, now: number) {
+function nhlOutcomes(
+  page: SportPage,
+  now: number,
+  latestPullOnly = false,
+): Outcome[] {
   if (page.sport !== "nhl" || page.access !== true) return [];
   const games = new Map(
     (page.games ?? [])
@@ -167,45 +171,81 @@ export function nhlBuilderMarkets(page: SportPage, now: number) {
       )
       .map((g) => [g.id, g]),
   );
+  const latestPull = new Map<string, number>();
   const newest = new Map<string, number>();
   for (const m of page.markets ?? []) {
     const time = Date.parse(m.observed_at);
     if (m.sport === "nhl" && m.book === "FanDuel" && Number.isFinite(time)) {
+      if (latestPullOnly && m.market.startsWith("player_")) {
+        const pulled = Date.parse(m.source?.retrieved_at ?? "");
+        if (Number.isFinite(pulled))
+          latestPull.set(
+            m.game_id,
+            Math.max(latestPull.get(m.game_id) ?? -Infinity, pulled),
+          );
+      }
       const key = `${m.game_id}|${m.market}`;
       newest.set(key, Math.max(newest.get(key) ?? -Infinity, time));
     }
   }
-  return pairs(
-    (page.markets ?? []).flatMap((m): Outcome[] => {
-      const g = games.get(m.game_id);
-      const observed = Date.parse(m.observed_at);
-      if (
-        !g ||
-        m.sport !== "nhl" ||
-        m.book !== "FanDuel" ||
-        m.period !== "full_game" ||
-        m.settlement !== "skater_stats_excluding_shootout" ||
-        !m.source?.url.startsWith("https://") ||
-        observed !== newest.get(`${m.game_id}|${m.market}`)
-      )
-        return [];
-      return [
-        {
-          sport: "nhl",
-          gameId: g.id,
-          game: `${g.away.name} @ ${g.home.name}`,
-          tipoff: g.start_time,
-          market: m.market,
-          player: m.player ?? "",
-          athleteId: m.athlete_id,
-          line: m.line,
-          price: m.odds,
-          direction: m.direction,
-          observed,
-          expires: Date.parse(m.expires_at),
-        },
-      ];
-    }),
-    now,
+  return (page.markets ?? []).flatMap((m): Outcome[] => {
+    const g = games.get(m.game_id);
+    const observed = Date.parse(m.observed_at);
+    if (
+      !g ||
+      m.sport !== "nhl" ||
+      m.book !== "FanDuel" ||
+      m.period !== "full_game" ||
+      m.settlement !== "skater_stats_excluding_shootout" ||
+      !m.source?.url.startsWith("https://") ||
+      (latestPull.has(m.game_id) &&
+        Date.parse(m.source.retrieved_at) !== latestPull.get(m.game_id)) ||
+      observed !== newest.get(`${m.game_id}|${m.market}`)
+    )
+      return [];
+    return [
+      {
+        sport: "nhl",
+        gameId: g.id,
+        game: `${g.away.name} @ ${g.home.name}`,
+        tipoff: g.start_time,
+        market: m.market,
+        player: m.player ?? "",
+        athleteId: m.athlete_id,
+        line: m.line,
+        price: m.odds,
+        direction: m.direction,
+        observed,
+        expires: Date.parse(m.expires_at),
+      },
+    ];
+  });
+}
+
+export function nhlBuilderMarkets(page: SportPage, now: number) {
+  return pairs(nhlOutcomes(page, now), now);
+}
+
+// Validate each latest market at its recorded instant. Never export a historical slip leg.
+export function nhlRecordedPairs(page: SportPage, now: number) {
+  const snapshots = new Map<number, Outcome[]>();
+  for (const o of nhlOutcomes(page, now, true)) {
+    if (!(o.observed <= now)) continue;
+    const group = snapshots.get(o.observed) ?? [];
+    group.push(o);
+    snapshots.set(o.observed, group);
+  }
+  return [...snapshots].flatMap(([at, group]) =>
+    pairs(group, at)
+      .filter((l) => Date.parse(l.expiresAt ?? "") <= now)
+      .map(({ key, player, stat, line, over, under }) => ({
+        key,
+        player,
+        stat,
+        line,
+        over,
+        under,
+        recordedAt: new Date(at).toISOString(),
+      })),
   );
 }
