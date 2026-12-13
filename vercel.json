@@ -78,7 +78,8 @@
       "claude/home-labels": false,
       "claude/account-owner-ufc": false,
       "claude/a11y-boxing-queue": false,
-      "claude/nhl-shots-nba-finder": false
+      "claude/nhl-shots-nba-finder": false,
+      "claude/home-redesign": false
     }
   },
   "headers": [

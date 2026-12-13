@@ -1,0 +1,524 @@
+/* Home redesign (Mike, Dec 13). Scoped to .home3.hr so the other Home variants keep their look.
+   Phones: one full-bleed column. Desktop (pointer + 1024px): main column left, Tonight's Board
+   panel right. Tokens come from glass.css and premium.css (--gold, --green, --line, --text...). */
+
+.home3.hr {
+  gap: 18px;
+  max-width: 1320px;
+}
+
+/* ---------- Greeting: compact ---------- */
+.home3.hr .h3-hello {
+  padding-top: 4px;
+}
+.home3.hr .h3-hello h1 {
+  font: 400 clamp(28px, 8vw, 40px) / 1.06 var(--font-display);
+  color: var(--text);
+}
+.home3.hr .h3-hello p {
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* ---------- Sports: one row of pills ---------- */
+.home3.hr .g-rail.h3-sports {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: -4px -16px 0;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.home3.hr .g-rail.h3-sports::-webkit-scrollbar {
+  display: none;
+}
+.home3.hr .g-rail.h3-sports > .h3-sport {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text);
+  overflow-wrap: normal;
+}
+.home3.hr .g-rail.h3-sports > .h3-sport svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Layout grid ---------- */
+.hr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  min-width: 0;
+}
+.hr-grid > * {
+  min-width: 0;
+}
+.hr-spot:empty,
+.hr-streaks:empty {
+  display: none;
+}
+
+/* ---------- Spotlight: headlines or the computed headliner, compact ---------- */
+.home3.hr .hh-card {
+  border-color: rgb(232 196 106 / 42%);
+  min-height: 0;
+}
+.home3.hr .hh-card h2 {
+  color: var(--gold);
+  font-size: clamp(21px, 5.6vw, 34px);
+}
+.home3.hr .hh-foot .hh-action {
+  border-color: rgb(232 196 106 / 60%);
+  background: rgb(232 196 106 / 8%);
+  color: var(--gold);
+}
+.home3.hr .h3-headliner {
+  min-height: 0;
+  border-color: rgb(232 196 106 / 42%);
+}
+
+/* ---------- Section heads ---------- */
+.hl-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.hl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hl-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 800 13px/1.2 var(--font-display, inherit);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.hl-head h2 span {
+  color: var(--gold);
+  opacity: 0.85;
+}
+.hl-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold) !important;
+  white-space: nowrap;
+}
+
+/* ---------- Player line cards ---------- */
+.hl-rail {
+  display: flex;
+  gap: 12px;
+  margin-inline: -16px;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.hl-rail::-webkit-scrollbar {
+  display: none;
+}
+.hl-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  flex: none;
+  width: min(300px, 80vw);
+  min-height: 150px;
+  padding: 16px;
+  scroll-snap-align: start;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 7%),
+    rgb(255 255 255 / 2%)
+  );
+  box-shadow: var(--glass-edge);
+}
+.hl-card.h3-skeleton {
+  min-height: 150px;
+}
+.hl-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.hl-who .h3-face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.hl-who > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hl-who b {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hl-who small {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hl-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.hl-line b {
+  font: 800 30px/1 var(--font-display, inherit);
+  letter-spacing: -0.02em;
+  color: #fbf3e4;
+}
+.hl-line span {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.hl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.hl-badge {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgb(232 196 106 / 12%);
+  color: var(--gold);
+  font-weight: 600;
+}
+.hl-badge.hl-muted {
+  background: rgb(255 255 255 / 6%);
+  color: var(--muted);
+  font-weight: 500;
+}
+.hl-card.hl-recorded .hl-line b {
+  color: var(--muted);
+}
+.hl-flame {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgb(255 138 76 / 40%);
+  background: rgb(255 138 76 / 10%);
+  color: #ffae7a;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hl-flame.under {
+  border-color: rgb(122 170 255 / 40%);
+  background: rgb(122 170 255 / 10%);
+  color: #a9c6ff;
+}
+/* Streak cards live in the rail on desktop only; phones get the one-line list instead. */
+.hl-streak-card {
+  display: none;
+}
+
+/* ---------- Streaks: one-line rows ---------- */
+.hl-streak-list {
+  display: grid;
+  gap: 8px;
+}
+.hl-streak-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 4%);
+  font-size: 15px;
+  color: var(--muted);
+}
+.hl-streak-row svg {
+  flex: none;
+  color: #ff8a4c;
+}
+.hl-streak-row.under svg {
+  color: #7aaaff;
+}
+.hl-streak-row b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* ---------- Board: compact rows ---------- */
+.home3.hr .hr-board .h3-heading .h3-eyebrow {
+  display: none;
+}
+.home3.hr .hr-board .h3-heading h2 {
+  font-size: 24px;
+}
+.home3.hr .hr-board .h3-board {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.home3.hr .hr-board .h3-game {
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 16px;
+}
+
+/* ---------- Desktop: two columns ---------- */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .home3.hr {
+    display: block;
+    padding: 14px 32px 16px;
+  }
+  .home3.hr > * + * {
+    margin-top: 18px;
+  }
+  .home3.hr .h3-hello {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+  }
+  .home3.hr .h3-hello h1 {
+    font-size: 30px;
+  }
+  .home3.hr .h3-hello p {
+    margin: 0;
+  }
+  .home3.hr .g-rail.h3-sports {
+    margin: 0;
+    padding: 0 0 4px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+  .home3.hr .g-rail.h3-sports > .h3-sport {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .home3.hr .g-rail.h3-sports > .h3-sport:hover,
+  .home3.hr .g-rail.h3-sports > .h3-sport:focus-visible {
+    background: rgb(255 255 255 / 6%);
+    color: var(--gold);
+  }
+  .home3.hr .g-rail.h3-sports > .h3-sport:hover svg,
+  .home3.hr .g-rail.h3-sports > .h3-sport:focus-visible svg {
+    color: var(--gold);
+  }
+  .hr-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 0.48fr);
+    grid-template-areas:
+      "spot board"
+      "lines board"
+      "dealer board"
+      ". board";
+    grid-template-rows: auto auto auto 1fr;
+    gap: 26px 30px;
+    align-items: start;
+  }
+  .hr-spot {
+    grid-area: spot;
+  }
+  .hr-lines {
+    grid-area: lines;
+  }
+  .hr-dealer {
+    grid-area: dealer;
+  }
+  .hr-board {
+    grid-area: board;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: linear-gradient(
+      155deg,
+      rgb(255 255 255 / 7%),
+      rgb(255 255 255 / 2%)
+    );
+    box-shadow: var(--glass-edge);
+  }
+  .hr-streaks {
+    display: none;
+  }
+  .hl-streak-card {
+    display: grid;
+  }
+  .hl-rail {
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+  }
+  .hl-card {
+    width: 300px;
+  }
+  .home3.hr .hh-card {
+    min-height: 300px;
+    padding: 30px 30px 26px;
+  }
+  .home3.hr .hh-photo {
+    width: clamp(220px, 26vw, 340px);
+    margin: -30px -30px -26px 0;
+  }
+  .home3.hr .hh-photo img {
+    max-height: 300px;
+  }
+  .home3.hr .hh-mark {
+    width: 320px;
+    height: 320px;
+    right: -40px;
+  }
+  .home3.hr .hh-card h2 {
+    font-size: clamp(30px, 2.6vw, 42px);
+    text-transform: uppercase;
+  }
+  .home3.hr .hr-board .h3-chips {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .home3.hr .hr-dealer .h3-heading h2 {
+    font-size: 22px;
+  }
+}
+
+/* ---------- Fixes after the first review pass ---------- */
+.home3.hr .hl-head h2,
+.home3.hr .hl-head h2 span {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.home3.hr .hl-head h2 {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home3.hr .h3-chips button[aria-pressed="true"] small {
+  color: #3a2a10;
+}
+.home3.hr .hl-streak-row {
+  font-size: 14px;
+  line-height: 1.35;
+}
+/* Board rows: one line per game ("Away vs Home", then time and sport) on the phone layout. */
+.h3-game-line {
+  display: none;
+}
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .home3.hr .hr-board .h3-game-line {
+    display: grid;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+  }
+  .home3.hr .hr-board .h3-game-line b {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .home3.hr .hr-board .h3-game-line small {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .home3.hr .hr-board :is(.h3-teams, .h3-when) {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  /* The sport row leads on the left, the greeting sits at its right (Mike's desktop mockup). */
+  .home3.hr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    row-gap: 22px;
+    align-items: center;
+  }
+  .home3.hr > * + * {
+    margin-top: 0;
+  }
+  .home3.hr > * {
+    grid-column: 1 / -1;
+  }
+  .home3.hr > .h3-sports {
+    grid-row: 1;
+    grid-column: 1;
+    justify-content: flex-start;
+  }
+  .home3.hr > .h3-hello {
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: flex-end;
+    text-align: right;
+  }
+  .home3.hr .h3-hello h1 {
+    font-size: 16px;
+    font-family: var(--font-body);
+    color: var(--muted);
+  }
+  .home3.hr .h3-hello h1 b {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .home3.hr .h3-hello p {
+    font-size: 15px;
+  }
+}
+/* The dark theme forces heading and small-text colors with !important; these two are deliberate. */
+html[data-theme] .home3.hr .hl-head h2 {
+  color: var(--gold) !important;
+}
+html[data-theme] .home3.hr .h3-chips button[aria-pressed="true"] small {
+  color: #3a2a10 !important;
+}
