@@ -25,7 +25,11 @@ export default function Page() {
           framed && <span id="nhl-date" className={shared.context} />
         }
       >
-        <SportDesk sport="nhl" burgundyShortcuts={framed} framed={framed} />
+        <SportDesk
+          sport="nhl"
+          burgundyShortcuts={framed}
+          framed={burgundyPresentationEnabled()}
+        />
       </Shell>
     </div>
   );
