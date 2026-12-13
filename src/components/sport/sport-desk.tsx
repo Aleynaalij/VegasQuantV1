@@ -7,6 +7,7 @@ import type { NewSport, SportPage } from "@/lib/sport-contract";
 import { homeMoneylines, slateGame } from "@/lib/sport-page";
 import { onUserChange } from "@/lib/auth-user";
 import { SPORTS } from "@/lib/sports";
+import NhlDashboard from "./nhl-dashboard";
 import SportBrief from "./sport-brief";
 import SportSlate from "./sport-slate";
 import SportMarkets from "./sport-markets";
@@ -181,7 +182,20 @@ export default function SportDesk({
     const tabs: DeskTab[] =
       sport === "nhl"
         ? [
-            games$,
+            {
+              id: "games",
+              label: "Prop Finder",
+              icon: Crosshair,
+              panel: (
+                <NhlDashboard
+                  page={page}
+                  now={now}
+                  error={error}
+                  retry={() => setRetry((n) => n + 1)}
+                />
+              ),
+            },
+            { ...games$, id: "schedule", label: "Full slate" },
             {
               id: "scorers",
               label: "Goal scorers",
@@ -266,25 +280,29 @@ export default function SportDesk({
         {sport === "nhl" && page && !error ? (
           <FrankAnniversaryFireworks />
         ) : null}
-        <DeskHero
-          sport={sport}
-          stats={[
-            { label: "Today", value: page ? stats.today : null },
-            {
-              label: "Live",
-              value: page ? stats.live : null,
-              live: stats.live > 0,
-            },
-            {
-              label: page && !page.access ? "This week" : DATA_STATE.current,
-              value: !page
-                ? null
-                : page.access
-                  ? coverage.current
-                  : games.length,
-            },
-          ]}
-        />
+        {sport === "nhl" ? (
+          <h1 className="nhl-desk-title">NHL Desk</h1>
+        ) : (
+          <DeskHero
+            sport={sport}
+            stats={[
+              { label: "Today", value: page ? stats.today : null },
+              {
+                label: "Live",
+                value: page ? stats.live : null,
+                live: stats.live > 0,
+              },
+              {
+                label: page && !page.access ? "This week" : DATA_STATE.current,
+                value: !page
+                  ? null
+                  : page.access
+                    ? coverage.current
+                    : games.length,
+              },
+            ]}
+          />
+        )}
         <DeskTabs sport={sport} tabs={tabs} label={`${info.name} desk`} />
       </div>
     );

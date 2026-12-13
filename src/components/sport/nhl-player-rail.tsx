@@ -162,7 +162,7 @@ export default function NhlPlayerRail({
   );
 }
 
-function Face({ name, team }: { name: string; team: string | null }) {
+export function Face({ name, team }: { name: string; team: string | null }) {
   const src = faceFor("nhl", name, team);
   const [failed, setFailed] = useState<string | null>(null);
   return (
