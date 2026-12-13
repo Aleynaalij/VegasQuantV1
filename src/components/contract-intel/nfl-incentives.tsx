@@ -7,6 +7,7 @@ import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
 import { Counter } from "./nfl-counter";
 import { belongs, type Room } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
+import { needsReports } from "@/lib/nfl-report-games";
 import type { Report } from "@/lib/nfl-report-batch";
 import { markets } from "@/lib/nfl-credit";
 import { categoryLabel } from "@/lib/contract-intelligence";
@@ -38,7 +39,7 @@ async function reported(): Promise<Report[]> {
     return [];
   }
 }
-async function read() {
+async function read(gameId?: string) {
   const now = Date.now();
   const { data, error } = await supabase
     .from("contract_incentives")
@@ -73,6 +74,7 @@ async function read() {
         a.category.localeCompare(b.category) ||
         a.threshold - b.threshold,
     );
+  if (!needsReports(gameId)) return verified;
   const leads = (await reported()).filter(
     (r) =>
       !verified.some(
@@ -108,7 +110,7 @@ export default function NflIncentives({
         try {
           const { data } = await viewerAuth.getSession();
           if (!data.session || request !== generation) return;
-          const rows = await read();
+          const rows = await read(room?.id);
           if (request === generation) setCards(rows);
         } catch {
           /* Hide the panel if access or data can't be confirmed. */
@@ -126,7 +128,7 @@ export default function NflIncentives({
       data.subscription.unsubscribe();
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [room?.id]);
   const cards = room
     ? all?.filter((c) => c.baseline && belongs(c.baseline, room))
     : all;

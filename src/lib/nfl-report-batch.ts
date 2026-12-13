@@ -1,5 +1,6 @@
 // Server release artifact. Only public factual references belong here.
 // Approval is external to the request. No client-selectable batch or write API.
+import { reportGames } from "./nfl-report-games";
 import type { ReportedBaseline } from "./nfl-counter";
 import { nflContractSeason } from "./nfl-incentives";
 
@@ -39,7 +40,7 @@ const groups: Group[] = [
     ],
     match: {
       event: "401873122",
-      game: "5e6f94f7-ed46-44f0-9f1d-4a32ff94e187",
+      game: reportGames.GB,
       slug: "buf-gb-2026-2-14",
       kickoff: "2026-12-14T01:20:00Z",
     },
@@ -56,7 +57,7 @@ const groups: Group[] = [
     ],
     match: {
       event: "401873121",
-      game: "6e1f884a-e116-4279-8297-0ca55bc92af8",
+      game: reportGames.NYG,
       slug: "nyg-sea-2026-2-14",
       kickoff: "2026-12-13T21:25:00Z",
     },
