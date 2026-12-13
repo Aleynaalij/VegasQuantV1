@@ -360,6 +360,10 @@ export function Shell({
                 ["history", "performance"].includes(active) ? "page" : undefined
               }
               href={records}
+              // Owner-only: marked so an owner's view never reads as a member feature.
+              data-owner="true"
+              aria-label="Records, owner only"
+              title="Owner only"
             >
               <History size={19} />
               Records

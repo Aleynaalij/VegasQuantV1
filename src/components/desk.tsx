@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import ReplaysEntry from "@/components/game-sim/replays-entry";
 import { isCurrentHomeWeek } from "@/lib/home-week";
 import ShadowScorecard from "./shadow-scorecard";
@@ -64,6 +65,7 @@ import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
 import { deskStats } from "@/lib/desk-stats";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
+const NflIncentives = dynamic(() => import("./contract-intel/nfl-incentives"));
 const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(2)}%`);
 const value = (s: unknown) =>
   s === undefined || s === null || s === "" ? "Awaiting analyst" : String(s);
@@ -334,16 +336,19 @@ export default function DeskApp({
       label: "Research",
       icon: Sparkles,
       panel: (
-        <DeskResearch sport="nfl">
-          {access.admin ? (
-            <DeskLink
-              href="/admin/intelligence"
-              icon={ShieldCheck}
-              title="Data Intelligence"
-              note="Private · admin"
-            />
-          ) : null}
-        </DeskResearch>
+        <>
+          {!checkingAccess && access.allowed && <NflIncentives />}
+          <DeskResearch sport="nfl">
+            {access.admin ? (
+              <DeskLink
+                href="/admin/intelligence"
+                icon={ShieldCheck}
+                title="Data Intelligence"
+                note="Private · admin"
+              />
+            ) : null}
+          </DeskResearch>
+        </>
       ),
     },
     {

@@ -554,3 +554,20 @@ html[data-theme] body .vq-profile-editor .vq-profile-editor-close {
 html[data-theme] body .vq-profile .vq-profile-tagline {
   color: var(--vqp-gold);
 }
+.vq-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.vq-profile-account {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--vqp-gold);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

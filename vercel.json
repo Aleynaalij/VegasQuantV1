@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/nfl-incentive-radar": false,
       "codex/home-speed": false,
       "codex/home-sport-spacing": false,
       "codex/soccer-live-desk": false,
@@ -70,6 +71,7 @@
       "claude/audit-sweep": false,
       "claude/audit-links": false,
       "claude/home-labels": false,
+      "claude/account-owner-ufc": false,
       "claude/a11y-boxing-queue": false
     }
   },
