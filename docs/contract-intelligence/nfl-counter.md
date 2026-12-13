@@ -1,5 +1,7 @@
 # NFL incentive counter review
 
+**December 13 owner policy.** [Owner-directed assignments](../agents/owner-assignments.md) governs delegated tasks and the separate NFL reported tier. Existing registry requirements below apply to verified entries.
+
 This slice consumes the existing member-visible, active, verified registry. It has no writer, publication path, schedule or new network request to a sports provider. A draft term stays hidden. The source of a contract and the source of an official stat must be reviewed separately.
 
 ## Evidence

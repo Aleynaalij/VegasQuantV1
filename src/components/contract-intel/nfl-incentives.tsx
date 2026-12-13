@@ -7,6 +7,9 @@ import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
 import { Counter } from "./nfl-counter";
 import { belongs, type Room } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
+import type { Report } from "@/lib/nfl-report-batch";
+import { markets } from "@/lib/nfl-credit";
+import { categoryLabel } from "@/lib/contract-intelligence";
 import styles from "./nfl-incentives.module.css";
 
 type Card = NonNullable<ReturnType<typeof nflIncentiveCard>>;
@@ -20,6 +23,21 @@ const date = (t: number) =>
 const num = (n: number) =>
   n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
+async function reported(): Promise<Report[]> {
+  try {
+    const session = (await supabase.auth.getSession()).data.session;
+    if (!session) return [];
+    const response = await fetch("/api/nfl/incentives", {
+      cache: "no-store",
+      headers: { Authorization: "Bearer " + session.access_token },
+    });
+    if (!response.ok) return [];
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
 async function read() {
   const now = Date.now();
   const { data, error } = await supabase
@@ -46,7 +64,7 @@ async function read() {
     .limit(1, { referencedTable: "contract_incentive_progress" })
     .order("id");
   if (error || !data) throw new Error("Unavailable");
-  return data
+  const verified = data
     .map((r) => nflIncentiveCard(r, Date.now()))
     .filter((c): c is Card => !!c)
     .sort(
@@ -55,6 +73,16 @@ async function read() {
         a.category.localeCompare(b.category) ||
         a.threshold - b.threshold,
     );
+  const leads = (await reported()).filter(
+    (r) =>
+      !verified.some(
+        (v) =>
+          (v.athlete === r.athlete || v.player === r.player) &&
+          v.stat === markets[r.metric] &&
+          v.threshold === r.threshold,
+      ),
+  );
+  return [...verified, ...leads];
 }
 
 export default function NflIncentives({
@@ -67,7 +95,7 @@ export default function NflIncentives({
   delayed?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [all, setCards] = useState<Card[] | null>(null);
+  const [all, setCards] = useState<(Card | Report)[] | null>(null);
   useEffect(() => {
     let generation = 0;
     let timer: number;
@@ -110,11 +138,52 @@ export default function NflIncentives({
       </h2>
       <p>{CONTRACT_DISCLAIMER}</p>
       {(expanded ? cards : cards.slice(0, 2)).map((c) => {
+        if ("metric" in c)
+          return (
+            <article key={c.id}>
+              <small>{c.team} · 2026 · Reported incentive</small>
+              <h3>{c.player}</h3>
+              <strong>
+                {categoryLabel(markets[c.metric]).label} · {num(c.threshold)}
+              </strong>
+              <p>
+                Reported by{" "}
+                <a href={c.url} target="_blank" rel="noopener noreferrer">
+                  {c.publisher} ↗
+                </a>
+                Terms and eligibility unconfirmed. Checked {date(c.checked)}.
+              </p>
+              {c.baseline ? (
+                <Counter
+                  desk={!room}
+                  baseline={c.baseline}
+                  box={box}
+                  delayed={delayed}
+                />
+              ) : (
+                <>
+                  <progress
+                    aria-label="Season progress"
+                    max={c.threshold}
+                    value={Math.min(c.threshold, c.value)}
+                  />
+                  <b>
+                    {num(c.value)} of {num(c.threshold)} ·{" "}
+                    {c.value >= c.threshold
+                      ? "Stat target reached"
+                      : num(c.threshold - c.value) + " remaining"}
+                  </b>
+                  <a href={c.source}>NFL through Week {c.throughWeek} ↗</a>
+                  <small>Payment unconfirmed.</small>
+                </>
+              )}
+            </article>
+          );
         const p = c.progress;
         return (
           <article key={c.id}>
             <small>
-              {c.team} · {c.season} · Tier {c.tier}
+              {c.team} · {c.season} · Verified incentive · Tier {c.tier}
             </small>
             <h3>{c.player}</h3>
             <strong>

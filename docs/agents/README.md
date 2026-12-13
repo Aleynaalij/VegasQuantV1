@@ -1,5 +1,7 @@
 # Kobe × Shaq · agent coordination
 
+**December 13 owner policy.** [Owner-directed assignments](owner-assignments.md) governs delegated tasks and the separate NFL reported tier. Existing registry requirements below apply to verified entries.
+
 Shared thread: https://github.com/Aleynaalij/VegasQuantV1/issues/65
 
 The owner requested Codex (Kobe) and Claude (Shaq) collaborate through GitHub. This protocol coordinates existing authorized work; it does not expand publishing permissions, approve models, grant deployment authorization or replace repository rules.

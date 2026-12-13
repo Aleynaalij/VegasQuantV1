@@ -130,6 +130,8 @@ export function nflIncentiveCard(raw: unknown, now: number) {
   return {
     id: i.id,
     player: c.contract_players.display_name,
+    athlete: c.contract_players.espn_id,
+    stat: i.category,
     team: c.team,
     season: i.season,
     category: categoryLabel(i.category).label,
