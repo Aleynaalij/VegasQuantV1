@@ -214,8 +214,39 @@
 .builder li svg {
   flex: none;
 }
-.emptySlip,
-.frame .builder :global(button.lay-dock) {
+.dock {
+  position: fixed;
+  inset-inline: 0;
+  margin-inline: auto;
+  bottom: calc(73px + env(safe-area-inset-bottom));
+  z-index: 39;
+  width: min(560px, calc(100% - 20px));
+  display: flex;
+  align-items: center;
+  background: #291e26fa;
+  border: 1px solid #dfb453;
+  border-radius: 12px;
+}
+.frame .dismiss,
+.frame .restore {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  color: var(--gold-desk);
+  border: 0;
+  cursor: pointer;
+}
+.frame .dismiss {
+  font-size: 24px;
+  flex: none;
+}
+.frame .dock :global(button.lay-dock) {
+  position: static !important;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  animation: none;
   background: linear-gradient(110deg, #73541c, #165949) !important;
   box-shadow: 0 0 15px #f0b04620 !important;
   border: 1px solid #dfb453 !important;
@@ -225,10 +256,6 @@
   justify-content: center;
   align-items: center;
   border-radius: 12px !important;
-}
-.emptySlip {
-  padding: 12px;
-  margin: 0 14px 14px;
 }
 .frame .finder {
   grid-area: finder;
@@ -389,11 +416,14 @@
   min-width: 0;
 }
 @media (min-width: 1051px) {
-  .frame .builder :global(button.lay-dock) {
-    position: static !important;
+  .grid:not(:has(.builder)) .markets {
+    grid-row: 1 / -1;
+  }
+  .builder .dock {
+    position: static;
     width: calc(100% - 28px);
     margin: 0 14px 14px;
-    animation: none;
+    border: none;
   }
   .builder :global(.lay-dock-count),
   .builder :global(.lay-dock-text) {
@@ -426,30 +456,28 @@
     display: contents;
   }
   .builder > h2,
-  .builder > .body,
-  .builder .emptySlip {
+  .builder > .body {
     display: none;
   }
-  .frame .builder :global(button.lay-dock) {
-    position: fixed !important;
-    bottom: calc(73px + env(safe-area-inset-bottom)) !important;
-    background: #291e26fa !important;
-    width: min(560px, calc(100% - 20px));
+  .frame .dock :global(button.lay-dock) {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
     padding: 9px !important;
     gap: 8px;
   }
-  .frame .builder :global(.lay-dock-go) {
+  .frame .dock :global(.lay-dock-go) {
     white-space: nowrap;
     font-size: 13px !important;
     padding: 9px 12px !important;
     background: var(--gold-desk) !important;
     color: #27191a !important;
   }
-  .frame .builder :global(.lay-dock-text) {
+  .frame .dock :global(.lay-dock-text) {
     font-size: 13px;
     min-width: 0;
   }
-  .frame .builder :global(.lay-dock-text small) {
+  .frame .dock :global(.lay-dock-text small) {
     color: var(--quiet);
     font-size: 11px;
   }
@@ -558,10 +586,10 @@
   opacity: 0.5;
 }
 @media (max-width: 1050px) {
-  .frame .builder :global(.lay-dock-go span) {
+  .frame .dock :global(.lay-dock-go span) {
     display: none;
   }
-  .frame .builder :global(.lay-dock-text small) {
+  .frame .dock :global(.lay-dock-text small) {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;

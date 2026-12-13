@@ -1,7 +1,18 @@
 import { teamPace, type TeamBoxRow } from "./nba-court";
+import { legClosed, type SlipLeg } from "./lay-slip";
 import type { NbaGame } from "./nba-board";
 import { nbaWhen } from "./nba-home";
 import { gameLines, nbaSlateGame, type NbaQuoteRow } from "./nba-slate";
+
+export function deskSlipState(
+  legs: SlipLeg[],
+  dismissed: SlipLeg[],
+  now: number,
+) {
+  const active = legs.filter((leg) => !legClosed(leg, now));
+  // Removing a leg keeps the other objects intact. Re-adding creates a fresh leg.
+  return { active, visible: active.some((leg) => !dismissed.includes(leg)) };
+}
 
 export type PlayedBox = {
   away_team: string;
