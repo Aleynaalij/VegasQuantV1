@@ -80,4 +80,19 @@ await refused(`select computed from public.contract_incentive_progress`);
 // Negative: no sequence it was not given (the identity insert above needs none).
 await db.exec(`reset role; create sequence public.other_seq; set role contract_progress_writer`);
 await refused(`select nextval('public.other_seq')`);
+// Simulate production-style drift without reading a request, response or credential.
+const isolated = async () => (await one(sql.WRITER_GUARD_SQL)).isolated;
+assert.equal(await isolated(), true);
+await db.exec(`reset role; create schema net; create table net.queue(payload text);
+  create sequence net.seq; create function net.example() returns int language sql as $$select 1$$;
+  set role contract_progress_writer`);
+assert.equal(await isolated(), false, "default function execution inherited via PUBLIC");
+await db.exec("reset role; revoke execute on function net.example() from public; set role contract_progress_writer");
+assert.equal(await isolated(), true);
+for (const privilege of ["usage on schema net", "select on table net.queue", "insert(payload) on table net.queue", "usage on sequence net.seq"]) {
+  await db.exec(`reset role; grant ${privilege} to public; set role contract_progress_writer`);
+  assert.equal(await isolated(), false, privilege);
+  await db.exec(`reset role; revoke ${privilege} from public; set role contract_progress_writer`);
+  assert.equal(await isolated(), true);
+}
 console.log("contract progress writer: ok");

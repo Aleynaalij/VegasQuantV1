@@ -5,7 +5,7 @@
  * publishing, no edits, no other tables. Never the service role (Elo, #340).
  * The repo is public: prints counts only, never names, ids, values or the connection string.
  *   CONTRACT_PROGRESS_DATABASE_URL=... npx tsx scripts/contract-progress/run.ts [--season=YYYY] [--dry-run]
- * Optional CONTRACT_PROGRESS_DATABASE_CA: the project's CA certificate (PEM), to verify the server.
+ * CONTRACT_PROGRESS_DATABASE_CA may supply a project CA. Always verify the server.
  */
 import { Client } from "pg";
 import { parseCsv } from "../../src/lib/nfl-weekly-cards";
@@ -17,7 +17,7 @@ import {
   unchanged,
   type TrackedIncentive,
 } from "../../src/lib/contract-progress";
-import { INSERT_SQL, LATEST_SQL, TRACKED_SQL } from "./sql";
+import { WRITER_GUARD_SQL, INSERT_SQL, LATEST_SQL, TRACKED_SQL } from "./sql";
 
 type Row = {
   id: string;
@@ -44,18 +44,21 @@ async function main() {
   const url = new URL(raw);
   for (const k of ["sslmode", "sslrootcert", "sslcert", "sslkey", "ssl"]) url.searchParams.delete(k);
   const ca = process.env.CONTRACT_PROGRESS_DATABASE_CA;
-  if (!ca) console.log("Note: CONTRACT_PROGRESS_DATABASE_CA is not set; the connection is encrypted but the server certificate is not verified.");
   const db = new Client({
     connectionString: url.toString(),
-    ssl: ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false },
+    ssl: { ...(ca ? { ca } : {}), rejectUnauthorized: true },
     application_name: "contract-progress",
     statement_timeout: 60000,
   });
   await db.connect();
   try {
-    const who = await db.query<{ u: string }>("select current_user as u");
-    if (who.rows[0]?.u !== "contract_progress_writer")
-      throw new Error("Refusing to run: connect as contract_progress_writer, not another role.");
+    // Both current_user and session_user must be the narrow writer, including on dry runs.
+    const { rows: [who] } = await db.query<{ u: string; login_role: string; isolated: boolean }>(WRITER_GUARD_SQL);
+    if (who?.u !== "contract_progress_writer" || who.login_role !== who.u || who.isolated !== true) {
+      console.error("Writer isolation check failed. Stop the job and review the role and pg_net grants.");
+      process.exitCode = 1;
+      return;
+    }
 
     const found = await db.query<Row>(TRACKED_SQL, [season, Object.keys(NFL_STAT_FIELDS), RECONCILED_MEASURES]);
     const tracked: TrackedIncentive[] = found.rows.map((r) => ({
@@ -101,9 +104,8 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  // A pg error message can quote a value; print only its class and code.
-  const code = (e as { code?: string })?.code;
-  console.error(code ? `Database error ${code}` : e instanceof Error ? e.message : "Failed");
-  process.exit(1);
+main().catch(() => {
+  // URL parser, TLS and database errors can include connection details or row values.
+  console.error("Contract progress failed. Check TLS, connection settings and source validation privately.");
+  process.exitCode = 1;
 });
