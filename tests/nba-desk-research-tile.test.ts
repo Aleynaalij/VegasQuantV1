@@ -25,12 +25,12 @@ test("the NBA Research tile that opens /parlays is labeled Build a Lay, not Prop
   assert.match(tab, /href="\/nba\/rules"/);
 });
 
-test("the NBA desk keeps the top Props shortcut and its /nba/props destination", () => {
+test("the NBA desk names its props tab Prop Finder, like the top shortcut and /nba/props", () => {
   assert.deepEqual(
     burgundyDesks.nba.links.find(([label]) => label === "Prop Finder"),
     ["Prop Finder", "/nba/props"],
   );
-  assert.match(home, /id: "props",\s+label: "Props"/);
+  assert.match(home, /id: "props",\s+label: "Prop Finder"/);
   assert.match(home, /<NbaPropsBoard builder \/>/);
   assert.match(
     readFileSync("src/app/nba/props/page.tsx", "utf8"),

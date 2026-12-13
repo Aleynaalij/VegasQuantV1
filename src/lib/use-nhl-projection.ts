@@ -37,6 +37,11 @@ export function useNhlProjection(enabled: boolean) {
   }, [enabled]);
   return useMemo(() => {
     const read = enabled ? inputs : null;
-    return { projections: projectSkaters(read), roster: rosterCounts(read) };
+    return {
+      projections: projectSkaters(read),
+      roster: rosterCounts(read),
+      /** False until the first inputs arrive (or while disabled). */
+      ready: read !== null,
+    };
   }, [enabled, inputs]);
 }

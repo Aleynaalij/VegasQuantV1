@@ -623,17 +623,20 @@ function BookRow({ b, r }: { b: PropRow["books"][number]; r: PropRow }) {
  */
 export default function NbaPropsBoard({ builder = false }: { builder?: boolean }) {
   const slip = useLaySlip();
-  return <NbaPropsBoardView builder={builder} slip={slip} showDock />;
+  return <NbaPropsBoardView builder={builder} slip={slip} showDock finder />;
 }
 
 export function NbaPropsBoardView({
   builder = false,
   slip,
   showDock = false,
+  finder = false,
 }: {
   builder?: boolean;
   slip: LaySlipApi;
   showDock?: boolean;
+  /** Head it as the Prop Finder (NBA desk tab, /nba/props), not as Build a Lay's NBA step. */
+  finder?: boolean;
 }) {
   const params = useSearchParams();
   const [slate, setSlate] = useState<Slate | null>(null);
@@ -806,17 +809,21 @@ export function NbaPropsBoardView({
     <div className="pf">
       <header className="pf-head">
         <p className="pf-kicker">
-          {builder ? "Build a lay · NBA props" : "NBA · Prop Finder"}
+          {builder && !finder ? "Build a lay · NBA props" : "NBA · Prop Finder"}
         </p>
         {builder ? (
-          <h2 className="pf-title">Pick your legs</h2>
+          <h2 className="pf-title">
+            {finder ? "Tonight\u2019s props, ranked" : "Pick your legs"}
+          </h2>
         ) : (
           <h1>Tonight&rsquo;s props, ranked</h1>
         )}
         <p className="pf-note">
-          {builder
-            ? "Tap + to add a prop to your slip, tap a player for the full breakdown."
-            : "Every FanDuel points and rebounds line, scored against each player\u2019s game log. Tap a player for the full breakdown."}
+          {builder && finder
+            ? "Every FanDuel points and rebounds line, scored against each player\u2019s game log. Tap + to add one to a lay, tap a player for the full breakdown."
+            : builder
+              ? "Tap + to add a prop to your slip, tap a player for the full breakdown."
+              : "Every FanDuel points and rebounds line, scored against each player\u2019s game log. Tap a player for the full breakdown."}
           {slate?.propsAt ? ` Lines as of ${time(slate.propsAt)} ET.` : ""}
         </p>
       </header>
