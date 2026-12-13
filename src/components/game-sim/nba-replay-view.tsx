@@ -7,7 +7,7 @@ import {
   type NbaEvent,
   type NbaReplay,
 } from "@/lib/game-sim/nba-replay";
-import { seek, SPEEDS, step, START, toggle, type Playback, type Speed } from "@/lib/game-sim/playback";
+import { frameMs, seek, SPEEDS, step, START, toggle, type Playback, type Speed } from "@/lib/game-sim/playback";
 import { matchKits, NBA_COLORS, type Kit } from "@/lib/team-colors";
 
 /**
@@ -71,7 +71,7 @@ export default function NbaReplayView({
     const tick = (now: number) => {
       const dt = now - last;
       last = now;
-      setPb((s) => step(s, dt, speed, events.length));
+      setPb((s) => step(s, frameMs(dt), speed, events.length));
       frame.current = requestAnimationFrame(tick);
     };
     frame.current = requestAnimationFrame(tick);

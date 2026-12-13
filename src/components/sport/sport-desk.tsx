@@ -177,7 +177,7 @@ export default function SportDesk({
               panel: (
                 <DeskResearch sport="nhl">
                   <DeskLink
-                    href="/nhl/scorers"
+                    href="/nhl?tab=scorers"
                     icon={Goal}
                     title="Goal scorers"
                     note="Price vs his season"
@@ -276,7 +276,7 @@ export default function SportDesk({
         }
       />
       {sport === "nhl" && !burgundyShortcuts ? (
-        <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
+        <Link prefetch={false} className="vq-btn ghost" href="/nhl?tab=scorers">
           Anytime goal scorers: price vs his season →
         </Link>
       ) : null}

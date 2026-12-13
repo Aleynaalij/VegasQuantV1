@@ -21,6 +21,14 @@ export type Playback = {
 
 export const START: Playback = { index: 0, progress: 0, playing: false };
 
+/**
+ * The most time one animation frame may advance playback. A backgrounded tab or a stalled browser
+ * hands the next frame seconds or minutes at once; spent in full, that ran the replay straight to
+ * the final score (audit, Dec 12: Spurs–Celtics stepped to play 2, then showed Boston 94–84).
+ */
+export const MAX_FRAME_MS = 100;
+export const frameMs = (dt: number) => Math.min(Math.max(dt, 0), MAX_FRAME_MS);
+
 /** Advances playback by dt milliseconds. It stops on the last play with that play finished. */
 export function step(
   s: Playback,

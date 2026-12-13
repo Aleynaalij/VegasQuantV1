@@ -10,8 +10,17 @@ const config: NextConfig = {
   ...(localBurgundyPreviewEnabled() && { allowedDevOrigins: ["127.0.0.1"] }),
   env: { VQ_COMBINED_STAGE_BUILD: profile === "combined" ? "1" : "0" },
   // VQ Slots was retired (Mike, Dec 8): old links get a real HTTP redirect Home.
+  // The NHL scorers list lives in the desk's Goal scorers tab; the older standalone page errored
+  // intermittently in the Dec 12 audit, so its URL now lands on the tab.
   async redirects() {
-    return [{ source: "/slots", destination: "/", permanent: false }];
+    return [
+      { source: "/slots", destination: "/", permanent: false },
+      {
+        source: "/nhl/scorers",
+        destination: "/nhl?tab=scorers",
+        permanent: false,
+      },
+    ];
   },
   // Next's custom route extensions trace a client manifest that route handlers
   // do not emit. Keep Vercel from packaging that nonexistent file. Page client
