@@ -30,6 +30,7 @@ grant usage on schema public, private, auth to anon, authenticated;
 grant execute on all functions in schema auth to anon, authenticated;
 `);
 await db.exec(fs.readFileSync("supabase/migrations/20261212120000_home_headlines.sql", "utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/20261213030000_home_headline_room_links.sql", "utf8"));
 
 const now = "2026-12-12T12:00:00Z";
 const g = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -107,13 +108,14 @@ await assert.rejects(as(admin, "aal1", "select public.headline_queue()"), /Verif
 await assert.rejects(as(null, null, "select public.headline_queue()"), /permission denied|Verified admin/);
 await assert.rejects(as(member, "aal2", "select * from private.home_headlines"), /permission denied/);
 
+// Draft windows are judged against the real clock in the queue and in review; the fixture's games are
+// dated, so widen the windows before reading the queue or it shrinks as those dates pass.
+await db.exec(`update private.home_headlines set publish_until = now() + interval '1 day'`);
 const queue = (await as(admin, "aal2", "select public.headline_queue() q"))[0].q;
 assert.equal(queue.length, rows.length);
 assert.ok(queue.every((r) => !("created_by" in r) && !("reviewed_by" in r)));
 const scorer = queue.find((r) => r.headline.startsWith("Fixture Scorer"));
 const upset = queue.find((r) => r.headline.startsWith("Upset"));
-// Draft windows are judged against the real clock in review; widen them for this fixture.
-await db.exec(`update private.home_headlines set publish_until = now() + interval '1 day'`);
 await as(admin, "aal2", "select public.headline_review($1, 'approve', $2, null)", [scorer.id, "Fixture Scorer drops 34 on CCC"]);
 await as(admin, "aal2", "select public.headline_review($1, 'reject')", [upset.id]);
 await assert.rejects(as(admin, "aal2", "select public.headline_review($1, 'publish')", [scorer.id]), /Unknown action/);
@@ -123,6 +125,7 @@ let home = (await as(null, null, "select public.home_headlines() h"))[0].h;
 assert.equal(home.length, 1);
 assert.equal(home[0].headline, "Fixture Scorer drops 34 on CCC");
 assert.equal(home[0].athlete_id, "1001");
+assert.equal(home[0].link, "/nba/games/x", "a headline links to its game's room, not the desk");
 assert.deepEqual(Object.keys(home[0]).sort(), ["athlete_id", "dek", "event_at", "headline", "id", "kind", "link", "opp_abbr", "opp_id", "player", "source_url", "sport", "team_abbr", "team_id"].sort());
 
 // A hand-written headline needs a source, stays a draft until approved, and runs at most 7 days.
