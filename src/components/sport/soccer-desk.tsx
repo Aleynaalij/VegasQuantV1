@@ -580,7 +580,7 @@ function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "
 }
 
 function FixtureHeader({game,state,league}:Pick<SoccerMatch,"game"|"state"> & {league?: Competition}) {
-  const room = league && (state === "live" || state === "final") ? soccerMatchHref(league, game.provider_id) : null;
+  const room = league && state !== "off" ? soccerMatchHref(league, game.provider_id) : null;
   const score = (state === "live" || state === "final") && game.home_score !== null && game.away_score !== null;
   return <>
       <div className="soccer-teams">
@@ -601,7 +601,7 @@ function FixtureHeader({game,state,league}:Pick<SoccerMatch,"game"|"state"> & {l
             ? "Postponed"
             : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
-        {room ? <> · <Link prefetch={false} className="soccer-match-link" href={room}>Match page →</Link></> : null}
+        {room ? <> · <Link prefetch={false} className="soccer-match-link" href={room}>{state === "upcoming" ? "Head-to-head" : "Match page"} →</Link></> : null}
       </p>
   </>;
 }

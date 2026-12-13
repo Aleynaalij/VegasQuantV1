@@ -11,6 +11,12 @@ const kickoff = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
+const meetingDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 const checked = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   hour: "numeric",
@@ -91,6 +97,44 @@ export default function SoccerMatch({
           {match.venue ? ` · ${match.venue}` : null}
         </p>
       </header>
+      <section
+        aria-labelledby="soccer-match-history"
+        className="soccer-match-history"
+      >
+        <h2 id="soccer-match-history">Head-to-head</h2>
+        {match.meetings.length ? (
+          <>
+            <p className="desk-fine">
+              Most recent completed meetings reported by ESPN. Home team shown
+              first.
+            </p>
+            <ul>
+              {match.meetings.map((meeting) => (
+                <li key={meeting.event}>
+                  <small>
+                    <time dateTime={meeting.kickoff}>
+                      {meetingDate.format(new Date(meeting.kickoff))}
+                    </time>
+                    {meeting.competition ? ` · ${meeting.competition}` : null}
+                    {meeting.finish ? ` · ${meeting.finish}` : null}
+                  </small>
+                  <div>
+                    <span>{meeting.home.name}</span>
+                    <strong>
+                      {meeting.home.score}–{meeting.away.score}
+                    </strong>
+                    <span>{meeting.away.name}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="desk-fine">
+            Previous meetings aren’t available from ESPN for this fixture.
+          </p>
+        )}
+      </section>
       {match.events.length ? (
         <section aria-label="Goals and cards" className="soccer-match-events">
           <h2>Goals and cards</h2>
