@@ -15,3 +15,17 @@ export const deskTabOrder = <T extends { id: string }>(tabs: T[]): T[] =>
     .map((t, i) => ({ t, i, r: TAB_RANK[t.id] ?? 1 }))
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map(({ t }) => t);
+
+/** True when `search` and the current URL's query differ only in their ?tab= value. */
+export const sameQueryBesidesTab = (
+  search: string,
+  current = typeof window === "undefined" ? "" : window.location.search,
+) => {
+  const key = (q: string) => {
+    const p = new URLSearchParams(q);
+    p.delete("tab");
+    p.sort();
+    return p.toString();
+  };
+  return key(search) === key(current);
+};

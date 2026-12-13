@@ -24,7 +24,7 @@ export const burgundyDesks = {
     cue: "Find hockey games, goal scorers, and research.",
     links: [
       ["NHL games", "#sport-games"],
-      ["Anytime scorers", "/nhl/scorers"],
+      ["Anytime scorers", "/nhl?tab=scorers"],
       ["NHL research", "/community?sport=nhl"],
     ],
   },

@@ -21,6 +21,8 @@ import {
   type SoccerMatch,
 } from "@/lib/soccer-desk";
 import "./soccer-desk.css";
+import Link from "next/link";
+import { soccerMatchHref } from "@/lib/soccer-match";
 import LiveNow from "./live-now";
 import { CalendarDays, ChevronDown, Sparkles } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
@@ -420,7 +422,7 @@ function RecentResults({league}: {league: Competition}) {
     {finals.length ? <>
       <strong>Both teams scored in {both} of {finals.length} matches</strong>
       <ul>{finals.slice().reverse().map(({game,state}) => <li key={game.id} className="soccer-match">
-        <FixtureHeader game={game} state={state} />
+        <FixtureHeader game={game} state={state} league={league} />
         <small>{easternDay.format(Date.parse(game.start_time))} ET</small>
       </li>)}</ul>
     </> : <p>No verified results in this period.</p>}
@@ -525,7 +527,7 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
             {matches.map(({ game, state }) => {
               return (
                 <li key={game.id} className="soccer-match" data-state={state}>
-                  <FixtureHeader game={game} state={state} />
+                  <FixtureHeader game={game} state={state} league={data.board?.league} />
                   <small>
                     ESPN · {quotedAt.format(new Date(game.updated_at))} ET
                   </small>
@@ -566,7 +568,8 @@ function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "
   );
 }
 
-function FixtureHeader({game,state}:Pick<SoccerMatch,"game"|"state">) {
+function FixtureHeader({game,state,league}:Pick<SoccerMatch,"game"|"state"> & {league?: Competition}) {
+  const room = league && (state === "live" || state === "final") ? soccerMatchHref(league, game.provider_id) : null;
   const score = (state === "live" || state === "final") && game.home_score !== null && game.away_score !== null;
   return <>
       <div className="soccer-teams">
@@ -587,6 +590,7 @@ function FixtureHeader({game,state}:Pick<SoccerMatch,"game"|"state">) {
             ? "Postponed"
             : matchLabels[state]}
         {game.venue ? ` · ${game.venue}` : ""}
+        {room ? <> · <Link prefetch={false} className="soccer-match-link" href={room}>Match page →</Link></> : null}
       </p>
   </>;
 }
@@ -613,7 +617,7 @@ function Match({
   );
   return (
     <li className="soccer-match" data-state={state}>
-      <FixtureHeader game={game} state={state}/>
+      <FixtureHeader game={game} state={state} league="eng.1" />
       {report ? <EplReport r={report} /> : null}
       {!game.start_time_tbd && state !== "off" ? (
         <SoccerLineups event={game.provider_id} start={game.start_time} now={now} />

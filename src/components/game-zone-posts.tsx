@@ -18,7 +18,8 @@ import "@/app/game-zone-posts.css";
 /**
  * "From The Zone" on a matchup page: every post the Dealer published about this game (cheat sheets,
  * matchup research, picks, slate cards), so research in The Zone is also where the game is.
- * Signed-out visitors and games with no posts see nothing.
+ * With nothing to show, the tab says why and offers the way into the discussion (audit, Dec 12:
+ * the college room's Zone tab was an empty area with no call to action).
  */
 export default function GameZonePosts({
   sport,
@@ -28,6 +29,9 @@ export default function GameZonePosts({
   gameId: string;
 }) {
   const [posts, setPosts] = useState<GameZonePost[]>([]);
+  const [state, setState] = useState<"loading" | "signed-out" | "ready">(
+    "loading",
+  );
   useEffect(() => {
     let live = true,
       generation = 0;
@@ -35,13 +39,17 @@ export default function GameZonePosts({
       const n = ++generation;
       const { data } = await viewerAuth.getSession();
       if (!live || n !== generation) return;
-      if (!data.session) return setPosts([]);
+      if (!data.session) {
+        setPosts([]);
+        return setState("signed-out");
+      }
       const r = await supabase.rpc("game_zone_posts", {
         p_sport: sport,
         p_game: gameId,
       });
       if (!live || n !== generation) return;
       setPosts(r.error ? [] : gameZonePosts(r.data));
+      setState("ready");
     }
     void load();
     const sub = viewerAuth.onAuthStateChange(() =>
@@ -52,7 +60,33 @@ export default function GameZonePosts({
       sub.data.subscription.unsubscribe();
     };
   }, [sport, gameId]);
-  if (!posts.length) return null;
+  if (!posts.length)
+    return state === "loading" ? null : (
+      <section className="game-zone-posts game-zone-empty" data-state={state}>
+        <h2>From The Zone</h2>
+        {state === "signed-out" ? (
+          <p>
+            Zone posts and member discussion about this game are for signed-in
+            members.
+          </p>
+        ) : (
+          <p>No Zone posts about this game yet.</p>
+        )}
+        <Link
+          prefetch={false}
+          className="vq-btn ghost"
+          href={
+            state === "signed-out"
+              ? "/membership"
+              : `/community?sport=${encodeURIComponent(sport)}`
+          }
+        >
+          {state === "signed-out"
+            ? "Sign in"
+            : `Join the ${sport.toUpperCase()} discussion in The Zone →`}
+        </Link>
+      </section>
+    );
   return (
     <section className="game-zone-posts" aria-labelledby={`gzp-${gameId}`}>
       <header>

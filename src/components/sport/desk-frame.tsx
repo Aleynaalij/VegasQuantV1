@@ -1,5 +1,5 @@
 "use client";
-import { deskTabOrder } from "@/lib/desk-tabs";
+import { deskTabOrder, sameQueryBesidesTab } from "@/lib/desk-tabs";
 import Link from "next/link";
 import {
   useCallback,
@@ -224,6 +224,48 @@ export function DeskTabs({
     },
     [first],
   );
+  // A link inside the desk to one of its own tabs (Research → "Goal scorers" is /nhl?tab=scorers)
+  // is a soft navigation that fires no popstate, so it changed the URL but not the tab. Catch it
+  // before Next's Link does and switch the tab here; an anchor in the link (?tab=x#id) scrolls once
+  // that tab has mounted.
+  useEffect(() => {
+    const ids = idKey.split("|");
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]");
+      if (
+        !(a instanceof HTMLAnchorElement) ||
+        (a.target && a.target !== "_self")
+      )
+        return;
+      // Bare #anchor links keep the browser's own in-page jump.
+      if (a.getAttribute("href")?.startsWith("#")) return;
+      const url = new URL(a.href, window.location.href);
+      if (
+        url.origin !== window.location.origin ||
+        url.pathname !== window.location.pathname
+      )
+        return;
+      // Only a link that names one of this desk's tabs and changes nothing else in the query
+      // (?league= and the like): any other same-page link navigates normally.
+      const t = url.searchParams.get("tab");
+      if (!t || !ids.includes(t) || !sameQueryBesidesTab(url.search)) return;
+      e.preventDefault();
+      choose(t);
+      const id = url.hash.slice(1);
+      if (id)
+        window.setTimeout(
+          () =>
+            document
+              .getElementById(decodeURIComponent(id))
+              ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+          60,
+        );
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [idKey, first, choose]);
   const onKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();

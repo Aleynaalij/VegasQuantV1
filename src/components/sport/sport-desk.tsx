@@ -177,7 +177,7 @@ export default function SportDesk({
               panel: (
                 <DeskResearch sport="nhl">
                   <DeskLink
-                    href="/nhl/scorers"
+                    href="/nhl?tab=scorers"
                     icon={Goal}
                     title="Goal scorers"
                     note="Price vs his season"

@@ -14,3 +14,11 @@ html[data-theme] body .game-zone-posts .game-zone-foot { display: flex; align-it
 html[data-theme] body .game-zone-posts .game-zone-foot span { display: inline-flex; align-items: center; gap: 5px; }
 html[data-theme] body .game-zone-posts .game-zone-foot a { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; color: #6fe0b0; font-weight: 600; text-decoration: none; }
 html[data-theme] body .game-zone-posts .game-zone-foot a:hover { text-decoration: underline; }
+.game-zone-empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.game-zone-empty p {
+  margin: 0;
+}

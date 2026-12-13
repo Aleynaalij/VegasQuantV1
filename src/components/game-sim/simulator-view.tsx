@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import {
   board,
+  frameMs,
   SPEEDS,
   seek,
   START,
@@ -100,7 +101,7 @@ export default function SimulatorView({
     let last = performance.now();
     let s = pbRef.current;
     const tick = (now: number) => {
-      s = step(s, now - last, speed, events.length);
+      s = step(s, frameMs(now - last), speed, events.length);
       last = now;
       setPb(s);
       if (s.playing) frame.current = requestAnimationFrame(tick);
