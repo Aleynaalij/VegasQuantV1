@@ -90,7 +90,8 @@
       "claude/home-redesign": false,
       "claude/soccer-redesign": false,
       "claude/soccer-slip": false,
-      "claude/soccer-live-consistency": false
+      "claude/soccer-live-consistency": false,
+      "claude/feed-parlay-sources": false
     }
   },
   "headers": [
