@@ -1,0 +1,33 @@
+.radar {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+  overflow-wrap: anywhere;
+}
+.radar article {
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.radar :is(h2, h3, p) {
+  margin: 0 0 6px;
+}
+.radar :is(p, small) {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.radar progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  accent-color: #cd9d3a;
+  margin: 12px 0;
+}
+.radar :is(summary, a) {
+  display: block;
+  padding-block: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+}
