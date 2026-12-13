@@ -4,6 +4,9 @@ import { supabase } from "@/lib/supabase";
 import { viewerAuth } from "@/lib/viewer-auth";
 import { nflContractSeason, nflIncentiveCard } from "@/lib/nfl-incentives";
 import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
+import { Counter } from "./nfl-counter";
+import { belongs, type Room } from "@/lib/nfl-counter";
+import type { CreditBox } from "@/lib/nfl-credit";
 import styles from "./nfl-incentives.module.css";
 
 type Card = NonNullable<ReturnType<typeof nflIncentiveCard>>;
@@ -23,7 +26,7 @@ async function read() {
     .from("contract_incentives")
     .select(
       `id,season,published,verification_status,incentive_status,last_verified_at,category,measure,threshold,payout_usd,tier,team_dependent,conditions,
- contracts!inner(status,team,effective_from,effective_to,contract_players!inner(league,display_name)),
+ contracts!inner(status,team,effective_from,effective_to,contract_players!inner(league,display_name,league_player_id,espn_id)),
  contract_incentive_sources(stance,contract_sources(url,publisher,kind)),
  contract_incentive_progress(as_of,stat_value,games_remaining,stat_source,computed)`,
     )
@@ -54,9 +57,17 @@ async function read() {
     );
 }
 
-export default function NflIncentives() {
+export default function NflIncentives({
+  room,
+  box,
+  delayed,
+}: {
+  room?: Room;
+  box?: CreditBox;
+  delayed?: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const [cards, setCards] = useState<Card[] | null>(null);
+  const [all, setCards] = useState<Card[] | null>(null);
   useEffect(() => {
     let generation = 0;
     let timer: number;
@@ -88,10 +99,15 @@ export default function NflIncentives() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+  const cards = room
+    ? all?.filter((c) => c.baseline && belongs(c.baseline, room))
+    : all;
   if (!cards?.length) return null;
   return (
     <section className={styles.radar} aria-labelledby="nfl-incentives">
-      <h2 id="nfl-incentives">NFL incentive radar</h2>
+      <h2 id="nfl-incentives">
+        {room ? "Game incentives" : "NFL incentive radar"}
+      </h2>
       <p>{CONTRACT_DISCLAIMER}</p>
       {(expanded ? cards : cards.slice(0, 2)).map((c) => {
         const p = c.progress;
@@ -102,17 +118,26 @@ export default function NflIncentives() {
             </small>
             <h3>{c.player}</h3>
             <strong>
-              {c.category} · {num(c.threshold)}
+              {c.baseline?.metric === "soloTackles"
+                ? "Solo tackles"
+                : c.baseline?.metric === "totalTackles"
+                  ? "Combined tackles"
+                  : c.category}{" "}
+              · {num(c.threshold)}
             </strong>
-            <p>
-              Potential amount ·{" "}
-              {c.payout === null ? "Undisclosed" : "$" + num(c.payout)}
-            </p>
+            {c.baseline && (
+              <Counter
+                desk={!room}
+                baseline={c.baseline}
+                box={box}
+                delayed={delayed}
+              />
+            )}
             {c.teamDependent && <b>Team result required</b>}
             {c.conditions.map((v, i) => (
               <p key={i}>{v.text}</p>
             ))}
-            {p ? (
+            {c.baseline ? null : p ? (
               <>
                 <progress aria-label={c.category} value={p.percent} max={100} />
                 <b>

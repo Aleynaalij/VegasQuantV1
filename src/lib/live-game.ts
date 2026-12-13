@@ -58,6 +58,7 @@ export type LivePlay = {
 };
 
 export type LiveSummary = {
+  nflCredits?: import("./nfl-credit").CreditBox;
   sport: LiveSport;
   /** pre: not started, in: in progress (halftime included), post: final. */
   state: "pre" | "in" | "post";

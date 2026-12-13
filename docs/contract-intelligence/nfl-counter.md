@@ -1,0 +1,23 @@
+# NFL incentive counter review
+
+This slice consumes the existing member-visible, active, verified registry. It has no writer, publication path, schedule or new network request to a sports provider. A draft term stays hidden. The source of a contract and the source of an official stat must be reviewed separately.
+
+## Evidence
+
+Start with the [season ledger](https://www.spotrac.com/nfl/contracts/incentives/_/year/2026), [matchup list](https://www.spotrac.com/nfl/contracts/incentives/matchups) and [Action Network](https://www.actionnetwork.com/nfl/2026-nfl-contract-incentives-milestones-tracker-player-props-odds) for private discovery only. Do not scrape or import these tables. Trace each candidate back to a primary clause or independently sourced original reporting in accordance with the registry rules. Syndication, duplicate rows and a team announcement with no terms do not provide independent confirmation. Resolve amendments, payout type, total versus incremental tier, regular season definition, and every AND/OR condition before publication. Never sum tiers automatically.
+
+## Review contract
+
+The executable example in tests/nfl-counter.test.ts supplies the latest append-only manual_admin progress row. Its computed object uses nfl-counter-v1. The reviewer binds the contract, league player ID, ESPN athlete, team, season, metric, tier, threshold and amount to the specific games UUID, slug, ESPN event, kickoff and week. Keep the full qualifier expression in qualifier. Set amount to null when undisclosed. The baseline source links to the player's official NFL regular-season log, with baselineAt before kickoff and throughWeek one less than the event week. Confirm completeness, including byes, trades and reschedules. stat_value is the pregame season count until reconciliation. Never substitute a partial current week. A newer unrecognized snapshot supersedes the prior row and disables the overlay. Coordinate future nightly writes before activation.
+
+Injury and inactive labels require dated NFL evidence. Inactive blocks provisional credit. Injury does not undo prior stats. For postgame reconciliation use the [NFL gamebook](https://support.nfl.com/hc/en-us/articles/35869678028180-Game-Books) and a new snapshot with final.gamebook, final.baseline and final.credit. stat_value must then equal the corrected season total. Subsequent corrections require another reviewed row. No result certifies payment.
+
+## Replay and limits
+
+Run `node --import tsx --test tests/nfl-counter.test.ts tests/nfl-incentives.test.ts tests/live-game.test.ts tests/game-hub.test.ts`.
+
+The CAR–TB recording preserves halftime receiving and defense columns. The test supplies missing identifiers, an invented threshold and synthetic before/after snapshots. A repeated cumulative four receptions stays four. A correction back to three reverses the crossing. A nullified play changes the count only once the box is corrected. Play descriptions never assign credit. A missing player row, DNP, ambiguous key, missing HTTP Date or incomplete identity supplies no new credit.
+
+The Game Room reuses the existing summary poll. ESPN HTTP Date timestamps the response, not an individual play. A failed poll or 90 seconds without a fresh response marks the last reading delayed. Research shows league-wide baselines, links to each room and delayed box totals from rooms visited in the same client session. There is no continuous background league feed. Reloading loses provisional memory. Preserve member access checks on every refresh.
+
+Before live release verify reuse rights and a real event's identifiers, timestamps and box definitions against a gamebook, including whether totalTackles matches a given combined clause. Confirm the signed-in desk and room with a reviewed row. Do not advertise per-play coverage or activate a collector from this proof.

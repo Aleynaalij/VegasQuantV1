@@ -12,11 +12,14 @@ import SectionBoundary from "@/components/section-boundary";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LiveSport } from "@/lib/live-scores";
 import type { LiveSummary } from "@/lib/live-game";
+import dynamic from "next/dynamic";
 import LiveBoard from "./live-board";
 import HalftimeReads from "./halftime-reads";
 import WatchReplay from "./watch-replay";
 import { MatchupScoreboard } from "./matchup-scoreboard";
 import "@/app/game-hub.css";
+
+const NflIncentives = dynamic(() => import("@/components/contract-intel/nfl-incentives"));
 
 export type HubGame = {
   /** Our id for the game (nba_games / games / sports_games). */
@@ -260,6 +263,11 @@ export default function GameHub({
           ))}
         </nav>
       </div>
+      {sport === "nfl" && members && (
+        <SectionBoundary name="Game incentives">
+          <NflIncentives room={game} box={summary?.nflCredits} delayed={delayed} />
+        </SectionBoundary>
+      )}
       {all.map((t) => (
         <section key={t.id} id={`game-${t.id}`} aria-label={t.label} className="gh-panel">
           {liveFirst && t.id === "research" && matchupIntro?.(true)}
