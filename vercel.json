@@ -72,7 +72,8 @@
       "claude/audit-sweep": false,
       "claude/audit-links": false,
       "claude/home-labels": false,
-      "claude/account-owner-ufc": false
+      "claude/account-owner-ufc": false,
+      "claude/a11y-boxing-queue": false
     }
   },
   "headers": [
