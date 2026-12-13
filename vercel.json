@@ -69,7 +69,6 @@
       "claude/room-section-boundaries": false,
       "claude/audit-sweep": false,
       "claude/audit-links": false,
-      "claude/audit-links": false,
       "claude/home-labels": false,
       "claude/account-owner-ufc": false
     }
