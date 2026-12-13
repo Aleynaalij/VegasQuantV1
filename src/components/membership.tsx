@@ -400,6 +400,9 @@ function OrdinaryMembership() {
             Sign out
           </button>
         </Panel>
+        {/* Renewals and deletion are checked server-side and never wait on the age read. */}
+        {ageError && <BillingAccount token={session.access_token} />}
+        {ageError && <AccountDeletion uid={session.user.id} />}
       </Shell>
     );
   if (session && age && age.required && !age.verified)

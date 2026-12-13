@@ -140,6 +140,13 @@ assert.equal(
     .count(),
   0,
 );
+// Renewals and deletion stay reachable during an age-status outage.
+assert.equal(
+  await page
+    .getByRole("heading", { name: "Privacy · Delete account", exact: true })
+    .count(),
+  1,
+);
 ageReadFails = false;
 await page.getByRole("button", { name: "Try again", exact: true }).click();
 await page
