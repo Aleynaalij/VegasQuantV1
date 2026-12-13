@@ -522,3 +522,8 @@ html[data-theme] .home3.hr .hl-head h2 {
 html[data-theme] .home3.hr .h3-chips button[aria-pressed="true"] small {
   color: #3a2a10 !important;
 }
+
+/* An NHL-only rail with nothing to show takes no room. */
+.home3.hr .hl-rail:empty {
+  display: none;
+}

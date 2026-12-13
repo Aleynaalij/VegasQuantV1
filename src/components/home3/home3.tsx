@@ -1232,6 +1232,14 @@ const etClock = (t: number | string) =>
     minute: "2-digit",
   });
 
+const etDay = (t: number | string) =>
+  new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York" });
+/** Tonight's games show a clock time; later ones lead with the weekday so they read apart. */
+const gameWhen = (t: number | string, now: number) =>
+  etDay(t) === etDay(now)
+    ? etClock(t)
+    : `${new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" })} ${etClock(t)}`;
+
 /** One compact NBA line: who, when, the book line, and VQ's projection with recent form. */
 function LineCard({
   r,
@@ -1340,7 +1348,7 @@ function NhlLineCards() {
                 <b>{r.player}</b>
                 <small>
                   {r.team_abbr ? `${r.team_abbr} ${opponent}` : opponent} ·{" "}
-                  {etClock(r.start_time)}
+                  {gameWhen(r.start_time, now)}
                 </small>
               </span>
             </span>
@@ -1474,10 +1482,19 @@ function PlayerLines({
         </div>
       )}
       {edges.state === "error" && (
-        <p className="h3-quiet">
-          Player lines didn&rsquo;t load.{" "}
-          <Link href="/parlays">Open Prop Finder</Link>
-        </p>
+        <>
+          <p className="h3-quiet">
+            Player lines didn&rsquo;t load.{" "}
+            <Link href="/parlays">Open Prop Finder</Link>
+          </p>
+          {/* NHL prices load on their own read and membership check, so an NBA failure
+              doesn't hide them. */}
+          <div className="hl-rail g-rail" aria-label="NHL player lines">
+            <NhlChipHold>
+              <NhlLineCards />
+            </NhlChipHold>
+          </div>
+        </>
       )}
       {edges.state === "ready" && !edges.member && (
         <Link className="h3-locked" href="/membership">
