@@ -6,7 +6,11 @@ import { nflContractSeason, nflIncentiveCard } from "@/lib/nfl-incentives";
 import TeamLogo from "../team-logo";
 import { ChevronDown } from "lucide-react";
 import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
-import { Counter } from "./nfl-counter";
+import { Award } from "lucide-react";
+import NflSheet from "../nfl-sheet";
+import { code, fixture, matchup, near } from "@/lib/nfl-slate";
+import type { MatchupGame } from "@/lib/matchups";
+import { Counter, deskTotal } from "./nfl-counter";
 import { belongs, type Room } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
 import { needsReports, reportsActive } from "@/lib/nfl-report-games";
@@ -91,15 +95,17 @@ async function read(gameId?: string) {
 }
 
 export default function NflIncentives({
+  selected,
   room,
   box,
   delayed,
 }: {
+  selected?: MatchupGame;
   room?: Room;
   box?: CreditBox;
   delayed?: boolean;
 }) {
-  const [records, setRecords] = useState(false);
+  const [filter, setFilter] = useState("All incentives");
   const [expanded, setExpanded] = useState(false);
   const [all, setCards] = useState<(Card | Report)[] | null>(null);
   useEffect(() => {
@@ -141,62 +147,120 @@ export default function NflIncentives({
   const cards = room
     ? all?.filter((c) => c.baseline && belongs(c.baseline, room))
     : all;
-  if (!cards?.length) return null;
+  if (!cards?.length)
+    return selected ? (
+      <section className={styles.radar}>
+        <h2>NFL Player Incentive Tracker</h2>
+        <p role="status">
+          {cards
+            ? "No published targets for this slate."
+            : "Loading incentive progress…"}
+        </p>
+      </section>
+    ) : null;
   const milestones = cards.filter((c) => "metric" in c && c.milestone);
   const incentives = cards.filter((c) => !("metric" in c && c.milestone));
-  const showRecords = milestones.length > 0 && (records || !incentives.length);
-  const list = showRecords ? milestones : incentives;
-  const preview = list
-    .filter((c, i) => list.findIndex((x) => x.player === c.player) === i)
-    .slice(0, 3);
-  const title = room ? "Game tracker" : "NFL tracker";
+  const at = Date.now();
+  const value = (c: Card | Report) =>
+    c.baseline
+      ? deskTotal(c.baseline, at)
+      : "metric" in c
+        ? c.value
+        : (c.progress?.current ?? null);
+  const matches = (c: Card | Report) =>
+    !!selected &&
+    (c.baseline
+      ? belongs(c.baseline, fixture(selected))
+      : ("metric" in c
+          ? selected.season === 2026
+          : selected.season === c.season) &&
+        [code(selected.away_team), code(selected.home_team)].includes(
+          code(c.team),
+        ));
+  const filters = [
+    ...(incentives.length
+      ? [
+          "All incentives",
+          ...(selected ? ["Selected game", "Within reach"] : []),
+        ]
+      : []),
+    ...(milestones.length ? ["Milestones"] : []),
+  ];
+  const active = filters.includes(filter) ? filter : filters[0];
+  const list =
+    active === "Milestones"
+      ? milestones
+      : active === "Selected game"
+        ? incentives.filter(matches)
+        : active === "Within reach"
+          ? incentives.filter((c) => near(value(c), c.threshold))
+          : incentives;
+  const priority = (c: Card | Report) => {
+    const v = value(c);
+    return (v === null ? 6 : v >= c.threshold ? 4 : 0) + (matches(c) ? 0 : 1);
+  };
+  const ordered = [...list].sort((a, b) => priority(a) - priority(b));
+  const preview = ordered
+    .filter((c, i) => ordered.findIndex((x) => x.player === c.player) === i)
+    .slice(0, selected ? 4 : 3);
+  const render = (c: Card | Report) => (
+    <TrackerRow key={c.id} card={c} box={box} desk={!room} delayed={delayed} />
+  );
+  const title = room ? "Game tracker" : "NFL Player Incentive Tracker";
   return (
     <section className={styles.radar} aria-label={title} id="nfl-incentives">
       <header>
-        <h2>{title}</h2>
-        {cards.some((c) => "metric" in c) && <span>Week 14</span>}
+        <Award size={24} aria-hidden />
+        <div>
+          <h2>{title}</h2>
+          {selected && (
+            <span className={styles.context}>
+              {selected.week ? "Week " + selected.week + " · " : ""}
+              {active === "Selected game"
+                ? matchup(selected)
+                : "Contract targets & milestones"}
+            </span>
+          )}
+        </div>
       </header>
-      <div className={styles.filters}>
-        {[incentives, milestones].map(
-          (items, i) =>
-            items.length > 0 && (
-              <button
-                type="button"
-                key={i}
-                aria-pressed={showRecords === !!i}
-                onClick={() => {
-                  setRecords(!!i);
-                  setExpanded(false);
-                }}
-              >
-                {i ? "Milestones" : "Incentives"} · {items.length}
-              </button>
-            ),
-        )}
+      <div className={styles.filters} data-no-tab-swipe>
+        {filters.map((f) => (
+          <button
+            type="button"
+            key={f}
+            aria-pressed={active === f}
+            onClick={() => setFilter(f)}
+          >
+            {f}
+          </button>
+        ))}
       </div>
-      {(expanded ? list : preview).map((c) => (
-        <TrackerRow
-          key={c.id}
-          card={c}
-          box={box}
-          desk={!room}
-          delayed={delayed}
-        />
-      ))}
+      {active === "Within reach" && (
+        <small>At least 90% complete · target still open</small>
+      )}
+      {!list.length && <p role="status">No matching incentives.</p>}
+      {preview.map(render)}
       {list.length > preview.length && (
         <button
           type="button"
           className={styles.more}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          aria-haspopup="dialog"
+          onClick={() => setExpanded(true)}
         >
-          {expanded
-            ? "Show fewer"
-            : "Show all " +
-              list.length +
-              (showRecords ? " milestones" : " incentives")}{" "}
+          View all {list.length}{" "}
+          {active === "Milestones" ? "milestones" : "incentives"}{" "}
           <ChevronDown size={16} aria-hidden />
         </button>
+      )}
+      {expanded && (
+        <NflSheet
+          title={
+            active === "Selected game" && selected ? matchup(selected) : active
+          }
+          close={() => setExpanded(false)}
+        >
+          <div className={styles.radar}>{ordered.map(render)}</div>
+        </NflSheet>
       )}
     </section>
   );
@@ -248,9 +312,19 @@ function TrackerRow({
           <summary>
             <span className={styles.name}>
               <TeamLogo team={c.team} size={24} />
-              {c.player}
+              <span>
+                {c.player} <small>{code(c.team)}</small>
+              </span>
             </span>
             <strong>
+              {!reported && c.payout !== null && (
+                <span className={styles.cash}>
+                  {c.baseline?.compensation === "salary escalator"
+                    ? "Escalator "
+                    : ""}
+                  ${num(c.payout)}
+                </span>
+              )}
               {gap} <ChevronDown aria-hidden size={15} />
             </strong>
             {value !== null && (

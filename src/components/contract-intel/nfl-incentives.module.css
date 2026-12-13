@@ -204,3 +204,139 @@ section.kick {
     padding-inline: 5px;
   }
 }
+.radar {
+  margin: 0;
+  border: 1px solid #9f7c3e;
+  border-radius: 14px;
+  background: linear-gradient(130deg, #32232e, #1b1721);
+  padding: 0 15px;
+  scroll-margin-top: 245px;
+}
+.radar > header {
+  margin: 0 -15px;
+  padding: 15px;
+  gap: 8px;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(110deg, #513922, #352921);
+  border-bottom: 1px solid #886538;
+  color: #ffda83;
+}
+.radar header h2 {
+  font-size: 17px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.radar header svg {
+  flex: none;
+}
+.radar .filters {
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.radar .filters button {
+  flex: none;
+  font-size: 13px !important;
+  min-height: 40px !important;
+  padding: 6px 10px !important;
+  white-space: nowrap;
+  border-radius: 8px !important;
+}
+:global(html[data-theme]) .radar .filters button[aria-pressed="true"] {
+  color: #ffdb83 !important;
+  border: 1px solid #d4a843 !important;
+  background: #4d3822 !important;
+}
+.radar article {
+  background: #ffffff09;
+  border: 1px solid #ffffff24;
+  margin: 9px 0;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+.radar summary {
+  gap: 7px 4px;
+  padding: 13px 0;
+}
+.radar .name {
+  font-size: 16px;
+}
+.name small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.radar summary strong {
+  font-size: 14px;
+  justify-content: flex-end;
+}
+.radar progress {
+  height: 10px;
+  box-shadow: 0 0 10px #19d88d20;
+}
+.radar .cash {
+  background: #ffd577;
+  color: #281504 !important;
+  padding: 3px 5px;
+  border-radius: 5px;
+}
+.radar .more {
+  padding: 10px 5px !important;
+  font-size: 14px !important;
+  min-height: 46px !important;
+}
+@media (max-width: 600px) {
+  .radar {
+    padding: 0 9px;
+  }
+  .radar > header {
+    margin: 0 -9px;
+    padding: 12px 9px;
+  }
+  .radar header h2 {
+    font-size: 14px !important;
+  }
+  .radar article {
+    margin: 6px 0;
+    padding: 0 8px;
+  }
+  .radar summary {
+    padding: 9px 0;
+    gap: 5px 3px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+  .radar .name {
+    font-size: 14px;
+    display: block;
+  }
+  .radar .name :global(.team-logo) {
+    display: none;
+  }
+  .radar summary strong,
+  .radar .meta span {
+    font-size: 12px;
+  }
+  .radar summary strong {
+    max-width: 116px;
+  }
+  .radar progress {
+    height: 8px;
+  }
+  .radar .filters button {
+    font-size: 12px !important;
+    padding: 5px 8px !important;
+  }
+}
+.radar > header .context {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #f4e3cc;
+}
+.radar > button.more {
+  background: linear-gradient(100deg, #53391266, #7d582033) !important;
+  border-radius: 0 0 12px 12px !important;
+  color: #ffd87f !important;
+}

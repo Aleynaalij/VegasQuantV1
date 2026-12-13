@@ -6,6 +6,17 @@ import { useEffect, useState } from "react";
 // Carry only public box scores across client navigation. No registry or
 // viewer data is cached, and the desk makes no extra provider requests.
 const recent = new Map<string, CreditBox>();
+export function deskTotal(b: CounterInput, now: number) {
+  return (
+    counter(
+      b,
+      recent.get([b.event, b.athlete, b.metric].join("/")),
+      undefined,
+      now,
+      true,
+    ).current ?? b.value
+  );
+}
 const stamp = (at: number) =>
   new Date(at).toLocaleString("en-US", {
     timeZone: "America/New_York",
