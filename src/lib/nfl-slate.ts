@@ -36,9 +36,13 @@ export function weekly(games: MatchupGame[], now: number, slug: string | null) {
         Date.parse(g.kickoff) < now + 7 * 86400000,
     ) ?? next;
   if (!anchor) return [];
+  // ESPN restarts week numbering for the postseason within the same season.
+  const windowStart = homeWeekStart(new Date(anchor.kickoff));
   return ordered.filter((g) =>
     anchor.week && anchor.season
-      ? g.season === anchor.season && g.week === anchor.week
+      ? g.season === anchor.season &&
+        g.week === anchor.week &&
+        homeWeekStart(new Date(g.kickoff)) === windowStart
       : Date.parse(g.kickoff) >= start &&
         Date.parse(g.kickoff) < now + 7 * 86400000,
   );

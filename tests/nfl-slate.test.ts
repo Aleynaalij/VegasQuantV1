@@ -115,3 +115,25 @@ test("old FanDuel quotes expire even if recently ingested", () => {
     undefined,
   );
 });
+test("postseason Week 1 excludes the same season's September Week 1", () => {
+  const regular = { ...game, week: 1, kickoff: "2026-09-13T17:00:00Z" };
+  const playoff = {
+    ...game,
+    week: 1,
+    slug: "playoff",
+    kickoff: "2027-01-16T21:30:00Z",
+  };
+  const monday = {
+    ...playoff,
+    slug: "monday",
+    kickoff: "2027-01-19T01:15:00Z",
+  };
+  assert.deepEqual(
+    weekly(
+      [regular, playoff, monday],
+      Date.parse("2027-01-15T16:00:00Z"),
+      null,
+    ),
+    [playoff, monday],
+  );
+});
