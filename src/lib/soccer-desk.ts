@@ -155,6 +155,30 @@ export function matchLines(rows: QuoteRow[], gameId: string, now: number) {
   return { result, total };
 }
 
+/**
+ * Every book's newest match-result price for one match, best price first per outcome: the
+ * desk's book comparison. Same freshness rule as the match lines; nothing is shown without a price.
+ */
+export function bookComparison(rows: QuoteRow[], gameId: string, now: number) {
+  const mine = rows.filter(
+    (r) => r.game_id === gameId && r.payload?.market === "h2h",
+  );
+  const q = bookQuotes(mine, now, LINES_MAX_AGE);
+  const side = (s: "home" | "draw" | "away") =>
+    [...(q.get(selectionKey(gameId, "h2h", "", s, null))?.values() ?? [])].sort(
+      (a, b) => b.price - a.price || a.book.localeCompare(b.book),
+    );
+  return { home: side("home"), draw: side("draw"), away: side("away") };
+}
+
+/** A chance as American odds with no margin ("fair" price), e.g. 0.455 → +120. */
+export function fairOdds(p: number): number | null {
+  if (!(p > 0 && p < 1)) return null;
+  return p >= 0.5
+    ? -Math.round((100 * p) / (1 - p))
+    : Math.round((100 * (1 - p)) / p);
+}
+
 export function matchState(g: SportGame, now: number): SoccerMatch["state"] {
   if (/CANCEL|POSTPON|SUSPEND|ABANDON|FORFEIT/i.test(g.status)) return "off";
   if (g.completed || /FINAL|FULL_TIME/i.test(g.status)) return "final";
