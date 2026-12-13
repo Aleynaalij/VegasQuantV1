@@ -429,7 +429,7 @@ export default function NbaHome({
       },
       {
         id: "props",
-        label: "Props",
+        label: "Prop Finder",
         icon: Target,
         panel: (
           <Suspense fallback={null}>
@@ -447,7 +447,7 @@ export default function NbaHome({
               href="/parlays"
               icon={ListChecks}
               title="Build a Lay"
-              note="Every prop tonight, ranked"
+              note="Your slip and saved lays"
             />
             <DeskLink
               href="/nba/analysis"

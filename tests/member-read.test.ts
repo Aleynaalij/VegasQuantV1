@@ -116,6 +116,7 @@ test("a same-account token refresh neither clears nor re-reads", async () => {
 
 test("the SOG hook reads through memberRead with onUserChange", () => {
   const src = readFileSync("src/lib/use-nhl-sog-lines.ts", "utf8");
-  assert.match(src, /memberRead<SportPage>\(/);
+  // The read is wrapped ({ page }) so the Shots tab can tell a failed read from a pending one.
+  assert.match(src, /memberRead<\{ page: SportPage \| null \}>\(/);
   assert.match(src, /subscribe: onUserChange/);
 });
