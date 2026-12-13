@@ -4,7 +4,7 @@ import UfcDesk from "@/components/sport/ufc-desk";
 export const metadata = {
   title: "UFC | Vegas Quant",
   description:
-    "The UFC card with fighter headshots, tale of the tape and recent form, plus every sportsbook's lines on every fight for members.",
+    "UFC fight cards and fighter research, plus available sportsbook prices for members.",
 };
 export default function Page() {
   return (

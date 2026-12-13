@@ -142,7 +142,7 @@ export default function BoxingDesk() {
         </p>
       ) : lines === "ready" && !books && upcoming.length ? (
         <p role="status" className="ufc-note" data-boxing-state="unpriced">
-          These fights are scheduled; no book has posted prices for them yet.
+          These fights are scheduled, but we don’t have current sportsbook prices.
         </p>
       ) : null}
       <DeskTabs
