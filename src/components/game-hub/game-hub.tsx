@@ -101,6 +101,7 @@ export default function GameHub({
   tabs,
   members,
   matchupIntro,
+  onSummary,
 }: {
   sport: LiveSport;
   game: HubGame;
@@ -109,8 +110,11 @@ export default function GameHub({
   /** Whether the viewer has research access (halftime reads use member-only lines). */
   members: boolean;
   matchupIntro?: (live: boolean) => ReactNode;
+  /** The live summary, for a page header that shows the score: one score per room. */
+  onSummary?: (summary: LiveSummary | null) => void;
 }) {
   const { summary, status } = useLiveSummary(sport, game);
+  useEffect(() => onSummary?.(summary), [summary, onSummary]);
   const liveFirst = !!matchupIntro && summary?.state === "in";
   const reads = READ_SPORTS.has(sport);
   const started = summary?.state === "in" || summary?.state === "post";
