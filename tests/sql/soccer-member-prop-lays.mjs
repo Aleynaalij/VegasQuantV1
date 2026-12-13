@@ -93,10 +93,12 @@ const over = (description, point, price) => ({
 });
 await quote("BetMGM", "player_goal_scorer_anytime", iso(-2 * H), [
   yes("Fixture Striker", 150),
+  yes("Joao Pedro", 150),
 ]);
 // Caesars' newest snapshot (+165) stands; its older +400 and a 25-hour-old +900 never count.
 await quote("Caesars", "player_goal_scorer_anytime", iso(-1 * H), [
   yes("Fixture Striker", 165),
+  yes("João  Pedro", 200),
 ]);
 await quote("Caesars", "player_goal_scorer_anytime", iso(-3 * H), [
   yes("Fixture Striker", 400),
@@ -197,6 +199,23 @@ assert.deepEqual(row.leg_keys, [
   `soccer|${G}|player_shots_on_target|fixture striker|1.5|over`,
 ]);
 
+// Names match the way the desk groups them (best-price.ts playerKey): one book's "Joao Pedro" and
+// another's "João  Pedro" are one player, so Save keeps the best of both.
+for (const player of ["João Pedro", "Joao Pedro", "JOAO PEDRO."]) {
+  const saved = (await save([shots, { ...scorer, player }])).rows[0].id;
+  const leg = (
+    await db.query("select legs from public.member_prop_lays where id=$1", [
+      saved,
+    ])
+  ).rows[0].legs[1];
+  assert.deepEqual([leg.price, leg.book], [200, "Caesars"], player);
+}
+await assert.rejects(
+  db.query("select private.prop_player_key('x')"),
+  /permission denied/,
+  "the name key is server-only",
+);
+
 for (const [why, leg, err] of [
   ["under", { ...shots, side: "under" }, /not valid/],
   ["scorer at another line", { ...scorer, line: 1.5 }, /not valid/],
@@ -231,7 +250,7 @@ assert.equal(await hash(), baseline);
 assert.equal(
   (await db.query("select count(*)::int c from public.member_prop_lays"))
     .rows[0].c,
-  1,
+  4,
 );
 console.log(
   "soccer member prop lays: ok",

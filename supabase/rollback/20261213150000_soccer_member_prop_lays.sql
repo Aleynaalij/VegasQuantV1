@@ -23,7 +23,7 @@ begin
 end $$;
 
 select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
- '93b3a17c1f5e0e963ff358c77b9df5171c941662dc3284b12673ee14b4693b3c', array[
+ '4a460149adecd9df535093ca473e4cb8e8ab7192bec4d4fe665a8abf03538d2f', array[
   $q$ bk text; snapshot jsonb:='[]';$q$,
   $q$ snapshot jsonb:='[]';$q$,
 
@@ -58,7 +58,7 @@ select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
     cross join lateral (
      select (v->>'price')::int as price
      from jsonb_array_elements(case when jsonb_typeof(s.payload->'outcomes')='array' then s.payload->'outcomes' else '[]'::jsonb end) v
-     where trim(v->>'description')=player
+     where private.prop_player_key(v->>'description')=private.prop_player_key(player)
       and jsonb_typeof(v->'price')='number' and (v->>'price') ~ '^-?[0-9]{3,6}$'
       and abs((v->>'price')::int) between 100 and 100000
       and case when leg->>'market'='player_goal_scorer_anytime'
@@ -81,5 +81,7 @@ select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
   $q$'price',price,'book',bk,'quoted_at',quoted$q$,
   $q$'price',price,'book','FanDuel','quoted_at',quoted$q$
 ]);
+
+drop function private.prop_player_key(text);
 
 commit;

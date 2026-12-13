@@ -6,6 +6,9 @@
 --    rebuilt from each book's newest snapshot for the match and market inside the last 24 hours
 --    (the desk's PROPS_MAX_AGE) and saved at the best current price, with that book's name.
 --    Prices are never taken from the client.
+--  * Player names match the way the desk groups them (best-price.ts playerKey): accents, case,
+--    periods and apostrophes, a Jr/Sr/II-IV suffix and extra spaces are folded, so a book that
+--    spells "Joao Pedro" counts for the "João Pedro" the desk shows.
 --  * The match must be a soccer game that has not started, kicks off within 7 days, and is not
 --    final, live, postponed, suspended or cancelled.
 --  * Every NBA, NHL and NFL check is unchanged; their legs are still saved as FanDuel.
@@ -31,6 +34,15 @@ begin
   end loop;
   execute d;
 end $$;
+
+-- Mirror of best-price.ts playerKey. Server-only.
+create or replace function private.prop_player_key(p text) returns text
+language sql immutable set search_path='' as $$
+  select trim(regexp_replace(regexp_replace(regexp_replace(lower(
+    regexp_replace(normalize(p, NFKD), '[' || chr(768) || '-' || chr(879) || ']', '', 'g')),
+    '[.''’]', '', 'g'), '\s+(jr|sr|ii|iii|iv)$', ''), '\s+', ' ', 'g'))
+$$;
+revoke all on function private.prop_player_key(text) from public, anon, authenticated;
 
 select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
  '8738a1e1057a375b1f01e7519d2f0120ef35b3cd8ffa583861bbba11cb20ad83', array[
@@ -73,7 +85,7 @@ select pg_temp.patch('private.create_member_prop_lay(text,jsonb)',
     cross join lateral (
      select (v->>'price')::int as price
      from jsonb_array_elements(case when jsonb_typeof(s.payload->'outcomes')='array' then s.payload->'outcomes' else '[]'::jsonb end) v
-     where trim(v->>'description')=player
+     where private.prop_player_key(v->>'description')=private.prop_player_key(player)
       and jsonb_typeof(v->'price')='number' and (v->>'price') ~ '^-?[0-9]{3,6}$'
       and abs((v->>'price')::int) between 100 and 100000
       and case when leg->>'market'='player_goal_scorer_anytime'
