@@ -21,7 +21,7 @@ export const competitions = [
 export type Competition = (typeof competitions)[number][0];
 
 /**
- * What each league's desk carries (audit, Dec 13). Only the EPL has integrated sportsbook prices and props.
+ * What each league's desk carries (audit, Dec 13). Other leagues report actual counts from the current board.
  */
 export function soccerCapabilities(league: Competition) {
   return league === "eng.1"
@@ -33,11 +33,11 @@ export function soccerCapabilities(league: Competition) {
           "Goal-scorer props",
           "Forecasts",
         ],
-        lacks: [] as string[],
+        variable: [] as string[],
       }
     : {
         has: ["Fixtures", "Live scores", "Results", "Match research"],
-        lacks: ["sportsbook prices", "props"],
+        variable: ["sportsbook prices", "props"],
       };
 }
 export type Board = {

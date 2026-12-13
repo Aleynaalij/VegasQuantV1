@@ -174,10 +174,11 @@ export function normalizeMarkets(
   source: SportSource,
   now = Date.now(),
   bookKey: BookKey = "fanduel",
+  soccerKey?: string,
 ): Omit<SportMarket, "id">[] {
   const out: Omit<SportMarket, "id">[] = [];
   for (const e of array(Array.isArray(events) ? events : [events])) {
-    if (e.sport_key !== oddsKeys[sport]) continue;
+    if (e.sport_key !== (sport === "soccer" && soccerKey ? soccerKey : oddsKeys[sport])) continue;
     const g = gameForEvent(e, games);
     if (
       !g ||
