@@ -26,6 +26,7 @@
       "codex/nfl-reported-policy": false,
       "codex/nfl-green-meters": false,
       "codex/nfl-slate-desk": false,
+      "codex/nba-prop-desk": false,
       "codex/nfl-live-counter": false,
       "codex/soccer-crest-motion": false,
       "claude/home-headlines": false,
@@ -82,7 +83,8 @@
       "claude/a11y-boxing-queue": false,
       "claude/nhl-shots-nba-finder": false,
       "claude/a11y-reader-pass": false,
-      "claude/home-redesign": false
+      "claude/home-redesign": false,
+      "claude/soccer-redesign": false
     }
   },
   "headers": [

@@ -12,6 +12,7 @@ import type { SportGame } from "@/lib/sport-contract";
 import { useSoccerFeed, type PropState } from "@/lib/use-soccer-feed";
 import {
   byDay,
+  fanduelRows,
   matchProps,
   matchState,
   PROP_BOOKS,
@@ -33,6 +34,7 @@ import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
 import SoccerLineups, { LineupTag } from "./soccer-lineups";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
 import { lineupStatus } from "@/lib/soccer-lineups";
+import SoccerMatchday from "./soccer-matchday";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -76,7 +78,7 @@ export default function SoccerDesk({
 } = {}) {
   const slug = useSearchParams().get("league");
   const league = competitions.find(([id]) => id === slug)?.[0] ?? "eng.1";
-  const tabs = competitions.filter(([id], i) => i < 8 || id === league);
+  const tabs = competitions.filter(([id], i) => i < (framed ? 5 : 8) || id === league);
   const rail = useCenteredChoice(league);
   function choose(id: string) {
     if (id === league) return;
@@ -86,6 +88,28 @@ export default function SoccerDesk({
     url.searchParams.delete("tab");
     url.hash = "";
     window.history.pushState(null, "", url);
+  }
+  if (framed) {
+    // Redesigned desk (Mike, Dec 13): the league pills sit inside the desk's ribbon.
+    const picker = (
+      <nav className="soccer-picker" aria-label="Soccer competitions">
+        <div className="soccer-leagues" ref={rail}>
+          {tabs.map(([id, name]) => (
+            <button key={id} type="button" aria-pressed={league === id} onClick={() => choose(id)}>
+              {id === "eng.1" ? "EPL" : id === "uefa.champions" ? "Champions League" : name}
+            </button>
+          ))}
+        </div>
+        <label>
+          All {competitions.length} <ChevronDown size={16} aria-hidden />
+          <select aria-label="Competition" value={league} onChange={e => choose(e.target.value)}>
+            {competitions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+      </nav>
+    );
+    return league === "eng.1" ? <PremierLeague framed picker={picker} /> :
+      <CompetitionDesk key={league} league={league} picker={picker} />;
   }
   return (
     <>
@@ -203,6 +227,37 @@ function SoccerHero({ title, id, counts, choose, filter, span }: {
   );
 }
 
+/** The redesigned desk's ribbon: title, league pills, then the fixture counts beside the tabs. */
+function SoccerRibbon({ title, id, counts, choose, filter, picker }: {
+  title: string;
+  id: string;
+  counts: Record<Exclude<Filter,"All">, number | null>;
+  choose: (filter: Filter) => void;
+  filter: Filter;
+  picker: ReactNode;
+}) {
+  const n = (v: number | null) => (v === null ? "—" : v);
+  return (
+    <>
+      <header className="sd-head">
+        <h1 id={id}><span>Soccer desk</span> · {title}</h1>
+        <p>Today: {n(counts.Today)} {counts.Today === 1 ? "match" : "matches"} · {n(counts.Upcoming)} upcoming</p>
+      </header>
+      {picker}
+      <div className="soccer-counts" role="group" aria-label="Filter fixtures">
+        <span className="sd-league-name">{title}:</span>
+        {(["Today","Live","Upcoming"] as const).map(key => (
+          <button type="button" key={key} onClick={() => choose(key)}
+            aria-pressed={key === filter} className={key === "Live" && counts.Live ? "has-live" : undefined}>
+            <strong>{n(counts[key])}</strong>
+            <span>{key}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function FilterBar({ filter, clear }: { filter: Filter; clear: () => void }) {
   if (filter === "All") return null;
   return <div className="soccer-filter"><strong>{filter} matches</strong>
@@ -219,7 +274,7 @@ function groups(matches: SoccerMatch[], now: number) {
   };
 }
 
-function PremierLeague({ framed }: { framed: boolean }) {
+function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode }) {
   const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
   const { filter, choose, buttonRef } = useFixtureFilter();
   const [scores, setScores] = useState<LiveGame[] | null>(null);
@@ -241,12 +296,22 @@ function PremierLeague({ framed }: { framed: boolean }) {
       new Map(games.map((g) => [g.id, matchProps(quotes, g.id, now)])),
     );
   }
-  const hero = <SoccerHero title="Premier League" id="soccer-desk-title" span={10}
-    filter={filter} choose={choose} counts={{
-      Today: page ? sets.Today.length : null,
-      Live: liveCount ?? (page ? sets.Live.length : null),
-      Upcoming: page ? sets.Upcoming.length : null,
-    }} />;
+  const counts = {
+    Today: page ? sets.Today.length : null,
+    Live: liveCount ?? (page ? sets.Live.length : null),
+    Upcoming: page ? sets.Upcoming.length : null,
+  };
+  const hero = picker ? (
+    <SoccerRibbon title="Premier League" id="soccer-desk-title" picker={picker}
+      filter={filter} choose={choose} counts={counts} />
+  ) : (
+    <SoccerHero title="Premier League" id="soccer-desk-title" span={10}
+      filter={filter} choose={choose} counts={counts} />
+  );
+  const bookRows = useMemo(
+    () => (page?.access ? [...fanduelRows(page.markets), ...lines] : []),
+    [page, lines],
+  );
   const fixtures = (
     <>
       <FilterBar filter={filter} clear={() => choose("All")} />
@@ -280,13 +345,13 @@ function PremierLeague({ framed }: { framed: boolean }) {
           ) : null}
           <Matchdays key={filter} days={days}>{matches => (
             <>
-              <SoccerPlayerRail key={matches[0].game.id} cards={cardsFor(matches)} />
+              {picker ? null : <SoccerPlayerRail key={matches[0].game.id} cards={cardsFor(matches)} />}
               <ul>
                 {matches.map((m) => (
                   <Match
                     key={m.game.id}
                     m={m}
-                    report={active.find(r => r.id === m.game.id)}
+                    report={picker ? undefined : active.find(r => r.id === m.game.id)}
                     access={page.access}
                     quotes={quotes}
                     propState={propState}
@@ -303,7 +368,7 @@ function PremierLeague({ framed }: { framed: boolean }) {
   );
   if (framed)
     return (
-      <section className="soccer-desk" aria-labelledby="soccer-desk-title">
+      <section className={picker ? "soccer-desk sd2" : "soccer-desk"} aria-labelledby="soccer-desk-title">
         {hero}
         <DeskTabs
           sport="soccer"
@@ -316,6 +381,20 @@ function PremierLeague({ framed }: { framed: boolean }) {
               buttonRef,
               panel: (
                 <>
+                  {picker && page ? (
+                    <>
+                      <SoccerMatchday
+                        matches={sets.All}
+                        reports={active}
+                        quotes={quotes}
+                        lines={bookRows}
+                        access={page.access}
+                        propState={propState}
+                        now={now}
+                      />
+                      <h2 className="sd-all-title">All fixtures</h2>
+                    </>
+                  ) : null}
                   {fixtures}
                   <p className="desk-fine">
                     Sportsbook prices, not picks · best price across books ·
@@ -360,7 +439,7 @@ function PremierLeague({ framed }: { framed: boolean }) {
   );
 }
 
-function CompetitionDesk({ league }: { league: Competition }) {
+function CompetitionDesk({ league, picker }: { league: Competition; picker?: ReactNode }) {
   const [week, setWeek] = useState(0);
   const name = competitions.find(([id]) => id === league)![1];
   const { filter, choose, buttonRef } = useFixtureFilter();
@@ -384,6 +463,7 @@ function CompetitionDesk({ league }: { league: Competition }) {
   }, [board]);
   const reset = () => { setWeek(0); choose("All"); };
   const fixtures = <>
+    {picker ? <LeagueCapabilities league={league} /> : null}
     <FilterBar filter={filter} clear={reset} />
     {week === 0 && (filter === "All" || filter === "Live") && known &&
       <LiveNow sport="soccer" scoreboard={scoreboard} liveOnly={filter === "Live"} showPicks={false} />}
@@ -396,11 +476,17 @@ function CompetitionDesk({ league }: { league: Competition }) {
       <OtherWeek key={week} league={league} week={week} />}
     <p className="desk-fine">ESPN · Times in ET.</p>
   </>;
-  return <section className="soccer-desk" aria-labelledby="competition-name">
-    <SoccerHero title={name} id="competition-name" span={7}
-      filter={filter} choose={key => { setWeek(0); choose(key); }}
-      counts={{ Today: known ? sets.Today.length : null, Live: known ? sets.Live.length : null,
-        Upcoming: board && !board.missing.length ? sets.Upcoming.length : null }} />
+  const counts = { Today: known ? sets.Today.length : null, Live: known ? sets.Live.length : null,
+    Upcoming: board && !board.missing.length ? sets.Upcoming.length : null };
+  const pick = (key: Filter) => { setWeek(0); choose(key); };
+  return <section className={picker ? "soccer-desk sd2" : "soccer-desk"} aria-labelledby="competition-name">
+    {picker ? (
+      <SoccerRibbon title={name} id="competition-name" picker={picker}
+        filter={filter} choose={pick} counts={counts} />
+    ) : (
+      <SoccerHero title={name} id="competition-name" span={7}
+        filter={filter} choose={pick} counts={counts} />
+    )}
     <DeskTabs sport="soccer" label={name + " desk"} tabs={[
       { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: fixtures },
       { id: "research", label: "Research", icon: Sparkles, panel: <RecentResults league={league} /> },

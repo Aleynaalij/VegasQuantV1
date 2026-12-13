@@ -77,7 +77,7 @@ export function useLaySlip() {
 export type LaySlipApi = ReturnType<typeof useLaySlip>;
 
 /** The floating slip above the tab bar; tap to open the full slip sheet. */
-export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
+export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:boolean }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState("");
@@ -182,14 +182,14 @@ export function LaySlipDock({ slip }: { slip: LaySlipApi }) {
             slip
           </b>
           <small>
-            {price == null
+            {desk && openLegs.length === 1 ? [openLegs[0].player, openLegs[0].side, openLegs[0].line, openLegs[0].stat].join(" ") : price == null
               ? openLegs.length < 2
                 ? "Add one more leg to combine"
                 : "Combined price unavailable"
               : `Combined at quoted prices ${fmtOdds(price)}`}
           </small>
         </span>
-        <span className="lay-dock-go">View slip</span>
+        <span className="lay-dock-go">{desk ? <>View<span> &amp; save</span> slip</> : "View slip"}</span>
       </button>
       <dialog
         ref={sheet}

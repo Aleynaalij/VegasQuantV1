@@ -1,0 +1,1021 @@
+/* Soccer desk redesign (Mike, Dec 13). Scoped to .sd2 (the framed desk production serves).
+   Phones: one full-bleed column. Desktop (pointer + 1024px): the ribbon on one row, a match strip,
+   then forecast | prop finder | lineups across three columns. */
+
+.soccer-desk.sd2 {
+  --sd-green: #3ddc84;
+  --sd-gold: var(--gold, #e8c46a);
+  --sd-red: #ff5d5d;
+  --sd-card: rgb(255 255 255 / 4%);
+  --sd-edge: rgb(255 255 255 / 10%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "leagues leagues"
+    "counts tabs"
+    "panel panel";
+  gap: 12px;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+/* ---------- Ribbon ---------- */
+.sd2 .sd-head {
+  grid-area: head;
+  margin: 0 -16px;
+  padding: 12px 16px;
+  border-block: 1px solid var(--sd-edge);
+  background: linear-gradient(
+    90deg,
+    rgb(61 220 132 / 2%),
+    rgb(61 220 132 / 12%)
+  );
+}
+html[data-theme] .sd2 .sd-head h1 {
+  margin: 0;
+  font: 600 16px/1.3 var(--font-body);
+  letter-spacing: 0;
+  color: var(--text) !important;
+}
+.sd2 .sd-head h1 span {
+  color: var(--sd-gold);
+  text-transform: uppercase;
+}
+.sd2 .sd-head p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.sd2 .soccer-picker {
+  grid-area: leagues;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  max-width: none;
+}
+.sd2 .soccer-picker .soccer-leagues {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sd2 .soccer-picker .soccer-leagues button,
+.sd2 .soccer-picker label {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 10px;
+  background: var(--sd-card);
+  color: var(--text);
+  font: 500 15px/1 var(--font-body);
+}
+.sd2 .soccer-picker .soccer-leagues button[aria-pressed="true"] {
+  border-color: var(--sd-gold);
+  background: rgb(232 196 106 / 16%);
+  color: var(--sd-gold);
+}
+.sd2 .soccer-picker label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sd2 .soccer-picker label select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.sd2 .soccer-counts {
+  grid-area: counts;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+}
+.sd2 .soccer-counts .sd-league-name {
+  display: none;
+}
+.sd2 .soccer-counts button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: baseline;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sd-card);
+  color: var(--muted);
+  font: 500 14px/1 var(--font-body);
+}
+.sd2 .soccer-counts button strong {
+  font-weight: 600;
+}
+.sd2 .soccer-counts button:nth-of-type(1) {
+  background: rgb(232 196 106 / 14%);
+  color: var(--sd-gold);
+}
+.sd2 .soccer-counts button:nth-of-type(2) {
+  background: rgb(255 93 93 / 14%);
+  color: var(--sd-red);
+}
+.sd2 .soccer-counts button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+}
+/* The desk tabs join the ribbon: their bar sits beside the counts, their panels below. */
+.sd2 > .desk-tabs {
+  display: contents;
+}
+.sd2 > .desk-tabs > .desk-tabs-bar {
+  grid-area: tabs;
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.sd2 > .desk-tabs > .desk-panel {
+  grid-area: panel;
+  min-width: 0;
+}
+
+/* ---------- Match strip ---------- */
+.sd2 .sd-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.sd2 .sd-strip-rail {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 6px;
+}
+.sd2 .sd-strip-arrow {
+  display: none;
+}
+.sd2 .sd-fixture {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 10px;
+  background: var(--sd-card);
+  color: var(--text);
+  font: 500 15px/1 var(--font-body);
+}
+.sd2 .sd-fixture small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sd2 .sd-fixture[aria-pressed="true"] {
+  border-color: var(--sd-gold);
+  background: rgb(232 196 106 / 10%);
+}
+.sd2 .sd-live {
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgb(255 93 93 / 16%);
+  color: var(--sd-red);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* ---------- Crest ---------- */
+.sd2 .sd-crest {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  font-size: calc(var(--s) * 0.32);
+  font-weight: 700;
+  color: var(--text);
+  background: rgb(255 255 255 / 8%);
+}
+.sd2 .sd-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+.sd2 .sd-crest:has(img) {
+  background: none;
+}
+
+/* ---------- Panels ---------- */
+.sd2 .sd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "fore" "line" "props" "form" "books";
+  gap: 14px;
+}
+.sd2 .sd-panel {
+  min-width: 0;
+  padding: 0 16px 16px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 14px;
+  background: var(--sd-card);
+}
+.sd2 .sd-fore {
+  grid-area: fore;
+}
+.sd2 .sd-line {
+  grid-area: line;
+}
+.sd2 .sd-props {
+  grid-area: props;
+}
+.sd2 .sd-form {
+  grid-area: form;
+}
+.sd2 .sd-books {
+  grid-area: books;
+}
+html[data-theme] .sd2 .sd-panel-title {
+  margin: 0 -16px 14px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--sd-edge);
+  font: 600 15px/1.3 var(--font-body);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--text) !important;
+}
+.sd2 .sd-panel[data-tone="gold"] {
+  border-color: rgb(232 196 106 / 45%);
+  background: linear-gradient(
+    180deg,
+    rgb(232 196 106 / 8%),
+    var(--sd-card) 160px
+  );
+}
+html[data-theme] .sd2 .sd-panel[data-tone="gold"] .sd-panel-title {
+  margin-bottom: 0;
+  border-bottom: 0;
+  padding-bottom: 2px;
+  color: var(--sd-gold) !important;
+}
+.sd2 .sd-sub {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.sd2 .sd-fine {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sd2 .sd-locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--sd-edge);
+  border-radius: 10px;
+  color: var(--sd-gold);
+  font-size: 14px;
+}
+.sd2 .sd-empty {
+  color: var(--muted);
+}
+
+/* Forecast */
+.sd2 .sd-matchup {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 16px;
+}
+.sd2 .sd-side {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 15px;
+}
+.sd2 .sd-vs {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.sd2 .sd-vs b {
+  color: var(--muted);
+  font-size: 20px;
+}
+.sd2 .sd-vs small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sd2 .sd-chances {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 4px;
+}
+.sd2 .sd-chances span {
+  display: grid;
+  gap: 2px;
+}
+.sd2 .sd-chances small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.sd2 .sd-chances b {
+  font-size: 22px;
+  font-weight: 600;
+}
+.sd2 .sd-c-home b {
+  color: var(--sd-green);
+}
+.sd2 .sd-c-draw {
+  text-align: center;
+}
+.sd2 .sd-c-draw b {
+  color: var(--muted);
+}
+.sd2 .sd-c-away {
+  text-align: right;
+}
+.sd2 .sd-c-away b {
+  color: var(--sd-gold);
+}
+.sd2 .sd-bar {
+  display: flex;
+  gap: 4px;
+  height: 8px;
+  margin: 10px 0 4px;
+}
+.sd2 .sd-bar i {
+  flex-basis: 0;
+  border-radius: 4px;
+  background: var(--sd-green);
+}
+.sd2 .sd-bar i:nth-child(2) {
+  background: rgb(255 255 255 / 22%);
+}
+.sd2 .sd-bar i:nth-child(3) {
+  background: var(--sd-gold);
+}
+.sd2 .sd-proj {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 14px 0 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sd-edge);
+}
+.sd2 .sd-proj small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.sd2 .sd-proj b {
+  font-size: 24px;
+  font-weight: 700;
+}
+.sd2 .sd-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+.sd2 .sd-tiles > div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 10px;
+  text-align: center;
+}
+.sd2 .sd-tiles dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sd2 .sd-tiles dd {
+  margin: 0;
+  color: #d9e36b;
+  font-size: 18px;
+  font-weight: 600;
+}
+.sd2 .sd-tiles dd small {
+  display: none;
+}
+.sd2 .sd-tiles .sd-xgd {
+  display: none;
+}
+
+/* Form */
+.sd2 .sd-form-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sd-edge);
+  font-size: 15px;
+}
+.sd2 .sd-form-row small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sd2 .sd-form-row small b {
+  color: var(--text);
+}
+.sd2 .sd-wdl {
+  display: inline-flex;
+  gap: 4px;
+}
+.sd2 .sd-wdl i {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  background: rgb(255 255 255 / 16%);
+}
+.sd2 .sd-wdl i[data-r="W"] {
+  background: #23a55a;
+}
+.sd2 .sd-wdl i[data-r="L"] {
+  background: #d64545;
+}
+.sd2 .sd-h2h {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  font-size: 14px;
+}
+.sd2 .sd-h2h > span {
+  color: var(--muted);
+}
+
+/* Lineups */
+.sd2 .sd-line-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+.sd2 .sd-badge {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 10%);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.sd2 .sd-badge[data-on] {
+  background: rgb(61 220 132 / 18%);
+  color: var(--sd-green);
+}
+.sd2 .sd-xi-head {
+  display: none;
+}
+.sd2 .sd-quick {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.sd2 .sd-quick b {
+  color: var(--text);
+}
+.sd2 .sd-xi {
+  display: none;
+}
+
+/* Books */
+.sd2 .sd-book-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sd2 .sd-book-tiles span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 10px;
+}
+.sd2 .sd-book-tiles span[data-best] {
+  border-color: rgb(61 220 132 / 55%);
+}
+.sd2 .sd-book-tiles b {
+  font-size: 18px;
+}
+.sd2 .sd-book-tiles small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sd2 .sd-book-rest {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.sd2 .sd-book-rest b {
+  color: var(--text);
+}
+
+/* Prop finder */
+.sd2 .sd-filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sd2 .sd-filters button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: 600 12px/1 var(--font-body);
+  text-transform: uppercase;
+}
+.sd2 .sd-filters button[aria-pressed="true"] {
+  border-color: var(--sd-gold);
+  background: rgb(232 196 106 / 14%);
+  color: var(--sd-gold);
+}
+.sd2 .sd-props ul,
+.sd2 ul.sd-props {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sd2 .sd-prop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 3%);
+}
+.sd2 .sd-prop .sr-avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 18px;
+}
+.sd2 .sd-prop p {
+  margin: 0;
+}
+.sd2 .sd-prop-name {
+  font-size: 16px;
+}
+.sd2 .sd-prop-name small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.sd2 .sd-prop-price {
+  color: var(--sd-gold);
+  font-size: 16px;
+}
+.sd2 .sd-prop-price b {
+  font-weight: 700;
+}
+.sd2 .sd-prop-price span {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.sd2 .sd-prop-meta {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.sd2 .sd-more {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 1px solid rgb(232 196 106 / 55%);
+  border-radius: 10px;
+  background: rgb(232 196 106 / 10%);
+  color: var(--sd-gold);
+  font: 500 15px/1 var(--font-body);
+}
+.sd2 .sd-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* The full fixture list stays below the matchday. */
+.sd2 .sd-all-title {
+  margin: 24px 0 8px;
+  font: 600 15px/1.3 var(--font-body);
+  text-transform: uppercase;
+}
+
+/* ---------- Desktop ---------- */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .soccer-desk.sd2 {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "leagues counts tabs"
+      "panel panel panel";
+    align-items: center;
+    gap: 16px 20px;
+  }
+  .sd2 .sd-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sd2 .soccer-picker .soccer-leagues button,
+  .sd2 .soccer-picker label {
+    min-height: 40px;
+    border-radius: 999px;
+  }
+  .sd2 .soccer-counts {
+    justify-self: end;
+    padding: 6px 16px;
+    border: 1px solid rgb(61 220 132 / 60%);
+    border-radius: 999px;
+    background: rgb(61 220 132 / 6%);
+  }
+  .sd2 .soccer-counts .sd-league-name {
+    display: inline;
+    font-weight: 600;
+  }
+  .sd2 .soccer-counts button,
+  .sd2 .soccer-counts button:nth-of-type(n) {
+    min-height: 28px;
+    padding: 0 4px;
+    background: none;
+    color: var(--muted);
+  }
+  .sd2 .soccer-counts button:nth-of-type(2) {
+    color: var(--sd-red);
+  }
+  .sd2 .sd-strip-arrow {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 48px;
+    border: 1px solid var(--sd-edge);
+    border-radius: 8px;
+    background: var(--sd-card);
+    color: var(--text);
+  }
+  .sd2 .sd-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas:
+      "fore props line"
+      "form props books";
+    align-items: start;
+    gap: 18px;
+  }
+  .sd2 .sd-props {
+    align-self: stretch;
+  }
+  .sd2 .sd-matchup {
+    padding: 20px 16px 16px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--home) 55%, transparent),
+      color-mix(in srgb, var(--away) 55%, transparent)
+    );
+  }
+  .sd2 .sd-side b {
+    font-size: 18px;
+  }
+  .sd2 .sd-chances {
+    margin-top: 14px;
+  }
+  .sd2 .sd-proj {
+    justify-items: start;
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 12px 14px 0;
+    border: 1px solid var(--sd-edge);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+  }
+  .sd2 .sd-proj small::after {
+    content: ":";
+  }
+  .sd2 .sd-proj b {
+    font-size: 16px;
+  }
+  .sd2 .sd-tiles {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 8px 16px;
+    padding: 10px 14px 14px;
+    border: 1px solid var(--sd-edge);
+    border-top: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  .sd2 .sd-tiles > div {
+    display: flex;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .sd2 .sd-tiles > div:first-child,
+  .sd2 .sd-tiles .sd-xgd {
+    grid-column: 1 / -1;
+  }
+  .sd2 .sd-tiles dt {
+    font-size: 15px;
+  }
+  .sd2 .sd-tiles dt::after {
+    content: ":";
+  }
+  .sd2 .sd-tiles dd {
+    color: var(--text);
+    font-size: 15px;
+  }
+  .sd2 .sd-tiles dd small {
+    display: inline;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .sd2 .sd-tiles .sd-xgd {
+    display: flex;
+  }
+  .sd2 .sd-prop {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .sd2 .sd-quick {
+    display: none;
+  }
+  .sd2 .sd-xi-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 14px 0 10px;
+    color: var(--muted);
+  }
+  .sd2 .sd-xi-head > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sd2 .sd-xi-head b {
+    display: grid;
+    color: var(--text);
+    font-size: 17px;
+  }
+  .sd2 .sd-xi-head > span:last-child b {
+    text-align: right;
+  }
+  .sd2 .sd-xi-head small {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .sd2 .sd-xi {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .sd2 .sd-xi ol {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sd2 .sd-xi li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    min-width: 0;
+  }
+  .sd2 .sd-xi li span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sd2 .sd-xi li i {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 8%);
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 700;
+  }
+  .sd2 .sd-xi li small {
+    flex: none;
+    padding: 1px 5px;
+    border: 1px solid var(--sd-edge);
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+}
+
+/* ---------- Beat the app-wide toggle look (glass.css lights pressed chips white) ---------- */
+html[data-theme]
+  body
+  .sd2
+  :is(.soccer-leagues, .sd-strip-rail, .sd-filters, .soccer-counts)
+  button {
+  box-shadow: none !important;
+}
+html[data-theme]
+  body
+  .sd2
+  :is(.soccer-leagues, .sd-strip-rail)
+  button[aria-pressed="false"] {
+  background: var(--sd-card) !important;
+  border-color: var(--sd-edge) !important;
+  color: var(--text) !important;
+}
+html[data-theme] body .sd2 .sd-filters button[aria-pressed="false"] {
+  background: none !important;
+  border-color: var(--sd-edge) !important;
+  color: var(--muted) !important;
+}
+html[data-theme] body .sd2 .soccer-leagues button[aria-pressed="true"],
+html[data-theme] body .sd2 .sd-filters button[aria-pressed="true"] {
+  background: rgb(232 196 106 / 16%) !important;
+  border-color: var(--sd-gold) !important;
+  color: var(--sd-gold) !important;
+}
+html[data-theme] body .sd2 .sd-strip-rail button[aria-pressed="true"] {
+  background: rgb(232 196 106 / 10%) !important;
+  border-color: var(--sd-gold) !important;
+  color: var(--text) !important;
+}
+html[data-theme] body .sd2 .soccer-counts button {
+  border: 0 !important;
+  color: var(--muted) !important;
+  background: var(--sd-card) !important;
+}
+html[data-theme] body .sd2 .soccer-counts button:nth-of-type(1) {
+  background: rgb(232 196 106 / 14%) !important;
+  color: var(--sd-gold) !important;
+}
+html[data-theme] body .sd2 .soccer-counts button:nth-of-type(2) {
+  background: rgb(255 93 93 / 14%) !important;
+  color: var(--sd-red) !important;
+}
+html[data-theme] body .sd2 .soccer-counts button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.sd2 .soccer-counts button,
+.sd2 .soccer-counts button strong {
+  white-space: nowrap;
+}
+.sd2 .soccer-counts strong {
+  display: inline;
+  font: 600 14px/1 var(--font-body);
+}
+.sd2 .soccer-counts .has-live strong::before {
+  display: none;
+}
+/* Phones: small tabs so the counts and the Fixtures/Research switch share one row. */
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 > .desk-tabs > .desk-tabs-bar .desk-tabs-list button {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .sd2 > .desk-tabs > .desk-tabs-bar .desk-tabs-list button svg {
+    display: none;
+  }
+  .sd2 .soccer-counts {
+    gap: 4px;
+  }
+  .sd2 .soccer-counts button {
+    min-height: 32px;
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .sd2 .sd-strip {
+    margin-inline: -16px;
+  }
+  .sd2 .sd-strip-rail {
+    padding-inline: 16px;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  html[data-theme] body .sd2 .soccer-counts button,
+  html[data-theme] body .sd2 .soccer-counts button:nth-of-type(n) {
+    background: none !important;
+  }
+  html[data-theme] body .sd2 .soccer-counts button:nth-of-type(2) {
+    color: var(--sd-red) !important;
+  }
+  .sd2 .sd-tiles {
+    grid-template-columns: max-content max-content;
+  }
+  .sd2 .sd-tiles :is(dt, dd) {
+    white-space: nowrap;
+  }
+  .sd2 .sd-prop-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+  }
+}
+.sd2 .sd-chances small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd2 .sd-form-row > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Columns ---------- */
+.sd2 .sd-col {
+  display: contents;
+}
+.sd2 .sd-prop-price {
+  white-space: nowrap;
+}
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .soccer-desk.sd2 {
+    grid-template-areas:
+      "head head"
+      "leagues leagues"
+      "counts counts"
+      "tabs tabs"
+      "panel panel";
+  }
+  .sd2 > .desk-tabs > .desk-tabs-bar .desk-tabs-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-grid {
+    grid-template-areas: none;
+  }
+  .sd2 .sd-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+  .sd2 .sd-col > .sd-panel {
+    grid-area: auto;
+  }
+  .sd2 .sd-col-mid > .sd-props {
+    flex: 1;
+  }
+}
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 > .desk-tabs > .desk-tabs-bar .desk-tabs-list button {
+    justify-content: center;
+  }
+}
+/* The fixture list's selected date chip is lit white app-wide; keep its match count readable. */
+html[data-theme] body .sd2 .soccer-dates button[aria-pressed="true"] small {
+  color: #4a3340 !important;
+}
