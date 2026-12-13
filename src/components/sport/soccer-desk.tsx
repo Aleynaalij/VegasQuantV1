@@ -391,6 +391,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
                         access={page.access}
                         propState={propState}
                         now={now}
+                        scores={scores}
                       />
                       <h2 className="sd-all-title">All fixtures</h2>
                     </>

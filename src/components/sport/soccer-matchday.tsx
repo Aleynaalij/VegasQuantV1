@@ -15,12 +15,16 @@ import {
   Plus,
 } from "lucide-react";
 import type { QuoteRow } from "@/lib/best-price";
+import type { LiveGame } from "@/lib/live-scores";
 import type { Report } from "@/lib/epl-research";
 import type { SportGame } from "@/lib/sport-contract";
 import type { PropState } from "@/lib/use-soccer-feed";
 import {
   bookComparison,
+  defaultMatch,
   fairOdds,
+  featuredMatches,
+  type Featured,
   matchProps,
   type PropRow,
   type SoccerMatch,
@@ -101,23 +105,22 @@ export type MatchdayProps = {
   access: boolean;
   propState: PropState;
   now: number;
+  /** The Live now board's ESPN scores (every 30 seconds), so the matchday never disagrees with it. */
+  scores?: LiveGame[] | null;
 };
 
-/** Upcoming and live matches with a confirmed kickoff, soonest first: the strip's choices. */
-function featuredMatches(matches: SoccerMatch[]) {
-  return matches.filter(
-    (m) =>
-      !m.game.start_time_tbd && (m.state === "upcoming" || m.state === "live"),
-  );
-}
+const scoreLine = (l: LiveGame) =>
+  l.home.score != null && l.away.score != null
+    ? `${l.home.score}–${l.away.score}`
+    : null;
 
 export default function SoccerMatchday(props: MatchdayProps) {
   const { matches, reports, access, now } = props;
   // The lay slip is shared with the other desks (same device, same account).
   const slip = useLaySlip();
-  const choices = featuredMatches(matches);
+  const choices = featuredMatches(matches, props.scores);
   const [picked, setPicked] = useState<string | null>(null);
-  const m = choices.find((c) => c.game.id === picked) ?? choices[0];
+  const m = choices.find((c) => c.game.id === picked) ?? defaultMatch(choices);
   if (!m)
     return (
       <p className="sd-empty" role="status">
@@ -153,7 +156,7 @@ function MatchStrip({
   active,
   onPick,
 }: {
-  choices: SoccerMatch[];
+  choices: Featured[];
   active: string;
   onPick: (id: string) => void;
 }) {
@@ -179,7 +182,7 @@ function MatchStrip({
         role="group"
         aria-label="Choose a match"
       >
-        {choices.map(({ game, state }) => (
+        {choices.map(({ game, state, live }) => (
           <button
             key={game.id}
             type="button"
@@ -191,8 +194,19 @@ function MatchStrip({
             <b>{game.home.short_name || game.home.name}</b>
             <Crest team={game.away} size={22} />
             <b>{game.away.short_name || game.away.name}</b>
-            <small>· {dayClock.format(new Date(game.start_time))} ET</small>
-            {state === "live" ? <span className="sd-live">Live</span> : null}
+            {state === "live" ? (
+              <>
+                {live && scoreLine(live) ? (
+                  <small>
+                    · <b className="sd-strip-score">{scoreLine(live)}</b>
+                    {live.detail ? ` ${live.detail}` : ""}
+                  </small>
+                ) : null}
+                <span className="sd-live">Live</span>
+              </>
+            ) : (
+              <small>· {dayClock.format(new Date(game.start_time))} ET</small>
+            )}
           </button>
         ))}
       </div>
@@ -248,11 +262,12 @@ function Forecast({
   report,
   access,
 }: {
-  m: SoccerMatch;
+  m: Featured;
   report?: Report;
   access: boolean;
 }) {
   const { game } = m;
+  if (m.state === "live") return <InPlay m={m} />;
   const model = report?.model ?? null;
   // VQ's model first; without one, the books' no-vig consensus, labelled as such.
   const chances = model
@@ -383,6 +398,57 @@ function Forecast({
       ) : (
         <p className="sd-fine">No forecast or prices for this match yet.</p>
       )}
+    </Panel>
+  );
+}
+
+/** A match in play: the live board's score and clock in place of the pre-match outlook. */
+function InPlay({ m }: { m: Featured }) {
+  const { game, live } = m;
+  const score = live ? scoreLine(live) : null;
+  return (
+    <Panel
+      area="fore"
+      title={
+        <>
+          Live · {abbr(game.home)} v {abbr(game.away)}
+        </>
+      }
+    >
+      <div
+        className="sd-matchup"
+        style={
+          {
+            "--home": clubColor(game.home.provider_id) ?? "#5a2a3a",
+            "--away": clubColor(game.away.provider_id) ?? "#1f3150",
+          } as CSSProperties
+        }
+      >
+        <div className="sd-side">
+          <Crest team={game.home} size={64} />
+          <b>{game.home.name}</b>
+        </div>
+        <div className="sd-vs sd-inplay">
+          <span className="sd-live">Live</span>
+          {score ? (
+            <b aria-label={`${game.home.name} ${live!.home.score}, ${game.away.name} ${live!.away.score}`}>
+              {score}
+            </b>
+          ) : null}
+          <small>
+            {live?.detail || `Kicked off ${clock.format(new Date(game.start_time))} ET`}
+            {game.venue ? ` · ${game.venue}` : ""}
+          </small>
+        </div>
+        <div className="sd-side">
+          <Crest team={game.away} size={64} />
+          <b>{game.away.name}</b>
+        </div>
+      </div>
+      <p className="sd-fine">
+        In play. The forecast and pre-match prices close at kickoff; the score and in-game prices
+        update in Live now below.
+      </p>
     </Panel>
   );
 }
@@ -563,17 +629,24 @@ function Books({
   access,
   now,
 }: {
-  m: SoccerMatch;
+  m: Featured;
   lines: QuoteRow[];
   access: boolean;
   now: number;
 }) {
   const { game } = m;
+  const inPlay = m.state === "live";
   const c = useMemo(
     () => bookComparison(lines, game.id, now),
     [lines, game.id, now],
   );
   if (!access) return null;
+  if (inPlay)
+    return (
+      <Panel area="books" title={<>Book comparison · {abbr(game.home)} to win</>}>
+        <p className="sd-fine">Pre-match prices closed at kickoff. In-game prices are in Live now below.</p>
+      </Panel>
+    );
   return (
     <Panel area="books" title={<>Book comparison · {abbr(game.home)} to win</>}>
       {c.home.length ? (
