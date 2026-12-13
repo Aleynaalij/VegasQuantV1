@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nhlShotsBoard } from "../src/lib/nhl-shots-board";
+import {
+  nhlShotsBoard,
+  nhlShotsCoverage,
+  nhlShotsCoverageText,
+} from "../src/lib/nhl-shots-board";
 import {
   projectSkaters,
   rosterCounts,
@@ -143,6 +147,44 @@ test("a skater below the projection's sample keeps his line without a projection
   );
   assert.equal(g.rows.length, 1);
   assert.equal(g.rows[0].projected, null);
+});
+
+test("coverage counts distinct upcoming games with a visible line, not raw quotes", () => {
+  const read = inputs(
+    skater("early", "Skater One", "a1"),
+    skater("early", "Skater Two", "a2"),
+  );
+  const p = page([
+    ...pair("early", "Skater One", 2.5, "a"),
+    ...pair("early", "Skater Two", 2.5, "b"),
+    ...pair("late", "Nobody Listed", 2.5, "c"),
+  ]);
+  p.games.push(
+    { ...p.games[0], id: "postponed", status: "STATUS_POSTPONED" },
+    { ...p.games[0], id: "started", start_time: time(-1) },
+    { ...p.games[0], id: "tbd", start_time_tbd: true },
+    { ...p.games[0], id: "early" },
+  );
+  const coverageAt = (at: number) =>
+    nhlShotsCoverage(
+      p,
+      nhlShotsBoard(p, rosterCounts(read), projectSkaters(read), at),
+      at,
+    );
+  assert.deepEqual(coverageAt(now), { covered: 1, upcoming: 2 });
+  assert.equal(
+    nhlShotsCoverageText(coverageAt(now)),
+    "Current FanDuel shots lines for 1 of 2 upcoming games.",
+  );
+  assert.deepEqual(coverageAt(now + 15 * 60_000), { covered: 0, upcoming: 2 });
+  assert.match(
+    nhlShotsCoverageText(coverageAt(now + 15 * 60_000)),
+    /No current FanDuel shots lines/,
+  );
+  assert.equal(
+    nhlShotsCoverageText(coverageAt(now + 240 * 60_000)),
+    "No upcoming games on this board.",
+  );
 });
 
 import { finderRows, easternDay } from "../src/lib/nhl-desk";

@@ -6,7 +6,7 @@
  * from FanDuel's newest pull, one line for him in that game, and exactly one skater of that name
  * on the game's roster. So the tab never shows a line the cards would hide.
  */
-import { nhlBuilderMarkets } from "./builder-markets";
+import { nhlBuilderMarkets, nhlPregameGames } from "./builder-markets";
 import { nhlSogLines, sogLineFor, type SogLine } from "./nhl-sog-lines";
 import { projectionFor, type Projection } from "./nhl-projection";
 import type { SportPage } from "./sport-contract";
@@ -71,4 +71,29 @@ export function nhlShotsBoard(
         Date.parse(a.tipoff) - Date.parse(b.tipoff) ||
         a.game.localeCompare(b.game),
     );
+}
+
+/** Count only games with visible, eligible rows, not raw/stale provider records. */
+export function nhlShotsCoverage(
+  page: SportPage,
+  board: ShotsGame[],
+  now: number,
+) {
+  const upcoming = new Set(nhlPregameGames(page, now).map((g) => g.id));
+  const covered = new Set(
+    board
+      .filter((g) => g.rows.length && upcoming.has(g.gameId))
+      .map((g) => g.gameId),
+  );
+  return { covered: covered.size, upcoming: upcoming.size };
+}
+
+export function nhlShotsCoverageText({
+  covered,
+  upcoming,
+}: ReturnType<typeof nhlShotsCoverage>) {
+  if (!upcoming) return "No upcoming games on this board.";
+  if (!covered)
+    return `No current FanDuel shots lines for the ${upcoming} upcoming ${upcoming === 1 ? "game" : "games"} on this board.`;
+  return `Current FanDuel shots lines for ${covered} of ${upcoming} upcoming ${upcoming === 1 ? "game" : "games"}.`;
 }

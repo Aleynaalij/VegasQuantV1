@@ -153,20 +153,20 @@ export function nflBuilderMarkets(
   return pairs(rows, now);
 }
 
+/** The same upcoming schedule used by the NHL board and its coverage denominator. */
+export const nhlPregameGames = (page: SportPage, now: number) =>
+  (page.games ?? []).filter(
+    (g) =>
+      g.sport === "nhl" &&
+      g.completed === false &&
+      g.start_time_tbd === false &&
+      Date.parse(g.start_time) > now &&
+      !/FINAL|CANCEL|POSTPON|SUSPEND|IN_PROGRESS|LIVE/i.test(g.status),
+  );
+
 export function nhlBuilderMarkets(page: SportPage, now: number) {
   if (page.sport !== "nhl" || page.access !== true) return [];
-  const games = new Map(
-    (page.games ?? [])
-      .filter(
-        (g) =>
-          g.sport === "nhl" &&
-          g.completed === false &&
-          g.start_time_tbd === false &&
-          Date.parse(g.start_time) > now &&
-          !/FINAL|CANCEL|POSTPON|SUSPEND|IN_PROGRESS|LIVE/i.test(g.status),
-      )
-      .map((g) => [g.id, g]),
-  );
+  const games = new Map(nhlPregameGames(page, now).map((g) => [g.id, g]));
   const newest = new Map<string, number>();
   for (const m of page.markets ?? []) {
     const time = Date.parse(m.observed_at);
