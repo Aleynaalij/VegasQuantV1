@@ -200,12 +200,18 @@ try {
             name: "Prop Finder",
             exact: true,
           });
-          await games.waitFor();
+          await props.waitFor();
+          assert.equal(await props.getAttribute("aria-selected"), "true");
+          await p.getByRole("region", { name: "NHL games" }).waitFor();
+          await p.getByRole("region", { name: "NHL Prop Finder" }).waitFor();
+          assert.equal(await overflow(p), false);
+          await games.click();
+          await p.waitForURL("**/nhl?tab=schedule");
           assert.equal(await games.getAttribute("aria-selected"), "true");
           await p.getByRole("link", { name: /Open NHL Prop Finder/ }).click();
-          await p.waitForURL("**/nhl?tab=games");
+          await p.waitForURL("**/nhl");
           assert.equal(await props.getAttribute("aria-selected"), "true");
-          await p.reload({ waitUntil: "networkidle" });
+          await p.goto(base + "/nhl?tab=games", { waitUntil: "networkidle" });
           await p
             .getByRole("tabpanel", { name: "Prop Finder", exact: true })
             .waitFor();
@@ -235,7 +241,7 @@ try {
           assert.deepEqual(errors, []);
           await ctx.close();
           console.log(
-            `PASS NHL Games default, Prop Finder link/history and shots coverage ${width}px ${access ? "member" : "no access"}`,
+            `PASS NHL Prop Finder default, Prop Finder link/history and shots coverage ${width}px ${access ? "member" : "no access"}`,
           );
           continue;
         }
