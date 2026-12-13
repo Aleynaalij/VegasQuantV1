@@ -185,6 +185,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (e) {
     const m = e instanceof Error ? e.message : "failed";
+    console.error(`fight-sync: ${m.slice(0, 120)}`);
     // PropLine and ESPN errors carry no upstream body; database errors are short.
     return Response.json({ error: m.slice(0, 120) }, { status: 502 });
   }

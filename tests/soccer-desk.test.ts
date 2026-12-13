@@ -720,6 +720,9 @@ test("PropLine bulk read uses server header only and never echoes failed respons
   await assert.rejects(readPropLine("", mock), /missing/);
   await assert.rejects(readPropLine("synthetic", async () => { throw Error("synthetic"); }),
     { message: "PropLine request failed" });
+  // A refused request reports only its numeric status, never the body.
+  await assert.rejects(readPropLine("synthetic", async () => new Response("secret body", { status: 429 })),
+    { message: "PropLine request failed (HTTP 429)" });
 });
 
 test("direct Score or Assist is distinct, price-checked, fresh, and removed on withdrawal", () => {

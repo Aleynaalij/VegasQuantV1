@@ -112,9 +112,9 @@ Deno.serve(async (req: Request) => {
       };
     } catch (e) {
       // PropLine and ESPN errors carry no upstream body; database errors are short.
-      report[sport] = {
-        error: (e instanceof Error ? e.message : "failed").slice(0, 120),
-      };
+      const m = (e instanceof Error ? e.message : "failed").slice(0, 120);
+      console.error(`live-sync ${sport}: ${m}`);
+      report[sport] = { error: m };
     }
   }
   return Response.json({ requests, report });
