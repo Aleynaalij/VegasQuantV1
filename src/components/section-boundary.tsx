@@ -1,5 +1,6 @@
 "use client";
 import { Component, type ReactNode } from "react";
+import { reportClientError } from "@/lib/client-error-report";
 
 // Keeps one broken section from taking down the whole page; the rest keeps working.
 export default class SectionBoundary extends Component<
@@ -12,6 +13,7 @@ export default class SectionBoundary extends Component<
   }
   componentDidCatch(error: unknown) {
     console.error(`Section "${this.props.name}" failed to render`, error);
+    reportClientError(`section:${this.props.name}`, error);
   }
   render() {
     if (!this.state.failed) return this.props.children;
