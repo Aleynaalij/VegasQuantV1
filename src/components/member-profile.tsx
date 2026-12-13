@@ -160,6 +160,12 @@ export default function MemberProfile({ username }: { username: string }) {
                     >
                       <Settings size={16} aria-hidden="true" /> Edit profile
                     </button>
+                  ) : null}
+                  {/* Profile is what members see; Account holds membership, billing and alerts. */}
+                  {profile.is_me ? (
+                    <Link href="/membership" className="vq-profile-account">
+                      Account &amp; membership
+                    </Link>
                   ) : (
                     <button
                       type="button"

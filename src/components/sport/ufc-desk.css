@@ -464,14 +464,26 @@
   gap: 14px;
   padding: 4px 12px 12px;
 }
-@media (max-width: 480px) {
-  .ufc-bout-side {
-    flex-direction: column;
-    text-align: center;
+/* Phones: a scoreboard, one row per fighter, so names and prices line up down the card
+   (audit, Dec 13). Wider screens keep the face-off columns. */
+@media (max-width: 640px) {
+  .ufc-bout-head {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
+  .ufc-bout-side,
   .ufc-bout-side:nth-of-type(3) {
-    flex-direction: column;
-    text-align: center;
+    flex-direction: row;
+    text-align: left;
+  }
+  .ufc-bout-side .ufc-face {
+    width: 36px;
+    height: 36px;
+    font-size: 0.75rem;
+  }
+  .ufc-bout-side .ufc-price {
+    justify-items: end;
+    text-align: right;
   }
 }
 

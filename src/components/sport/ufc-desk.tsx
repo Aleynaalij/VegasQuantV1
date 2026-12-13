@@ -131,7 +131,10 @@ export default function UfcDesk() {
               <section key={s.id} className="ufc-segment" aria-label={s.label}>
                 <h2>
                   {s.label}
-                  <small>{clock.format(new Date(start))} ET</small>
+                  <small>
+                    {bouts.length} bout{bouts.length === 1 ? "" : "s"} ·{" "}
+                    {clock.format(new Date(start))} ET
+                  </small>
                 </h2>
                 <ul>
                   {bouts.map((b) => (
@@ -485,7 +488,7 @@ function BoutCard({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="ufc-bout-class">
-          {bout.weightClass}
+          {bout.weightClass} · {bout.rounds} rds
           {bout.state === "in" ? <span className="ufc-live">Live</span> : null}
         </span>
         {[a, b].map((f) => (

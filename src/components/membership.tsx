@@ -438,7 +438,7 @@ function OrdinaryMembership() {
           <h1>{session ? "Your account." : "Join the desk."}</h1>
           <p>
             {session
-              ? "Your profile, research access and notification preferences."
+              ? "Private to you: membership, billing, alerts and the public profile members see."
               : "Create your profile. Explore the research. Follow at your pace."}
           </p>
           <button
@@ -453,7 +453,7 @@ function OrdinaryMembership() {
       {session && (
         <nav className="account-wayfinding" aria-label="Account sections">
           <Link href="#community-settings">
-            Profile<small>Identity & visibility</small>
+            Public profile<small>What members see</small>
           </Link>
           <Link href="#access-settings">
             Access<small>Trial & membership</small>
