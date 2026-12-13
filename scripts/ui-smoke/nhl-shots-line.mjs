@@ -123,14 +123,26 @@ const page = (access) => ({
   version: 1,
   sport: "nhl",
   access,
-  games: [game],
+  games: [
+    game,
+    {
+      ...game,
+      id: "fixture-nhl-2",
+      slug: "fixture-car-nyr",
+      start_time: iso(200),
+    },
+  ],
   markets: access ? markets : [],
   facts: [],
 });
 const overflow = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 try {
-  for (const route of ["/nhl/scorers", "/"])
+  const routes =
+    process.env.NHL_BURGUNDY_DESK_SMOKE === "1"
+      ? ["/nhl"]
+      : ["/nhl/scorers", "/"];
+  for (const route of routes)
     for (const width of [390, 1440])
       for (const access of [true, false]) {
         const ctx = await browser.newContext({
@@ -181,6 +193,52 @@ try {
           errors = [];
         p.on("pageerror", (e) => errors.push(e.message));
         await p.goto(base + route, { waitUntil: "networkidle" });
+        if (route === "/nhl") {
+          const tabs = p.getByRole("tablist", { name: "NHL desk" });
+          const games = tabs.getByRole("tab", { name: /^Games(?: |$)/ });
+          const props = tabs.getByRole("tab", {
+            name: "Prop Finder",
+            exact: true,
+          });
+          await games.waitFor();
+          assert.equal(await games.getAttribute("aria-selected"), "true");
+          await p.getByRole("link", { name: /Open NHL Prop Finder/ }).click();
+          await p.waitForURL("**/nhl?tab=games");
+          assert.equal(await props.getAttribute("aria-selected"), "true");
+          await p.reload({ waitUntil: "networkidle" });
+          await p
+            .getByRole("tabpanel", { name: "Prop Finder", exact: true })
+            .waitFor();
+          await tabs
+            .getByRole("tab", { name: "Shots on goal", exact: true })
+            .click();
+          if (access) {
+            await p
+              .getByText(
+                "Current FanDuel shots lines for 1 of 2 upcoming games.",
+                { exact: true },
+              )
+              .waitFor();
+            assert.equal(await p.locator(".nhl-shots tbody tr").count(), 2);
+          } else {
+            await p
+              .getByRole("link", { name: "See membership", exact: true })
+              .first()
+              .waitFor();
+            assert.equal(await p.locator(".nhl-shots").count(), 0);
+          }
+          await p.goBack();
+          await p
+            .getByRole("tabpanel", { name: "Prop Finder", exact: true })
+            .waitFor();
+          assert.equal(await overflow(p), false);
+          assert.deepEqual(errors, []);
+          await ctx.close();
+          console.log(
+            `PASS NHL Games default, Prop Finder link/history and shots coverage ${width}px ${access ? "member" : "no access"}`,
+          );
+          continue;
+        }
         const cards = p.locator(".nr-card");
         await cards.first().waitFor();
         assert.ok(homeReads >= 1);

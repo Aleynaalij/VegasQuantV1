@@ -34,6 +34,18 @@ test("every desk's tabs run games, the sport's tool, Research, Replays, Record",
   ]);
 });
 
+test("NHL can start on Games without reassigning the old schedule and prop URLs", () => {
+  assert.deepEqual(
+    deskTabOrder([
+      { id: "games" }, // Existing ?tab=games is the Prop Finder.
+      { id: "schedule", overview: true },
+      { id: "shots" },
+      { id: "research" },
+    ]).map((tab) => tab.id),
+    ["schedule", "games", "shots", "research"],
+  );
+});
+
 test("a desk link switches tabs in place only when it changes nothing but ?tab=", () => {
   assert.equal(sameQueryBesidesTab("?tab=scorers", ""), true);
   assert.equal(

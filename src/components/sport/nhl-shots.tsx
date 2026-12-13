@@ -3,7 +3,11 @@
 // grouped by game, with VQ's projected shots beside the line. Same rules as the player cards.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { nhlShotsBoard } from "@/lib/nhl-shots-board";
+import {
+  nhlShotsBoard,
+  nhlShotsCoverage,
+  nhlShotsCoverageText,
+} from "@/lib/nhl-shots-board";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
 import { useNhlSogPage } from "@/lib/use-nhl-sog-lines";
 import "@/app/nba-player-prop.css";
@@ -42,8 +46,8 @@ export default function NhlShots() {
     return (
       <div className="pp">
         <p className="notice">
-          Shots on goal is for members: FanDuel&rsquo;s line for every skater
-          tonight, beside Vegas Quant&rsquo;s projected shots.
+          Members can see available FanDuel shots lines beside Vegas
+          Quant&rsquo;s projected shots.
         </p>
         <Link className="vq-btn" href="/membership">
           See membership
@@ -67,10 +71,11 @@ export default function NhlShots() {
   const count = games.reduce((n, g) => n + g.rows.length, 0);
   return (
     <div className="pp nhl-shots" data-shots-rows={count}>
-      <p className="ns-note">
-        {count
-          ? `FanDuel shots-on-goal lines for ${count} skater${count === 1 ? "" : "s"}, earliest game first.`
-          : "No current FanDuel shots-on-goal lines for upcoming games."}
+      <p className="ns-note" role="status">
+        <strong>
+          {nhlShotsCoverageText(nhlShotsCoverage(page, games, now))}
+        </strong>
+        {count ? ` ${count} skater lines, earliest game first.` : null}
       </p>
       {games.map((g) => (
         <section
