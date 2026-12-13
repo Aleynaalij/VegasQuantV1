@@ -108,6 +108,21 @@ grant execute on function private.billing_catalog_v2(),public.billing_catalog_v2
   public.billing_order_v2(uuid,uuid,text,timestamptz,integer)
   to service_role;
 
+-- Webhook service reads only the immutable amount, not customer or order metadata.
+-- No matching monthly order includes the account-erasure case.
+create function private.billing_monthly_order_amount(p_order uuid)
+returns integer language sql stable security definer set search_path='' as $$
+  select amount from private.billing_orders where id=p_order and plan='monthly'
+$$;
+create function public.billing_monthly_order_amount(p_order uuid)
+returns integer language sql stable security invoker set search_path='' as $$
+  select private.billing_monthly_order_amount(p_order)
+$$;
+revoke all on function private.billing_monthly_order_amount(uuid),
+  public.billing_monthly_order_amount(uuid) from public,anon,authenticated;
+grant execute on function private.billing_monthly_order_amount(uuid),
+  public.billing_monthly_order_amount(uuid) to service_role;
+
 -- Renewal validation binds to the original order, never to the current offer.
 CREATE OR REPLACE FUNCTION private.billing_subscription_sync(p jsonb)
  RETURNS void

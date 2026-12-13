@@ -11,7 +11,13 @@ New season-pass sales stop when the new price goes active.
 2. In an isolated Stripe test environment, run a fresh synthetic signup → email
    confirmation → required age gate → eligible checkout → webhook/entitlement →
    billing portal/cancellation, first before and then after activating the test
-   catalog. Confirm Stripe's displayed amount and recurring interval match the
+   catalog. Only use a verified isolated Stripe sandbox, disposable database and
+   isolated app; never point a test webhook at a production data writer. The
+   normal webhook route deliberately acknowledges signed test events without
+   fulfillment. Sandbox acceptance must exercise the same subscription sync
+   handler against the disposable database from a separately isolated runner;
+   do not enable test-event fulfillment on production.
+   Confirm Stripe's displayed amount and recurring interval match the
    app summary; check stale quote rejection and a legacy renewal by its original
    amount. Do not use production customers, credentials or live payment methods.
 3. Apply the reviewed additive migration to production only with exact approval.

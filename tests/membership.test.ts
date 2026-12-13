@@ -162,6 +162,34 @@ test("new $9.99 checkout and both renewal cohorts survive a gated cutover", asyn
     )) as Awaited<ReturnType<typeof buy>>;
     assert.equal(again.rows[0].snapshot.id, ids[8]);
 
+    const originalAmount = async (id: string) =>
+      (
+        await db.query(
+          "select public.billing_monthly_order_amount($1) as amount",
+          [id],
+        )
+      ).rows[0];
+    await assert.rejects(
+      role("anon", () => originalAmount(ids[8])),
+      /permission denied/,
+    );
+    await assert.rejects(
+      role("authenticated", () => originalAmount(ids[8])),
+      /permission denied/,
+    );
+    assert.deepEqual(await role("service_role", () => originalAmount(ids[6])), {
+      amount: 500,
+    });
+    assert.deepEqual(await role("service_role", () => originalAmount(ids[8])), {
+      amount: 999,
+    });
+    assert.deepEqual(await role("service_role", () => originalAmount(ids[7])), {
+      amount: null,
+    });
+    assert.deepEqual(await role("service_role", () => originalAmount(ids[9])), {
+      amount: null,
+    });
+
     const sync = (order: string, person: string, amount: number, n: number) =>
       db.query("select private.billing_subscription_sync($1::jsonb)", [
         JSON.stringify({
