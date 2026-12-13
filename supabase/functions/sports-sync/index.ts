@@ -183,8 +183,9 @@ Deno.serve(async (req: Request) => {
           const data = await readPropLine(Deno.env.get("PROPLINE_API_KEY") ?? "");
           const snapshots = propLineSnapshots(data, games, Date.now());
           if (snapshots.length) await rpc("ingest_sports_books", { p: { sport, snapshots } });
-        } catch {
-          errors.push("PropLine soccer quotes unavailable");
+        } catch (e) {
+          const http = e instanceof Error ? e.message.match(/\(HTTP \d{1,3}\)/)?.[0] : null;
+          errors.push(`PropLine soccer quotes unavailable${http ? ` ${http}` : ""}`);
         }
       }
       // Free matchup summaries carry provider-described injuries/rosters; no clearance inferred from absence.

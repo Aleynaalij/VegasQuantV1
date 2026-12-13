@@ -63,6 +63,7 @@
       "claude/remove-capper-board": false,
       "claude/remove-zone-self-reported": false,
       "claude/remove-nfl-results-tab": false,
+      "claude/propline-status-logging": false,
       "claude/account-age-state": false
     }
   },
