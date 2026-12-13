@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/combat-coverage-copy": false,
       "elo/desk-coverage-and-navigation": false,
       "elo/soccer-goal-average-copy": false,
       "codex/nfl-incentive-radar": false,

@@ -51,7 +51,7 @@ const METHODS: { id: Method; label: string }[] = [
   { id: "dec", label: "Decision" },
 ];
 
-/** UFC desk: the card from ESPN with headshots and tale of the tape, every book's lines for members. */
+/** UFC desk: the card from ESPN with headshots and tale of the tape, available sportsbook prices for members. */
 export default function UfcDesk() {
   const { card, cardState, quotes, lines, now, retry } = useUfc();
   const books = useMemo(
@@ -165,8 +165,8 @@ export function LinesNote({ state }: { state: LinesState }) {
   if (state === "members")
     return (
       <p className="ufc-note">
-        <a href="/membership">Members</a> see every book’s lines on every fight:
-        moneyline, method, rounds, distance and more.
+        <a href="/membership">Members</a> can see available sportsbook prices.
+        Markets and books vary by fight.
       </p>
     );
   if (state === "error")
@@ -666,7 +666,7 @@ export function Markets({
   open?: boolean;
 }) {
   if (!boards.length)
-    return <p className="ufc-note">No lines posted for this fight yet.</p>;
+    return <p className="ufc-note">No current sportsbook prices for this fight.</p>;
   return (
     <div className="ufc-markets">
       {boards.map((m, i) => (

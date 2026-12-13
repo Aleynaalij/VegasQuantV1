@@ -4,7 +4,7 @@ import BoxingDesk from "@/components/sport/boxing-desk";
 export const metadata = {
   title: "Boxing | Vegas Quant",
   description:
-    "Upcoming boxing with every sportsbook's moneyline, total rounds and goes-the-distance prices, plus live in-fight odds for members.",
+    "Upcoming boxing and fighter profiles, with available pre-fight and live sportsbook prices for members.",
 };
 export default function Page() {
   return (
