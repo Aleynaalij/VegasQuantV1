@@ -1,0 +1,32 @@
+name: Soccer prop lays check
+# Soccer legs in saved prop lays: the guarded Save patch and its rollback on the production-shape
+# replay, plus the Soccer desk's add-to-slip. Synthetic fixtures only.
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261213150000_soccer_member_prop_lays.sql'
+      - 'supabase/rollback/20261213150000_soccer_member_prop_lays.sql'
+      - 'tests/sql/lib/sports-chain.mjs'
+      - 'tests/sql/soccer-member-prop-lays.mjs'
+      - 'src/lib/lay-slip.ts'
+      - 'src/lib/soccer-slip.ts'
+      - 'src/components/lay-slip.tsx'
+      - 'src/components/saved-prop-lays.tsx'
+      - 'src/components/sport/soccer-matchday.tsx'
+      - 'tests/soccer-slip.test.ts'
+      - '.github/workflows/soccer-prop-lays-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --import tsx --test tests/soccer-slip.test.ts tests/lay-slip.test.ts
+      - run: node tests/sql/soccer-member-prop-lays.mjs

@@ -16,6 +16,12 @@ export const PROP_MARKETS = {
     player_rush_yds: "RUSH YDS",
     player_reception_yds: "REC YDS",
   },
+  // Premier League props from several books; anytime goalscorer is saved as over 0.5 goals.
+  soccer: {
+    player_goal_scorer_anytime: "GOAL",
+    player_shots_on_target: "SOT",
+    player_assists: "AST",
+  },
 } as const;
 
 export type PropSport = keyof typeof PROP_MARKETS;
@@ -47,9 +53,21 @@ export type SlipLeg = {
   game: string;
   tipoff: string;
   addedAt: string;
+  /** The book quoting this price. Soccer only: the other sports use FanDuel. */
+  book?: string;
 };
 
 export const SLIP_MAX = 12;
+
+/** Books a soccer leg may be priced from (sports_book_quotes). */
+export const SOCCER_BOOKS = [
+  "FanDuel",
+  "DraftKings",
+  "BetMGM",
+  "Caesars",
+  "BetRivers",
+  "Fanatics",
+] as const;
 
 export const slipStorageKey = (owner: string) =>
   `vq-lay-slip-v1:${owner || "guest"}`;
@@ -77,9 +95,14 @@ export function removeLeg(slip: SlipLeg[], key: string) {
   return slip.filter((l) => l.key !== key);
 }
 
+/** Whether a leg can switch to the other side. Soccer props are quoted over only. */
+export const canFlip = (l: Pick<SlipLeg, "sport">) => l.sport !== "soccer";
+
 export function flipLeg(slip: SlipLeg[], key: string): SlipLeg[] {
   return slip.map((l) =>
-    l.key === key ? { ...l, side: l.side === "over" ? "under" : "over" } : l,
+    l.key === key && canFlip(l)
+      ? { ...l, side: l.side === "over" ? "under" : "over" }
+      : l,
   );
 }
 
@@ -182,7 +205,22 @@ export function parseSlip(raw: string | null): SlipLeg[] {
     if (!v || typeof v !== "object") continue;
     const l = v as Record<string, unknown>;
     const sport = l.sport ?? "nba";
-    if (sport !== "nba" && sport !== "nhl" && sport !== "nfl") continue;
+    if (
+      sport !== "nba" &&
+      sport !== "nhl" &&
+      sport !== "nfl" &&
+      sport !== "soccer"
+    )
+      continue;
+    // Soccer legs are over-only, priced, and name their book.
+    if (
+      sport === "soccer" &&
+      (l.side !== "over" ||
+        !isNum(l.over) ||
+        !isStr(l.book, 20) ||
+        !(SOCCER_BOOKS as readonly unknown[]).includes(l.book))
+    )
+      continue;
     const market = typeof l.key === "string" ? l.key.split("|")[1] : "";
     const expiry = l.expiresAt;
     if (
@@ -227,12 +265,16 @@ export function parseSlip(raw: string | null): SlipLeg[] {
         game: l.game,
         tipoff: l.tipoff,
         addedAt: l.addedAt,
+        ...(sport === "soccer" ? { book: l.book as string } : {}),
       });
   }
   return out;
 }
 
-/** What the server needs to rebuild each open leg from FanDuel's current quote. Prices are never sent. */
+/**
+ * What the server needs to rebuild each open leg from the current quote (FanDuel; for soccer, the
+ * best current book). Prices are never sent.
+ */
 export function saveRequest(slip: SlipLeg[], now: number) {
   return slip
     .filter((l) => !legClosed(l, now))
@@ -277,6 +319,8 @@ export type SavedLeg = {
   line: number;
   side: SlipSide;
   price: number | null;
+  /** The book the price was saved from ("FanDuel" for every sport but soccer). */
+  book?: string;
   quoted_at: string;
 };
 export type SavedLay = {

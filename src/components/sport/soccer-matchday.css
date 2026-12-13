@@ -1019,3 +1019,54 @@ html[data-theme] body .sd2 .soccer-counts button[aria-pressed="true"] {
 html[data-theme] body .sd2 .soccer-dates button[aria-pressed="true"] small {
   color: #4a3340 !important;
 }
+
+/* Add to slip: phones put the button beside the name and price; desktop ends the head row. */
+.sd2 .sd-prop-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+}
+.sd2 .sd-prop-head > .sd-prop-name,
+.sd2 .sd-prop-head > .sd-prop-price {
+  grid-column: 1;
+}
+.sd2 .sd-add {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgb(232 196 106 / 60%);
+  background: rgb(232 196 106 / 12%);
+  color: var(--sd-gold);
+  cursor: pointer;
+}
+.sd2 .sd-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sd2 .sd-add:focus-visible {
+  outline: 2px solid var(--sd-gold);
+  outline-offset: 2px;
+}
+html[data-theme] body .sd2 .sd-add[aria-pressed="true"] {
+  background: var(--sd-gold) !important;
+  border-color: var(--sd-gold) !important;
+  color: #1a1014 !important;
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-prop-head {
+    display: flex;
+    align-items: center;
+  }
+  .sd2 .sd-prop-head > .sd-prop-name {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .sd2 .sd-add {
+    flex: none;
+  }
+}

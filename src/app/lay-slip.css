@@ -221,6 +221,12 @@ html[data-theme] body .shell.screen-lays main {
   font-size: 13px;
   white-space: nowrap;
 }
+/* Soccer legs are over only: the side is a label, not a switch. */
+span.lay-side {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .lay-leg-price {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
