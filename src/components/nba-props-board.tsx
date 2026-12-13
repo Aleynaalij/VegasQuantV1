@@ -1,5 +1,13 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DashboardContext, NbaDashboard } from "./nba-dashboard";
+import {
+  useContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -165,19 +173,23 @@ export function PropRowItem({
                 · {availabilityNote(r.availability)}
               </em>
             ) : null}
-            {!r.lateNews[0] && !availabilityNote(r.availability) && r.splits[0] && (
-              <em className="pf-mate">
-                {" "}
-                · w/o {r.splits[0].teammate.split(" ").slice(-1)[0]}{" "}
-                {r.splits[0].without.hits}/{r.splits[0].without.n}
-              </em>
-            )}
+            {!r.lateNews[0] &&
+              !availabilityNote(r.availability) &&
+              r.splits[0] && (
+                <em className="pf-mate">
+                  {" "}
+                  · w/o {r.splits[0].teammate.split(" ").slice(-1)[0]}{" "}
+                  {r.splits[0].without.hits}/{r.splits[0].without.n}
+                </em>
+              )}
           </small>
         </span>
         <span className={`pf-score ${tone}`}>
           {/* Lineup news: the projection assumed a teammate who is likely out, so no number is shown
               (Mike's review, #329); the L10 record stays in its own column. */}
-          <b>{r.lateNews.length || s.projection == null ? "—" : s.projection}</b>
+          <b>
+            {r.lateNews.length || s.projection == null ? "—" : s.projection}
+          </b>
           <small>
             {r.stale
               ? `old line · ${r.trend.observedAt ? time(r.trend.observedAt) : "time unknown"}`
@@ -234,9 +246,8 @@ function PickedLine({ r }: { r: PropRow }) {
   const s = side(r);
   return (
     <p className="pf-picked" role="status">
-      <b>Current FanDuel line:</b> {r.trend.player}{" "}
-      {s.over ? "over" : "under"} {r.trend.line} {SHORT[r.trend.market]}{" "}
-      {odds(s.price)},{" "}
+      <b>Current FanDuel line:</b> {r.trend.player} {s.over ? "over" : "under"}{" "}
+      {r.trend.line} {SHORT[r.trend.market]} {odds(s.price)},{" "}
       {r.trend.observedAt
         ? `captured ${capturedAt(r.trend.observedAt)}`
         : "capture time unknown"}
@@ -361,7 +372,15 @@ function LastOpponent({ row }: { row: PropRow }) {
 
   useEffect(() => {
     const request = new AbortController();
-    loadLastOpponent(supabase, athleteId, opponent, tipoff, market, line, request.signal)
+    loadLastOpponent(
+      supabase,
+      athleteId,
+      opponent,
+      tipoff,
+      market,
+      line,
+      request.signal,
+    )
       .then((result) => {
         if (!request.signal.aborted) setHistory(result);
       })
@@ -373,19 +392,40 @@ function LastOpponent({ row }: { row: PropRow }) {
 
   return (
     <section className="pf-move-box" aria-label={`Last game vs ${opponent}`}>
-      <p><b>Last vs {nbaNickname(opponent)}</b></p>
-      {history === "loading" ? <span role="status">Loading game history…</span>
-        : history === "error" ? <span>Game history is temporarily unavailable.</span>
-        : history === null ? <span>No verified prior appearance in the stored game history.</span>
-        : (
-          <div>
-            <b>{history.value} {SHORT[market]}</b>
-            {history.minutes != null ? ` · ${history.minutes} MIN` : ""}
-            {" · "}{nbaWhen(history.at, { month: "short", day: "numeric", year: "numeric" })}
-            <p>{history.comparison === "matched" ? "Matched" : history.comparison === "above" ? "Above" : "Below"} tonight’s {line} line</p>
-            <a href={history.source} target="_blank" rel="noreferrer">Prior box score</a>
-          </div>
-        )}
+      <p>
+        <b>Last vs {nbaNickname(opponent)}</b>
+      </p>
+      {history === "loading" ? (
+        <span role="status">Loading game history…</span>
+      ) : history === "error" ? (
+        <span>Game history is temporarily unavailable.</span>
+      ) : history === null ? (
+        <span>No verified prior appearance in the stored game history.</span>
+      ) : (
+        <div>
+          <b>
+            {history.value} {SHORT[market]}
+          </b>
+          {history.minutes != null ? ` · ${history.minutes} MIN` : ""}
+          {" · "}
+          {nbaWhen(history.at, {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+          <p>
+            {history.comparison === "matched"
+              ? "Matched"
+              : history.comparison === "above"
+                ? "Above"
+                : "Below"}{" "}
+            tonight’s {line} line
+          </p>
+          <a href={history.source} target="_blank" rel="noreferrer">
+            Prior box score
+          </a>
+        </div>
+      )}
     </section>
   );
 }
@@ -429,7 +469,10 @@ export function PropSheet({
               {nbaNickname(r.player.team)} {r.home ? "vs" : "@"}{" "}
               {nbaNickname(r.defense)} · {time(r.game.tipoff)} ET
             </small>
-            <Link className="pf-hub-link" href={gameHubPath("nba", r.game.id, "live")}>
+            <Link
+              className="pf-hub-link"
+              href={gameHubPath("nba", r.game.id, "live")}
+            >
               Game hub: live box &amp; reads →
             </Link>
             <Link
@@ -449,7 +492,10 @@ export function PropSheet({
             ×
           </button>
         </header>
-        <LastOpponent key={`${r.game.id}|${r.player.athlete_id}|${r.trend.market}|${r.trend.line}`} row={r} />
+        <LastOpponent
+          key={`${r.game.id}|${r.player.athlete_id}|${r.trend.market}|${r.trend.line}`}
+          row={r}
+        />
         {books.length > 1 ? (
           <section className="pf-books" aria-label="Prices across books">
             <p>
@@ -621,7 +667,11 @@ function BookRow({ b, r }: { b: PropRow["books"][number]; r: PropRow }) {
  * NBA Prop Finder: every FanDuel points and rebounds line on tonight's slate in one ranked list.
  * Search a player, pick a stat, sort and game; tap a row for the full card. Research, not picks.
  */
-export default function NbaPropsBoard({ builder = false }: { builder?: boolean }) {
+export default function NbaPropsBoard({
+  builder = false,
+}: {
+  builder?: boolean;
+}) {
   const slip = useLaySlip();
   return <NbaPropsBoardView builder={builder} slip={slip} showDock finder />;
 }
@@ -629,7 +679,7 @@ export default function NbaPropsBoard({ builder = false }: { builder?: boolean }
 export function NbaPropsBoardView({
   builder = false,
   slip,
-  showDock = false,
+  showDock: dockRequested = false,
   finder = false,
 }: {
   builder?: boolean;
@@ -638,6 +688,8 @@ export function NbaPropsBoardView({
   /** Head it as the Prop Finder (NBA desk tab, /nba/props), not as Build a Lay's NBA step. */
   finder?: boolean;
 }) {
+  const dashboard = useContext(DashboardContext);
+  const showDock = dockRequested && !dashboard;
   const params = useSearchParams();
   const [slate, setSlate] = useState<Slate | null>(null);
   const [teaser, setTeaser] = useState<Teaser | null>(null);
@@ -682,6 +734,8 @@ export function NbaPropsBoardView({
         const s = await loadSlate(
           status.allowed,
           params.get("game") || undefined,
+          supabase,
+          !!dashboard,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,
@@ -794,18 +848,22 @@ export function NbaPropsBoardView({
     () => sortRows(filterRows(rows, { market, game, query }), sort),
     [rows, market, game, query, sort],
   );
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [market, game, sort, query]);
+  const pages = Math.max(1, Math.ceil(shown.length / 12));
+  const current = Math.min(page, pages - 1);
+  const visible = dashboard
+    ? shown.slice(current * 12, current * 12 + 12)
+    : shown;
   const active = rows.find((r) => r.key === open) || null;
   const picked = useMemo(() => arrivalRow(rows, arrival), [rows, arrival]);
   const closeSheet = useCallback(() => setOpen(null), []);
 
-  if (error)
-    return (
-      <p className="pf-note" role="status">
-        {error}
-      </p>
-    );
-
-  return (
+  const full = error ? (
+    <p className="pf-note" role="status">
+      {error}
+    </p>
+  ) : (
     <div className="pf">
       <header className="pf-head">
         <p className="pf-kicker">
@@ -936,9 +994,23 @@ export function NbaPropsBoardView({
             {shown.length} {shown.length === 1 ? "prop" : "props"} ·{" "}
             {SORTS.find((s) => s.key === sort)!.label.toLowerCase()}
           </p>
+          {dashboard && pages > 1 && (
+            <nav className="pf-count" aria-label="Prop pages">
+              <button disabled={!current} onClick={() => setPage(current - 1)}>
+                ← Previous
+              </button>{" "}
+              · {current + 1} / {pages} ·{" "}
+              <button
+                disabled={current + 1 >= pages}
+                onClick={() => setPage(current + 1)}
+              >
+                Next →
+              </button>
+            </nav>
+          )}
           {shown.length ? (
             <ul className="pf-list">
-              {shown.map((r) => (
+              {visible.map((r) => (
                 <PropRowItem
                   key={r.key}
                   r={r}
@@ -964,17 +1036,53 @@ export function NbaPropsBoardView({
             Our projection is the player&rsquo;s per-minute production times
             projected minutes (his recent minutes plus the minutes rotation
             teammates listed Out or Doubtful leave tonight), adjusted for
-            tonight&rsquo;s matchup; the gap is
-            how far it sits from the line. It is a projection, not a win chance
-            or an edge: the line already prices in most of what it knows.
-            History and projections, not picks.
+            tonight&rsquo;s matchup; the gap is how far it sits from the line.
+            It is a projection, not a win chance or an edge: the line already
+            prices in most of what it knows. History and projections, not picks.
           </p>
         </>
+      )}
+    </div>
+  );
+  return (
+    <>
+      {dashboard ? (
+        <NbaDashboard
+          home={dashboard}
+          full={full}
+          slate={slate}
+          member={access.allowed}
+          error={error}
+          query={query}
+          setQuery={setQuery}
+          game={game}
+          setGame={setGame}
+          market={market}
+          setMarket={setMarket}
+          sort={sort}
+          setSort={setSort}
+          shown={shown}
+          slip={slip}
+          teaser={<PropTeaser teaser={teaser} summary={summary} now={now} />}
+          row={(r) => (
+            <PropRowItem
+              key={r.key}
+              r={r}
+              onOpen={() => setOpen(r.key)}
+              add={{
+                on: slip.legs.some((l) => l.key === r.key),
+                toggle: () => slip.toggle(slipLeg(r)),
+              }}
+            />
+          )}
+        />
+      ) : (
+        full
       )}
       {active && slate ? (
         <PropSheet r={active} slate={slate} onClose={closeSheet} />
       ) : null}
       {builder && showDock ? <LaySlipDock slip={slip} /> : null}
-    </div>
+    </>
   );
 }
