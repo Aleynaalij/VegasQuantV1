@@ -105,3 +105,51 @@ test("matchday: associates each goal average with its team and labels bookmaker 
   assert.match(forecast, /"Sportsbook consensus"/);
   assert.doesNotMatch(forecast, /Projected score/i);
 });
+
+test("matchday: the strip follows the live board and opens on the next match to kick off", async () => {
+  const { defaultMatch, featuredMatches } = await import("../src/lib/soccer-desk");
+  const g = (id: string, start: number) =>
+    ({
+      game: {
+        id,
+        provider_id: `9${id}`,
+        start_time: at(start),
+        start_time_tbd: false,
+      },
+      state: start > 0 ? "upcoming" : "live",
+      result: null,
+      total: null,
+    }) as unknown as Parameters<typeof featuredMatches>[0][number];
+  const team = (score: number | null) => ({ name: "Fixture", abbreviation: "FIX", score, logo: null });
+  const matches = [g("1", -100), g("2", -95), g("3", -10), g("4", 60), g("5", 120)];
+  // ESPN: match 1 has finished, match 2 is in play, match 3 (still "upcoming" on the page) kicked off.
+  const scores = [
+    { id: "91", start: at(-100), state: "post", detail: "FT", home: team(4), away: team(1) },
+    { id: "92", start: at(-95), state: "in", detail: "90'+1'", home: team(2), away: team(1) },
+    { id: "93", start: at(-10), state: "in", detail: "10'", home: team(0), away: team(0) },
+  ] as const;
+  matches[2] = { ...matches[2], state: "upcoming" };
+  const choices = featuredMatches(matches, scores as never);
+  assert.deepEqual(
+    choices.map((c) => [c.game.id, c.state, c.live?.detail ?? null]),
+    [
+      ["2", "live", "90'+1'"],
+      ["3", "live", "10'"],
+      ["4", "upcoming", null],
+      ["5", "upcoming", null],
+    ],
+  );
+  assert.equal(defaultMatch(choices)?.game.id, "4");
+  // Without live scores the page's own state stands; with nothing upcoming, the first live match.
+  assert.deepEqual(featuredMatches(matches.slice(0, 2)).map((c) => c.game.id), ["1", "2"]);
+  assert.equal(defaultMatch(featuredMatches(matches.slice(0, 2)))?.game.id, "1");
+});
+
+test("matchday: a match in play shows the live score, never the kickoff outlook", async () => {
+  const src = await (await import("node:fs/promises")).readFile(
+    "src/components/sport/soccer-matchday.tsx",
+    "utf8",
+  );
+  assert.match(src, /if \(m\.state === "live"\) return <InPlay m=\{m\} \/>/);
+  assert.match(src, /Pre-match prices closed at kickoff/);
+});

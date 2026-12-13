@@ -1,4 +1,5 @@
 import type { SportGame, SportMarket, SportPage } from "./sport-contract";
+import type { LiveGame } from "./live-scores";
 import {
   bestPrice,
   bookQuotes,
@@ -338,4 +339,30 @@ export const PROP_BOOKS = ["FanDuel", "DraftKings", "BetMGM", "Caesars", "BetRiv
 export function propsEta(startTime: string, now: number) {
   const at = Date.parse(startTime) - PROPS_MAX_AGE;
   return now < at ? { state: "scheduled" as const, at } : { state: "due" as const, at };
+}
+
+/** A match as the live board sees it: its score and clock once it kicks off. */
+export type Featured = SoccerMatch & { live?: LiveGame };
+
+/**
+ * Upcoming and live matches with a confirmed kickoff, soonest first: the strip's choices. The live
+ * board's scores win over the page's slower game state: a match ESPN calls final leaves the strip,
+ * and one it calls in progress is live with its score.
+ */
+export function featuredMatches(
+  matches: SoccerMatch[],
+  scores?: LiveGame[] | null,
+): Featured[] {
+  return matches.flatMap((m): Featured[] => {
+    if (m.game.start_time_tbd) return [];
+    const live = scores?.find((s) => s.id === m.game.provider_id);
+    if (live?.state === "post") return [];
+    if (live?.state === "in") return [{ ...m, state: "live", live }];
+    return m.state === "upcoming" || m.state === "live" ? [m] : [];
+  });
+}
+
+/** The research is pre-match, so the desk opens on the next match to kick off; live ones are a tap away. */
+export function defaultMatch(choices: Featured[]) {
+  return choices.find((c) => c.state === "upcoming") ?? choices[0];
 }

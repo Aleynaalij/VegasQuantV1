@@ -86,7 +86,8 @@
       "claude/a11y-reader-pass": false,
       "claude/home-redesign": false,
       "claude/soccer-redesign": false,
-      "claude/soccer-slip": false
+      "claude/soccer-slip": false,
+      "claude/soccer-live-consistency": false
     }
   },
   "headers": [
