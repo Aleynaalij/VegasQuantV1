@@ -1,3 +1,4 @@
+import { nflTeamCode } from "./nfl-teams";
 import { z } from "zod";
 import { markets, providerId, type CreditBox } from "./nfl-credit";
 
@@ -115,12 +116,37 @@ export function baselineFor(i: Term, raw: unknown, now: number) {
   };
 }
 export type Baseline = NonNullable<ReturnType<typeof baselineFor>>;
+export type ReportedBaseline = Pick<
+  Baseline,
+  | "team"
+  | "season"
+  | "threshold"
+  | "value"
+  | "source"
+  | "athlete"
+  | "week"
+  | "throughWeek"
+  | "at"
+  | "before"
+  | "event"
+  | "game"
+  | "slug"
+  | "start"
+> & {
+  kind: "reported";
+  metric: "receivingTouchdowns" | "receivingYards" | "receptions";
+  final?: never;
+  availability?: never;
+};
+export type CounterInput = Baseline | ReportedBaseline;
 export type Room = { id: string; start: string; away: string; home: string };
-export function belongs(b: Baseline, r: Room) {
+export function belongs(b: CounterInput, r: Room) {
   return (
     b.game === r.id &&
     Date.parse(r.start) === b.start &&
-    [r.away, r.home].includes(b.team)
+    [r.away, r.home].some(
+      (team) => team === b.team || nflTeamCode(team)?.toUpperCase() === b.team,
+    )
   );
 }
 
@@ -131,7 +157,7 @@ export type Reading = {
   phase: CreditBox["phase"];
 };
 export function counter(
-  b: Baseline,
+  b: CounterInput,
   box: CreditBox | undefined,
   prior: Reading | undefined,
   now: number,
@@ -143,7 +169,7 @@ export function counter(
     b.season,
     b.start,
     b.team,
-    b.gsis,
+    b.kind === "reported" ? "reported" : b.gsis,
     b.athlete,
     b.metric,
   ].join("/");

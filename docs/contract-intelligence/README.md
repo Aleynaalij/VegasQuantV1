@@ -1,5 +1,7 @@
 # VQ Contract Intelligence: discovery, architecture and Phase 2 build
 
+**December 13 owner policy.** [Owner-directed assignments](../agents/owner-assignments.md) governs delegated tasks and the separate NFL reported tier. Existing registry requirements below apply to verified entries.
+
 Status (2026-12-03): **registry live on production, empty.** The migration was applied to production on 2026-12-03 on the CEO's go (all seven tables RLS-on, nothing granted to anon, 0 rows). The migration file's header still says it is not applied; it is left unedited so the file stays byte-identical to what ran. No data subscription has been bought. Nothing publishes on its own: an admin publishes each verified record. The radar preview still runs on synthetic data.
 
 What exists after this PR:

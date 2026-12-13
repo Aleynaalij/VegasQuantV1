@@ -1,4 +1,4 @@
-import type { Baseline } from "@/lib/nfl-counter";
+import type { CounterInput } from "@/lib/nfl-counter";
 import { counter, type Reading } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
 import { useEffect, useState } from "react";
@@ -22,7 +22,7 @@ export function Counter({
   delayed = false,
   desk = false,
 }: {
-  baseline: Baseline;
+  baseline: CounterInput;
   box?: CreditBox;
   delayed?: boolean;
   desk?: boolean;
@@ -72,14 +72,18 @@ export function Counter({
   );
   return (
     <>
-      <p>
-        {b.compensation === "bonus" ? "Bonus" : "Future salary escalator"} ·{" "}
-        {b.basis} ·{" "}
-        {b.amount === null
-          ? "Undisclosed"
-          : "$" + b.amount.toLocaleString("en-US")}
-      </p>
-      <p>{b.qualifier}</p>
+      {b.kind !== "reported" && (
+        <>
+          <p>
+            {b.compensation === "bonus" ? "Bonus" : "Future salary escalator"} ·{" "}
+            {b.basis} ·{" "}
+            {b.amount === null
+              ? "Undisclosed"
+              : "$" + b.amount.toLocaleString("en-US")}
+          </p>
+          <p>{b.qualifier}</p>
+        </>
+      )}
       {b.availability && (
         <a href={b.availability.source}>
           {b.availability.status} · {stamp(Date.parse(b.availability.at))}
@@ -108,8 +112,8 @@ export function Counter({
           </>
         ) : (
           <p>
-            Before kickoff · {Math.max(0, b.threshold - b.value)} remaining ·
-            Game credit unavailable
+            Pregame baseline · {Math.max(0, b.threshold - b.value)} remaining ·
+            {now < b.start ? "Awaiting kickoff" : "Game credit unavailable"}
           </p>
         )}
         {last && (
