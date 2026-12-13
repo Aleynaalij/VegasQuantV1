@@ -615,10 +615,6 @@ html[data-theme] .sd2 .sd-panel[data-tone="gold"] .sd-panel-title {
   font-size: 13px;
   line-height: 1.45;
 }
-/* Phones show three players until expanded; desktop shows four. */
-.sd2 ul.sd-props:not([data-all]) > li:nth-child(n + 4) {
-  display: none;
-}
 .sd2 .sd-more {
   display: flex;
   justify-content: center;
@@ -779,9 +775,6 @@ html[data-theme] .sd2 .sd-panel[data-tone="gold"] .sd-panel-title {
   }
   .sd2 .sd-tiles .sd-xgd {
     display: flex;
-  }
-  .sd2 ul.sd-props:not([data-all]) > li:nth-child(4) {
-    display: grid;
   }
   .sd2 .sd-prop {
     grid-template-columns: auto minmax(0, 1fr);

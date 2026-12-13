@@ -86,3 +86,11 @@ test("matchday: prices and the forecast stay members-only, and player cards neve
   const desk = readFileSync("src/components/sport/soccer-desk.tsx", "utf8");
   assert.match(desk, /\{picker && page \? \(/);
 });
+
+test("matchday: the prop list CSS never hides cards the finder counts as shown", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("src/components/sport/soccer-matchday.css", "utf8");
+  // PropFinder slices to SHOWN and offers "Tap to view N more"; a CSS
+  // nth-child cap on top of that would hide a card with no way to reveal it.
+  assert.doesNotMatch(css, /sd-props[^{]*nth-child/);
+});
