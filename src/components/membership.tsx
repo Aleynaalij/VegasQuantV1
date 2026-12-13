@@ -43,6 +43,9 @@ export default function Membership() {
 function OrdinaryMembership() {
   const router = useRouter();
   const [age, setAge] = useState<AgeStatus | null>(null);
+  // The age read failed and no earlier answer exists for this account. Access stays
+  // closed, but a failed read is never shown as "you are unverified".
+  const [ageError, setAgeError] = useState(false);
   const [session, setSession] = useState<Session | null>(null),
     [access, setAccess] = useState<Access>(noAccess),
     // The status check failed: access stays closed, but the page must not say the member is on Free.
@@ -74,6 +77,7 @@ function OrdinaryMembership() {
     if (accountId.current !== (data.session?.user.id || null)) {
       accountId.current = data.session?.user.id || null;
       setAge(null);
+      setAgeError(false);
       setAccess(noAccess);
     }
     setSession(data.session);
@@ -85,8 +89,16 @@ function OrdinaryMembership() {
     if (data.session) {
       const ageResult = await supabase.rpc("age_verification_status");
       if (current !== refreshGeneration.current) return noAccess;
-      setAge(ageResult.error ? null : ageResult.data);
-    } else setAge(null);
+      // A failed recheck keeps the answer this account already has.
+      if (ageResult.error) setAgeError(true);
+      else {
+        setAge(ageResult.data);
+        setAgeError(false);
+      }
+    } else {
+      setAge(null);
+      setAgeError(false);
+    }
     const r = await supabase.rpc("membership_status");
     if (current !== refreshGeneration.current) return noAccess;
     setAccessError(!!r.error);
@@ -107,6 +119,7 @@ function OrdinaryMembership() {
       refreshGeneration.current++;
       if (accountId.current !== (next?.user.id || null)) {
         setAge(null);
+        setAgeError(false);
         setAccess(noAccess);
       }
       setTimeout(() => void refresh(), 0);
@@ -348,7 +361,51 @@ function OrdinaryMembership() {
       setBusy(false);
     }
   }
-  if (session && (!age || (age.required && !age.verified)))
+  if (session && !age)
+    return (
+      <Shell active="account">
+        <div className="page-heading">
+          <span className="eyebrow">ACCOUNT SECURITY</span>
+          <h1>
+            {ageError
+              ? "We couldn’t check your account"
+              : "Checking your account…"}
+          </h1>
+        </div>
+        <Panel title="Account controls">
+          {ageError && (
+            <p data-age-check="error">
+              Your age-verification status didn’t load. Nothing has changed on
+              your account. Try again in a moment.
+            </p>
+          )}
+          <p>{session.user.email}</p>
+          {ageError && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setAgeError(false);
+                void refresh();
+              }}
+            >
+              Try again
+            </button>
+          )}{" "}
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void supabase.auth.signOut()}
+          >
+            Sign out
+          </button>
+        </Panel>
+        {/* Renewals and deletion are checked server-side and never wait on the age read. */}
+        {ageError && <BillingAccount token={session.access_token} />}
+        {ageError && <AccountDeletion uid={session.user.id} />}
+      </Shell>
+    );
+  if (session && age && age.required && !age.verified)
     return (
       <Shell active="account">
         <div className="page-heading">
