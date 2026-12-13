@@ -249,7 +249,17 @@ export default function HomeGameList({ games, focused = false }: { games: Game[]
           .limit(1000);
         if (r.error) throw r.error;
         if (live && n === generation) {
-          setLegs(r.data || []);
+          // A row without a player name or market cannot be shown or copied; skip it rather
+          // than let one malformed row take the props panel down.
+          setLegs(
+            (r.data || []).filter(
+              (l) =>
+                typeof l.name === "string" &&
+                l.name.trim() !== "" &&
+                typeof l.market === "string" &&
+                typeof l.leg_key === "string",
+            ),
+          );
           setNotice("");
         }
       } catch {
