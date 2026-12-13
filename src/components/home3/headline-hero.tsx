@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { faceInitials } from "@/lib/zone-faces";
 import {
+  currentHeadlines,
   KIND_LABEL,
   parseHeadlines,
   sized,
@@ -71,7 +72,7 @@ export default function HeadlineHero({
       try {
         const r = await supabase.rpc("home_headlines");
         if (!live || r.error) return;
-        const next = parseHeadlines(r.data);
+        const next = currentHeadlines(parseHeadlines(r.data), Date.now());
         if (first && next.length) {
           first = false;
           // Hold the hero briefly for its first card's art; the rest load behind it.
@@ -80,8 +81,7 @@ export default function HeadlineHero({
           void preload(next.slice(1).flatMap(artUrls));
           if (!live) return;
         }
-        setItems(next);
-        report.current?.(next.length > 0);
+        setItems(currentHeadlines(next, Date.now()));
       } catch {
         // Nothing shown on failure; Home's own hero stays.
       }
@@ -93,6 +93,23 @@ export default function HeadlineHero({
       clearInterval(timer);
     };
   }, []);
+  useEffect(() => {
+    report.current?.(items.length > 0);
+    if (!items.length) return;
+    const prune = () => setItems((current) => {
+      const next = currentHeadlines(current, Date.now());
+      return next.length < current.length ? next : current;
+    });
+    const deadline = Math.min(...items.map((h) => h.publishUntil ?? 0));
+    const expiry = setTimeout(prune, Math.max(0, deadline - Date.now()));
+    document.addEventListener("visibilitychange", prune);
+    window.addEventListener("focus", prune);
+    return () => {
+      clearTimeout(expiry);
+      document.removeEventListener("visibilitychange", prune);
+      window.removeEventListener("focus", prune);
+    };
+  }, [items]);
   // Track the card in view as the viewer swipes.
   useEffect(() => {
     const el = rail.current;

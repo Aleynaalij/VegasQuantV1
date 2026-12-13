@@ -483,7 +483,7 @@ function EdgeRail({
         }
         link={{
           href: "/parlays",
-          label: bookCount ? `${bookCount} book lines` : "Prop Finder",
+          label: bookCount ? `${bookCount} book lines` : "Build a Lay",
         }}
       />
       {edges.state === "loading" && (
@@ -495,7 +495,7 @@ function EdgeRail({
       )}
       {edges.state === "error" && (
         <p className="h3-quiet">
-          Props didn&rsquo;t load. <Link href="/parlays">Open Prop Finder</Link>
+          Props didn&rsquo;t load. <Link href="/parlays">Build a Lay</Link>
         </p>
       )}
       {edges.state === "ready" && !edges.member && (
@@ -504,8 +504,8 @@ function EdgeRail({
           <span>
             <b>Tonight&rsquo;s props are for members</b>
             <small>
-              Our projection against every line, the best price across books and
-              every hit rate.
+              Compare player lines with recent hit rates and VQ projections when
+              available.
             </small>
           </span>
           <ArrowUpRight size={16} />
@@ -517,7 +517,7 @@ function EdgeRail({
         !snapshots.length && (
           <p className="h3-quiet">
             No players with a usable line snapshot right now.{" "}
-            <Link href="/parlays">See every prop</Link>
+            <Link href="/parlays">Build a Lay</Link>
           </p>
         )}
       {top.length > 0 && (
@@ -750,7 +750,7 @@ function Headliner({
     ? propHref(player, burgundyPreview)
     : (game?.href ?? zoneHref);
   const action = snapshot
-    ? "Open Prop Finder"
+    ? "Build a Lay"
     : game
       ? "Open Game Hub"
       : "Explore The Zone";
@@ -1470,7 +1470,7 @@ function PlayerLines({
           <span> · Projections</span>
         </h2>
         <Link href="/parlays">
-          {bookCount ? `${bookCount} book lines` : "All player props"}{" "}
+          {bookCount ? `${bookCount} book lines` : "Build a Lay"}{" "}
           <ArrowUpRight size={14} aria-hidden="true" />
         </Link>
       </div>
@@ -1485,7 +1485,7 @@ function PlayerLines({
         <>
           <p className="h3-quiet">
             Player lines didn&rsquo;t load.{" "}
-            <Link href="/parlays">Open Prop Finder</Link>
+            <Link href="/parlays">Build a Lay</Link>
           </p>
           {/* NHL prices load on their own read and membership check, so an NBA failure
               doesn't hide them. */}
@@ -1502,8 +1502,8 @@ function PlayerLines({
           <span>
             <b>Tonight&rsquo;s player lines are for members</b>
             <small>
-              VQ&rsquo;s projection against every line, the best price across
-              books and every hit rate.
+              Compare player lines with recent hit rates and VQ projections when
+              available.
             </small>
           </span>
           <ArrowUpRight size={16} />
@@ -1541,7 +1541,7 @@ function PlayerLines({
         !snapshots.length && (
           <p className="h3-quiet">
             No NBA projections are posted yet tonight.{" "}
-            <Link href="/parlays">See every prop</Link>
+            <Link href="/parlays">Build a Lay</Link>
           </p>
         )}
     </section>

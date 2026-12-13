@@ -73,10 +73,9 @@ export default function HeadlineQueue() {
         ) : (
           <>
             <p className="hq-note">
-              Drafts are written every 30 minutes from final box scores (40+ points, triple-doubles, 30+ well over a
-              player’s average, NHL hat tricks), upsets by closing FanDuel price, and the next day’s best-record NBA
-              matchup. Check each against its source before approving. Up to six approved headlines show at the top of
-              Home until their window closes.
+              Reserve Home for verified records, historic performances, and major milestones. Routine box-score drafts,
+              everyday hat tricks, ordinary upsets, and game previews are not Home headlines. Verify the source before
+              approval. The first approval starts a 24-hour window; edits do not restart it.
             </p>
             <button type="button" className="vq-btn ghost" onClick={() => void load()}>
               Refresh
@@ -153,7 +152,7 @@ export default function HeadlineQueue() {
 function Meta({ r }: { r: Row }) {
   return (
     <small className="hq-meta">
-      {KIND_LABEL[r.kind]} · {SPORT_LABEL[r.sport]} · until {when(r.publish_until)} ET
+      {KIND_LABEL[r.kind]} · {SPORT_LABEL[r.sport]} · {r.status === "draft" ? "review by" : "until"} {when(r.publish_until)} ET
       {r.source_url ? (
         <>
           {" · "}
@@ -215,7 +214,7 @@ function Draft({
 }
 
 function Compose({ onCreated, onError }: { onCreated: () => Promise<void>; onError: (s: string) => void }) {
-  const [f, setF] = useState({ headline: "", dek: "", sport: "other", source_url: "", link: "", hours: "24" });
+  const [f, setF] = useState({ headline: "", dek: "", sport: "other", source_url: "", link: "" });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const ready = f.headline.trim().length >= 8 && /^https:\/\/\S{4,}$/.test(f.source_url.trim());
@@ -245,10 +244,6 @@ function Compose({ onCreated, onError }: { onCreated: () => Promise<void>; onErr
             ))}
           </select>
         </label>
-        <label>
-          Show for (hours, up to 168)
-          <input type="number" min={1} max={168} value={f.hours} onChange={set("hours")} />
-        </label>
       </div>
       <label>
         Source link (https)
@@ -265,12 +260,12 @@ function Compose({ onCreated, onError }: { onCreated: () => Promise<void>; onErr
         onClick={async () => {
           setBusy(true);
           const r = await supabase.rpc("headline_create", {
-            p: { ...f, hours: Number(f.hours) || 24 },
+            p: { ...f, hours: 24 },
           });
           setBusy(false);
           if (r.error) onError("Could not save: check the headline length, the https source link and the in-app link.");
           else {
-            setF({ headline: "", dek: "", sport: "other", source_url: "", link: "", hours: "24" });
+            setF({ headline: "", dek: "", sport: "other", source_url: "", link: "" });
             await onCreated();
           }
         }}

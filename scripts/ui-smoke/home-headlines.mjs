@@ -32,6 +32,7 @@ const headlines = [
     link: null, source_url: "https://example.com/fixture-fight",
   },
 ];
+for (const headline of headlines) headline.publish_until = new Date(Date.now() + 3600_000).toISOString();
 const queue = [
   { id: id(11), kind: "big_game", sport: "nhl", status: "draft", headline: "Hat trick: Fixture Sniper scores 3 in win over VVV",
     dek: "Final: HHH 6, VVV 2 · 7 shots", link: "/nhl", source_url: null,
@@ -102,8 +103,54 @@ async function independentScores() {
   }
 }
 
+async function expiredWhenRefreshFails() {
+  const ctx = await context(390);
+  try {
+    const p = await ctx.newPage();
+    const now = Date.now();
+    await p.clock.install({ time: new Date(now) });
+    let reads = 0;
+    await ctx.route("**/rest/v1/rpc/home_headlines", (r) => {
+      reads++;
+      return reads > 1
+        ? r.fulfill({ status: 503, json: { message: "fixture refresh unavailable" } })
+        : r.fulfill({ json: [{ ...headlines[0], publish_until: new Date(now + 360_000).toISOString() }] });
+    });
+    await p.goto(base + "/", { waitUntil: "domcontentloaded" });
+    const hero = p.locator("section.hh");
+    await hero.waitFor();
+    const failed = p.waitForResponse((r) => r.url().endsWith("/rest/v1/rpc/home_headlines") && r.status() === 503);
+    await p.clock.fastForward(301_000);
+    await failed;
+    assert.equal(await hero.count(), 1, "still valid even though refresh failed");
+    await p.clock.fastForward(60_000);
+    await hero.waitFor({ state: "detached" });
+  } finally {
+    await ctx.close();
+  }
+}
+
+async function signedOutBuilderLink() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(base + "/", { waitUntil: "domcontentloaded" });
+    const lines = p.locator('[aria-labelledby="h3-edges-title"], [aria-labelledby="hl-lines-title"]');
+    const link = lines.getByRole("link", { name: "Build a Lay", exact: true }).first();
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"), "/parlays");
+    await link.click();
+    await p.waitForURL(base + "/parlays");
+    await p.getByRole("heading", { name: "Build a lay", exact: true }).waitFor();
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
+  await signedOutBuilderLink();
   await independentScores();
+  await expiredWhenRefreshFails();
   for (const width of [390, 1440]) {
     for (const mode of ["approved", "empty", "error"]) {
       const ctx = await context(width);
