@@ -300,8 +300,9 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.setViewportSize({width:1280,height:900});
     await page.getByRole("tab", {name:"Research",exact:true}).click();
     await page.getByText(/Both teams scored in/).waitFor();
-    await page.locator(".soccer-match .epl-report > summary").first().click();
-    await page.getByText("Sign in with research access to see this report.").waitFor();
+    const researchPanel = page.getByRole("tabpanel", {name:"Research", exact:true});
+    await researchPanel.locator(".soccer-match .epl-report > summary").first().click();
+    await researchPanel.getByText("Sign in with research access to see this report.").waitFor();
     await filter("Live").click();
     await page.locator(".live-clock").filter({hasText:"72'"}).waitFor();
     await tabs.last().press("ArrowLeft");
