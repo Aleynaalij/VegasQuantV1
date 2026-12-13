@@ -583,3 +583,22 @@ html[data-theme] body .workshop-save-tray {
     bottom: 20px !important;
   }
 }
+/* Owner-only navigation reads as owner-only (audit, Dec 13). */
+html[data-theme] body .shell .mobile-nav a[data-owner="true"] {
+  position: relative;
+}
+html[data-theme] body .shell .mobile-nav a[data-owner="true"]::after {
+  content: "Owner";
+  position: absolute;
+  top: 2px;
+  right: 50%;
+  transform: translateX(calc(50% + 18px));
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(233 199 123 / 18%);
+  color: #e9c77b;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

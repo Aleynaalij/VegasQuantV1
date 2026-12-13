@@ -740,6 +740,10 @@ export default function Admin() {
             <a href="/admin/boxing-fighters">Boxing fighters: approval queue →</a>
             <a href="/admin/nhl-feedback">Frank’s NHL feedback →</a>
             <a href="/admin/soccer-paper">Soccer O/U paper trades (private) →</a>
+            {/* Owner tools that live outside /admin, listed here so they read as owner-only. */}
+            <a href="/admin/operations">Operations & support →</a>
+            <a href="/history">Published record & performance (owner only) →</a>
+            <a href="/simulator">Game simulator (owner preview) →</a>
             <a href="/" target="_blank" rel="noreferrer">
               Open public site ↗
             </a>

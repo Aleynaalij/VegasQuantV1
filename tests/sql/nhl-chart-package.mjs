@@ -11,7 +11,8 @@ create function private.is_dealer_publisher(u uuid) returns boolean language sql
 create function private.age_eligible(u uuid) returns boolean language sql as $$select true$$;
 create table community_posts(id uuid primary key,user_id uuid,sport text,kind text,title text,body text,card text,legs jsonb,stake numeric,created_at timestamptz default now(),constraint community_posts_card_check check(card is null or card='vq-publication:v1' or card ~ '^nfl-dvp:'));
 `);
-const now=new Date(), start=new Date(now.getTime()+60*60000), prior=new Date(now.getTime()-86400000).toISOString().slice(0,10), oldid=2026020001;
+// Tonight's game starts within today's ET date: an hour out, or halfway to ET midnight after 11 PM ET.
+const now=new Date(), etNow=new Date(now.toLocaleString('en-US',{timeZone:'America/New_York'})), toMidnight=((24*60-etNow.getHours()*60-etNow.getMinutes())*60-etNow.getSeconds())*1000, start=new Date(now.getTime()+Math.min(60*60000,toMidnight/2)), prior=new Date(now.getTime()-86400000).toISOString().slice(0,10), oldid=2026020001;
 const gameData={start_time:start.toISOString(),status:'STATUS_SCHEDULED',season:2027,away:{name:'Toronto Maple Leafs',short_name:'Maple Leafs',abbreviation:'TOR'},home:{name:'Ottawa Senators',short_name:'Senators',abbreviation:'OTT'}};
 await db.query(`insert into sports_games values($1,'nhl',$2,$3)`,[game,start.toISOString(),gameData]);
 const body={id:oldid,season:20262027,gameType:2,gameState:'OFF',startTimeUTC:prior+'T00:00:00Z',awayTeam:{abbrev:'TOR',score:1,sog:4},homeTeam:{abbrev:'OTT',score:1,sog:4},playerByGameStats:{}};
