@@ -45,6 +45,7 @@ export function useNhlProjection(enabled: boolean) {
   return useMemo(() => {
     const read = enabled ? inputs : null;
     return {
+      skaters: read?.skaters ?? [],
       projections: projectSkaters(read),
       roster: rosterCounts(read),
       /** False until the first inputs arrive (or while disabled). */

@@ -212,7 +212,10 @@ for (const width of [360, 390, 1280])
       });
       setMode("expected");
       await panel.getByRole("button", { name: "Refresh lineups" }).click();
-      await page.waitForTimeout(100);
+      await panel
+        .getByText("Awaiting confirmed starters", { exact: true })
+        .nth(1)
+        .waitFor();
       if (
         await panel
           .locator("li")
@@ -265,9 +268,16 @@ for (const mode of ["wrong-game", "stale", "invalid", "failure"])
         name: "Starting lineups and availability",
       });
       await panel.waitFor();
+      // Start with a valid report so the initial loading message cannot pass this check.
+      await panel
+        .getByText("Awaiting confirmed starters", { exact: true })
+        .nth(1)
+        .waitFor();
       setMode(mode);
-      await panel.getByRole("button", { name: "Refresh lineups" }).click();
-      await page.waitForTimeout(100);
+      const refresh = panel.getByRole("button", { name: "Refresh lineups" });
+      await refresh.click();
+      await panel.getByRole("status").waitFor();
+      await refresh.waitFor();
       if (
         (await panel.innerText()).includes("Confirmed starters") ||
         (await panel
@@ -276,7 +286,9 @@ for (const mode of ["wrong-game", "stale", "invalid", "failure"])
       )
         fail("invalid report shown for this game");
       if (
-        !(await panel.innerText()).match(/unavailable|No current lineup report/)
+        !(await panel.getByRole("status").innerText()).match(
+          /unavailable|No current lineup report/,
+        )
       )
         fail("missing explicit unavailable warning");
     },

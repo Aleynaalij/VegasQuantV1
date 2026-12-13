@@ -132,3 +132,10 @@ test("Home discards cards at the published deadline even without a fresh respons
   assert.equal(currentHeadlines(cards, now - 1).length, 1);
   assert.deepEqual(currentHeadlines(cards, now), []);
 });
+
+test("Home names its existing builder links and does not promise universal coverage", () => {
+  const home = readFileSync("src/components/home3/home3.tsx", "utf8");
+  assert.doesNotMatch(home, /(?:Open Prop Finder|See every prop|every hit rate|against every line)/i);
+  assert.match(home, /href="\/parlays">Build a Lay<\/Link>/);
+  assert.match(home, /recent hit rates and VQ projections when\s+available/i);
+});

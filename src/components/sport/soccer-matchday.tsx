@@ -6,7 +6,14 @@
 // implies, never a projection or an edge.
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Plus,
+} from "lucide-react";
 import type { QuoteRow } from "@/lib/best-price";
 import type { Report } from "@/lib/epl-research";
 import type { SportGame } from "@/lib/sport-contract";
@@ -27,6 +34,9 @@ import {
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
 import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
 import { PlayerAvatar } from "./soccer-player-rail";
+import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
+import { SLIP_MAX, hasLeg } from "@/lib/lay-slip";
+import { soccerSlipLeg } from "@/lib/soccer-slip";
 import "./soccer-matchday.css";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -103,6 +113,8 @@ function featuredMatches(matches: SoccerMatch[]) {
 
 export default function SoccerMatchday(props: MatchdayProps) {
   const { matches, reports, access, now } = props;
+  // The lay slip is shared with the other desks (same device, same account).
+  const slip = useLaySlip();
   const choices = featuredMatches(matches);
   const [picked, setPicked] = useState<string | null>(null);
   const m = choices.find((c) => c.game.id === picked) ?? choices[0];
@@ -124,13 +136,14 @@ export default function SoccerMatchday(props: MatchdayProps) {
           <Form game={m.game} report={report} access={access} />
         </div>
         <div className="sd-col sd-col-mid">
-          <PropFinder {...props} />
+          <PropFinder {...props} slip={slip} />
         </div>
         <div className="sd-col sd-col-right">
           <Lineups game={m.game} now={now} />
           <Books m={m} lines={props.lines} access={access} now={now} />
         </div>
       </div>
+      {access ? <LaySlipDock slip={slip} /> : null}
     </div>
   );
 }
@@ -250,7 +263,7 @@ function Forecast({
         source: "VQ forecast",
       }
     : m.result
-      ? { ...m.result.fair, source: "Books’ no-vig consensus" }
+      ? { ...m.result.fair, source: "Sportsbook consensus (no vig)" }
       : null;
   const home = clubColor(game.home.provider_id);
   const away = clubColor(game.away.provider_id);
@@ -260,7 +273,12 @@ function Forecast({
       area="fore"
       title={
         <>
-          VQ forecast &amp; match projections · {abbr(game.home)} v{" "}
+          {access && model
+            ? "VQ forecast"
+            : access && chances
+              ? "Sportsbook consensus"
+              : "Match outlook"}{" "}
+          · {abbr(game.home)} v{" "}
           {abbr(game.away)}
         </>
       }
@@ -316,10 +334,18 @@ function Forecast({
           {model ? (
             <>
               <div className="sd-proj">
-                <small>Projected score</small>
-                <b>
-                  {model.h.toFixed(2)} – {model.a.toFixed(2)}
-                </b>
+                <small>Projected goals · model average</small>
+                <dl aria-label="Projected goals by team">
+                  <div>
+                    <dt>{game.home.short_name || game.home.name}</dt>
+                    <dd><b>{model.h.toFixed(2)}</b></dd>
+                  </div>
+                  <div>
+                    <dt>{game.away.short_name || game.away.name}</dt>
+                    <dd><b>{model.a.toFixed(2)}</b></dd>
+                  </div>
+                </dl>
+                <p className="sd-fine">Average goals, not an exact score.</p>
               </div>
               <dl className="sd-tiles">
                 <div>
@@ -350,7 +376,7 @@ function Forecast({
             </>
           ) : (
             <p className="sd-fine">
-              No VQ forecast for this match yet · books’ no-vig consensus shown
+              No VQ forecast for this match yet. These probabilities come from sportsbooks, with the margin removed.
             </p>
           )}
         </>
@@ -608,7 +634,8 @@ function PropFinder({
   access,
   propState,
   now,
-}: MatchdayProps) {
+  slip,
+}: MatchdayProps & { slip: LaySlipApi }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [all, setAll] = useState(false);
   const { cards, total } = useMemo(() => {
@@ -690,6 +717,7 @@ function PropFinder({
                 c={c}
                 main={pick(c)!}
                 filter={filter}
+                slip={slip}
               />
             ))}
           </ul>
@@ -720,10 +748,12 @@ function PropCard({
   c,
   main,
   filter,
+  slip,
 }: {
   c: SoccerCard;
   main: PropRow;
   filter: Filter;
+  slip: LaySlipApi;
 }) {
   const { game } = c;
   const label =
@@ -766,6 +796,7 @@ function PropCard({
           <p className="sd-prop-price">
             <b>{signed(main.best.price)}</b> <span>{label}</span>
           </p>
+          <AddToSlip c={c} row={main} label={label} slip={slip} />
         </div>
         <p className="sd-prop-meta">
           {match} · {dayClock.format(new Date(game.start_time))}
@@ -781,5 +812,50 @@ function PropCard({
         </p>
       </div>
     </li>
+  );
+}
+
+/** Adds the card's line to the lay slip at the best book's price, or takes it off again. */
+function AddToSlip({
+  c,
+  row,
+  label,
+  slip,
+}: {
+  c: SoccerCard;
+  row: PropRow;
+  label: string;
+  slip: LaySlipApi;
+}) {
+  const leg = soccerSlipLeg(c, row, Date.now());
+  const on = leg ? hasLeg(slip.legs, leg.key) : false;
+  const full = !on && slip.legs.length >= SLIP_MAX;
+  return (
+    <button
+      type="button"
+      className="sd-add"
+      aria-pressed={on}
+      disabled={!leg || full}
+      title={
+        !leg
+          ? "This price can no longer be added"
+          : full
+            ? `Your slip holds ${SLIP_MAX} legs`
+            : undefined
+      }
+      aria-label={`${on ? "Remove" : "Add"} ${c.player} ${label.toLowerCase()} at ${signed(row.best.price)} (${row.best.book}) ${on ? "from" : "to"} your slip`}
+      onClick={() => {
+        // Re-read the clock: the card may have been open since the quote expired.
+        const fresh = soccerSlipLeg(c, row, Date.now());
+        if (on && leg) slip.remove(leg.key);
+        else if (fresh) slip.toggle(fresh);
+      }}
+    >
+      {on ? (
+        <Check size={18} aria-hidden="true" />
+      ) : (
+        <Plus size={18} aria-hidden="true" />
+      )}
+    </button>
   );
 }

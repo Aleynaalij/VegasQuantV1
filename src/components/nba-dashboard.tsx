@@ -13,14 +13,13 @@ import {
   ChevronRight,
   ChevronDown,
   Target,
-  CheckCircle2,
   Search,
 } from "lucide-react";
 import { DeskTabs, type DeskTab } from "./sport/desk-frame";
 import { LaySlipDock, type LaySlipApi } from "./lay-slip";
-import { combinedPrice, fmtOdds, legPrice, legClosed } from "@/lib/lay-slip";
+import Builder from "./desk-builder";
 import { nbaWhen, nbaIsLive, nbaAwaiting } from "@/lib/nba-home";
-import { deskGames, deskMarkets } from "@/lib/nba-desk-view";
+import { deskGames, deskMarkets, deskSlipState } from "@/lib/nba-desk-view";
 import type { NbaGame } from "@/lib/nba-board";
 import { sameGame, type LiveGame } from "@/lib/live-scores";
 import { quoteTime, type NbaQuoteRow } from "@/lib/nba-slate";
@@ -334,55 +333,6 @@ function Markets({ match: m }: { match: Match }) {
     </section>
   );
 }
-function Builder({ slip, now }: { slip: LaySlipApi; now: number }) {
-  const refPrice = combinedPrice(slip.legs, now);
-  return (
-    <section
-      className={s.card + " " + s.builder}
-      aria-label="Active slip builder"
-    >
-      <h2>
-        Active slip builder · {slip.legs.length}{" "}
-        {slip.legs.length === 1 ? "leg" : "legs"}
-      </h2>
-      <div className={s.body}>
-        {slip.legs.length === 0 ? (
-          <p>Tap + on a prop to start your slip.</p>
-        ) : (
-          <>
-            <ul>
-              {slip.legs.map((l) => (
-                <li key={l.key}>
-                  <span>
-                    <b>{l.player}</b> {l.side} {l.line} {l.stat} (
-                    {fmtOdds(legPrice(l))})
-                    <small>
-                      {l.game}
-                      {legClosed(l, now) ? " · Closed or expired" : ""}
-                    </small>
-                  </span>
-                  {!legClosed(l, now) && <CheckCircle2 size={20} />}
-                </li>
-              ))}
-            </ul>
-            {refPrice !== null && (
-              <div className={s.stat}>
-                Combined reference price <b>{fmtOdds(refPrice)}</b>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-      {slip.legs.length ? (
-        <LaySlipDock desk slip={slip} />
-      ) : (
-        <Link className={s.emptySlip} href="/parlays">
-          Build a lay →
-        </Link>
-      )}
-    </section>
-  );
-}
 function Preview({ p, expand }: { p: Props; expand: () => void }) {
   const [limit, setLimit] = useState(4);
   useEffect(() => {
@@ -479,6 +429,21 @@ function Preview({ p, expand }: { p: Props; expand: () => void }) {
 }
 export function NbaDashboard(p: Props) {
   const { home: h, slate, game, slip } = p;
+  const [dismissed, setDismissed] = useState<LaySlipApi["legs"]>([]);
+  const { active, visible } = deskSlipState(slip.legs, dismissed, h.clock);
+  const dock = (
+    <div className={s.dock}>
+      <LaySlipDock desk slip={slip} />
+      <button
+        type="button"
+        className={s.dismiss}
+        aria-label="Hide slip without removing legs"
+        onClick={() => setDismissed(active)}
+      >
+        ×
+      </button>
+    </div>
+  );
   const propsTab = useRef<HTMLButtonElement>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -533,7 +498,7 @@ export function NbaDashboard(p: Props) {
           }}
         />
         {m && <MatchCard match={m} slate={p.member ? slate : null} />}
-        <Builder slip={slip} now={h.clock} />
+        {visible && <Builder active={active} now={h.clock} dock={dock} />}
         {m && <Markets match={m} />}
       </div>
       {h.notice && <p role="status">{h.notice}</p>}
@@ -547,7 +512,7 @@ export function NbaDashboard(p: Props) {
           panel: (
             <>
               {p.full}
-              <LaySlipDock slip={slip} />
+              {visible && dock}
             </>
           ),
         }
@@ -566,6 +531,15 @@ export function NbaDashboard(p: Props) {
   return (
     <>
       {host && p.member && createPortal(search, host)}
+      {!visible && active.length > 0 && (
+        <button
+          type="button"
+          className={s.restore}
+          onClick={() => setDismissed([])}
+        >
+          Show slip ({active.length})
+        </button>
+      )}
       {dateHost && createPortal(context, dateHost)}
       <div className={shared.title}>
         <h1>NBA Desk</h1>

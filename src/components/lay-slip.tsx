@@ -5,10 +5,12 @@ import { onUserChange } from "@/lib/auth-user";
 import { supabase } from "@/lib/supabase";
 import { gamblySlipSelection } from "@/lib/lay-gambly";
 import GamblyLink from "./gambly-link";
+import "@/app/lay-slip.css";
 import {
   SAVED_LAYS_EVENT,
   combinedPrice,
   defaultLayTitle,
+  canFlip,
   flipLeg,
   fmtOdds,
   legClosed,
@@ -230,15 +232,24 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
                         : ""}
                     </small>
                   </span>
-                  <button
-                    type="button"
-                    className={`lay-side ${l.side === "over" ? "is-over" : "is-under"}`}
-                    onClick={() => slip.flip(l.key)}
-                    aria-label={`${l.side === "over" ? "Over" : "Under"} ${l.line} ${l.stat}. Switch to ${l.side === "over" ? "under" : "over"}`}
-                    disabled={isClosed}
-                  >
-                    {l.side === "over" ? "O" : "U"} {l.line} {l.stat}
-                  </button>
+                  {canFlip(l) ? (
+                    <button
+                      type="button"
+                      className={`lay-side ${l.side === "over" ? "is-over" : "is-under"}`}
+                      onClick={() => slip.flip(l.key)}
+                      aria-label={`${l.side === "over" ? "Over" : "Under"} ${l.line} ${l.stat}. Switch to ${l.side === "over" ? "under" : "over"}`}
+                      disabled={isClosed}
+                    >
+                      {l.side === "over" ? "O" : "U"} {l.line} {l.stat}
+                    </button>
+                  ) : (
+                    <span
+                      className="lay-side is-over"
+                      title={l.book ? `${l.book} price` : undefined}
+                    >
+                      O {l.line} {l.stat}
+                    </span>
+                  )}
                   <span className="lay-leg-price">{fmtOdds(legPrice(l))}</span>
                   <button
                     type="button"
@@ -261,9 +272,10 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
             <b>{price == null ? "—" : fmtOdds(price)}</b>
           </div>
           <p className="lay-fine">
-            Combined from each leg&rsquo;s quoted FanDuel price; books price
-            same-game legs differently, so treat it as a reference. Tap O/U to
-            switch sides. Save lay keeps it in Saved prop lays. To use Gambly,
+            Combined from each leg&rsquo;s quoted price (FanDuel; soccer legs
+            use the best book quoting them); books price same-game legs
+            differently, so treat it as a reference. Tap O/U to switch sides
+            (soccer props are over only). Save lay keeps it in Saved prop lays. To use Gambly,
             copy your recorded selections and paste them there. This does not
             verify current lines or prices; review any changes before using them. Research, not a wager confirmation or a guarantee. 21+.
           </p>
@@ -298,8 +310,9 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
           </div>
           {!gamblySelection && slip.legs.length >= 2 ? (
             <p className="lay-note" role="status">
-              Gambly needs the whole slip. Refresh or remove selections that
-              have expired or need a newer quote.
+              {slip.legs.some((l) => l.sport === "soccer")
+                ? "Gambly copy covers NBA, NHL and NFL legs. Remove soccer legs to use it."
+                : "Gambly needs the whole slip. Refresh or remove selections that have expired or need a newer quote."}
             </p>
           ) : null}
           {note ? (

@@ -130,7 +130,25 @@ async function expiredWhenRefreshFails() {
   }
 }
 
+async function signedOutBuilderLink() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(base + "/", { waitUntil: "domcontentloaded" });
+    const lines = p.locator('[aria-labelledby="h3-edges-title"], [aria-labelledby="hl-lines-title"]');
+    const link = lines.getByRole("link", { name: "Build a Lay", exact: true }).first();
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"), "/parlays");
+    await link.click();
+    await p.waitForURL(base + "/parlays");
+    await p.getByRole("heading", { name: "Build a lay", exact: true }).waitFor();
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
+  await signedOutBuilderLink();
   await independentScores();
   await expiredWhenRefreshFails();
   for (const width of [390, 1440]) {

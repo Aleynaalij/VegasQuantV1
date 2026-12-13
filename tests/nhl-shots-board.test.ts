@@ -144,3 +144,60 @@ test("a skater below the projection's sample keeps his line without a projection
   assert.equal(g.rows.length, 1);
   assert.equal(g.rows[0].projected, null);
 });
+
+import { finderRows, easternDay } from "../src/lib/nhl-desk";
+import { scorerReads, type ScorerRow } from "../src/lib/nhl-scorers";
+
+test("NHL Desk isolates the game, latest paired legs and research-only goal history", () => {
+  const read = inputs(skater("early", "Skater One", "1"));
+  const model = {
+    roster: rosterCounts(read),
+    projections: projectSkaters(read),
+    skaters: read.skaters,
+  };
+  const p = page([
+    ...pair("early", "Skater One", 2.5, "1"),
+    ...pair("late", "Skater Two", 1.5, "2").map((m) => ({
+      ...m,
+      market: "player_points",
+    })),
+  ]);
+  const scorer = {
+    game_id: "early",
+    start_time: time(60),
+    player: "Skater One",
+    odds: 150,
+    observed_at: time(-1),
+    expires_at: time(15),
+    in_latest_snapshot: true,
+    l10_gp: 7,
+    l10_scored: 2,
+  } as ScorerRow;
+  const board = { failed: false, rows: scorerReads([scorer]) };
+  const rows = finderRows(p, p.games, board, model, now);
+  assert.equal(rows.length, 3);
+  assert.ok(rows.find((x) => x.stat === "SOG")?.projection?.shots);
+  assert.equal(rows.find((x) => x.stat === "Anytime")?.leg, undefined);
+  assert.equal(rows.find((x) => x.stat === "Anytime")?.scorer?.l10_gp, 7);
+  assert.equal(rows.find((x) => x.stat === "PTS")?.projection, null);
+  assert.deepEqual(
+    finderRows(p, [p.games[0]], board, model, now).map((x) => x.stat),
+    ["PTS"],
+  );
+  assert.equal(
+    finderRows(p, p.games, { ...board, failed: true }, model, now).length,
+    2,
+  );
+  assert.equal(
+    finderRows(p, p.games, board, { ...model, roster: new Map() }, now).some(
+      (x) => x.stat === "SOG",
+    ),
+    false,
+  );
+  assert.deepEqual(
+    finderRows({ ...p, access: false }, p.games, board, model, now),
+    [],
+  );
+  assert.deepEqual(finderRows(p, p.games, board, model, now + 15 * 60000), []);
+  assert.equal(easternDay("2026-12-14T02:00:00Z"), "Dec 13, 2026");
+});
