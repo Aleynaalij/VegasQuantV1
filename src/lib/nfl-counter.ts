@@ -134,7 +134,7 @@ export type ReportedBaseline = Pick<
   | "start"
 > & {
   kind: "reported";
-  metric: "receivingTouchdowns" | "receivingYards" | "receptions";
+  metric: Exclude<keyof typeof markets, "soloTackles" | "totalTackles">;
   final?: never;
   availability?: never;
 };

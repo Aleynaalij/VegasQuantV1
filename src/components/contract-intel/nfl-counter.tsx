@@ -21,11 +21,17 @@ export function Counter({
   box,
   delayed = false,
   desk = false,
+  children,
 }: {
   baseline: CounterInput;
   box?: CreditBox;
   delayed?: boolean;
   desk?: boolean;
+  children?: (
+    value: number,
+    status: string,
+    details: React.ReactNode,
+  ) => React.ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const cacheKey = [b.event, b.athlete, b.metric].join("/");
@@ -63,14 +69,19 @@ export function Counter({
     const timer = setInterval(tick, 15000);
     return () => clearInterval(timer);
   }, [b, box, delayed, desk, cacheKey]);
-  const { current, credit, remaining, last, stale } = counter(
-    b,
-    box,
-    prior,
-    now,
-    delayed,
-  );
-  return (
+  const { current, credit, last, stale } = counter(b, box, prior, now, delayed);
+  const status = b.final
+    ? "NFL final"
+    : last
+      ? stale
+        ? "Delayed"
+        : last.phase === "post"
+          ? "Provisional final"
+          : "Live · ESPN"
+      : now < b.start
+        ? "Pregame"
+        : "Through W" + b.throughWeek;
+  const details = (
     <>
       {b.kind !== "reported" && (
         <>
@@ -93,29 +104,12 @@ export function Counter({
         NFL through Week {b.throughWeek} · {b.value} · {stamp(b.before)}
       </a>
       <div aria-live="polite">
-        {current !== null && remaining !== null ? (
-          <>
-            <progress
-              aria-label="Season progress"
-              value={Math.max(0, current)}
-              max={b.threshold}
-            />
-            <b>
-              {current} of {b.threshold} ·{" "}
-              {remaining === 0
-                ? "Stat target reached"
-                : remaining + " remaining"}
-            </b>
-            <p>
-              Week {b.week} credited · {credit}
-            </p>
-          </>
-        ) : (
+        {current !== null && (
           <p>
-            Pregame baseline · {Math.max(0, b.threshold - b.value)} remaining ·
-            {now < b.start ? "Awaiting kickoff" : "Game credit unavailable"}
+            Week {b.week} credited · {credit}
           </p>
         )}
+        {current === null && now >= b.start && <p>Game credit unavailable</p>}
         {last && (
           <small>
             {stale ? "Delayed · " : ""}Provisional ESPN box score ·{" "}
@@ -130,7 +124,25 @@ export function Counter({
       {desk && !b.final && (
         <a href={"/matchups/" + b.slug}>Open Game Room ↗</a>
       )}
-      <small>Other conditions may apply. Payment unconfirmed.</small>
+    </>
+  );
+  const value = current ?? b.value;
+  if (children) return children(value, status, details);
+  return (
+    <>
+      <progress
+        aria-label="Season progress"
+        value={Math.min(b.threshold, Math.max(0, value))}
+        max={b.threshold}
+      />
+      <b>
+        {value} of {b.threshold} ·{" "}
+        {value >= b.threshold
+          ? "Stat target reached"
+          : b.threshold - value + " remaining"}
+      </b>
+      {details}
+      <small>Payment unconfirmed.</small>
     </>
   );
 }
