@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { deskSlipState } from "../src/lib/nba-desk-view";
 import { readFileSync } from "node:fs";
 import {
   layLineCurrent,
@@ -30,6 +31,30 @@ const leg = (o: Partial<SlipLeg> = {}): SlipLeg => ({
   tipoff: "2026-12-05T01:00:00Z",
   addedAt: "2026-12-04T19:00:00Z",
   ...o,
+});
+
+test("NBA dock hides expired slips and stays dismissed until another addition", () => {
+  const stale = leg({ expiresAt: new Date(NOW).toISOString() });
+  const first = leg();
+  const second = leg({ key: "2", athleteId: "2", player: "Second" });
+  assert.equal(deskSlipState([], [], NOW).visible, false);
+  assert.equal(deskSlipState([stale], [], NOW).visible, false);
+  const shown = deskSlipState([stale, first, second], [], NOW);
+  assert.equal(shown.visible, true);
+  assert.deepEqual(shown.active, [first, second]);
+  assert.equal(
+    deskSlipState([first, second], shown.active, NOW).visible,
+    false,
+  );
+  assert.equal(deskSlipState([first], shown.active, NOW).visible, false);
+  assert.equal(
+    deskSlipState(toggleLeg([first], { ...second }), shown.active, NOW).visible,
+    true,
+  );
+  assert.equal(
+    deskSlipState([first], [], Date.parse(first.tipoff)).visible,
+    false,
+  );
 });
 
 test("tapping a leg adds it, tapping again removes it", () => {
