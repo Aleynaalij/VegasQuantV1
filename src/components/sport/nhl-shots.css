@@ -1,0 +1,55 @@
+/* NHL Shots on goal tab: one compact table per game, numbers right-aligned. */
+.ns-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Never wider than the card: on a narrow screen (or 200% text) the table scrolls on its own. */
+.nhl-shots,
+.nhl-shots .pp-card {
+  min-width: 0;
+}
+.ns-scroll {
+  overflow-x: auto;
+}
+.ns-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* The site-wide table rules paint headers light and add wide padding; this table sits on a dark card. */
+.nhl-shots .ns-table th,
+.nhl-shots .ns-table td {
+  padding: 6px 4px;
+  text-align: right;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--text, #f3f1ea);
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.nhl-shots .ns-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.nhl-shots .ns-table th[scope="row"],
+.nhl-shots .ns-table thead th:first-child {
+  text-align: left;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.ns-table th[scope="row"] small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.ns-table abbr {
+  text-decoration: none;
+}
+.ns-table td:last-child {
+  font-weight: 700;
+}

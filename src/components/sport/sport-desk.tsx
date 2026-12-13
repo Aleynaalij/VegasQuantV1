@@ -15,6 +15,7 @@ import LiveNow from "./live-now";
 import NhlGameReport from "./nhl-game-report";
 import { FrankAnniversaryFireworks } from "../frank-anniversary";
 import NhlScorers from "./nhl-scorers";
+import NhlShots from "./nhl-shots";
 import { SportRecordsBody } from "./sport-records";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
@@ -22,6 +23,7 @@ import { deskStats } from "@/lib/desk-stats";
 import {
   BarChart3,
   CalendarDays,
+  Crosshair,
   Goal,
   Sparkles,
   TrendingUp,
@@ -35,7 +37,7 @@ export default function SportDesk({
 }: {
   sport: NewSport;
   burgundyShortcuts?: boolean;
-  /** The tabbed desk: a sport hero, then Games / Scorers or Lines / Research / Record tabs. */
+  /** The tabbed desk: a sport hero, then Games / Scorers + Shots or Lines / Research / Record tabs. */
   framed?: boolean;
 }) {
   const [page, setPage] = useState<SportPage | null>(null),
@@ -187,6 +189,12 @@ export default function SportDesk({
               panel: <NhlScorers embedded />,
             },
             {
+              id: "shots",
+              label: "Shots on goal",
+              icon: Crosshair,
+              panel: <NhlShots />,
+            },
+            {
               id: "research",
               label: "Research",
               icon: Sparkles,
@@ -197,6 +205,12 @@ export default function SportDesk({
                     icon={Goal}
                     title="Goal scorers"
                     note="Price vs his season"
+                  />
+                  <DeskLink
+                    href="/nhl?tab=shots"
+                    icon={Crosshair}
+                    title="Shots on goal"
+                    note="Every line, beside VQ's shots"
                   />
                 </DeskResearch>
               ),
