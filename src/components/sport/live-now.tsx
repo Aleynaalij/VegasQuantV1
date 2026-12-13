@@ -497,7 +497,7 @@ export default function LiveNow({
           </Link>
         ) : null}
       </header>
-      <ul className="live-board-list">
+      <ul className="live-board-list" tabIndex={0} aria-label="Live and final games">
         {live.map(card)}
         {finals.map(card)}
       </ul>

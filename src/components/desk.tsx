@@ -376,6 +376,7 @@ export default function DeskApp({
   if ((page === "history" || page === "performance") && admin !== true)
     return (
       <Shell active="home" sport="nfl">
+        <h1 className="sr-only">Records</h1>
         <p className="vq-soft-notice" role="status">
           {admin === null ? "Checking access…" : "Records are private."}
         </p>

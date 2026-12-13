@@ -305,7 +305,7 @@ function UfcLive({ bouts }: { bouts: Bout[] }) {
           )}
         </h2>
       </header>
-      <ul className="live-board-list">
+      <ul className="live-board-list" tabIndex={0} aria-label="Live and recent fights">
         {[...live, ...done].map((b) => {
           const lines =
             b.state === "in" && quotes.at
@@ -415,6 +415,7 @@ function Headliner({
       className="ufc-headliner"
       aria-label={`Main event: ${a.name} vs ${b.name}`}
     >
+      <h2 className="sr-only">Main event</h2>
       <p className="ufc-kicker">
         Main event · {bout.weightClass} · {bout.rounds} rounds
         {bout.state === "in" ? <span className="ufc-live">Live</span> : null}
