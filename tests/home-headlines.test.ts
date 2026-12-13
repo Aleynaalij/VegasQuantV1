@@ -63,7 +63,9 @@ test("headlines: Home reads approved headlines only, admin page needs MFA admin,
   const drafter = sql.slice(sql.indexOf("create function private.draft_home_headlines"), sql.indexOf("create function private.require_headline_admin"));
   assert.doesNotMatch(drafter, /'approved'/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
-  assert.match(home, /<\/header>\s*\{\/\*[^*]*\*\/\}\s*<HeadlineHero onShown=\{setHeadlines\} \/>\s*\{burgundyPreview/);
+  // Approved headlines lead Home: first after the greeting (legacy) or as the spotlight (redesign).
+  assert.match(home, /\{hello\}\s*\{\/\*[^*]*\*\/\}\s*<HeadlineHero onShown=\{setHeadlines\} \/>/);
+  assert.match(home, /\{hello\}\s*<SportChips \/>\s*<div className="hr-grid">\s*<div className="hr-spot">\s*<HeadlineHero onShown=\{setHeadlines\} \/>/);
   // One lead story: the computed headliner steps aside while approved headlines show.
   assert.match(home, /\{headlines \? null : \(\s*<Headliner/);
   const hero = readFileSync("src/components/home3/headline-hero.tsx", "utf8");

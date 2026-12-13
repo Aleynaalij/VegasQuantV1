@@ -1700,16 +1700,10 @@ export function Home3View({
         {hello}
         {/* Approved headlines lead Home, above the sports and tools (Mike, Dec 12). */}
         <HeadlineHero onShown={setHeadlines} />
-        {burgundyPreview ? (
-          <SportChips />
-        ) : (
-          <>
-            <SportChips />
-            <ReplayRail />
-            <ToolRail />
-            <Ticker rows={rows} />
-          </>
-        )}
+        <SportChips />
+        <ReplayRail />
+        <ToolRail />
+        <Ticker rows={rows} />
         <div className="h3-workspace">
           <div className="h3-workspace-main">
             {headlines ? null : (
