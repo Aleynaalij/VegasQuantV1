@@ -1,0 +1,128 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { competitions, type Competition } from "../src/lib/soccer-competitions";
+import {
+  competitionReport,
+  historyBlocks,
+} from "../src/lib/competition-research";
+import { GET } from "../src/app/api/soccer/competition/route";
+import type { SportGame } from "../src/lib/sport-contract";
+
+const now = Date.parse("2026-12-13T17:00Z"),
+  day = 86400000;
+function fixture(league: Competition, i: number) {
+  const team = (id: number) => ({
+    name: "Club " + id,
+    provider_id: String(id),
+  });
+  return {
+    id: league + ":" + (500000 + i),
+    provider_id: String(500000 + i),
+    sport: "soccer",
+    start_time: new Date(now - i * day).toISOString(),
+    season: 2026,
+    completed: i > 0,
+    status: i > 0 ? "STATUS_FULL_TIME" : "STATUS_SCHEDULED",
+    home: team((Math.abs(i) % 2) + 1),
+    away: team(2 - (Math.abs(i) % 2)),
+    home_score: 2,
+    away_score: i % 3,
+    updated_at: new Date(now).toISOString(),
+  } as SportGame;
+}
+test("every board isolates overlapping team and fixture IDs and honors the current season", () => {
+  for (const [league] of competitions.slice(1)) {
+    const game = fixture(league, -1);
+    const prior = Array.from({ length: 8 }, (_, i) => fixture(league, i + 1));
+    const r = competitionReport(
+      league,
+      game,
+      [
+        ...prior,
+        ...prior,
+        fixture("eng.1", 9),
+        fixture(league, 0),
+        { ...fixture(league, 10), season: 2025 },
+        { ...fixture(league, 11), status: "STATUS_FINAL_PEN" },
+      ],
+      now,
+    );
+    assert.equal(r.home.overall?.n, 8);
+    assert.equal(r.home.recent.length, 5);
+    assert.equal(r.meetings.length, 5);
+    assert.equal(r.home.venue?.n, 4);
+    assert.ok(r.meetings.every((m) => m.id.startsWith(league + ":")));
+    assert.equal(r.model, null);
+    assert.throws(() =>
+      competitionReport(league, fixture("eng.1", -1), prior, now),
+    );
+  }
+});
+test("a deep sample can forecast, while stale, incomplete, cup and neutral reads cannot", () => {
+  const rows = Array.from({ length: 305 }, (_, i) => fixture("esp.1", i + 1));
+  const g = fixture("esp.1", -1);
+  const r = competitionReport("esp.1", g, rows, now);
+  assert.ok(
+    r.model && Math.abs(r.model.p.reduce((s, x) => s + x, 0) - 1) < 1e-8,
+  );
+  assert.equal(competitionReport("esp.1", g, rows, now, 1).model, null);
+  assert.equal(
+    competitionReport("esp.1", { ...g, neutral_site: true }, rows, now).model,
+    null,
+  );
+  assert.equal(
+    competitionReport("esp.1", g, rows.slice(22), now).reason,
+    "Stale results",
+  );
+  assert.equal(
+    competitionReport(
+      "eng.fa",
+      fixture("eng.fa", -1),
+      rows.map((_, i) => fixture("eng.fa", i + 1)),
+      now,
+    ).model,
+    null,
+  );
+});
+test("cache intervals are bounded, adjacent and deterministic across leap days", () => {
+  const blocks = historyBlocks(now);
+  assert.equal(blocks.length, 9);
+  for (const [i, [from, to]] of blocks.entries()) {
+    assert.ok(Date.parse(to) - Date.parse(from) <= 123 * day);
+    if (i) assert.equal(Date.parse(to) + day, Date.parse(blocks[i - 1][0]));
+  }
+});
+test("reject unregistered leagues, EPL substitution, arbitrary dates and malformed events before any provider call", async () => {
+  for (const q of [
+    "league=eng.1",
+    "league=../../",
+    "league=esp.1&date=2001-01-01",
+    "league=esp.1&event=bad",
+  ]) {
+    const res = await GET(new Request("https://example.org/?" + q));
+    assert.equal(res.status, 400);
+    assert.match(res.headers.get("cache-control")!, /private, no-store/);
+  }
+});
+
+test("competition cache keys use the league, even for identical dates and provider team IDs", async () => {
+  const { readRange } = await import("../src/lib/soccer-scoreboard");
+  const urls = new Set<string>();
+  for (const [league] of competitions.slice(1)) {
+    await readRange(league, "2026-09-01", "2026-12-13", async (url) => {
+      urls.add(String(url));
+      assert.ok(
+        String(url).endsWith(
+          "/" + league + "/scoreboard?dates=20260901-20261213&limit=1000",
+        ),
+      );
+      return Response.json({ leagues: [{ slug: league }], events: [] });
+    });
+  }
+  assert.equal(urls.size, 14);
+  await assert.rejects(
+    readRange("esp.1", "2026-09-01", "2026-12-13", async () =>
+      Response.json({ leagues: [{ slug: "eng.1" }], events: [] }),
+    ),
+  );
+});

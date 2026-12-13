@@ -2,6 +2,7 @@
 
 import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
 import type { Market } from "@/lib/epl-player-form";
+import CompetitionPanel from "./competition-panel";
 import { EplReport, useReports } from "./epl-report";
 import type { Report } from "@/lib/epl-research";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -521,6 +522,7 @@ function RecentResults({league}: {league: Competition}) {
       <strong>Both teams scored in {both} of {finals.length} matches</strong>
       <ul>{finals.slice().reverse().map(({game,state}) => <li key={game.id} className="soccer-match">
         <FixtureHeader game={game} state={state} league={league} />
+        <CompetitionPanel league={league} game={game} />
         <small>{easternDay.format(Date.parse(game.start_time))} ET</small>
       </li>)}</ul>
     </> : <p>No verified results in this period.</p>}
@@ -626,6 +628,7 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
               return (
                 <li key={game.id} className="soccer-match" data-state={state}>
                   <FixtureHeader game={game} state={state} league={data.board?.league} />
+                  {data.board && state !== "off" && <CompetitionPanel key={game.id+game.start_time+state} league={data.board.league} game={game} />}
                   <small>
                     ESPN · {quotedAt.format(new Date(game.updated_at))} ET
                   </small>

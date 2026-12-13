@@ -10,9 +10,11 @@ const TAB_RANK: Record<string, number> = {
   replays: 3,
   record: 4,
 };
-export const deskTabOrder = <T extends { id: string }>(tabs: T[]): T[] =>
+export const deskTabOrder = <T extends { id: string; overview?: boolean }>(
+  tabs: T[],
+): T[] =>
   tabs
-    .map((t, i) => ({ t, i, r: TAB_RANK[t.id] ?? 1 }))
+    .map((t, i) => ({ t, i, r: t.overview ? -1 : (TAB_RANK[t.id] ?? 1) }))
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map(({ t }) => t);
 

@@ -22,7 +22,8 @@ export type ParlayCandidate = {
     risk: string;
     matchup?: string;
   }[];
-  sources: { label: string; url: string }[];
+  // Older weekly parlays (Nov 2026) carry source_observation_ids instead of a sources list.
+  sources?: { label: string; url: string }[];
   original_leg_key?: string;
   // The validated leaves this bundle references (candidate:<release>:<n>), one per parlay leg.
   leg_keys?: string[];
@@ -139,7 +140,7 @@ export default function ParlayCard({
             <strong>{l.name}:</strong> {l.why} {l.risk}
           </p>
         ))}
-        {c.sources.map((s) => (
+        {(c.sources ?? []).map((s) => (
           <p key={s.url}>
             <a href={s.url} target="_blank" rel="noopener noreferrer">
               {s.label} ↗

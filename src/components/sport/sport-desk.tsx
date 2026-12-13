@@ -161,6 +161,15 @@ export default function SportDesk({
         <>
           <LiveNow sport={sport} />
           {brief}
+          {sport === "nhl" ? (
+            <Link
+              prefetch={false}
+              className="vq-btn ghost sport-open"
+              href="/nhl?tab=games"
+            >
+              Open NHL Prop Finder →
+            </Link>
+          ) : null}
           {error ? (
             <p role="status" className="vq-slate-empty">
               The {info.name} schedule could not load.{" "}
@@ -182,6 +191,7 @@ export default function SportDesk({
     const tabs: DeskTab[] =
       sport === "nhl"
         ? [
+            { ...games$, id: "schedule", overview: true },
             {
               id: "games",
               label: "Prop Finder",
@@ -195,7 +205,6 @@ export default function SportDesk({
                 />
               ),
             },
-            { ...games$, id: "schedule", label: "Full slate" },
             {
               id: "scorers",
               label: "Goal scorers",
@@ -224,7 +233,7 @@ export default function SportDesk({
                     href="/nhl?tab=shots"
                     icon={Crosshair}
                     title="Shots on goal"
-                    note="Every line, beside VQ's shots"
+                    note="Current lines beside VQ projected shots"
                   />
                 </DeskResearch>
               ),

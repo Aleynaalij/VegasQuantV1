@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "elo/combat-coverage-copy": false,
+      "elo/desk-coverage-and-navigation": false,
       "elo/soccer-goal-average-copy": false,
       "codex/nfl-incentive-radar": false,
       "codex/home-speed": false,
@@ -33,6 +34,7 @@
       "codex/nhl-recorded": false,
       "codex/nfl-live-counter": false,
       "codex/soccer-crest-motion": false,
+      "codex/soccer-468": false,
       "claude/home-headlines": false,
       "claude/headlines-tidy": false,
       "claude/headlines-polish": false,
@@ -90,7 +92,8 @@
       "claude/home-redesign": false,
       "claude/soccer-redesign": false,
       "claude/soccer-slip": false,
-      "claude/soccer-live-consistency": false
+      "claude/soccer-live-consistency": false,
+      "claude/feed-parlay-sources": false
     }
   },
   "headers": [

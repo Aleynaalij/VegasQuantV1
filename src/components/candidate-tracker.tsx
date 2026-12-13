@@ -584,7 +584,7 @@ export default function CandidateTracker({
                     </p>
                   )}
                   <div className="candidate-sources">
-                    {c.sources
+                    {(c.sources ?? [])
                       .filter((s) => s.url.startsWith("https://"))
                       .map((s) => (
                         <a

@@ -31,6 +31,8 @@ export type DeskStat = {
 export type DeskTab = {
   buttonRef?: React.Ref<HTMLButtonElement>;
   id: string;
+  /** Make an existing tab the desk overview without changing its shared URL. */
+  overview?: boolean;
   label: string;
   icon: LucideIcon;
   /** A small badge on the tab (games today, priced props). Omitted when unknown. */
@@ -41,11 +43,11 @@ export type DeskTab = {
 /** Per-sport identity: the name on the hero and a short cue, three words or fewer. */
 const IDENTITY: Record<DeskSport, { name: string; cue: string }> = {
   nfl: { name: "NFL", cue: "Sundays, decoded" },
-  nba: { name: "NBA", cue: "Every night, every prop" },
+  nba: { name: "NBA", cue: "Player and matchup research" },
   nhl: { name: "NHL", cue: "Ice-cold reads" },
-  ncaab: { name: "College hoops", cue: "Every court, every line" },
+  ncaab: { name: "College hoops", cue: "College matchup research" },
   soccer: { name: "Premier League", cue: "Ninety minutes, priced" },
-  ufc: { name: "UFC", cue: "Every fight, every line" },
+  ufc: { name: "UFC", cue: "Fight cards and markets" },
   boxing: { name: "Boxing", cue: "Twelve rounds, priced" },
 };
 

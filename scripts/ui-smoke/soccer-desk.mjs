@@ -286,7 +286,10 @@ export async function checkSoccerDesk(browser, base, session) {
       await filter("Today").tap();
       assert.equal(await page.locator(".soccer-match").count(), 3);
       await page.getByRole("button", {name:/All fixtures/}).tap();
-      assert.equal(await page.locator(".epl-report, .soccer-props, .soccer-lines").count(), 0);
+      assert.equal(await page.locator(".epl-report[open], .soccer-props, .soccer-lines").count(), 0);
+      await page.locator(".soccer-match .epl-report > summary").first().tap();
+      await page.getByText("Sign in with research access to see this report.").waitFor();
+      assert.equal(await page.locator(".epl-chance").count(), 0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1), name);
     }
     const dates = page.getByRole("group", {name: "Match dates in Eastern time"}).getByRole("button");
@@ -297,6 +300,9 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.setViewportSize({width:1280,height:900});
     await page.getByRole("tab", {name:"Research",exact:true}).click();
     await page.getByText(/Both teams scored in/).waitFor();
+    const researchPanel = page.getByRole("tabpanel", {name:"Research", exact:true});
+    await researchPanel.locator(".soccer-match .epl-report > summary").first().click();
+    await researchPanel.getByText("Sign in with research access to see this report.").waitFor();
     await filter("Live").click();
     await page.locator(".live-clock").filter({hasText:"72'"}).waitFor();
     await tabs.last().press("ArrowLeft");
