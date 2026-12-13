@@ -48,12 +48,16 @@ import SportIcon from "@/components/sport-icon";
 import { NhlChipHold } from "@/components/frank-anniversary-gate";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
+import { projectionFor } from "@/lib/nhl-projection";
+import { useNhlProjection } from "@/lib/use-nhl-projection";
+import { faceFor, faceInitials } from "@/lib/zone-faces";
 import HeadlineHero from "./headline-hero";
 import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import "./home3.css";
+import "./home-redesign.css";
 
 const HomeDealer = dynamic(() => import("@/components/home2/home-dealer"));
 const SoccerPlayerRail = dynamic(
@@ -1133,6 +1137,28 @@ function Board({
                     {h != null && <b>{h}</b>}
                   </span>
                 </span>
+                {/* Phones on the redesigned Home read one line per game; CSS picks the layout. */}
+                <span className="h3-game-line">
+                  <b>
+                    {g.away}
+                    {a != null && h != null ? ` ${a} – ${h} ` : " vs "}
+                    {g.home}
+                  </b>
+                  <small>
+                    {g.phase === "live" ? (
+                      <span className="h3-live">
+                        <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                      </span>
+                    ) : g.phase === "final" ? (
+                      "Final"
+                    ) : g.phase === "off" ? (
+                      statusLabel(g.status)
+                    ) : (
+                      startLabel(g)
+                    )}{" "}
+                    · {SPORTS[g.sport].label}
+                  </small>
+                </span>
                 <span className="h3-when">
                   {g.phase === "live" ? (
                     <span className="h3-live">
@@ -1170,6 +1196,393 @@ function Board({
         <Link href="/soccer">Soccer</Link> · <Link href="/ufc">UFC</Link> ·{" "}
         <Link href="/boxing">Boxing</Link>
       </p>
+    </section>
+  );
+}
+
+/* ---------- Home redesign (Mike, Dec 13): compact rails, spotlight, two-column desktop ---------- */
+
+/** An NHL skater's face from the shared registry, initials when unknown or the image fails. */
+function NhlFace({ name, team }: { name: string; team: string | null }) {
+  const src = faceFor("nhl", name, team);
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <span className="h3-face h3-face-sm" aria-hidden="true">
+      {src && failed !== src ? (
+        <img
+          src={src}
+          alt=""
+          width={96}
+          height={70}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        <span>{faceInitials(name)}</span>
+      )}
+    </span>
+  );
+}
+
+const etClock = (t: number | string) =>
+  new Date(t).toLocaleString("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+const etDay = (t: number | string) =>
+  new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York" });
+/** Tonight's games show a clock time; later ones lead with the weekday so they read apart. */
+const gameWhen = (t: number | string, now: number) =>
+  etDay(t) === etDay(now)
+    ? etClock(t)
+    : `${new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" })} ${etClock(t)}`;
+
+/** One compact NBA line: who, when, the book line, and VQ's projection with recent form. */
+function LineCard({
+  r,
+  burgundyPreview,
+}: {
+  r: PropRow;
+  burgundyPreview: boolean;
+}) {
+  const s = leanSide(r);
+  return (
+    <Link
+      className="hl-card"
+      href={propHref(r, burgundyPreview)}
+      data-line="projected"
+    >
+      <span className="hl-who">
+        <Face id={r.player.athlete_id} name={r.trend.player} />
+        <span>
+          <b>{r.trend.player}</b>
+          <small>{opponentLine(r)}</small>
+        </span>
+      </span>
+      <span className="hl-line">
+        <b>{r.trend.line}</b>
+        <span>{SHORT[r.trend.market]}</span>
+      </span>
+      <span className="hl-foot">
+        <span>
+          FanDuel
+          {s.price != null ? ` ${odds(s.price)}` : ""}
+        </span>
+        {s.projection != null && (
+          <span className="hl-badge">
+            VQ projection {s.projection} {SHORT[r.trend.market]}
+            {s.hits != null && s.n
+              ? ` · ${s.hits}/${s.n} ${s.over ? "over" : "under"}`
+              : ""}
+          </span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+/** A last recorded line with no current projection, labelled as such. */
+function SnapshotCard({
+  row,
+  observed,
+  burgundyPreview,
+}: {
+  row: PropRow;
+  observed: number;
+  burgundyPreview: boolean;
+}) {
+  return (
+    <Link
+      className="hl-card hl-recorded"
+      href={propHref(row, burgundyPreview)}
+      data-line="recorded"
+    >
+      <span className="hl-who">
+        <Face id={row.player.athlete_id} name={row.trend.player} />
+        <span>
+          <b>{row.trend.player}</b>
+          <small>{opponentLine(row)}</small>
+        </span>
+      </span>
+      <span className="hl-line">
+        <b>{row.trend.line}</b>
+        <span>{SHORT[row.trend.market]}</span>
+      </span>
+      <span className="hl-foot">
+        <span className="hl-badge hl-muted">
+          Last recorded · FanDuel {lineSeen(observed)} · no projection yet
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** NHL anytime goal prices as compact cards, with VQ's goal projection where it exists. */
+function NhlLineCards() {
+  const { member, rows, failed, now } = useNhlScorerBoard();
+  const cards = member ? scorerCards(rows, now, failed, 6) : [];
+  const { projections } = useNhlProjection(cards.length > 0);
+  return (
+    <>
+      {cards.map(({ read: r, currentUntil }) => {
+        const proj = projectionFor(projections, r.game_id, r.player);
+        const opponent =
+          r.team_abbr === r.home
+            ? `vs ${r.away}`
+            : r.team_abbr === r.away
+              ? `@ ${r.home}`
+              : `${r.away} @ ${r.home}`;
+        return (
+          <Link
+            key={`${r.game_id}:${r.player}`}
+            className={`hl-card${currentUntil === null ? " hl-recorded" : ""}`}
+            href="/nhl?tab=scorers"
+            data-line={currentUntil === null ? "recorded" : "nhl"}
+          >
+            <span className="hl-who">
+              <NhlFace name={r.player} team={r.team_abbr} />
+              <span>
+                <b>{r.player}</b>
+                <small>
+                  {r.team_abbr ? `${r.team_abbr} ${opponent}` : opponent} ·{" "}
+                  {gameWhen(r.start_time, now)}
+                </small>
+              </span>
+            </span>
+            <span className="hl-line">
+              <b>{odds(r.odds)}</b>
+              <span>Anytime goal</span>
+            </span>
+            <span className="hl-foot">
+              {currentUntil === null ? (
+                <span className="hl-badge hl-muted">
+                  Last recorded · FanDuel {etClock(r.observed_at)} ET
+                </span>
+              ) : (
+                <>
+                  <span>FanDuel</span>
+                  {proj ? (
+                    <span className="hl-badge">
+                      VQ projection {Math.round(proj.goal * 100)}% ·{" "}
+                      {proj.shots.toFixed(1)} shots
+                    </span>
+                  ) : (
+                    <span className="hl-badge hl-muted">
+                      {r.implied}% implied · no projection yet
+                    </span>
+                  )}
+                </>
+              )}
+            </span>
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+/** A streak as a rail card (desktop) or a one-line row (phones). */
+function StreakItem({
+  r,
+  burgundyPreview,
+  variant,
+}: {
+  r: PropRow;
+  burgundyPreview: boolean;
+  variant: "card" | "row";
+}) {
+  const over = r.streak > 0;
+  const label = `${Math.abs(r.streak)} straight ${over ? "overs" : "unders"}`;
+  if (variant === "row")
+    return (
+      <Link
+        className={`hl-streak-row ${over ? "over" : "under"}`}
+        href={propHref(r, burgundyPreview)}
+      >
+        <Flame size={16} aria-hidden="true" />
+        <span>
+          <b>{r.trend.player}</b> · {label} · {SHORT[r.trend.market]}{" "}
+          {r.trend.line}
+        </span>
+      </Link>
+    );
+  return (
+    <Link
+      className="hl-card hl-streak-card"
+      href={propHref(r, burgundyPreview)}
+      data-line="streak"
+    >
+      <span className="hl-who">
+        <Face id={r.player.athlete_id} name={r.trend.player} />
+        <span>
+          <b>{r.trend.player}</b>
+          <small>
+            {opponentLine(r)} · {SHORT[r.trend.market]} {r.trend.line}
+          </small>
+        </span>
+      </span>
+      <span className={`hl-flame ${over ? "over" : "under"}`}>
+        <Flame size={13} aria-hidden="true" /> {label}
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Top player lines: NBA projections against the line, NHL anytime goal prices and, on desktop,
+ * active streaks, in one swipe rail. Missing projections fall back to labelled last recorded lines.
+ */
+function PlayerLines({
+  edges,
+  now,
+  burgundyPreview,
+}: {
+  edges: Edges;
+  now: number;
+  burgundyPreview: boolean;
+}) {
+  const top = useMemo(
+    () => (edges.member ? topGaps(edges.rows, now, 6) : []),
+    [edges.member, edges.rows, now],
+  );
+  const snapshots = useMemo(() => {
+    if (!edges.member || top.length >= 3) return [];
+    const seen = new Set(top.map((row) => String(row.player.athlete_id)));
+    return playerLineSnapshots(
+      edges.rows.filter((row) => !seen.has(String(row.player.athlete_id))),
+      now,
+      4 - top.length,
+    );
+  }, [edges.member, edges.rows, now, top]);
+  const hot = useMemo(
+    () => (edges.member ? hotStreaks(edges.rows, now, 4) : []),
+    [edges.member, edges.rows, now],
+  );
+  const bookCount = edges.member ? edges.rows.length : 0;
+  return (
+    <section className="hl-section" aria-labelledby="hl-lines-title">
+      <div className="hl-head">
+        <h2 id="hl-lines-title">
+          <Sparkles size={14} aria-hidden="true" /> Top player lines
+          <span> · Projections</span>
+        </h2>
+        <Link href="/parlays">
+          {bookCount ? `${bookCount} book lines` : "All player props"}{" "}
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </Link>
+      </div>
+      {edges.state === "loading" && (
+        <div className="hl-rail g-rail" aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="hl-card h3-skeleton" />
+          ))}
+        </div>
+      )}
+      {edges.state === "error" && (
+        <>
+          <p className="h3-quiet">
+            Player lines didn&rsquo;t load.{" "}
+            <Link href="/parlays">Open Prop Finder</Link>
+          </p>
+          {/* NHL prices load on their own read and membership check, so an NBA failure
+              doesn't hide them. */}
+          <div className="hl-rail g-rail" aria-label="NHL player lines">
+            <NhlChipHold>
+              <NhlLineCards />
+            </NhlChipHold>
+          </div>
+        </>
+      )}
+      {edges.state === "ready" && !edges.member && (
+        <Link className="h3-locked" href="/membership">
+          <Lock size={18} />
+          <span>
+            <b>Tonight&rsquo;s player lines are for members</b>
+            <small>
+              VQ&rsquo;s projection against every line, the best price across
+              books and every hit rate.
+            </small>
+          </span>
+          <ArrowUpRight size={16} />
+        </Link>
+      )}
+      {edges.state === "ready" && edges.member && (
+        <div className="hl-rail g-rail" aria-label="Player lines">
+          {top.map((r) => (
+            <LineCard key={r.key} r={r} burgundyPreview={burgundyPreview} />
+          ))}
+          <NhlChipHold>
+            <NhlLineCards />
+          </NhlChipHold>
+          {snapshots.map(({ row, observed }) => (
+            <SnapshotCard
+              key={row.key}
+              row={row}
+              observed={observed}
+              burgundyPreview={burgundyPreview}
+            />
+          ))}
+          {hot.map((r) => (
+            <StreakItem
+              key={`streak:${r.key}`}
+              r={r}
+              burgundyPreview={burgundyPreview}
+              variant="card"
+            />
+          ))}
+        </div>
+      )}
+      {edges.state === "ready" &&
+        edges.member &&
+        !top.length &&
+        !snapshots.length && (
+          <p className="h3-quiet">
+            No NBA projections are posted yet tonight.{" "}
+            <Link href="/parlays">See every prop</Link>
+          </p>
+        )}
+    </section>
+  );
+}
+
+/** Active streaks as one-line rows: phones only, since desktop shows them in the lines rail. */
+function StreakList({
+  edges,
+  now,
+  burgundyPreview,
+}: {
+  edges: Edges;
+  now: number;
+  burgundyPreview: boolean;
+}) {
+  const hot = useMemo(
+    () => (edges.member ? hotStreaks(edges.rows, now, 3) : []),
+    [edges.member, edges.rows, now],
+  );
+  if (!hot.length) return null;
+  return (
+    <section
+      className="hl-section hl-streaks"
+      aria-labelledby="hl-streaks-title"
+    >
+      <div className="hl-head">
+        <h2 id="hl-streaks-title">
+          <Flame size={14} aria-hidden="true" /> Active streaks
+        </h2>
+      </div>
+      <div className="hl-streak-list">
+        {hot.map((r) => (
+          <StreakItem
+            key={r.key}
+            r={r}
+            burgundyPreview={burgundyPreview}
+            variant="row"
+          />
+        ))}
+      </div>
     </section>
   );
 }
@@ -1212,45 +1625,102 @@ export function Home3View({
   // One lead story: while approved headlines are on screen they lead, and the computed headliner
   // steps aside (audit, Dec 13). It returns as soon as the headlines are empty or fail to load.
   const [headlines, setHeadlines] = useState(false);
+  const hello = (
+    <header className="h3-hello">
+      <h1>
+        <span>{greeting(now)}</span>
+        {name ? (
+          <>
+            {", "}
+            <b>{name}</b>
+          </>
+        ) : (
+          ""
+        )}
+      </h1>
+      <p>
+        {dayLabel} · {t.games} {t.games === 1 ? "game" : "games"} tonight
+        {t.live > 0 && (
+          <>
+            {" · "}
+            <span className="h3-live">
+              <i aria-hidden="true" /> {t.live} live now
+            </span>
+          </>
+        )}
+      </p>
+    </header>
+  );
+  const dealerSection = (
+    <section className="h3-section h3-dealer" aria-labelledby="h3-dealer-title">
+      <SectionHead
+        id="h3-dealer-title"
+        eyebrow="Published research"
+        title={
+          <>
+            <span>From</span> The Dealer
+          </>
+        }
+        link={{ href: zoneHref, label: "The Zone" }}
+      />
+      <BelowFold>{dealer}</BelowFold>
+    </section>
+  );
+  if (burgundyPreview)
+    // Home redesign (Mike, Dec 13). Phones: one column, greeting, sports, spotlight, player lines,
+    // streaks, the board, then The Dealer. Desktop: the board is a panel on the right.
+    return (
+      <div className="h3-layout">
+        <div className="home3 hr">
+          {hello}
+          <SportChips />
+          <div className="hr-grid">
+            <div className="hr-spot">
+              <HeadlineHero onShown={setHeadlines} />
+              {headlines ? null : (
+                <Headliner
+                  edges={edges}
+                  rows={rows}
+                  now={clock}
+                  zoneHref={zoneHref}
+                  burgundyPreview
+                  scoreTimes={scoreTimes}
+                />
+              )}
+            </div>
+            <div className="hr-lines">
+              <PlayerLines edges={edges} now={clock} burgundyPreview />
+            </div>
+            <div className="hr-streaks">
+              <StreakList edges={edges} now={clock} burgundyPreview />
+            </div>
+            <div className="hr-board">
+              <Board rows={rows} loading={loading} failed={failed} />
+            </div>
+            <div className="hr-dealer">{dealerSection}</div>
+          </div>
+          <details className="h3-tool-drawer">
+            <summary>More VQ tools</summary>
+            <ReplayRail />
+            <ToolRail />
+          </details>
+          <footer className="h3-foot">
+            Research, not guarantees. Projections come from each player&rsquo;s
+            game log on fresh lines only; they are not win chances or edges.
+          </footer>
+        </div>
+      </div>
+    );
   return (
     <div className="h3-layout">
       <div className="home3">
-        <header className="h3-hello">
-          <h1>
-            <span>{greeting(now)}</span>
-            {name ? (
-              <>
-                {", "}
-                <b>{name}</b>
-              </>
-            ) : (
-              ""
-            )}
-          </h1>
-          <p>
-            {dayLabel} · {t.games} {t.games === 1 ? "game" : "games"} tonight
-            {t.live > 0 && (
-              <>
-                {" · "}
-                <span className="h3-live">
-                  <i aria-hidden="true" /> {t.live} live now
-                </span>
-              </>
-            )}
-          </p>
-        </header>
+        {hello}
         {/* Approved headlines lead Home, above the sports and tools (Mike, Dec 12). */}
         <HeadlineHero onShown={setHeadlines} />
-        {burgundyPreview ? (
-          <SportChips />
-        ) : (
-          <>
-            <SportChips />
-            <ReplayRail />
-            <ToolRail />
-            <Ticker rows={rows} />
-          </>
-        )}
+        <SportChips />
+        <ReplayRail />
+        <ToolRail />
+        <Ticker rows={rows} />
         <div className="h3-workspace">
           <div className="h3-workspace-main">
             {headlines ? null : (
@@ -1279,22 +1749,7 @@ export function Home3View({
               now={clock}
               burgundyPreview={burgundyPreview}
             />
-            <section
-              className="h3-section h3-dealer"
-              aria-labelledby="h3-dealer-title"
-            >
-              <SectionHead
-                id="h3-dealer-title"
-                eyebrow="Published research"
-                title={
-                  <>
-                    <span>From</span> The Dealer
-                  </>
-                }
-                link={{ href: zoneHref, label: "The Zone" }}
-              />
-              <BelowFold>{dealer}</BelowFold>
-            </section>
+            {dealerSection}
           </div>
           <div className="h3-workspace-board">
             <Board rows={rows} loading={loading} failed={failed} />
