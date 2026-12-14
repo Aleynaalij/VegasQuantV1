@@ -78,6 +78,22 @@ type Group = {
   room?: keyof typeof reportGames;
   targets: Target[];
 };
+// Week 14 finals from the ESPN box score, applied once the game was final.
+// The row then reads through Week 14 and stops the live counter.
+export const finals: Record<
+  string,
+  {
+    event: string;
+    posted: string;
+    credits: Partial<Record<ReportedBaseline["metric"], number>>;
+  }
+> = {
+  "4361050": {
+    event: matches.NYGSEA.event,
+    posted: "2026-12-14T00:45:00Z",
+    credits: { receptions: 7, receivingYards: 66, receivingTouchdowns: 1 },
+  },
+};
 const groups: Group[] = [
   {
     player: "Christian Watson",
@@ -319,7 +335,15 @@ export function reports(now: number) {
     return [];
   return groups.flatMap(({ player, slug, team, athlete, targets, room }) =>
     targets.map(([metric, threshold, value, milestone]) => {
-      const match = room ? { ...matches[room], game: reportGames[room] } : null;
+      const done = athlete ? finals[athlete] : undefined;
+      const final =
+        done && now >= Date.parse(done.posted)
+          ? done.credits[metric]
+          : undefined;
+      const match =
+        room && final === undefined
+          ? { ...matches[room], game: reportGames[room] }
+          : null;
       const source =
         "https://www.nfl.com/players/" +
         slug +
@@ -354,11 +378,21 @@ export function reports(now: number) {
         ...(athlete ? { athlete } : {}),
         metric,
         threshold,
-        value,
+        value: value + (final ?? 0),
         baseline,
         source,
         ...(milestone ? { milestone } : {}),
-        throughWeek: team === "MIN" ? 14 : 13,
+        // A finalized row keeps its game room without a live counter.
+        ...(room && final !== undefined
+          ? {
+              settled: {
+                team,
+                game: reportGames[room],
+                start: Date.parse(matches[room].kickoff),
+              },
+            }
+          : {}),
+        throughWeek: team === "MIN" || final !== undefined ? 14 : 13,
         publisher: release.source,
         url: sources[release.source],
         checked: before,

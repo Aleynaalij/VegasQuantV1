@@ -140,7 +140,10 @@ export type ReportedBaseline = Pick<
 };
 export type CounterInput = Baseline | ReportedBaseline;
 export type Room = { id: string; start: string; away: string; home: string };
-export function belongs(b: CounterInput, r: Room) {
+export function belongs(
+  b: Pick<CounterInput, "game" | "start" | "team">,
+  r: Room,
+) {
   return (
     b.game === r.id &&
     Date.parse(r.start) === b.start &&

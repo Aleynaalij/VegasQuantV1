@@ -94,7 +94,8 @@
       "claude/soccer-redesign": false,
       "claude/soccer-slip": false,
       "claude/soccer-live-consistency": false,
-      "claude/feed-parlay-sources": false
+      "claude/feed-parlay-sources": false,
+      "claude/nfl-incentives-completed": false
     }
   },
   "headers": [
