@@ -195,9 +195,10 @@ export default function NflIncentives({
         : active === "Within reach"
           ? incentives.filter((c) => near(value(c), c.threshold))
           : incentives;
+  // Completed targets lead the list, then open ones, then those without a total.
   const priority = (c: Card | Report) => {
     const v = value(c);
-    return (v === null ? 6 : v >= c.threshold ? 4 : 0) + (matches(c) ? 0 : 1);
+    return (v === null ? 6 : v >= c.threshold ? 0 : 2) + (matches(c) ? 0 : 1);
   };
   const ordered = [...list].sort((a, b) => priority(a) - priority(b));
   const preview = ordered
@@ -304,7 +305,7 @@ function TrackerRow({
       left === null
         ? "No total"
         : left === 0
-          ? "Target met"
+          ? "Completed"
           : num(left) + " " + unit + " away";
     return (
       <article>

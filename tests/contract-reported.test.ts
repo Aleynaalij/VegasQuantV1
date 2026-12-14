@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reports, release } from "../src/lib/nfl-report-batch";
+import { finals, reports, release } from "../src/lib/nfl-report-batch";
 import { belongs, counter } from "../src/lib/nfl-counter";
 import identities from "../src/lib/nfl-portraits.json";
 import { needsReports, reportsActive } from "../src/lib/nfl-report-games";
@@ -113,4 +113,46 @@ test("only the desk and mapped Week 14 rooms request reports", () => {
   for (const row of rows) {
     if (row.baseline) assert.ok(needsReports(row.baseline.game));
   }
+});
+
+test("a Week 14 final moves the player through Week 14 and stops the live counter", () => {
+  const likely = (at: number) =>
+    reports(at).filter((r) => r.athlete === "4361050");
+  for (const r of likely(now)) {
+    assert.equal(r.throughWeek, 13);
+    assert.ok(r.baseline);
+  }
+  const done = likely(Date.parse(finals["4361050"].posted));
+  assert.deepEqual(
+    done.map((r) => [
+      r.metric,
+      r.value,
+      r.threshold,
+      r.throughWeek,
+      r.baseline,
+    ]),
+    [
+      ["receivingYards", 763, 750, 14, null],
+      ["receptions", 71, 70, 14, null],
+      ["receivingTouchdowns", 9, 10, 14, null],
+    ],
+  );
+  const other = reports(Date.parse(finals["4361050"].posted)).find(
+    (r) => r.threshold === 1100,
+  )!;
+  assert.equal(other.value, 1084);
+  assert.ok(other.baseline);
+});
+
+test("completed targets lead the tracker", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(
+    new URL(
+      "../src/components/contract-intel/nfl-incentives.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(src, /v >= c\.threshold \? 0 : 2/);
+  assert.match(src, /\? "Completed"/);
 });
