@@ -145,7 +145,10 @@ export default function NflIncentives({
     };
   }, [room?.id]);
   const cards = room
-    ? all?.filter((c) => c.baseline && belongs(c.baseline, room))
+    ? all?.filter((c) => {
+        const at = c.baseline ?? ("settled" in c ? c.settled : undefined);
+        return !!at && belongs(at, room);
+      })
     : all;
   if (!cards?.length)
     return selected ? (

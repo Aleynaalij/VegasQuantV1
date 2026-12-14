@@ -382,6 +382,16 @@ export function reports(now: number) {
         baseline,
         source,
         ...(milestone ? { milestone } : {}),
+        // A finalized row keeps its game room without a live counter.
+        ...(room && final !== undefined
+          ? {
+              settled: {
+                team,
+                game: reportGames[room],
+                start: Date.parse(matches[room].kickoff),
+              },
+            }
+          : {}),
         throughWeek: team === "MIN" || final !== undefined ? 14 : 13,
         publisher: release.source,
         url: sources[release.source],

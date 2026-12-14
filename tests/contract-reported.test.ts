@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { finals, reports, release } from "../src/lib/nfl-report-batch";
 import { belongs, counter } from "../src/lib/nfl-counter";
 import identities from "../src/lib/nfl-portraits.json";
-import { needsReports, reportsActive } from "../src/lib/nfl-report-games";
+import {
+  needsReports,
+  reportGames,
+  reportsActive,
+} from "../src/lib/nfl-report-games";
 import { GET } from "../src/app/api/nfl/incentives/route";
 
 const now = Date.parse("2026-12-13T14:00:00Z");
@@ -137,6 +141,16 @@ test("a Week 14 final moves the player through Week 14 and stops the live counte
       ["receivingTouchdowns", 9, 10, 14, null],
     ],
   );
+  const nygsea = {
+    id: reportGames.NYGSEA,
+    start: "2026-12-13T21:25:00.000Z",
+    away: "New York Giants",
+    home: "Seattle Seahawks",
+  };
+  for (const r of done) {
+    assert.ok(r.settled && belongs(r.settled, nygsea));
+    assert.ok(!belongs(r.settled, { ...nygsea, id: "other" }));
+  }
   const other = reports(Date.parse(finals["4361050"].posted)).find(
     (r) => r.threshold === 1100,
   )!;
