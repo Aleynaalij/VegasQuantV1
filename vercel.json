@@ -97,7 +97,8 @@
       "claude/feed-parlay-sources": false,
       "claude/nfl-incentives-completed": false,
       "claude/nhl-shots-game-room": false,
-      "claude/nba-market-evidence": false
+      "claude/nba-market-evidence": false,
+      "claude/desk-live-count": false
     }
   },
   "headers": [

@@ -21,6 +21,7 @@ import { SportRecordsBody } from "./sport-records";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
 import { deskStats } from "@/lib/desk-stats";
+import type { LiveGame } from "@/lib/live-scores";
 import {
   BarChart3,
   CalendarDays,
@@ -84,7 +85,20 @@ export default function SportDesk({
     [page?.markets, now],
   );
   const info = SPORTS[sport];
-  const stats = useMemo(() => deskStats(games, now), [games, now]);
+  // The live feed "Live now" shows; null until it answers or when it is off.
+  const [scores, setScores] = useState<LiveGame[] | null>(null);
+  const stats = useMemo(
+    () =>
+      deskStats(
+        games.map((g, i) => ({
+          ...g,
+          providerId: page?.games[i]?.provider_id,
+        })),
+        now,
+        scores,
+      ),
+    [games, page?.games, now, scores],
+  );
   // Coverage and freshness are separate numbers: a stored line is not a current one.
   const coverage = useMemo(
     () =>
@@ -159,7 +173,7 @@ export default function SportDesk({
       count: page ? stats.today : null,
       panel: (
         <>
-          <LiveNow sport={sport} />
+          <LiveNow sport={sport} onScores={setScores} />
           {brief}
           {sport === "nhl" ? (
             <Link
@@ -320,7 +334,7 @@ export default function SportDesk({
   return (
     <div className="sport-home" data-sport={sport}>
       {sport === "nhl" && page && !error ? <FrankAnniversaryFireworks /> : null}
-      <LiveNow sport={sport} />
+      <LiveNow sport={sport} onScores={setScores} />
       <SportBrief
         sport={sport}
         games={games}
