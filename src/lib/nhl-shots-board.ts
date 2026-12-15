@@ -19,6 +19,8 @@ export type ShotsRow = SogLine & {
 
 export type ShotsGame = {
   gameId: string;
+  /** The game's slug for its Game Room, or null when the schedule has no such game. */
+  slug: string | null;
   /** "Boston Bruins @ Toronto Maple Leafs". */
   game: string;
   tipoff: string;
@@ -47,6 +49,7 @@ export function nhlShotsBoard(
     const p = projectionFor(projections, gameId, leg.player);
     const g = games.get(gameId) ?? {
       gameId,
+      slug: page.games.find((x) => x.id === gameId)?.slug ?? null,
       game: leg.game,
       tipoff: leg.tipoff,
       rows: [],

@@ -53,3 +53,8 @@
 .ns-table td:last-child {
   font-weight: 700;
 }
+.nhl-shots .ns-room {
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 700;
+}

@@ -8,6 +8,7 @@ import {
   nhlShotsCoverage,
   nhlShotsCoverageText,
 } from "@/lib/nhl-shots-board";
+import { gameHubPath } from "@/lib/game-hub-path";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
 import { useNhlSogPage } from "@/lib/use-nhl-sog-lines";
 import "@/app/nba-player-prop.css";
@@ -86,6 +87,11 @@ export default function NhlShots() {
           <h2>
             {g.game} · {clock(g.tipoff, true)} ET
           </h2>
+          {g.slug && (
+            <Link className="ns-room" href={gameHubPath("nhl", g.slug)}>
+              Game Room →
+            </Link>
+          )}
           <div
             className="ns-scroll"
             tabIndex={0}

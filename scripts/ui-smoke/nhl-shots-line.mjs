@@ -226,6 +226,16 @@ try {
               )
               .waitFor();
             assert.equal(await p.locator(".nhl-shots tbody tr").count(), 2);
+            // The covered game's lines link to its Game Room.
+            const room = p.getByRole("link", {
+              name: "Game Room →",
+              exact: true,
+            });
+            assert.equal(await room.count(), 1);
+            assert.equal(
+              await room.getAttribute("href"),
+              "/nhl/games/fixture-bos-tor",
+            );
           } else {
             await p
               .getByRole("link", { name: "See membership", exact: true })
