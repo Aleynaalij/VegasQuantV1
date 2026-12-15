@@ -17,6 +17,8 @@ const now = Date.parse("2026-12-12T20:00:00Z");
 const time = (m: number) => new Date(now + m * 60_000).toISOString();
 const nhlGame = (id: string, minutes: number) => ({
   id,
+  // Only the early game has a slug, so the board shows both Game Room states.
+  ...(id === "early" ? { slug: "away-early-at-home-early" } : {}),
   sport: "nhl",
   home: { name: `Home ${id}` },
   away: { name: `Away ${id}` },
@@ -99,6 +101,11 @@ test("games run earliest first, rows by highest line, projection beside the line
       ["early", ["Skater Two", "Skater One"]],
       ["late", ["Skater Three"]],
     ],
+  );
+  // Each game links to its Game Room only when the schedule gives its slug.
+  assert.deepEqual(
+    board.map((g) => g.slug),
+    ["away-early-at-home-early", null],
   );
   const row = board[0].rows[0];
   assert.equal(row.line, 2.5);
