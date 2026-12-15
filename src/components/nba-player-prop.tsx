@@ -18,6 +18,7 @@ import {
   type Slate,
 } from "@/lib/nba-tonight";
 import { lineHistory } from "@/lib/nba-court";
+import { gameHubPath } from "@/lib/game-hub-path";
 import { PlayerCourt } from "./nba-player-court";
 import { FollowButton, useFollowed } from "./nba-follow";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
@@ -32,6 +33,7 @@ import {
   SCOPES,
   SMALL_SAMPLE,
   WINDOWS,
+  athleteByName,
   chartGames,
   consensus,
   correlations,
@@ -40,6 +42,7 @@ import {
   isScope,
   isStat,
   mainQuote,
+  quoteAge,
   rateOf,
   referenceLine,
   seasonAverage,
@@ -67,10 +70,14 @@ const time = (iso: string) =>
 export default function NbaPlayerProp() {
   const params = useSearchParams();
   const gameId = params.get("game");
-  const athlete = params.get("athlete");
+  // A Game Room price card names the player; the slate resolves the name to one athlete.
+  const named = params.get("player");
   // membership_status, as the Prop Finder reads it: null while checking.
   const [access, setAccess] = useState<Access | null>(null);
   const [slate, setSlate] = useState<Slate | null>(null);
+  const athlete =
+    params.get("athlete") ||
+    (named && slate ? resolveNamed(slate, gameId, named) : null);
   const [error, setError] = useState("");
   // His recorded first quarters: null while loading, [] when none are recorded yet.
   const [quarters, setQuarters] = useState<PeriodRow[] | null>(null);
@@ -160,6 +167,18 @@ export default function NbaPlayerProp() {
     );
   if (error) return <p className="notice">{error}</p>;
   if (!slate) return <p role="status">Loading tonight’s slate…</p>;
+  if (gameId && named && !athlete)
+    return (
+      <div className="pp">
+        <Link className="pp-back" href={gameHubPath("nba", gameId, "props")}>
+          ← Game Room
+        </Link>
+        <p className="notice">
+          {named} could not be matched to one player in this game, so no
+          research is shown. <Link href="/nba/props/player">Pick a player</Link>
+        </p>
+      </div>
+    );
   if (!gameId || !athlete) return <Picker slate={slate} />;
   const s = params.get("stat");
   const sc = params.get("scope");
@@ -176,6 +195,13 @@ export default function NbaPlayerProp() {
       now={Date.now()}
     />
   );
+}
+
+function resolveNamed(slate: Slate, gameId: string | null, name: string) {
+  const game = slate.games.find((g) => g.id === gameId);
+  return game
+    ? athleteByName(slate.lines, [game.home_team, game.away_team], name)
+    : null;
 }
 
 /** One player's page from a loaded slate (the design preview renders it with synthetic data). */
@@ -327,9 +353,14 @@ export function PlayerPropView({
 
   return (
     <div className="pp">
-      <Link className="pp-back" href="/nba/props">
-        ← Prop Finder
-      </Link>
+      <nav className="pp-back-links" aria-label="Back">
+        <Link className="pp-back" href={gameHubPath("nba", v.game.id, "props")}>
+          ← Game Room
+        </Link>
+        <Link className="pp-back" href="/nba/props">
+          ← Prop Finder
+        </Link>
+      </nav>
       <header className="pp-head">
         <Headshot id={v.player.athlete_id} name={v.player.player} />
         <div>
@@ -400,7 +431,10 @@ export function PlayerPropView({
           </span>
           <span>
             {v.atBook ? (
-              `O ${odds(v.main!.over)} / U ${odds(v.main!.under)}`
+              <>
+                {`O ${odds(v.main!.over)} / U ${odds(v.main!.under)}`}
+                <PriceAge observedAt={v.main!.observedAt} now={now} />
+              </>
             ) : v.main ? (
               <button
                 type="button"
@@ -742,5 +776,23 @@ function SavedPlayers({ slate }: { slate: Slate }) {
         })}
       </div>
     </section>
+  );
+}
+
+/** When the book's price was observed, and whether it is still within the Game Room's 15 fresh minutes. */
+function PriceAge({
+  observedAt,
+  now,
+}: {
+  observedAt?: string | null;
+  now: number;
+}) {
+  const age = quoteAge(observedAt, now);
+  return (
+    <small className="pp-age">
+      {age
+        ? `Seen ${time(new Date(age.at).toISOString())} ET · ${age.fresh ? "within 15 min" : "older snapshot"}`
+        : "Observation time unknown"}
+    </small>
   );
 }
