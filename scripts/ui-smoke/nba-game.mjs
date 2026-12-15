@@ -149,6 +149,14 @@ for (const width of [390, 1280]) {
     0,
   );
   assert.equal(grades, 0);
+  // Each player's price card opens his full research page for the same game and stat.
+  assert.equal(
+    await p
+      .getByRole("link", { name: "Full player research →" })
+      .first()
+      .getAttribute("href"),
+    `/nba/props/player?game=${game.id}&player=Fixture%20Player&stat=pts`,
+  );
   await p
     .getByText("Recent recorded form · Fixture Player", { exact: true })
     .click();
@@ -197,5 +205,5 @@ for (const width of [390, 1280]) {
 }
 await browser.close();
 console.log(
-  "NBA game pages: Home row deep links, 6-book exact-line comparison/stale exclusion, lazy form, final grading, member isolation, missing/error states and no overflow pass at 390/1280.",
+  "NBA game pages: Home row deep links, player research links, 6-book exact-line comparison/stale exclusion, lazy form, final grading, member isolation, missing/error states and no overflow pass at 390/1280.",
 );

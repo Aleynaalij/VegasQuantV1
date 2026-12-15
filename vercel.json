@@ -95,7 +95,8 @@
       "claude/soccer-slip": false,
       "claude/soccer-live-consistency": false,
       "claude/feed-parlay-sources": false,
-      "claude/nfl-incentives-completed": false
+      "claude/nfl-incentives-completed": false,
+      "claude/nba-market-evidence": false
     }
   },
   "headers": [

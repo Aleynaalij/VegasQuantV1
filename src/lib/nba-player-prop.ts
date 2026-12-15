@@ -393,3 +393,31 @@ export function firstQuarterLine(
   });
   return { ...player, games, gp: games.length };
 }
+
+/** The player page's stat for a book market (assists, threes and PRA included); null when none. */
+export function statForMarket(market: string): StatKey | null {
+  return STATS.find((s) => s.market === market)?.key ?? null;
+}
+
+/**
+ * The athlete a Game Room price card names, matched by name key among this game's two teams only.
+ * Null when no player or more than one player matches: the page never guesses an identity.
+ */
+export function athleteByName(
+  lines: PlayerLine[],
+  teams: readonly string[],
+  name: string,
+): string | null {
+  const key = nameKey(name);
+  const found = lines.filter(
+    (l) => teams.includes(l.team) && nameKey(l.player) === key,
+  );
+  return found.length === 1 ? found[0].athlete_id : null;
+}
+
+/** A quote's observation time, and whether it is older than the 15 minutes the Game Room calls fresh. */
+export function quoteAge(observedAt: string | null | undefined, now: number) {
+  const at = observedAt ? Date.parse(observedAt) : NaN;
+  if (!Number.isFinite(at)) return null;
+  return { at, fresh: at <= now + 60000 && now - at <= 15 * 60000 };
+}

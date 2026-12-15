@@ -16,6 +16,9 @@ import {
   windowGames,
   type ChartGame,
   mainQuote,
+  athleteByName,
+  quoteAge,
+  statForMarket,
 } from "../src/lib/nba-player-prop";
 import { allBookQuotes } from "../src/lib/nba-research-tab";
 import { teammateSplitsBy } from "../src/lib/nba-teammate";
@@ -352,4 +355,42 @@ test("extra markets load only when asked for; points and rebounds stay the defau
     ]),
     [["player_assists", 6.5]],
   );
+});
+
+test("a Game Room price card opens the right player and stat, never a guessed identity", () => {
+  const OTHER = "Utah Jazz";
+  const roster = [
+    line("a1", "Synthetic Guard Jr.", []),
+    line("a2", "Synthetic Center", []),
+    { ...line("b1", "Synthetic Center", []), team: OTHER } as PlayerLine,
+    {
+      ...line("c1", "Synthetic Forward", []),
+      team: "Boston Celtics",
+    } as PlayerLine,
+  ];
+  // Name keys fold case, punctuation and suffixes.
+  assert.equal(
+    athleteByName(roster, [TEAM, "Phoenix Suns"], "SYNTHETIC GUARD"),
+    "a1",
+  );
+  // The same name on both teams of the game is ambiguous: no player is chosen.
+  assert.equal(athleteByName(roster, [TEAM, OTHER], "Synthetic Center"), null);
+  // A player outside this game's two teams is never matched.
+  assert.equal(athleteByName(roster, [TEAM, OTHER], "Synthetic Forward"), null);
+  assert.equal(statForMarket("player_points"), "pts");
+  assert.equal(statForMarket("player_threes"), "tpm");
+  assert.equal(statForMarket("player_points_rebounds_assists"), "pra");
+  assert.equal(statForMarket("h2h"), null);
+});
+
+test("a price shows when it was seen and goes stale after 15 minutes", () => {
+  const now = Date.parse("2026-12-15T00:30:00Z");
+  assert.deepEqual(quoteAge("2026-12-15T00:20:00Z", now), {
+    at: Date.parse("2026-12-15T00:20:00Z"),
+    fresh: true,
+  });
+  assert.equal(quoteAge("2026-12-15T00:10:00Z", now)?.fresh, false);
+  assert.equal(quoteAge("2026-12-15T01:30:00Z", now)?.fresh, false);
+  assert.equal(quoteAge(null, now), null);
+  assert.equal(quoteAge("not a time", now), null);
 });
