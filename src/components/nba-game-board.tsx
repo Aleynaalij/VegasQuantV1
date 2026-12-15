@@ -22,6 +22,7 @@ import {
 } from "@/lib/nba-board";
 import NbaGamePropCard from "./nba-game-prop-card";
 import PropFinderLink from "./prop-finder-link";
+import { statForMarket } from "@/lib/nba-player-prop";
 import "@/app/nba-board.css";
 
 const stamp = (s: string | null) => {
@@ -456,6 +457,14 @@ export function NbaGameDetails({
                         />
                       ) : null;
                     })()}
+                  {c.player && statForMarket(c.market) && (
+                    <Link
+                      className="nba-player-research"
+                      href={`/nba/props/player?game=${game.id}&player=${encodeURIComponent(c.player)}&stat=${statForMarket(c.market)}`}
+                    >
+                      Full player research →
+                    </Link>
+                  )}
                   {c.player && (
                     <NbaPlayerForm
                       key={`${c.player}-${game.id}`}
