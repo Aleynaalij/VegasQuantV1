@@ -88,7 +88,7 @@ export async function POST(req: Request) {
                   ? "Vegas Quant — Monthly Access"
                   : "Vegas Quant — Full 2026 Season",
                 description: quote.recurring
-                  ? "$5 each month until canceled. Cancel in Account; access lasts through the paid period. Sports analysis only."
+                  ? "Renews monthly until canceled. Cancel in Account; access lasts through the paid period. Sports analysis only."
                   : "2026 season, playoffs and Super Bowl. One payment. No automatic renewal.",
               },
             },
