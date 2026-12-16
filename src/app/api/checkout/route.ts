@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { passQuote } from "@/lib/membership";
+import { billingCatalog } from "@/lib/billing-catalog-server";
 import {
   appOrigin,
   billingEnabled,
@@ -35,29 +35,60 @@ export async function POST(req: Request) {
         { error: "Verify your age before starting checkout." },
         { status: 403 },
       );
-    const body = await req.json();
-    if (!["full", "monthly"].includes(body.plan))
-      return Response.json({ error: "Invalid pass." }, { status: 400 });
-    const quote = passQuote(body.plan);
-    if (!quote)
+    const body = await req.json().catch(() => null);
+    if (
+      !body ||
+      !["full", "monthly"].includes(body.plan) ||
+      !Number.isSafeInteger(body.amount) ||
+      body.amount <= 0
+    )
       return Response.json(
-        { error: "The 2026 season has ended." },
+        { error: "Reload Account to view current pricing." },
+        { status: 400 },
+      );
+    const quote = (await billingCatalog()).find(
+      (plan) => plan.plan === body.plan,
+    );
+    if (!quote || quote.amount !== body.amount)
+      return Response.json(
+        {
+          error:
+            "Pricing changed. Refresh Account and review the new price before continuing.",
+        },
         { status: 409 },
       );
-    const { data: access } = await auth.db.rpc("membership_status");
+    const { data: access, error: accessError } =
+      await auth.db.rpc("membership_status");
+    if (accessError || !access)
+      return Response.json(
+        {
+          error:
+            "Could not verify membership status. Try again before checkout.",
+        },
+        { status: 503 },
+      );
     if (access?.allowed || access?.admin_account)
       return Response.json(
         { error: "You already have access; no purchase is needed." },
         { status: 409 },
       );
     const db = serviceDb();
-    const { data: order, error } = await db.rpc("billing_order", {
+    const { data: order, error } = await db.rpc("billing_order_v2", {
+      p_expected_amount: quote.amount,
       p_id: randomUUID(),
       p_user: auth.user.id,
       p_plan: quote.plan,
       p_expires:
         quote.expires_at || new Date(Date.now() + 32 * 86400000).toISOString(),
     });
+    if (error?.message === "Pricing changed")
+      return Response.json(
+        {
+          error:
+            "Pricing changed. Refresh Account and review the new price before continuing.",
+        },
+        { status: 409 },
+      );
     if (error)
       return Response.json(
         {
@@ -66,6 +97,8 @@ export async function POST(req: Request) {
         },
         { status: 409 },
       );
+    if (!order || order.plan !== quote.plan || order.amount !== quote.amount)
+      throw new Error("Order does not match the confirmed price.");
     const stripe = stripeClient();
     const session = await stripe.checkout.sessions.create(
       {
@@ -88,7 +121,7 @@ export async function POST(req: Request) {
                   ? "Vegas Quant — Monthly Access"
                   : "Vegas Quant — Full 2026 Season",
                 description: quote.recurring
-                  ? "$5 each month until canceled. Cancel in Account; access lasts through the paid period. Sports analysis only."
+                  ? "Renews monthly until canceled. Cancel in Account; access lasts through the paid period. Sports analysis only."
                   : "2026 season, playoffs and Super Bowl. One payment. No automatic renewal.",
               },
             },
