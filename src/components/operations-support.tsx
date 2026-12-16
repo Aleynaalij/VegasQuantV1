@@ -502,7 +502,17 @@ export function MalfunctionReport() {
         </p>
       )}
       <p>
-        <Link href="/support">Back to Help &amp; Support</Link>
+        <Link
+          href="/support"
+          onNavigate={() => {
+            // Navigation can outlive the response. Invalidate before unmount.
+            ++sequence.current;
+            setBusy(false);
+            setReceipt("");
+          }}
+        >
+          Back to Help &amp; Support
+        </Link>
       </p>
     </article>
   );
