@@ -13,21 +13,7 @@ export async function readDay(
   date: string,
   request = fetch,
 ) {
-  return readRange(league, date, date, request);
-}
-
-export async function readRange(
-  league: Competition,
-  date: string,
-  end: string,
-  request = fetch,
-) {
   if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(end) ||
-    !(
-      Date.parse(end) >= Date.parse(date) &&
-      Date.parse(end) - Date.parse(date) <= 123 * 86400000
-    ) ||
     league === "eng.1" ||
     !competitions.some(([id]) => id === league) ||
     !/^\d{4}-\d{2}-\d{2}$/.test(date)
@@ -38,7 +24,6 @@ export async function readRange(
     league +
     "/scoreboard?dates=" +
     date.replaceAll("-", "") +
-    (end === date ? "" : "-" + end.replaceAll("-", "")) +
     "&limit=1000";
   const { data, source } = await read(url, request);
   if (

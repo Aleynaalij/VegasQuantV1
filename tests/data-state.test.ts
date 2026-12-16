@@ -39,10 +39,10 @@ test("a capture on another Eastern day names the day", () => {
   assert.equal(capturedAt("not a time", now), "time unknown");
 });
 
-test("only the Premier League desk claims prices and props", () => {
-  assert.deepEqual(soccerCapabilities("eng.1").lacks, []);
+test("competition desk flags variable coverage", () => {
+  assert.deepEqual(soccerCapabilities("eng.1").variable, []);
   assert.ok(soccerCapabilities("eng.1").has.includes("Sportsbook prices"));
   const other = soccerCapabilities("bra.1");
   assert.ok(!other.has.includes("Sportsbook prices"));
-  assert.ok(other.lacks.includes("sportsbook prices"));
+  assert.ok(other.variable.includes("sportsbook prices"));
 });

@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { boundPrices } from "@/lib/competition-prices";
 import { requestUser } from "@/lib/billing-server";
 import {
   soccerLeague,
@@ -10,7 +11,7 @@ import {
   weekDays,
   type Competition,
 } from "@/lib/soccer-competitions";
-import { readDay, readRange } from "@/lib/soccer-scoreboard";
+import { readDay } from "@/lib/soccer-scoreboard";
 import { competitionReport, historyBlocks } from "@/lib/competition-research";
 
 const reply = (data: unknown, status = 200) =>
@@ -30,26 +31,6 @@ const day = unstable_cache(
   ["soccer-fixture-468"],
   { revalidate: 60 },
 );
-const block = unstable_cache(
-  async (league: Competition, start: string, end: string) => {
-    const games = await readRange(league, start, end, request);
-    // A late kickoff can cross midnight UTC. Allow a boundary day only and
-    // deduplicate the overlap by competition/event before counting any result.
-    const first = Date.parse(start) - 86400000,
-      after = Date.parse(end) + 2 * 86400000;
-    if (
-      games.some(
-        (g) =>
-          Date.parse(g.start_time) < first || Date.parse(g.start_time) >= after,
-      )
-    )
-      throw Error("Unexpected range");
-    return games.filter((g) => g.completed);
-  },
-  ["soccer-history-468"],
-  { revalidate: 86400 },
-);
-
 export async function GET(req: Request) {
   if (process.env.VQ_COMBINED_STAGE_BUILD === "1") return reply(null, 403);
   const q = new URL(req.url).searchParams,
@@ -109,21 +90,39 @@ export async function GET(req: Request) {
         return null;
       return parseSoccerMatch(raw, league, event, new Date().toISOString());
     };
-    const [history, match] = await Promise.all([
+    const [history, match, prices] = await Promise.all([
       Promise.allSettled(
-        historyBlocks(now).map(([from, to]) => block(league, from, to)),
+        historyBlocks(Date.parse(easternDay.format(now))).map(
+          async ([a, b]) => {
+            const { data, error } = await viewer.db.rpc(
+              "competition_history_read",
+              { l: league, a, b },
+            );
+            if (error || !Array.isArray(data?.games))
+              throw Error("Missing history");
+            return {
+              games: data.games as import("@/lib/sport-contract").SportGame[],
+              complete: data.complete === true,
+            };
+          },
+        ),
       ),
       summary().catch(() => null),
+      viewer.db.rpc("competition_prices", { l: league, ev: event }).then(
+        ({ data }) => data,
+        () => null,
+      ),
     ]);
     const rows = history.flatMap((r) =>
-      r.status === "fulfilled" ? r.value : [],
+      r.status === "fulfilled" ? r.value.games : [],
     );
     const report = competitionReport(
       league,
       g,
       rows,
       Date.now(),
-      history.filter((r) => r.status === "rejected").length,
+      history.filter((r) => r.status === "rejected" || !r.value.complete)
+        .length,
     );
     if (match && match.state !== "upcoming" && report.model) {
       return reply({
@@ -131,7 +130,17 @@ export async function GET(req: Request) {
         match,
       });
     }
-    return reply({ report, match });
+    const result =
+      report.model && prices
+        ? boundPrices(league, g, [prices], Date.now())?.match.result
+        : null;
+    return reply({
+      report,
+      match,
+      comparison: result
+        ? { fair: result.fair, observedAt: result.observedAt }
+        : null,
+    });
   } catch {
     return reply(null, 503);
   }

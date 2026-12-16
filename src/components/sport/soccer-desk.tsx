@@ -2,6 +2,7 @@
 
 import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
 import type { Market } from "@/lib/epl-player-form";
+import CompetitionBooks from "./competition-books";
 import CompetitionPanel from "./competition-panel";
 import { EplReport, useReports } from "./epl-report";
 import type { Report } from "@/lib/epl-research";
@@ -155,11 +156,10 @@ export default function SoccerDesk({
 
 /** States what this league's desk carries, so a quiet league never reads as broken. */
 function LeagueCapabilities({ league }: { league: Competition }) {
-  const { has, lacks } = soccerCapabilities(league);
+  const { has, variable } = soccerCapabilities(league);
   return <p className="soccer-caps" data-league={league}>
     <b>On this desk:</b> {has.join(" · ")}.
-    {lacks.length ? <> No {lacks.join(", ")} for this league yet; those are on the{" "}
-      <Link href="/soccer">Premier League</Link> desk.</> : null}
+    {variable.length ? <> Coverage varies by fixture for {variable.join(" and ")}.</> : null}
   </p>;
 }
 
@@ -467,6 +467,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
   const fixtures = <>
     {picker ? <LeagueCapabilities league={league} /> : null}
     <FilterBar filter={filter} clear={reset} />
+    {board && week === 0 && filter === "All" && <CompetitionBooks key={league} board={board} />}
     {week === 0 && (filter === "All" || filter === "Live") && known &&
       <LiveNow sport="soccer" scoreboard={scoreboard} liveOnly={filter === "Live"} showPicks={false} />}
     {filter === "All" && <nav className="soccer-weeks" aria-label="Fixture weeks">

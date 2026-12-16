@@ -106,14 +106,14 @@ test("reject unregistered leagues, EPL substitution, arbitrary dates and malform
 });
 
 test("competition cache keys use the league, even for identical dates and provider team IDs", async () => {
-  const { readRange } = await import("../src/lib/soccer-scoreboard");
+  const { readDay } = await import("../src/lib/soccer-scoreboard");
   const urls = new Set<string>();
   for (const [league] of competitions.slice(1)) {
-    await readRange(league, "2026-09-01", "2026-12-13", async (url) => {
+    await readDay(league, "2026-12-13", async (url) => {
       urls.add(String(url));
       assert.ok(
         String(url).endsWith(
-          "/" + league + "/scoreboard?dates=20260901-20261213&limit=1000",
+          "/" + league + "/scoreboard?dates=20261213&limit=1000",
         ),
       );
       return Response.json({ leagues: [{ slug: league }], events: [] });
@@ -121,7 +121,7 @@ test("competition cache keys use the league, even for identical dates and provid
   }
   assert.equal(urls.size, 14);
   await assert.rejects(
-    readRange("esp.1", "2026-09-01", "2026-12-13", async () =>
+    readDay("esp.1", "2026-12-13", async () =>
       Response.json({ leagues: [{ slug: "eng.1" }], events: [] }),
     ),
   );

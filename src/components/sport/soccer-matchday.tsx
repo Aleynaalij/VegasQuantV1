@@ -701,14 +701,14 @@ const FILTERS: [Filter, string][] = [
   ["assists", "1+ assists"],
 ];
 
-function PropFinder({
+export function PropFinder({
   matches,
   quotes,
   access,
   propState,
   now,
   slip,
-}: MatchdayProps & { slip: LaySlipApi }) {
+}: Pick<MatchdayProps,"matches"|"quotes"|"access"|"propState"|"now"> & { slip: LaySlipApi }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [all, setAll] = useState(false);
   const { cards, total } = useMemo(() => {

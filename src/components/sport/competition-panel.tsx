@@ -8,9 +8,16 @@ import type { SoccerMatchPage } from "@/lib/soccer-match";
 import { easternDay, type Competition } from "@/lib/soccer-competitions";
 import { RecordRows } from "./epl-report";
 
-type Detail = { report: CompetitionReport; match: SoccerMatchPage | null };
+type Detail = {
+  comparison?: Pick<
+    import("@/lib/soccer-desk").ThreeWay,
+    "fair" | "observedAt"
+  > | null;
+  report: CompetitionReport;
+  match: SoccerMatchPage | null;
+};
 const pct = (n: number) => (100 * n).toFixed(1) + "%";
-export function CompetitionDetail({ report: r, match }: Detail) {
+export function CompetitionDetail({ report: r, match, comparison }: Detail) {
   const f = r.model;
   return (
     <>
@@ -32,6 +39,18 @@ export function CompetitionDetail({ report: r, match }: Detail) {
             ))}
           </div>
           <p>
+            {comparison && (
+              <span>
+                Book consensus without margin · home {pct(comparison.fair.home)}{" "}
+                / draw {pct(comparison.fair.draw)} / away{" "}
+                {pct(comparison.fair.away)} ·{" "}
+                {new Date(comparison.observedAt).toLocaleTimeString("en-US", {
+                  timeZone: "America/New_York",
+                })}{" "}
+                ET
+                <br />
+              </span>
+            )}
             Projected goals{" "}
             <b>
               {f.h.toFixed(2)} – {f.a.toFixed(2)}
