@@ -15,7 +15,7 @@ const eastern = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-const evidenceSchema = z.object({
+export const evidenceSchema = z.object({
   slate: z.iso.date(),
   checkedAt: z.string(),
   schedule: z

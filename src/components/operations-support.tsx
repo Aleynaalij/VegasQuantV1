@@ -1,4 +1,5 @@
 "use client";
+import { NightShift } from "./night-shift";
 
 import Link from "next/link";
 import { NbaPublicationIntelligence } from "./nba-publication-intelligence";
@@ -187,6 +188,9 @@ export function OperationsQueue() {
       </div>
       {queue && (
         <>
+          {process.env.NODE_ENV === "development" &&
+            process.env.NEXT_PUBLIC_SUPABASE_URL ===
+              "http://127.0.0.1:54329" && <NightShift />}
           {queue.publicationIntelligence && (
             <NbaPublicationIntelligence
               key={queue.publicationIntelligence.live?.checkedAt ?? "fixture"}
