@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 import { localBurgundyPreviewEnabled } from "./src/lib/burgundy-preview-policy";
 import { stageBuildProfile } from "./src/lib/private-access-stage-config";
 
+// This branch ships only the isolated prebuilt NBA function. Never build the full app for it on Vercel.
+if (process.env.VERCEL_GIT_COMMIT_REF === "codex/night-guard" || process.env.NIGHT_MODE === "nba-fixtures") {
+  throw new Error("Use the isolated NBA preview artifact.");
+}
+
 const profile = stageBuildProfile(process.env);
 const stagingExtensions = ["stage.ts", "stage.tsx"];
 
