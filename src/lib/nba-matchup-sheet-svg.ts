@@ -2,11 +2,26 @@ import { MARK_PATHS } from "@/components/brand-mark";
 import { nbaNickname } from "./nba-home";
 import {
   sheetPlayerKey,
-  teamMean,
+  SHEET_FINALS,
   type Outcome,
   type Sheet,
   type Team,
 } from "./nba-matchup-sheet-server";
+import {
+  edgeStatLabel,
+  formChecks,
+  hitCount,
+  lineLabel,
+  marketShort,
+  matchupRead,
+  playerBoard,
+  propMarkets,
+  READ_MIN_FINALS,
+  type BoardRow,
+  type Edge,
+  type ReadTeam,
+  type StoredLine,
+} from "./nba-sheet-board";
 
 const width = 1200,
   bg = "#08120f",
@@ -17,7 +32,8 @@ const width = 1200,
   pale = "#eaf6ef",
   muted = "#a7beb1",
   mint = "#72efab",
-  gold = "#f4ce83";
+  gold = "#f4ce83",
+  miss = "#3a4f45";
 const tones = [mint, gold];
 const encode = (s: string) =>
   s.replace(
@@ -37,7 +53,7 @@ const one = (n: number | null | undefined) =>
   typeof n === "number" ? n.toFixed(1) : "—";
 const signed = (n: number | undefined) =>
   typeof n === "number" ? (n > 0 ? "+" : "") + n.toFixed(1) : "—";
-const price = (n: number | undefined) =>
+const price = (n: number | null | undefined) =>
   typeof n === "number" ? (n > 0 ? "+" : "") + n : "—";
 const date = (s: string) =>
   new Date(s).toLocaleDateString("en-US", {
@@ -58,23 +74,63 @@ const abbr = (s: string) =>
   ({ NY: "NYK", GS: "GSW", SA: "SAS", NO: "NOP", WSH: "WAS" })[s] ?? s;
 const avg = (numbers: number[]) =>
   numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null;
-const points = (t: Team) => avg(t.finals.map((g) => g.points));
-const allowed = (t: Team) => avg(t.finals.map((g) => g.against));
 const marketName = (o: Outcome, s: string) => o.name === s;
+const wrap = (s: string, n: number) =>
+  s.split(/\s+/).reduce<string[]>((lines, word) => {
+    const i = lines.length - 1;
+    if (i < 0 || lines[i].length + word.length >= n) lines.push(word);
+    else lines[i] += " " + word;
+    return lines;
+  }, []);
+
+/** Two-sided FanDuel lines stored for a player, by market. */
+export function storedLines(quotes: Sheet["quotes"], name: string) {
+  return propMarkets.flatMap((market): StoredLine[] => {
+    const found = quotes[market]?.outcomes.filter(
+      (o) =>
+        o.description && sheetPlayerKey(o.description) === sheetPlayerKey(name),
+    );
+    const over = found?.find((o) => o.name === "Over"),
+      under = found?.find((o) => o.name === "Under");
+    return over &&
+      under &&
+      typeof over.point === "number" &&
+      over.point === under.point
+      ? [{ market, point: over.point, over: over.price, under: under.price }]
+      : [];
+  });
+}
+
+const boardPlayers = (t: Team) =>
+  t.players.map((p) => ({ name: p.name, minutes: p.stats.minutes, log: p.log }));
+
+export function sheetBoard(sheet: Sheet) {
+  return playerBoard(
+    sheet.teams.map((t) => ({ players: boardPlayers(t) })),
+    (name) => storedLines(sheet.quotes, name),
+  );
+}
 
 export function nbaMatchupSheetSvg(sheet: Sheet) {
   const { game, teams, quotes, availability, cutoff } = sheet;
-  const availabilityLines = (
-    availability?.text ?? "No linked official game report in the Dealer post."
-  )
-    .split(/\s+/)
-    .reduce<string[]>((lines, word) => {
-      const i = lines.length - 1;
-      if (i < 0 || lines[i].length + word.length >= 122) lines.push(word);
-      else lines[i] += " " + word;
-      return lines;
-    }, []);
-  const height = 1290 + Math.max(0, availabilityLines.length - 1) * 17;
+  const short = (t: Team) => nbaNickname(t.name);
+  const city = (t: Team) => t.name.slice(0, -short(t).length).trim() || t.name;
+  const readTeam = (t: Team): ReadTeam => ({
+    name: t.name,
+    short: city(t),
+    finals: t.finals,
+    players: boardPlayers(t),
+  });
+  const readTeams: [ReadTeam, ReadTeam] = [readTeam(teams[0]), readTeam(teams[1])];
+  const read = matchupRead(readTeams);
+  const board = sheetBoard(sheet);
+  const checks = formChecks(board);
+
+  const availabilityLines = wrap(
+    availability?.text ?? "No linked official game report in the Dealer post.",
+    118,
+  );
+  const leadLines = read ? wrap(read.lead, 78) : [];
   const draw: string[] = [];
   function rect(
     x: number,
@@ -107,40 +163,12 @@ export function nbaMatchupSheetSvg(sheet: Sheet) {
       `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${encode(String(s))}</text>`,
     );
   }
-  function dot(x: number, y: number, r: number, color: string) {
-    draw.push(
-      `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="${bg}"/>`,
-    );
+  function section(y: number, title: string, right?: string) {
+    text(title, 38, y, 22, pale, 800);
+    if (right) text(right, 1162, y, 12, muted, 800, "end");
   }
-  function heading(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    n: string,
-    title: string,
-    sub: string,
-  ) {
-    rect(x, y, w, h, panel, 12, edge);
-    rect(x + 13, y + 14, 28, 23, stripe, 5);
-    text(n, x + 27, y + 30, 10, mint, 800, "middle");
-    text(title, x + 49, y + 31, 19, pale, 800);
-    text(sub, x + 15, y + 52, 11, muted);
-  }
-  function playerLine(
-    name: string,
-    market: "player_points" | "player_rebounds",
-  ) {
-    const found = quotes[market]?.outcomes.filter(
-      (o) =>
-        o.description && sheetPlayerKey(o.description) === sheetPlayerKey(name),
-    );
-    const over = found?.find((o) => o.name === "Over"),
-      under = found?.find((o) => o.name === "Under");
-    return over && under && over.point === under.point ? { over, under } : null;
-  }
-  rect(0, 0, width, height, bg);
-  rect(0, 0, width, 6, mint);
+
+  // ---- Header ---------------------------------------------------------------
   draw.push(
     `<g transform="translate(38 24) scale(.082)">${MARK_PATHS.map(([fill, d]) => `<path fill="${fill}" d="${d}"/>`).join("")}</g>`,
   );
@@ -161,7 +189,7 @@ export function nbaMatchupSheetSvg(sheet: Sheet) {
         `<image x="${x + 10}" y="105" width="88" height="88" href="${t.logo}"/>`,
       );
     else text(abbr(t.code), x + 54, 156, 26, tones[i], 800, "middle");
-    const nick = nbaNickname(t.name),
+    const nick = short(t),
       city = t.name.slice(0, -nick.length).trim();
     const wins = t.finals.filter((g) => g.won).length;
     text(
@@ -201,21 +229,43 @@ export function nbaMatchupSheetSvg(sheet: Sheet) {
     "middle",
   );
 
-  rect(38, 228, 1124, 76, inset, 10, edge);
-  text("FANDUEL", 55, 256, 17, mint, 800);
-  text("Full game  /  Stored quotes", 55, 281, 11, muted);
+  // ---- Availability, right under the matchup --------------------------------
+  let y = 228;
+  const availH = 46 + availabilityLines.length * 20;
+  rect(38, y, 1124, availH, inset, 10, edge);
+  rect(54, y + 14, 92, 22, "#3a1d1d", 5);
+  text("AVAILABILITY", 100, y + 30, 11, "#ffb4a8", 800, "middle");
+  text(
+    availability
+      ? `Official NBA ${availability.label}  /  linked in the Dealer post`
+      : "Coverage unavailable",
+    160,
+    y + 30,
+    13,
+    gold,
+    700,
+  );
+  availabilityLines.forEach((v, i) =>
+    text(v, 54, y + 58 + i * 20, 15, pale, 600),
+  );
+  y += availH + 12;
+
+  // ---- Game lines -----------------------------------------------------------
+  rect(38, y, 1124, 76, inset, 10, edge);
+  text("FANDUEL", 55, y + 28, 17, mint, 800);
+  text("Full game  /  Stored quotes", 55, y + 53, 11, muted);
   const marketLabels = ["SPREAD", "TOTAL", "MONEYLINE"];
   (["spreads", "totals", "h2h"] as const).forEach((m, i) => {
     const x = 266 + i * 297,
       q = quotes[m];
-    line(x, 241, x, 291);
+    line(x, y + 13, x, y + 63);
     const os =
       m === "totals"
         ? ["Over", "Under"].map((n) =>
             q?.outcomes.find((o) => marketName(o, n)),
           )
         : teams.map((t) => q?.outcomes.find((o) => marketName(o, t.name)));
-    text(marketLabels[i], x + 14, 250, 10, muted, 800);
+    text(marketLabels[i], x + 14, y + 22, 10, muted, 800);
     const quoteText = os
       .map((o, n) =>
         o
@@ -224,318 +274,290 @@ export function nbaMatchupSheetSvg(sheet: Sheet) {
       )
       .filter(Boolean)
       .join("  /  ");
-    text(quoteText || "No verified quote", x + 14, 273, 16, pale, 800);
+    text(quoteText || "No verified quote", x + 14, y + 45, 16, pale, 800);
     text(
       q
         ? `${m === "h2h" ? "" : os.map((o) => price(o?.price)).join(" / ") + "  ·  "}${time(q.time)}`
         : "—",
       x + 14,
-      292,
+      y + 64,
       10,
       muted,
       600,
     );
   });
+  y += 104;
 
-  heading(
-    38,
-    320,
-    350,
-    337,
-    "01",
-    "Team profile",
-    "Recorded regular-season form",
-  );
-  text("PER GAME", 54, 391, 10, muted, 800);
-  teams.forEach((t, i) =>
-    text(abbr(t.code), 293 + i * 77, 391, 11, tones[i], 800, "end"),
-  );
-  const profile = [
-    ["Points for", points],
-    ["Points allowed", allowed],
-    [
-      "Scoring margin",
-      (t: Team) => avg(t.finals.map((g) => g.points - g.against)),
-    ],
-    ["Player rebounds", (t: Team) => teamMean(t, "rebounds")],
-    ["Assists", (t: Team) => teamMean(t, "assists")],
-    ["3-pointers made", (t: Team) => teamMean(t, "threes")],
-    ["3-point attempts", (t: Team) => teamMean(t, "attempts")],
-    ["Steals", (t: Team) => teamMean(t, "steals")],
-    ["Blocks", (t: Team) => teamMean(t, "blocks")],
-    ["Player turnovers", (t: Team) => teamMean(t, "turnovers")],
-  ] as const;
-  profile.forEach(([name, metric], i) => {
-    const y = 400 + i * 18;
-    if (i % 2 === 0) rect(49, y, 328, 17, stripe, 3);
-    text(name, 55, y + 12, 12);
-    teams.forEach((t, j) =>
-      text(one(metric(t)), 293 + j * 77, y + 12, 12, tones[j], 700, "end"),
+  // ---- The matchup read -----------------------------------------------------
+  text("THE MATCHUP READ", 38, y, 13, mint, 800);
+  if (read) {
+    // Arial bold caps run about 0.68em per character; keep clear of the form table.
+    const size = (h: string) => Math.min(32, Math.floor(760 / (h.length * 0.68)));
+    text(read.headline[0], 38, y + 40, size(read.headline[0]), pale, 800);
+    text(read.headline[1], 38, y + 80, size(read.headline[1]), mint, 800);
+    leadLines.forEach((v, i) => text(v, 38, y + 112 + i * 22, 17, muted, 500));
+  } else {
+    text("NOT ENOUGH FINALS FOR A READ.", 38, y + 40, 28, pale, 800);
+    leadLines.push("");
+    text(
+      `The read needs at least ${READ_MIN_FINALS} completed finals for each team this season.`,
+      38,
+      y + 72,
+      17,
+      muted,
     );
-  });
-  text("RECENT FINALS  /  MOST RECENT FIRST", 54, 604, 10, muted, 800);
-  teams.forEach((t, i) => {
-    text(abbr(t.code), 54, 625 + i * 16, 11, tones[i], 800);
-    t.finals.forEach((g, j) =>
-      text(
-        (g.won ? "W " : "L ") + abbr(g.opponent),
-        98 + j * 55,
-        625 + i * 16,
-        10,
-        pale,
-        600,
-      ),
-    );
-  });
-
-  heading(
-    402,
-    320,
-    382,
-    337,
-    "02",
-    "Scoring matchup",
-    "Each dot represents one completed game",
-  );
-  const scores = teams.flatMap((t) =>
-    t.finals.flatMap((g) => [g.points, g.against]),
-  );
-  const lo = Math.floor(Math.min(90, ...scores) / 10) * 10,
-    hi = Math.ceil(Math.max(140, ...scores) / 10) * 10;
-  const px = (n: number) => 451 + ((n - lo) / (hi - lo)) * 303,
-    py = (n: number) => 529 - ((n - lo) / (hi - lo)) * 125;
-  for (let n = lo; n <= hi; n += 10) {
-    line(px(n), 404, px(n), 529);
-    line(451, py(n), 754, py(n));
-    text(n, px(n), 544, 9, muted, 600, "middle");
-    text(n, 443, py(n) + 3, 9, muted, 600, "end");
   }
-  line(451, 529, 754, 404, "#49685a");
-  text("POINTS SCORED", 451, 397, 9, muted, 800);
-  text("POINTS ALLOWED", 603, 561, 9, muted, 800, "middle");
-  teams.forEach((t, i) => {
-    t.finals.forEach((g) => dot(px(g.against), py(g.points), 5, tones[i]));
-    dot(425 + i * 75, 579, 4.5, tones[i]);
-    text(abbr(t.code), 436 + i * 75, 583, 10, muted, 700);
-  });
-  line(418, 592, 768, 592);
-  profile
-    .filter(([key]) =>
-      ["Points for", "Player rebounds", "3-point attempts"].includes(key),
-    )
-    .forEach(([key, metric], i) => {
-      const y = 605 + i * 15;
-      text(key, 418, y + 8, 9, muted, 700);
-      const vals = teams.map(metric),
-        max = Math.max(1, ...vals.map((v) => v ?? 0)) * 1.1;
-      vals.forEach((v, j) => {
-        rect(519, y + j * 5, 160, 4, stripe, 2);
-        if (v !== null) rect(519, y + j * 5, (160 * v) / max, 4, tones[j], 2);
-        text(one(v), 724 + j * 39, y + 8, 9.5, tones[j], 800, "end");
-      });
-    });
-
-  heading(
-    798,
-    320,
-    364,
-    337,
-    "03",
-    "Player line context",
-    "FanDuel points  /  " + time(quotes.player_points?.time),
+  // Team form table
+  const tx = 828;
+  text(`TEAM FORM  /  LAST ${SHEET_FINALS} FINALS`, tx, y, 13, muted, 800);
+  line(tx, y + 10, 1162, y + 10, pale);
+  teams.forEach((t, i) =>
+    text(abbr(t.code), 1042 + i * 80, y + 34, 14, tones[i], 800, "end"),
   );
-  const pointRows = teams.flatMap((t, i) =>
-    t.players
-      .filter((p) => playerLine(p.name, "player_points"))
-      .slice(0, 4)
-      .map((p) => ({ p, color: tones[i] })),
-  );
-  for (const [k, x] of [
-    ["PLAYER", 814],
-    ["LINE", 994],
-    ["AVG", 1040],
-    ["OVER / UNDER", 1148],
-  ] as const)
-    text(k, x, 390, 9.5, muted, 800, k === "PLAYER" ? "start" : "end");
-  if (!pointRows.length)
-    text("No matching two-sided points quotes.", 814, 414, 11, muted);
-  pointRows.forEach(({ p, color }, i) => {
-    const y = 398 + i * 15,
-      q = playerLine(p.name, "player_points")!;
-    if (i % 2 === 0) rect(809, y, 342, 14, stripe, 3);
-    text(fit(p.name, 27), 814, y + 10.5, 10.8, pale, 600);
-    text(one(q.over.point), 994, y + 10.5, 10.5, pale, 800, "end");
-    text(one(p.stats.points), 1040, y + 10.5, 10.5, color, 800, "end");
-    text(
-      `${price(q.over.price)} / ${price(q.under.price)}`,
-      1148,
-      y + 10.5,
-      10.2,
-      muted,
-      600,
-      "end",
+  const form: [string, (t: Team) => string][] = [
+    [
+      "Record",
+      (t) => {
+        const w = t.finals.filter((g) => g.won).length;
+        return t.finals.length ? `${w}-${t.finals.length - w}` : "—";
+      },
+    ],
+    ["Points for", (t) => one(avg(t.finals.map((g) => g.points)))],
+    ["Points allowed", (t) => one(avg(t.finals.map((g) => g.against)))],
+    [
+      "Margin",
+      (t) => signed(avg(t.finals.map((g) => g.points - g.against)) ?? undefined),
+    ],
+  ];
+  form.forEach(([label, f], i) => {
+    const ry = y + 62 + i * 28;
+    text(label, tx, ry, 15, pale, 600);
+    teams.forEach((t, j) =>
+      text(f(t), 1042 + j * 80, ry, 18, tones[j], 800, "end"),
     );
   });
-  line(812, 527, 1148, 527);
-  text("3-POINT VOLUME", 814, 548, 15, pale, 800);
-  text(
-    "Attempts per game  /  At least 3 appearances",
-    814,
-    567,
-    10,
-    muted,
-    600,
-  );
-  teams.forEach((t, i) => {
-    const x = 814 + i * 171;
-    text(abbr(t.code), x, 586, 11, tones[i], 800);
-    const leaders = t.players
-      .filter((p) => p.games >= 3 && p.stats.attempts !== null)
-      .sort((a, b) => (b.stats.attempts ?? 0) - (a.stats.attempts ?? 0))
-      .slice(0, 3);
-    if (!leaders.length) text("No complete sample", x, 606, 10, muted);
-    leaders.forEach((p, j) => {
-      text(fit(p.name, 23), x, 605 + j * 16, 10.5, pale, 600);
-      text(
-        one(p.stats.attempts),
-        x + 153,
-        605 + j * 16,
-        10.5,
-        tones[i],
-        800,
-        "end",
-      );
-    });
-  });
+  line(tx, y + 164, 1162, y + 164);
+  y += Math.max(190, 120 + leadLines.length * 22);
 
-  const headers = [
-    "POS",
-    "GP",
-    "MIN",
-    "PTS",
-    "REB",
-    "AST",
-    "3PM",
-    "3PA",
-    "STL",
-    "BLK",
-    "TO",
-    "FD PTS",
-    "FD REB",
+  // ---- Where the matchup opens up -------------------------------------------
+  section(y, "WHERE THE MATCHUP OPENS UP", `OPPONENT ALLOWANCE VS USUAL OUTPUT  /  LAST ${SHEET_FINALS} FINALS`);
+  y += 16;
+  const cards: [string, string, string, Edge | null][] = [
+    ["ATTACK", "#1f8a4c", "#d9f5e3", read?.attack ?? null],
+    ["CONSIDER", "#9a7a1f", "#f6ecd2", read?.consider ?? null],
+    ["TIGHTER", "#1b2a24", "#dfe6e2", read?.tighter ?? null],
   ];
-  const cols = [
-    242, 284, 331, 385, 438, 491, 546, 601, 653, 700, 750, 811, 873,
-  ];
-  teams.forEach((t, i) => {
-    const y = 672 + i * 234;
-    rect(38, y, 1124, 222, panel, 11, edge);
-    rect(39, y + 1, 1122, 30, stripe, 9);
-    text(abbr(t.code), 53, y + 21, 13, tones[i], 800);
-    text(t.name + " player form", 105, y + 22, 16, pale, 800);
+  cards.forEach(([kind, head, body, e], i) => {
+    const x = 38 + i * 380,
+      w = 364;
+    rect(x, y, w, 212, body, 6);
+    rect(x, y, w, 32, head, 6);
+    rect(x, y + 26, w, 6, head);
+    const dark = "#14231c";
+    if (!e) {
+      text(kind, x + 16, y + 22, 13, "#ffffff", 800);
+      text("No qualifying edge in this sample.", x + 16, y + 70, 15, dark, 600);
+      return;
+    }
+    const t = teams[e.team],
+      o = teams[1 - e.team];
+    const stat = edgeStatLabel(e.stat);
     text(
-      `LAST ${t.finals.length} TEAM FINALS  /  TOP 10 BY AVERAGE MINUTES`,
-      1148,
-      y + 21,
-      10,
-      muted,
+      `${kind}  /  ${abbr(t.code)} ${stat.toUpperCase()}`,
+      x + 16,
+      y + 22,
+      13,
+      "#ffffff",
+      800,
+    );
+    text(
+      `${abbr(o.code)} ALLOWS  /  ${stat.toUpperCase()} PER GAME`,
+      x + 16,
+      y + 56,
+      13,
+      head === "#1b2a24" ? "#4b5d55" : head,
+      800,
+    );
+    text(one(e.allowed), x + 16, y + 98, 36, head === "#1b2a24" ? dark : head, 800);
+    text(
+      `${e.gap > 0 ? "+" : ""}${(e.gap * 100).toFixed(0)}% vs ${abbr(t.code)} usual`,
+      x + w - 16,
+      y + 98,
+      16,
+      dark,
       800,
       "end",
     );
-    text("PLAYER", 54, y + 47, 10, muted, 800);
-    headers.forEach((h, j) =>
+    text(`${abbr(t.code)} averages ${one(e.usual)}`, x + 16, y + 122, 13, dark, 700);
+    line(x + 16, y + 136, x + w - 16, y + 136, "#b9c7c0");
+    if (e.leaders.length) {
       text(
-        h,
-        cols[j],
-        y + 47,
-        10,
-        j === 7 || j > 10 ? mint : muted,
-        800,
-        "middle",
-      ),
-    );
-    text("LAST POINTS  /  NEWEST FIRST", 1147, y + 47, 10, muted, 800, "end");
-    line(51, y + 54, 1148, y + 54);
-    if (!t.players.length)
-      text(
-        "No confirmed player box scores for this sample.",
-        54,
-        y + 78,
+        fit(e.leaders.map((l) => l.name.toUpperCase()).join(" / "), 40),
+        x + 16,
+        y + 160,
         13,
-        muted,
+        dark,
+        800,
       );
-    t.players.forEach((p, j) => {
-      const top = y + 57 + j * 15.2;
-      if (j % 2 === 0) rect(50, top, 1100, 14, stripe, 3);
-      text(fit(p.name, 28), 54, top + 10.6, 11.5, pale, 600);
-      if ((p.stats.attempts ?? 0) >= 3)
-        rect(579, top + 1, 44, 12, "#29513e", 3);
-      const values = [
-        p.position,
-        p.games,
-        one(p.stats.minutes),
-        one(p.stats.points),
-        one(p.stats.rebounds),
-        one(p.stats.assists),
-        one(p.stats.threes),
-        one(p.stats.attempts),
-        one(p.stats.steals),
-        one(p.stats.blocks),
-        one(p.stats.turnovers),
-        one(playerLine(p.name, "player_points")?.over.point),
-        one(playerLine(p.name, "player_rebounds")?.over.point),
-      ];
-      values.forEach((v, k) =>
-        text(
-          v,
-          cols[k],
-          top + 10.6,
-          10.8,
-          k === 3 || k === 7 ? tones[i] : pale,
-          k === 3 || k === 7 ? 800 : 600,
-          "middle",
-        ),
+      text(
+        `${e.leaders.map((l) => l.avg.toFixed(1)).join(" / ")} ${stat} per game, last ${SHEET_FINALS}`,
+        x + 16,
+        y + 182,
+        13,
+        "#3d4d45",
+        600,
       );
-      p.lastPoints.forEach((n, k) => {
-        rect(928 + k * 43, top + 1, 35, 12, "#253e33", 3);
-        text(n ?? "—", 945.5 + k * 43, top + 10, 9.8, pale, 700, "middle");
-      });
-    });
+    }
     text(
-      "GP = appearances. Averages use games played. Dash = unavailable. FD columns show the stored FanDuel line.",
-      54,
-      y + 217,
-      9.8,
-      muted,
+      e.gap > 0
+        ? "The opponent gives up more than usual here."
+        : "The opponent suppresses this output.",
+      x + 16,
+      y + 202,
+      12,
+      head === "#1b2a24" ? "#3d4d45" : head,
+      700,
     );
   });
+  y += 250;
 
-  const statusY = 1140,
-    statusH = 73 + Math.max(0, availabilityLines.length - 1) * 17;
-  rect(38, statusY, 1124, statusH, panel, 11, edge);
-  text("04  /  OFFICIAL AVAILABILITY", 54, statusY + 25, 15, pale, 800);
+  // ---- The player board -----------------------------------------------------
+  section(y, "THE PLAYER BOARD", "FANDUEL LINES  /  HITS IN LAST 5, 10, 20");
   text(
-    availability
-      ? `NBA ${availability.label}  /  linked in the Dealer post`
-      : "Coverage unavailable",
-    54,
-    statusY + 43,
-    11,
-    gold,
-    700,
-  );
-  availabilityLines.forEach((v, i) =>
-    text(v, 54, statusY + 61 + i * 17, 12, pale, 600),
-  );
-  text("PREGAME RESEARCH SNAPSHOT", 38, height - 51, 11, mint, 800);
-  text(
-    `${date(cutoff)}  ·  ${time(cutoff)}  |  Historical averages are descriptive. Prices can change.`,
+    "Hit rates count appearances that cleared the stored line. REF marks a player with no stored line.",
     38,
-    height - 29,
+    y + 24,
+    13,
+    muted,
+  );
+  y += 40;
+  const col = { player: 54, line: 330, price: 470, l5: 570, l10: 640, l20: 712, read: 900 };
+  rect(38, y, 1124, 34, "#0f2a1f", 4);
+  for (const [k, x] of [
+    ["PLAYER / TEAM", col.player],
+    ["LINE", col.line],
+    ["PRICE", col.price],
+    ["L5", col.l5 + 20],
+    ["L10", col.l10 + 22],
+    ["LAST 20", col.l20],
+    ["THE READ", col.read],
+  ] as const)
+    text(k, x, y + 22, 12, pale, 800, k === "L5" || k === "L10" ? "middle" : "start");
+  y += 34;
+  if (!board.length) {
+    rect(38, y, 1124, 60, panel);
+    text(
+      "No player sample yet. Lines and hit rates appear once both rosters have completed finals.",
+      54,
+      y + 36,
+      15,
+      muted,
+    );
+    y += 60;
+  }
+  const strong = (h: number, of: number) => of > 0 && h / of >= 0.7;
+  board.forEach((r: BoardRow, i) => {
+    const ry = y + i * 66;
+    rect(38, ry, 1124, 66, i % 2 ? panel : inset);
+    rect(38, ry, 5, 66, tones[r.team]);
+    rect(43, ry, 250, 66, i % 2 ? "#13261d" : "#0f1f18");
+    const t = teams[r.team];
+    text(fit(r.player, 22), col.player, ry + 29, 19, tones[r.team], 800);
+    text(
+      `${abbr(t.code)}  /  ${one(r.minutes)} avg min`,
+      col.player,
+      ry + 50,
+      12,
+      muted,
+      600,
+    );
+    text(lineLabel(r), col.line, ry + 38, 19, pale, 800);
+    text(
+      r.side === "Ref" ? "REF" : price(r.price),
+      col.price,
+      ry + 38,
+      18,
+      r.side === "Ref" ? muted : pale,
+      800,
+    );
+    if (r.side === "Ref")
+      text("no stored line", col.price, ry + 54, 10, muted, 600);
+    for (const [last, x, w] of [
+      [5, col.l5, 44],
+      [10, col.l10, 50],
+    ] as const) {
+      const { hit, of } = hitCount(r, last);
+      if (strong(hit, of)) rect(x - 2, ry + 18, w, 30, "#1d4a33", 4);
+      text(`${hit}/${of}`, x + w / 2 - 2, ry + 40, 18, strong(hit, of) ? mint : pale, 800, "middle");
+    }
+    const all = hitCount(r);
+    text(`${all.hit}/${all.of}`, col.l20, ry + 34, 19, strong(all.hit, all.of) ? mint : pale, 800);
+    text(
+      all.of ? `${Math.round((100 * all.hit) / all.of)}%` : "—",
+      col.l20 + 112,
+      ry + 34,
+      13,
+      muted,
+      700,
+      "end",
+    );
+    // oldest to newest, left to right
+    [...r.hits].reverse().forEach((h, k) =>
+      rect(col.l20 + k * 8.4, ry + 44, 6.4, 6.4, h ? mint : miss, 1),
+    );
+    const recent = r.values.slice(0, 5).join(", ");
+    const avg10 = avg(r.values.slice(0, 10));
+    wrap(
+      `Last 5 ${marketShort[r.market]}: ${recent}. Averaging ${one(avg10)} over the last ${Math.min(10, r.values.length)}.`,
+      34,
+    )
+      .slice(0, 2)
+      .forEach((v, k) => text(v, col.read, ry + 29 + k * 20, 14, pale, 500));
+  });
+  y += board.length * 66 + 14;
+  text(
+    "Green squares mark hits in up to 20 appearances, oldest to newest. Shaded splits show a hit rate of 70% or higher.",
+    38,
+    y + 8,
+    12,
+    muted,
+  );
+  y += 44;
+
+  // ---- Form check -----------------------------------------------------------
+  section(y, "FORM CHECK  /  THE NUMBER NEEDS CONTEXT");
+  y += 16;
+  checks.forEach((c, i) => {
+    const x = 38 + i * 380,
+      w = 364;
+    rect(x, y, w, 160, "#0d1a14", 6, edge);
+    rect(x, y, w, 4, tones[c.team]);
+    text(fit(c.player.toUpperCase(), 26), x + 16, y + 30, 13, muted, 800);
+    text(abbr(teams[c.team].code), x + w - 16, y + 30, 13, muted, 800, "end");
+    text(c.count, x + 16, y + 72, 34, tones[c.team], 800);
+    rect(x + w - 112, y + 50, 96, 26, "#1d4a33", 4);
+    text(c.tag, x + w - 64, y + 68, 13, pale, 800, "middle");
+    line(x + 16, y + 88, x + w - 16, y + 88);
+    wrap(c.note, 40)
+      .slice(0, 3)
+      .forEach((v, k) => text(v, x + 16, y + 112 + k * 20, 15, pale, 500));
+  });
+  if (!checks.length)
+    text("Form checks need at least ten appearances at a listed line.", 38, y + 30, 15, muted);
+  y += (checks.length ? 160 : 40) + 40;
+
+  // ---- Footer ---------------------------------------------------------------
+  line(38, y, 1162, y, pale);
+  const height = y + 76;
+  text("PREGAME RESEARCH SNAPSHOT", 38, y + 26, 13, mint, 800);
+  text(
+    `${date(cutoff)}  ·  ${time(cutoff)}  |  Stored FanDuel quotes and recorded box scores. Historical hit rates are descriptive, not projections. Prices can change.`,
+    38,
+    y + 48,
     11,
     muted,
     600,
   );
-  text("VEGASQUANT.APP", 1162, height - 29, 11, gold, 800, "end");
-  line(38, height - 15, 1162, height - 15);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><g font-family="Arial, sans-serif">${draw.join("")}</g></svg>`;
+  text("VEGASQUANT.APP", 1162, y + 26, 13, gold, 800, "end");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${bg}"/><rect width="${width}" height="6" fill="${mint}"/><g font-family="Arial, sans-serif">${draw.join("")}</g></svg>`;
 }
