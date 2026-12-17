@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/night-coverage": false,
       "codex/night-observation": false,
       "codex/night-evidence": false,
       "codex/night-shift": false,

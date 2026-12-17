@@ -4,7 +4,7 @@ import { z } from "zod";
 import { capture, micros } from "./archive";
 import { observation } from "./history";
 
-const points = {
+export const points = {
   first: "14:35:00",
   deadline: "15:35:00",
   confirmation: "15:45:00",
