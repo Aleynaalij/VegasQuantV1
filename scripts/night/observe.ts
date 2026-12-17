@@ -131,12 +131,14 @@ function classify(f: Frame, rule: Rule): Status {
         ? "late"
         : "on time"
       : "unknown";
+  // A first-slot observation cannot declare the daily publication missing.
+  const early = f.archive && Date.parse(r.checkedAt) < deadline - 15 * minute;
   if (
     !["FAILED", "WAITING"].includes(r.journal.status) ||
     r.journal.postId ||
     !r.runs.some(
       (x) =>
-        Date.parse(x.startedAt) >= deadline - 15 * minute &&
+        Date.parse(x.startedAt) >= deadline - (early ? 75 : 15) * minute &&
         Date.parse(x.startedAt) <= Date.parse(r.journal!.observedAt),
     )
   )
@@ -290,7 +292,8 @@ export function verify(f: Frame, p: Packet, rule: Rule) {
     )
       result = "held";
     else if (
-      slots.has(tick) &&
+      (slots.has(tick) ||
+        (f.archive && s < tick && slots.has(tick - 3600000))) &&
       (j.status === "FAILED" || j.status === "WAITING")
     ) {
       const wait =

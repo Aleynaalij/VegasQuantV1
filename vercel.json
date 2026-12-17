@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/night-observation": false,
       "codex/night-evidence": false,
       "codex/night-shift": false,
       "elo/soccer-hide-default-slip": false,

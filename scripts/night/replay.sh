@@ -3,6 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [[ -n "${VERCEL:-}" ]]; then exit 1; fi
 if [[ ! -d node_modules/tsx ]]; then npm ci --no-audit --no-fund; fi
+if [[ "${1:-}" == --observe ]]; then
+  node --import tsx --test tests/night-{shift,evidence,window}.test.ts
+  exec node --import tsx scripts/night/window-replay.ts
+fi
 if [[ "${1:-}" == --history ]]; then
   exec node --import tsx -e 'console.log(JSON.stringify(require("./scripts/night/history.ts").historicalBrief(),null,2))'
 fi

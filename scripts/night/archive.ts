@@ -21,6 +21,7 @@ export const capture = evidenceSchema.extend({
   job: z.literal("nba-threes-post"),
   jobId: z.string().regex(/^\d+$/),
   checkedAt: instant,
+  availableAt: instant.optional(),
   runs: z.array(run).max(33),
   attemptCount: z.number().int().nonnegative(),
   posts: z.array(card).max(33),
@@ -57,45 +58,78 @@ export function asOf(input: unknown, slate: string, now: string) {
     !Array.isArray(input)
   )
     return null;
-  let latest: Row | null = null,
-    at = -Infinity;
-  const visibleRuns: Row["runs"] = [];
-  const arrivals = new Map<number, string>();
-  let jobId: string | undefined;
+  const batches = new Map<number, Row>();
   for (const item of input) {
     const header = z
-      .object({ snapshot: z.object({ slate: z.string(), checkedAt: instant }) })
+      .object({
+        snapshot: z.object({
+          slate: z.string(),
+          checkedAt: instant,
+          availableAt: instant.optional(),
+        }),
+      })
       .safeParse(item);
     if (!header.success) return null;
-    if (header.data.snapshot.slate !== slate) continue;
-    const arrival = micros(header.data.snapshot.checkedAt);
+    const h = header.data.snapshot;
+    if (h.slate !== slate) continue;
+    const arrival = micros(h.availableAt ?? h.checkedAt);
     if (!Number.isSafeInteger(arrival)) return null;
     if (arrival > cutoff) continue;
     const parsed = capture.safeParse(item.snapshot);
     if (!parsed.success) return null;
-    const row = parsed.data;
-    if (jobId !== undefined && jobId !== row.jobId) return null;
-    jobId = row.jobId;
-    if (arrivals.has(arrival) && arrivals.get(arrival) !== JSON.stringify(row))
+    const row = parsed.data,
+      previous = batches.get(arrival);
+    if (previous && JSON.stringify(previous) !== JSON.stringify(row))
       return null;
-    arrivals.set(arrival, JSON.stringify(row));
+    batches.set(arrival, row);
+  }
+  const ordered = [...batches.entries()].sort(([a], [b]) => a - b);
+  if (!ordered.length) return null;
+  const r = ordered.at(-1)![1],
+    at = micros(r.checkedAt);
+  const attempts = new Map<string, Row["runs"][number]>();
+  const observations = [];
+  let lastScan = -Infinity;
+  for (const [arrival, row] of ordered) {
+    const scanned = micros(row.checkedAt);
+    const batch = unique(row.runs, (x) => x.attemptId);
     if (
-      unique(row.runs, (x) => x.attemptId)?.length !== row.attemptCount ||
-      row.runs.some((a) => !a.completedAt || micros(a.completedAt) > arrival)
+      row.jobId !== r.jobId ||
+      !Number.isSafeInteger(scanned) ||
+      scanned > arrival ||
+      scanned < lastScan ||
+      !batch ||
+      batch.length !== row.attemptCount
     )
       return null;
-    visibleRuns.push(...row.runs);
-    if (arrival > at) {
-      latest = row;
-      at = arrival;
+    lastScan = scanned;
+    for (const attempt of batch) {
+      const start = micros(attempt.startedAt);
+      const end =
+        attempt.completedAt === null ? null : micros(attempt.completedAt);
+      const terminal = ["failed", "succeeded"].includes(attempt.status);
+      const prior = attempts.get(attempt.attemptId);
+      if (
+        !(start <= scanned) ||
+        terminal !== (end !== null) ||
+        (end !== null && !(start <= end && end <= scanned)) ||
+        (prior &&
+          (prior.startedAt !== attempt.startedAt ||
+            (prior.completedAt &&
+              JSON.stringify(prior) !== JSON.stringify(attempt))))
+      )
+        return null;
+      attempts.set(attempt.attemptId, attempt);
+      observations.push({
+        ...attempt,
+        checkedAt: row.checkedAt,
+        availableAt: row.availableAt ?? row.checkedAt,
+      });
     }
   }
-  if (!latest) return null;
-  const r = latest;
-  const runs = unique(visibleRuns, (x) => x.attemptId),
+  const runs = [...attempts.values()],
     posts = unique(r.posts, (x) => x.id);
   if (
-    !runs ||
     !posts ||
     posts.length !== r.postCount ||
     runs.length > 32 ||
@@ -109,9 +143,7 @@ export function asOf(input: unknown, slate: string, now: string) {
     runs.some(
       (x) =>
         !visible(x.startedAt) ||
-        !x.completedAt ||
-        !visible(x.completedAt) ||
-        micros(x.startedAt) > micros(x.completedAt),
+        (x.completedAt !== null && !visible(x.completedAt)),
     ) ||
     posts.some((x) => !visible(x.publishedAt)) ||
     (r.journal && !visible(r.journal.observedAt)) ||
@@ -120,13 +152,14 @@ export function asOf(input: unknown, slate: string, now: string) {
     return null;
   return {
     ...r,
+    observations,
     attemptCount: runs.length,
     runs: runs.sort((a, b) => micros(a.startedAt) - micros(b.startedAt)),
     posts: posts.sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
 export type Observation = NonNullable<ReturnType<typeof asOf>>;
-export function covered(r: Observation) {
+export function covered(r: Observation, positiveCard = false) {
   const end = micros(r.slate + "T15:20:00Z");
   const starts = r.runs.map((x) => micros(x.startedAt));
   return (
@@ -134,15 +167,21 @@ export function covered(r: Observation) {
     r.schedule?.active &&
     r.schedule.expression === "20 14,15 * * *" &&
     ["GMT", "UTC", "Etc/UTC"].includes(r.schedule.timezone) &&
-    r.runs.every((x) => ["succeeded", "failed"].includes(x.status)) &&
-    [end - 3600000000, end].every((slot) =>
-      starts.some((t) => t >= slot && t < slot + 900000000),
-    )
+    (positiveCard ||
+      r.runs.every((x) => ["succeeded", "failed"].includes(x.status))) &&
+    micros(r.checkedAt) >= end - 3600000000 &&
+    [end - 3600000000, end]
+      .filter((slot) => slot <= micros(r.checkedAt))
+      .every((slot) => starts.some((t) => t >= slot && t < slot + 900000000))
   );
 }
 export function positive(r: Observation): Status {
   const j = r.journal;
-  if (!covered(r) || !j || !r.posts.every((x) => x.dealer && x.contentMatches))
+  if (
+    !covered(r, true) ||
+    !j ||
+    !r.posts.every((x) => x.dealer && x.contentMatches)
+  )
     return "unknown";
   const post = r.posts.find((p) => p.id === j.postId);
   if (
@@ -183,12 +222,15 @@ export function checkPositive(
   const slots = new Set<number>();
   const base = Date.parse(slate + "T14:20:00Z");
   for (const a of r.runs) {
-    if (a.status !== "succeeded" && a.status !== "failed") return "returned";
     const delta = Date.parse(a.startedAt) - base;
     if (delta >= 0 && delta % 3600000 < 900000)
       slots.add(Math.floor(delta / 3600000));
   }
-  if (!slots.has(0) || !slots.has(1)) return "returned";
+  if (
+    !slots.has(0) ||
+    (Date.parse(r.checkedAt) >= base + 3600000 && !slots.has(1))
+  )
+    return "returned";
   const published = r.posts.find((x) => x.id === r.journal?.postId);
   if (
     !published ||
