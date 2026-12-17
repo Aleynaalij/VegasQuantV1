@@ -125,3 +125,22 @@ test("the sheet renders the board, the read and the form checks from stored data
   assert.match(svg, />[OU] \d+\.5 (PTS|REB|AST|3PM|PRA)</);
   assert.ok(!/NaN|undefined/.test(svg));
 });
+
+test("the read compares the same recent window on both sides", () => {
+  const away = readTeam("Away", 110, 120, 40, 50, 5);
+  const home = readTeam("Home", 115, 105, 44, 42, 10);
+  // older home finals allowed far more rebounds; they must not count
+  home.finals = home.finals.map((f, i) => (i >= 5 ? { ...f, allowed: { ...f.allowed, rebounds: 90 } } : f));
+  const read = matchupRead([away, home])!;
+  assert.match(read.lead, /over its last 5 finals/);
+  for (const e of [read.attack, read.consider, read.tighter])
+    if (e?.stat === "rebounds" && e.team === 0) assert.equal(e.allowed, 42);
+});
+
+test("an exactly even matchup still renders a read", () => {
+  const even = (short: string) => readTeam(short, 110, 110, 44, 44);
+  const read = matchupRead([even("Away"), even("Home")])!;
+  assert.equal(read.attack, null);
+  assert.equal(read.tighter, null);
+  assert.match(read.headline.join(" "), /EVEN/);
+});

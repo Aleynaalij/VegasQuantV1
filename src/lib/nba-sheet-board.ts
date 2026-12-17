@@ -311,8 +311,12 @@ export const READ_MIN_FINALS = 5;
 export function matchupEdges(teams: [ReadTeam, ReadTeam]): Edge[] {
   if (teams.some((t) => t.finals.length < READ_MIN_FINALS)) return [];
   const stats: TeamStat[] = ["points", "rebounds", "assists", "threes"];
-  return teams.flatMap((t, i) => {
-    const o = teams[1 - i];
+  // Compare the same window on both sides: each team's most recent finals,
+  // trimmed to the shorter history.
+  const sample = Math.min(teams[0].finals.length, teams[1].finals.length);
+  const recent = teams.map((t) => ({ ...t, finals: t.finals.slice(0, sample) }));
+  return recent.flatMap((t, i) => {
+    const o = recent[1 - i];
     return stats.flatMap((stat) => {
       const usual = avgOf(t.finals.map((f) => forValue(f, stat)));
       const allowed = avgOf(o.finals.map((f) => allowedValue(f, stat)));
@@ -335,7 +339,7 @@ export function matchupEdges(teams: [ReadTeam, ReadTeam]): Edge[] {
           usual,
           allowed,
           gap: (allowed - usual) / usual,
-          sample: Math.min(t.finals.length, o.finals.length),
+          sample,
           leaders,
         },
       ];
@@ -375,7 +379,8 @@ export function matchupRead(teams: [ReadTeam, ReadTeam]): MatchupRead | null {
       null)
     : null;
   const tighter = byGap[byGap.length - 1].gap < 0 ? byGap[byGap.length - 1] : null;
-  const first = attack ?? tighter!;
+  // Every comparison can be exactly even; fall back to the first one.
+  const first = attack ?? tighter ?? byGap[0];
   // The second line speaks for the other team: its best opening, else the
   // tightest spot it faces.
   const other = byGap.filter((e) => e.team !== first.team);
@@ -385,7 +390,7 @@ export function matchupRead(teams: [ReadTeam, ReadTeam]): MatchupRead | null {
       : other[other.length - 1]
     : first;
   const phrase = (e: Edge) =>
-    `${teams[e.team].short} ${e.gap > 0 ? opens[e.stat] : closes[e.stat]}.`;
+    `${teams[e.team].short} ${e.gap > 0 ? opens[e.stat] : e.gap < 0 ? closes[e.stat] : `meets an even ${e.stat === "threes" ? "three-point" : e.stat.replace(/s$/, "")} matchup`}.`;
   const o = (e: Edge) => teams[1 - e.team];
   return {
     headline: [phrase(first), phrase(second)].map((s) => s.toUpperCase()) as [
