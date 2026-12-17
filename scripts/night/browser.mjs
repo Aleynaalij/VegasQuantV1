@@ -111,8 +111,28 @@ export async function exercise(owner) {
       .locator("p")
       .filter({ hasText: /12-07 pending/ })
       .waitFor();
+    const archive = panel.getByRole("region", {
+      name: "Historical Dealer evidence",
+    });
+    assert.equal(await archive.getByRole("button").count(), 0);
+    await archive.getByRole("link", { name: "nba-threes:2026-11-12" }).click();
+    await archive.getByText(/Journal · WAITING/).waitFor();
+    await archive.getByRole("link", { name: "nba-threes:2026-11-22" }).click();
+    await archive.getByText(/Attempt 472167 · failed/).waitFor();
+    await archive.getByText(/Attempt 472442 · failed/).waitFor();
+    await archive.getByText(/At deadline · unknown/).waitFor();
+    await archive
+      .locator("p")
+      .filter({ hasText: /late card verified · deadline absence unverified/ })
+      .waitFor();
     await check(1440, 960, "desktop");
+    await archive.screenshot({ path: join(directory, "evidence-desktop.png") });
     await check(390, 844, "mobile");
+    // Keep the fixed navigation outside the full-height evidence capture.
+    await page.setViewportSize({ width: 390, height: 1600 });
+    await archive.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await archive.screenshot({ path: join(directory, "evidence-mobile.png") });
+    await page.setViewportSize({ width: 390, height: 844 });
     for (const [action, result] of [
       ["Approve", "Approved"],
       ["Expire", "Expired"],

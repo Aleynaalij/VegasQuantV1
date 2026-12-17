@@ -1,0 +1,139 @@
+[
+  {
+    "snapshot": {
+      "job": "nba-threes-post",
+      "runs": [
+        {
+          "status": "succeeded",
+          "attemptId": "335964",
+          "startedAt": "2026-11-11T14:20:00.181256+00:00",
+          "completedAt": "2026-11-11T14:20:02.609304+00:00"
+        },
+        {
+          "status": "succeeded",
+          "attemptId": "336518",
+          "startedAt": "2026-11-11T15:20:00.150588+00:00",
+          "completedAt": "2026-11-11T15:20:00.190953+00:00"
+        }
+      ],
+      "scan": "retained",
+      "jobId": "18",
+      "posts": [
+        {
+          "id": "ecb4529fd2e9972127e4c31c5b0d266f1b291fce2243cca516c912e6dab1d83b",
+          "dealer": true,
+          "publishedAt": "2026-11-11T14:20:00.181094+00:00",
+          "contentMatches": true
+        }
+      ],
+      "slate": "2026-11-11",
+      "journal": {
+        "slate": "2026-11-11",
+        "postId": "ecb4529fd2e9972127e4c31c5b0d266f1b291fce2243cca516c912e6dab1d83b",
+        "status": "POSTED",
+        "observedAt": "2026-11-11T14:20:00.181094+00:00",
+        "skipReason": null,
+        "skipPublisherVerified": null
+      },
+      "schedule": {
+        "active": true,
+        "timezone": "GMT",
+        "expression": "20 14,15 * * *"
+      },
+      "checkedAt": "2026-12-17T00:08:58.501323+00:00",
+      "postCount": 1,
+      "attemptCount": 2,
+      "eligibleGames": 10,
+      "scheduleFeedAt": "2026-11-11T15:32:02.475218+00:00"
+    }
+  },
+  {
+    "snapshot": {
+      "job": "nba-threes-post",
+      "runs": [
+        {
+          "status": "succeeded",
+          "attemptId": "347804",
+          "startedAt": "2026-11-12T14:20:09.215446+00:00",
+          "completedAt": "2026-11-12T14:20:12.073124+00:00"
+        },
+        {
+          "status": "succeeded",
+          "attemptId": "348268",
+          "startedAt": "2026-11-12T15:20:07.411462+00:00",
+          "completedAt": "2026-11-12T15:20:10.398903+00:00"
+        }
+      ],
+      "scan": "retained",
+      "jobId": "18",
+      "posts": [],
+      "slate": "2026-11-12",
+      "journal": {
+        "slate": "2026-11-12",
+        "postId": null,
+        "status": "WAITING",
+        "observedAt": "2026-11-12T15:20:07.4115+00:00",
+        "skipReason": null,
+        "skipPublisherVerified": null
+      },
+      "schedule": {
+        "active": true,
+        "timezone": "GMT",
+        "expression": "20 14,15 * * *"
+      },
+      "checkedAt": "2026-12-17T00:08:58.501323+00:00",
+      "postCount": 0,
+      "attemptCount": 2,
+      "eligibleGames": 4,
+      "scheduleFeedAt": "2026-11-12T15:33:59.999162+00:00"
+    }
+  },
+  {
+    "snapshot": {
+      "job": "nba-threes-post",
+      "runs": [
+        {
+          "status": "failed",
+          "attemptId": "472167",
+          "startedAt": "2026-11-22T14:22:18.82996+00:00",
+          "completedAt": "2026-11-22T14:22:34.017905+00:00"
+        },
+        {
+          "status": "failed",
+          "attemptId": "472442",
+          "startedAt": "2026-11-22T15:20:00.000295+00:00",
+          "completedAt": "2026-11-22T15:20:10.334214+00:00"
+        }
+      ],
+      "scan": "retained",
+      "jobId": "18",
+      "posts": [
+        {
+          "id": "b21103d8d2392d24840d2c1fc79ec44c8045ce36bb4b96e6ef0c0641a72992b6",
+          "dealer": true,
+          "publishedAt": "2026-11-22T18:05:21.75306+00:00",
+          "contentMatches": true
+        }
+      ],
+      "slate": "2026-11-22",
+      "journal": {
+        "slate": "2026-11-22",
+        "postId": "b21103d8d2392d24840d2c1fc79ec44c8045ce36bb4b96e6ef0c0641a72992b6",
+        "status": "POSTED",
+        "observedAt": "2026-11-22T18:05:21.75306+00:00",
+        "skipReason": null,
+        "skipPublisherVerified": null
+      },
+      "schedule": {
+        "active": true,
+        "timezone": "GMT",
+        "expression": "20 14,15 * * *"
+      },
+      "checkedAt": "2026-12-17T00:08:58.501323+00:00",
+      "postCount": 1,
+      "attemptCount": 2,
+      "eligibleGames": 7,
+      "scheduleFeedAt": null
+    }
+  }
+]

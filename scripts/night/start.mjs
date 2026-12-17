@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 const { startAuth } = require("./auth.ts");
+const { historicalBrief } = require("./history.ts");
 const { Ledger } = require("./ledger.ts");
 const { shift, frame } = require("./cases.ts");
 import { z } from "zod";
@@ -55,11 +56,15 @@ const auth = await startAuth(async (body, token, origin) => {
   if (!session || !sameOrigin(req) || auth.authorize(token) !== "owner")
     throw Error();
   const { action, hash } = command.parse(body);
-  if (action === "view") return ledger.view();
-  if (action === "replay") return replay();
-  const state = ledger.decide(action, hash);
-
-  return state;
+  // The sealed export has no decision channel and never enters the mutable ledger.
+  const archive = historicalBrief();
+  const state =
+    action === "view"
+      ? ledger.view()
+      : action === "replay"
+        ? replay()
+        : ledger.decide(action, hash);
+  return { ...state, archive };
 });
 const app = spawn(
   process.execPath,
@@ -162,6 +167,7 @@ if (process.argv.includes("--accept")) {
     await new Promise((r) => setTimeout(r, 250));
   }
   await (await import("./browser.mjs")).exercise(auth.owner);
+  console.log(historicalBrief().brief);
   const s = ledger.view();
   assert.equal(s.phase, "Rolled back");
   assert.equal(s.rule, "confirm");

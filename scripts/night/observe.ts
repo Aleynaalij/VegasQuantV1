@@ -1,3 +1,4 @@
+import { asOf, positive, covered, checkPositive } from "./archive";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -24,7 +25,12 @@ const schema = evidenceSchema.extend({
   refreshed: z.literal(true),
 });
 export type Snapshot = z.infer<typeof schema>;
-export type Frame = { slate: string; now: string; receipt: unknown };
+export type Frame = {
+  slate: string;
+  now: string;
+  receipt: unknown;
+  archive?: true;
+};
 const minute = 60000;
 const sources = [
   "cron.job",
@@ -49,7 +55,17 @@ const instructions = {
   pending: "Wait for confirmation",
 };
 function read(f: Frame) {
-  const parsed = schema.safeParse(f.receipt);
+  const row = f.archive ? asOf(f.receipt, f.slate, f.now) : null;
+  // Historical absence is actionable only under an independent, contemporaneous
+  // completeness attestation. The retained SQL projection never supplies it.
+  if (
+    f.archive &&
+    (!row || row.scan !== "complete" || !covered(row) || row.posts.length)
+  )
+    return;
+  const parsed = schema.safeParse(
+    row ? { ...row, complete: true, refreshed: true } : f.receipt,
+  );
   if (
     !parsed.success ||
     parsed.data.slate !== f.slate ||
@@ -136,7 +152,10 @@ function classify(f: Frame, rule: Rule): Status {
 }
 
 export function investigate(f: Frame, rule: Rule) {
-  const status = classify(f, rule),
+  const retained = f.archive ? asOf(f.receipt, f.slate, f.now) : null;
+  const status = retained?.posts.length
+      ? positive(retained)
+      : classify(f, rule),
     r = read(f);
   return {
     id: "nba-threes:" + f.slate,
@@ -144,7 +163,8 @@ export function investigate(f: Frame, rule: Rule) {
     rule,
     asOf: f.now,
     deadline: f.slate + "T15:35:00Z",
-    sourceHash: digest(f),
+    sourceHash: f.archive ? digest([f.slate, f.now, retained]) : digest(f),
+    retained,
     sources: [...sources],
     receipt: r ?? null,
     status,
@@ -160,6 +180,8 @@ export type Packet = ReturnType<typeof investigate>;
 
 // Independent arithmetic over the original rows, without using the monitor or investigator's classification.
 export function verify(f: Frame, p: Packet, rule: Rule) {
+  const original = f.archive ? asOf(f.receipt, f.slate, f.now) : null;
+  if (digest(p.retained) !== digest(original)) return "rejected";
   const r = read(f),
     now = Date.parse(f.now);
   if (
@@ -172,7 +194,8 @@ export function verify(f: Frame, p: Packet, rule: Rule) {
   )
     return "rejected";
   if (
-    p.sourceHash !== digest(f) ||
+    p.sourceHash !==
+      (f.archive ? digest([f.slate, f.now, original]) : digest(f)) ||
     p.id !== "nba-threes:" + f.slate ||
     p.rule !== rule ||
     p.job !== job ||
@@ -182,6 +205,8 @@ export function verify(f: Frame, p: Packet, rule: Rule) {
     p.deadline !== f.slate + "T15:35:00Z"
   )
     return "rejected";
+  if (original?.posts.length)
+    return checkPositive(f.receipt, f.slate, f.now, p.status);
   if (
     !r ||
     !r.journal ||
@@ -275,4 +300,10 @@ export function verify(f: Frame, p: Packet, rule: Rule) {
     } else return "returned";
   }
   return result === p.status ? "verified" : "rejected";
+}
+
+export function reviewFrame(f: Frame, rule: Rule) {
+  const packet = investigate(structuredClone(f), rule);
+  const review = verify(structuredClone(f), packet, rule);
+  return { packet, review } as const;
 }

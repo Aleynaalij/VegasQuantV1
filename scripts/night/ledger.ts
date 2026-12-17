@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   digest,
   investigate,
+  reviewFrame,
   verify,
   type Rule,
   type Frame,
@@ -144,6 +145,7 @@ export class Ledger {
         frames = load(s.rule);
         if (
           !frames.length ||
+          frames.some((f) => f.archive) ||
           new Set(frames.map((f) => f.slate)).size !== frames.length
         )
           throw Error();
@@ -160,12 +162,7 @@ export class Ledger {
         return;
       }
       s.fresh = true;
-      const findings = frames.map((f): Finding => {
-        const original = structuredClone(f);
-        const packet = investigate(structuredClone(f), s.rule);
-        const review = verify(original, packet, s.rule);
-        return { packet, review };
-      });
+      const findings: Finding[] = frames.map((f) => reviewFrame(f, s.rule));
       for (const finding of findings) {
         const { packet: p } = finding;
         if (

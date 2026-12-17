@@ -51,6 +51,23 @@ function parseScheduleAttempt(value: string): number {
   return Date.parse(value);
 }
 
+// Also used by the retained-receipt reader. Historical reads must not
+// backdate checkedAt to satisfy the current-slate freshness check.
+export function matchesDealerCard(
+  slate: string,
+  journal: PublicationEvidence["journal"],
+  post: NonNullable<PublicationEvidence["post"]>,
+): boolean {
+  return (
+    journal?.status === "POSTED" &&
+    post &&
+    journal.postId === post.id &&
+    post.slate === slate &&
+    post.author === "TheDealer" &&
+    post.kind === "nba-threes"
+  );
+}
+
 export function verifyNbaPublication(evidence: PublicationEvidence): {
   status: PublicationStatus;
   reason: string;
@@ -81,12 +98,9 @@ export function verifyNbaPublication(evidence: PublicationEvidence): {
 
   if (journal?.status === "POSTED" || journal?.postId || post) {
     if (
-      journal?.status === "POSTED" &&
+      journal &&
       post &&
-      journal.postId === post.id &&
-      post.slate === slate &&
-      post.author === "TheDealer" &&
-      post.kind === "nba-threes" &&
+      matchesDealerCard(slate, journal, post) &&
       onSlate(post.publishedAt) &&
       Date.parse(post.publishedAt) <= Date.parse(journal.observedAt) &&
       eligibility?.eligibleGames !== 0

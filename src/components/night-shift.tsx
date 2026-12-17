@@ -2,7 +2,111 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Ledger } from "../../scripts/night/ledger";
-type View = ReturnType<Ledger["view"]>;
+import type { historicalBrief } from "../../scripts/night/history";
+type History = ReturnType<typeof historicalBrief>;
+type View = ReturnType<Ledger["view"]> & { archive: History };
+function clock(value: string) {
+  return new Date(value).toISOString().slice(11, 19) + " UTC";
+}
+function DealerHistory({ archive }: { archive: History }) {
+  const [selected, select] = useState(0);
+  const current = archive.cases[selected];
+  const { last, first } = current;
+  const data = last.evidence;
+  return (
+    <section
+      aria-label="Historical Dealer evidence"
+      style={{
+        overflowWrap: "anywhere",
+        borderBottom: "1px solid #69847b",
+        paddingBottom: 20,
+        marginBottom: 18,
+      }}
+    >
+      <small>NBA THREE-POINT VOLUME · READ ONLY</small>
+      <h3>Historical morning brief</h3>
+      <p>
+        15:35 UTC deadline · Eastern slate. Receipt availability starts at
+        capture. Root cause unverified.
+      </p>
+      {archive.cases.map((item, i) => (
+        <p key={item.last.id}>
+          <a
+            href={"#" + item.ref}
+            aria-current={selected === i ? "true" : undefined}
+            onClick={() => select(i)}
+          >
+            {item.last.id}
+          </a>
+          {" · "}
+          {item.outcome}
+          {item.last.review === "verified" && item.last.evidence?.posts[0] && (
+            <> · {clock(item.last.evidence.posts[0].publishedAt)}</>
+          )}
+        </p>
+      ))}
+      <small>
+        Captured {archive.cutoff.slice(0, 10)} · {clock(archive.cutoff)}
+      </small>
+      <div
+        id={current.ref}
+        style={{
+          scrollMarginTop: 100,
+          marginTop: 14,
+          background: "rgba(112,155,148,0.10)",
+          borderRadius: 12,
+          padding: 14,
+        }}
+      >
+        <strong>
+          {last.id} · {last.status}
+        </strong>
+        <p>
+          At deadline · {first.status} · {first.reason}
+        </p>
+        <p>
+          At capture · {last.reason}. Cause {last.cause}.
+        </p>
+        {data && (
+          <>
+            <b>Job {data.jobId} · 14:20 and 15:20 UTC</b>
+            {data.runs.map((a) => (
+              <p key={a.attemptId}>
+                Attempt {a.attemptId} · {a.status}
+                <br />
+                {clock(a.startedAt)} to {a.completedAt && clock(a.completedAt)}
+              </p>
+            ))}
+            <p>
+              Journal · {data.journal?.status} ·{" "}
+              {data.journal && clock(data.journal.observedAt)}
+            </p>
+            <p>
+              Schedule feed ·{" "}
+              {data.scheduleFeedAt ? clock(data.scheduleFeedAt) : "unavailable"}
+            </p>
+            {data.posts.map((x) => (
+              <p key={x.id}>
+                Card · {clock(x.publishedAt)}
+                <br />
+                SHA-256 · {x.id.slice(0, 16)}…
+              </p>
+            ))}
+          </>
+        )}
+        <p>{last.next}</p>
+        <details>
+          <summary>Source receipts and review</summary>
+          <p>{last.sources.join(" · ")}</p>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {JSON.stringify(current, null, 2)}
+          </pre>
+        </details>
+      </div>
+    </section>
+  );
+}
+
 export function NightShift() {
   const [view, set] = useState<View>(),
     [busy, wait] = useState(false),
@@ -50,8 +154,9 @@ export function NightShift() {
         minWidth: 0,
       }}
     >
-      <small>BLACKBOX · SYNTHETIC REPLAY ONLY</small>
       <h2>Night Shift</h2>
+      {view && <DealerHistory archive={view.archive} />}
+      <small>ISOLATED RULE LAB · SYNTHETIC REPLAY ONLY</small>
       {error && (
         <p role="alert">Refresh failed. Check your session. {button("View")}</p>
       )}
