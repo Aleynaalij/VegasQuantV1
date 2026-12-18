@@ -134,7 +134,7 @@ export default function NbaMatchupSheet({ id }: { id: string }) {
             >
               <img
                 src={sheet.image}
-                alt={`Vegas Quant research sheet for ${sheet.title}. Includes game lines, team and player form, three-point volume and injury status.`}
+                alt={`Vegas Quant research sheet for ${sheet.title}. Includes availability, game lines, the matchup read, player hit rates at stored lines and form checks.`}
               />
             </div>
             <section className="nba-sheet-sources" aria-label="Matchup sources">
