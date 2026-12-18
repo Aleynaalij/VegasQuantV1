@@ -12,6 +12,7 @@ import {
 } from "../src/lib/cheat-sheet-export";
 import {
   sheetFilters,
+  retainSheetFilters,
   sheetRows,
   type CheatSheetRow,
 } from "../src/lib/nba-cheat-sheet-contract";
@@ -160,4 +161,31 @@ test("anonymous data and PNG requests fail before reading member research", asyn
     assert.equal(response.status, 401);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
   }
+});
+
+
+test("refresh keeps available selections and clears an outgoing game", () => {
+  const updated = { ...row, gameId: "next", price: -115 };
+  const filters = {
+    period: row.period, game: row.gameId, market: row.market,
+    side: row.side, book: row.book ?? "",
+  };
+  assert.deepEqual(retainSheetFilters([row], filters), filters);
+  const retained = retainSheetFilters([updated], filters);
+  assert.deepEqual(retained, { ...filters, game: "" });
+  assert.deepEqual(sheetRows([updated], retained), [updated]);
+  assert.equal(retainSheetFilters([updated], { ...filters, period: "q1" }).period, "q1");
+});
+
+
+test("a late-evening sheet anchors to tomorrow after the last tipoff", async () => {
+  const { nextUpcomingGame } = await import("../src/lib/nba-tonight");
+  const now = Date.parse("2026-12-18T03:30:00Z"); // Thu 10:30 p.m. Eastern
+  const pool = [
+    { id: "started", tipoff: "2026-12-18T03:00:00Z", tipoff_tbd: false },
+    { id: "unknown", tipoff: "2026-12-18T04:00:00Z", tipoff_tbd: true },
+    { id: "next", tipoff: "2026-12-19T00:00:00Z", tipoff_tbd: false },
+  ];
+  assert.equal(nextUpcomingGame(pool, now)?.id, "next");
+  assert.equal(nextUpcomingGame(pool.slice(0, 2), now), undefined);
 });

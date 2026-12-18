@@ -37,7 +37,7 @@ export async function loadHomeCheatSheet(
   db: SupabaseClient,
   asOf = Date.now(),
 ): Promise<CheatSheetPayload> {
-  const slate = await loadSlate(true, undefined, db, false);
+  const slate = await loadSlate(true, undefined, db, false, asOf);
   const games = slate.games.filter(
     (g) => !g.tipoff_tbd && Date.parse(g.tipoff) > asOf,
   );

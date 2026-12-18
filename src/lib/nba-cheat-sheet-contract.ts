@@ -52,6 +52,18 @@ export function sheetRows(
       (!f.book || f.book === r.book),
   );
 }
+export function retainSheetFilters(
+  rows: readonly CheatSheetRow[],
+  filters: CheatSheetFilters,
+): CheatSheetFilters {
+  const available = rows.filter((r) => r.period === filters.period && r.status !== "unavailable");
+  const next = { ...filters };
+  if (next.game && !available.some((r) => r.gameId === next.game)) next.game = "";
+  if (next.market && !available.some((r) => r.market === next.market)) next.market = "";
+  if (next.side && !available.some((r) => r.side === next.side)) next.side = "";
+  if (next.book && !available.some((r) => r.book === next.book)) next.book = "";
+  return next;
+}
 export function sheetFilters(p: URLSearchParams): CheatSheetFilters | null {
   const period = p.get("period") ?? "full",
     game = p.get("game") ?? "",

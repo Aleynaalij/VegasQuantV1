@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   marketLabels,
   sheetFilterLabel,
   sheetRows,
+  retainSheetFilters,
   SHEET_PAGE_SIZE,
   type CheatSheetFilters,
   type CheatSheetPayload,
@@ -27,6 +28,7 @@ const eastern = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   timeZoneName: "short",
 });
+class SheetChangedError extends Error {}
 async function readSheet(q: URLSearchParams, signal?: AbortSignal) {
   if (process.env.VQ_COMBINED_STAGE_BUILD === "1")
     throw Error("Cheat sheets aren’t enabled in this preview.");
@@ -40,6 +42,7 @@ async function readSheet(q: URLSearchParams, signal?: AbortSignal) {
     signal,
     headers: { Authorization: "Bearer " + session.access_token },
   });
+  if (r.status === 409) throw new SheetChangedError();
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
     throw Error(body.error || "The cheat sheet could not load.");
@@ -50,13 +53,18 @@ export default function NbaCheatSheet() {
   const [data, setData] = useState<CheatSheetPayload | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [notice, setNotice] = useState("");
+  const generation = useRef(0);
   const [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(0);
   useEffect(() => {
     const ac = new AbortController();
-    let generation = 0;
     function load() {
-      const index = ++generation;
+      const index = ++generation.current;
+      setBusy(false);
+      setNeedsRefresh(false);
+      setNotice("");
       setData(null);
       setError("");
       setFilters(initial);
@@ -64,10 +72,10 @@ export default function NbaCheatSheet() {
       void readSheet(new URLSearchParams(), ac.signal)
         .then((r) => r.json())
         .then((payload: CheatSheetPayload) => {
-          if (!ac.signal.aborted && generation === index) setData(payload);
+          if (!ac.signal.aborted && generation.current === index) setData(payload);
         })
         .catch((e: Error) => {
-          if (!ac.signal.aborted && generation === index) setError(e.message);
+          if (!ac.signal.aborted && generation.current === index) setError(e.message);
         });
     }
     load();
@@ -79,11 +87,15 @@ export default function NbaCheatSheet() {
         event === "SIGNED_IN" ||
         event === "USER_UPDATED"
       )
-        setTimeout(() => {
-          if (!ac.signal.aborted) load();
-        }, 0);
+        {
+          ++generation.current;
+          setTimeout(() => {
+            if (!ac.signal.aborted) load();
+          }, 0);
+        }
     });
     return () => {
+      ++generation.current;
       ac.abort();
       subscription.unsubscribe();
     };
@@ -99,13 +111,39 @@ export default function NbaCheatSheet() {
   );
   function change(key: keyof CheatSheetFilters, value: string) {
     setPage(0);
-    setError("");
+    if (!needsRefresh) setError("");
+    setNotice("");
     if (key === "period")
       setFilters({ ...initial, period: value === "q1" ? "q1" : "full" });
     else setFilters((prev) => ({ ...prev, [key]: value }));
   }
+  async function refreshSheet() {
+    if (busy || !needsRefresh) return;
+    const index = generation.current;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await readSheet(new URLSearchParams());
+      const next: CheatSheetPayload = await r.json();
+      if (generation.current !== index) return;
+      const retained = retainSheetFilters(next.rows, filters);
+      const lastPage = Math.max(0, Math.ceil(sheetRows(next.rows, retained).length / SHEET_PAGE_SIZE) - 1);
+      setFilters(retained);
+      setPage(Math.min(page, lastPage));
+      setData(next);
+      setNeedsRefresh(false);
+      setNotice("Sheet refreshed. Review the updated rows before downloading.");
+    } catch (e) {
+      if (generation.current === index)
+        setError(e instanceof Error ? e.message : "Couldn’t refresh the sheet.");
+    } finally {
+      if (generation.current === index) setBusy(false);
+    }
+  }
   async function exportPng() {
-    if (busy || !data || !visible.length) return;
+    if (busy || needsRefresh || !data || !visible.length) return;
+    const index = generation.current;
+    setNotice("");
     setBusy(true);
     setError("");
     try {
@@ -117,6 +155,7 @@ export default function NbaCheatSheet() {
       for (const r of visible) q.append("row", r.id);
       const r = await readSheet(q);
       const blob = await r.blob();
+      if (generation.current !== index) return;
       const href = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = href;
@@ -124,9 +163,16 @@ export default function NbaCheatSheet() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(href), 30000);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t export the sheet.");
+      if (generation.current === index) {
+        if (e instanceof SheetChangedError) {
+          setNeedsRefresh(true);
+          setError("A line or result changed. Refresh and review the sheet before downloading.");
+        } else {
+          setError(e instanceof Error ? e.message : "Couldn’t export the sheet.");
+        }
+      }
     } finally {
-      setBusy(false);
+      if (generation.current === index) setBusy(false);
     }
   }
   const choices: [keyof CheatSheetFilters, string, Map<string, string>][] = [
@@ -156,6 +202,7 @@ export default function NbaCheatSheet() {
       <h1 id="nba-cheat-title">Build My Cheat Sheet</h1>
       {!data && !error && <p role="status">Loading tonight’s NBA slate…</p>}
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       {!data && error && (
         <p>
           <Link href="/membership">Sign in or check research access</Link>
@@ -169,6 +216,7 @@ export default function NbaCheatSheet() {
           <label>
             Period{" "}
             <select
+              disabled={busy}
               value={filters.period}
               onChange={(e) => change("period", e.target.value)}
             >
@@ -185,6 +233,7 @@ export default function NbaCheatSheet() {
                   <label key={key}>
                     {label}{" "}
                     <select
+                      disabled={busy}
                       value={filters[key]}
                       onChange={(e) => change(key, e.target.value)}
                     >
@@ -199,6 +248,7 @@ export default function NbaCheatSheet() {
                 ))}
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => change("period", filters.period)}
               >
                 Reset filters
@@ -222,10 +272,12 @@ export default function NbaCheatSheet() {
           <button
             className="vq-btn"
             type="button"
-            disabled={!visible.length || busy}
-            onClick={() => void exportPng()}
+            disabled={busy || (!needsRefresh && !visible.length)}
+            onClick={() => void (needsRefresh ? refreshSheet() : exportPng())}
           >
-            {busy ? "Preparing sheet…" : "Download shareable PNG"}
+            {needsRefresh
+              ? busy ? "Refreshing sheet…" : "Refresh sheet"
+              : busy ? "Preparing sheet…" : "Download shareable PNG"}
           </button>
           <ul
             style={{

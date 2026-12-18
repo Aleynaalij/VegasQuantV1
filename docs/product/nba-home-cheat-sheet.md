@@ -11,3 +11,12 @@ Member and age verification run before reading or returning research, including 
 - Check signed-out/expired and non-entitled access for both formats. Do not run member tests on production without separate agreement.
 - Verify observed coverage by sport, period and book before expanding.
 - No merge or deployment until reviewed and authorized.
+
+## Signed-in preview acceptance
+
+Use a separately protected, synthetic-only preview that serves this route; the combined-stage build intentionally disables it. Do not attach production credentials or trigger provider jobs.
+
+1. On iPhone, sign in as an ordinary eligible test member and open the sheet from Home. Apply period, market, match and book filters; download and open the PNG. Compare the exact visible rows and their capture times, including a push and a research-only 1Q row. Check cold time to usable rows and time from Download to opening the file on a near-cap fixture.
+2. Change a displayed quote between render and Download. The original download must not produce a file. Refresh in place, keep valid selections, review the changed rows, then tap Download again. Change the slate at the next-day boundary and check that an outgoing game filter clears.
+3. Include a player with verified current team and historical appearances on a former team. A uniquely verified new-team quote must not lose that player's history, and a departed player must not appear in the former team's 1Q matchup. This case is not proven by the current draft.
+4. Keep external sharing pending a review of the actual PNG fields, including thresholds on stale sportsbook rows as well as book, price and observation time on current rows. A synthetic preview export does not establish rights for forwarding real quotes.
