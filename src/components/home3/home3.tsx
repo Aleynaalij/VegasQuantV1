@@ -1666,6 +1666,13 @@ export function Home3View({
       <BelowFold>{dealer}</BelowFold>
     </section>
   );
+  const cheatSheetEntry = (
+    <div className="h3-section">
+      <Link className="vq-btn" href="/nba/cheat-sheet">
+        Build My Cheat Sheet
+      </Link>
+    </div>
+  );
   if (burgundyPreview)
     // Home redesign (Mike, Dec 13). Phones: one column, greeting, sports, spotlight, player lines,
     // streaks, the board, then The Dealer. Desktop: the board is a panel on the right.
@@ -1689,6 +1696,7 @@ export function Home3View({
               )}
             </div>
             <div className="hr-lines">
+              {cheatSheetEntry}
               <PlayerLines edges={edges} now={clock} burgundyPreview />
             </div>
             <div className="hr-streaks">
@@ -1718,6 +1726,7 @@ export function Home3View({
         {/* Approved headlines lead Home, above the sports and tools (Mike, Dec 12). */}
         <HeadlineHero onShown={setHeadlines} />
         <SportChips />
+        {cheatSheetEntry}
         <ReplayRail />
         <ToolRail />
         <Ticker rows={rows} />
