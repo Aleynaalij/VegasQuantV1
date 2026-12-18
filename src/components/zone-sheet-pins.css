@@ -1,0 +1,50 @@
+.zone-sheet-pins {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgb(239 211 158 / 28%);
+  border-radius: 14px;
+  background: rgb(239 211 158 / 6%);
+}
+.zone-sheet-pins h2 {
+  margin: 0 0 10px;
+  color: #efd39e;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.zone-sheet-pins ul {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.zone-sheet-pins li {
+  flex: 0 0 auto;
+}
+.zone-sheet-pins a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 108px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 4%);
+  color: #fff5ee;
+  text-decoration: none;
+}
+.zone-sheet-pins a:hover,
+.zone-sheet-pins a:focus-visible {
+  border-color: #efd39e;
+}
+.zone-sheet-pins strong {
+  font-size: 0.95rem;
+}
+.zone-sheet-pins a span {
+  color: #b5a3ae;
+  font-size: 0.78rem;
+}

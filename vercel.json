@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "claude/nba-sheet-player-board": false,
+      "claude/zone-pinned-sheets": false,
       "elo/soccer-hide-default-slip": false,
       "elo/combat-coverage-copy": false,
       "elo/desk-coverage-and-navigation": false,

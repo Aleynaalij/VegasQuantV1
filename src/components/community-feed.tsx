@@ -55,6 +55,7 @@ import { weeklyCardRef } from "@/lib/nfl-weekly-cards";
 import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
+import ZoneSheetPins from "./zone-sheet-pins";
 import "./nba-matchup-sheet.css";
 import ZonePublicationCard from "./zone-publication-card";
 import ReactionPicker, {
@@ -1687,6 +1688,10 @@ zoneSports.length > 1 ? (
                 {sportChips}
               </div>
             )}
+            {zone2 &&
+              (sport === "all" || sport === "nba") &&
+              !followingOnly &&
+              !membersOnly && <ZoneSheetPins uid={uid} />}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
