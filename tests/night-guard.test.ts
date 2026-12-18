@@ -7,9 +7,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { startAuth } from "../scripts/night/auth";
 
-const host =
-  "vegas-quant-v1-git-codex-blackbox-phase4-goatq2s-projects.vercel.app";
-const url = "https://apwndmcsjxzjxnpxfywo.supabase.co";
+const host = "vq-nba-guard-lab.vercel.app";
+const url = "https://kzmbmrcgibbjttvdlrjb.supabase.co";
 const path = "/admin/operations";
 const local = "http://127.0.0.1:54329";
 
@@ -36,9 +35,9 @@ test("NBA isolated artifact • no application fallback, live evidence or busine
   );
   assert.doesNotMatch(
     readFileSync(fn + "/index.js", "utf8"),
-    /uowearboulykfcwnuirn|vegasquant\.app|nba_publication_evidence|service_role|NEXT_PUBLIC_SUPABASE_URL/,
+    /apwndmcsjxzjxnpxfywo|operations_support|uowearboulykfcwnuirn|vegasquant\.app|nba_publication_evidence|service_role|NEXT_PUBLIC_SUPABASE_URL/,
   );
-  const auth = await startAuth();
+  const auth = await startAuth(undefined, "nba-guard.invalid");
   t.after(() => auth.close());
   const native = global.fetch;
   const user = await native(local + "/auth/v1/token?grant_type=password", {
@@ -47,6 +46,7 @@ test("NBA isolated artifact • no application fallback, live evidence or busine
   }).then((r) => r.json());
   const config: Record<string, string> = {
     VERCEL_ENV: "preview",
+    VERCEL_PROJECT_ID: "prj_BkGc3L0vsqRlbwupPEdqwIyS7LCf",
     NIGHT_ORIGIN: "https://" + host,
     NIGHT_MODE: "nba-fixtures",
     NIGHT_SUPABASE_URL: url,
@@ -81,19 +81,19 @@ test("NBA isolated artifact • no application fallback, live evidence or busine
       init?.redirect !== "error" ||
       init.cache !== "no-store" ||
       !(
-        (init.method === "GET" && suffix === "/auth/v1/user") ||
+        (init.method === "GET" &&
+          (suffix === "/auth/v1/user" ||
+            (suffix === "/rest/v1/rpc/nba_guard_access" && !init.body))) ||
         (init.method === "POST" &&
-          (/^\/auth\/v1\/(token\?grant_type=password|factors\/[a-f0-9-]+\/(challenge|verify)|logout\?scope=local)$/.test(
+          /^\/auth\/v1\/(token\?grant_type=password|factors\/[a-f0-9-]+\/(challenge|verify)|logout\?scope=local)$/.test(
             suffix,
-          ) ||
-            (suffix === "/rest/v1/rpc/operations_support" &&
-              init.body === JSON.stringify({ p_action: "list" }))))
+          ))
       )
     ) {
       invalid.push(suffix);
       throw Error();
     }
-    if (suffix.includes("operations_support")) {
+    if (suffix.includes("nba_guard_access")) {
       gate++;
       if (denied) return Response.json({ state: "forbidden" });
     }
@@ -176,6 +176,7 @@ test("NBA isolated artifact • no application fallback, live evidence or busine
       }
       for (const [key, value] of Object.entries({
         VERCEL_ENV: "production",
+        VERCEL_PROJECT_ID: "prj_nOLCSmAPzjc5jayXwJ2gJNYXIT9P",
         NIGHT_SUPABASE_URL: "https://uowearboulykfcwnuirn.supabase.co",
         NIGHT_ORIGIN: "https://vegasquant.app",
         NIGHT_PUBLISHABLE_KEY: "sb_secret_test",
@@ -199,6 +200,11 @@ test("NBA isolated artifact • no application fallback, live evidence or busine
       );
       assert.equal(
         (await send(login(), "", path, { origin: "https://other.invalid" }))
+          .status,
+        403,
+      );
+      assert.equal(
+        (await send(login().replace("nba-guard.invalid", "example.com")))
           .status,
         403,
       );
@@ -318,14 +324,14 @@ test("NBA branch cannot select the full application build", () => {
   assert.throws(
     () =>
       execFileSync(process.execPath, ["--import", "tsx", "next.config.ts"], {
-        env: { ...process.env, VERCEL_GIT_COMMIT_REF: "codex/night-guard" },
+        env: { ...process.env, VERCEL_GIT_COMMIT_REF: "codex/night-lab" },
         stdio: "pipe",
       }),
     /Use the isolated NBA preview artifact/,
   );
   assert.equal(
     JSON.parse(readFileSync("vercel.json", "utf8")).git.deploymentEnabled[
-      "codex/night-guard"
+      "codex/night-lab"
     ],
     false,
   );

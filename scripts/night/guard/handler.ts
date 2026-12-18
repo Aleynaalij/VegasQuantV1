@@ -2,10 +2,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const fixtures: Record<string, string>[] = require("./fixtures.json");
-const host =
-  "vegas-quant-v1-git-codex-blackbox-phase4-goatq2s-projects.vercel.app";
+const host = "vq-nba-guard-lab.vercel.app";
 const origin = "https://" + host;
-const ref = "apwndmcsjxzjxnpxfywo";
+const ref = "kzmbmrcgibbjttvdlrjb";
 const project = "https://" + ref + ".supabase.co";
 const cookie = "__Host-nba-check";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -18,6 +17,7 @@ function configuration() {
     owner = e.NIGHT_OWNER_ID;
   if (
     e.VERCEL_ENV !== "preview" ||
+    e.VERCEL_PROJECT_ID !== "prj_BkGc3L0vsqRlbwupPEdqwIyS7LCf" ||
     e.NIGHT_ORIGIN !== origin ||
     e.NIGHT_SUPABASE_URL !== project ||
     e.NIGHT_MODE !== "nba-fixtures" ||
@@ -94,6 +94,8 @@ function client(c: Config) {
     return response.status === 204 ? null : response.json();
   }
   async function login(email: string, password: string, code: string) {
+    if (!/^(owner|member|reviewer)@nba-guard\.invalid$/.test(email))
+      throw Error();
     const first = await call("/auth/v1/token?grant_type=password", undefined, {
       email,
       password,
@@ -129,16 +131,14 @@ function client(c: Config) {
     const user = await call("/auth/v1/user", token);
     if (
       user?.id !== c.owner ||
+      user.email !== "owner@nba-guard.invalid" ||
       user.is_anonymous !== false ||
       !user.email_confirmed_at
     )
       throw Error();
-    // Fixed read action. Postgres independently checks auth.sessions, admin and AAL2.
-    // Never relay caller fields or any returned ticket data.
-    const gate = await call("/rest/v1/rpc/operations_support", token, {
-      p_action: "list",
-    });
-    if (gate?.state !== "ready") throw Error();
+    // The lab exposes a single Boolean check. No ticket data or action parameters.
+    if ((await call("/rest/v1/rpc/nba_guard_access", token)) !== true)
+      throw Error();
   }
   return {
     login,

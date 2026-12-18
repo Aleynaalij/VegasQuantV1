@@ -7,9 +7,9 @@ import { once } from "node:events";
 const app = "http://127.0.0.1:3129";
 const secret = () => randomBytes(32).toString("base64url");
 
-function principal(role: "owner" | "member") {
+function principal(role: "owner" | "member", domain: string) {
   const key = randomBytes(20);
-  const email = role + "@night.invalid";
+  const email = role + "@" + domain;
   const factor = randomUUID();
   const user = {
     id: randomUUID(),
@@ -42,9 +42,10 @@ type Session = {
 
 export async function startAuth(
   handle?: (body: unknown, token: string, origin: string) => Promise<unknown>,
+  domain: "night.invalid" | "nba-guard.invalid" = "night.invalid",
 ) {
-  const owner = principal("owner");
-  const member = principal("member");
+  const owner = principal("owner", domain);
+  const member = principal("member", domain);
   const sessions = new Map<string, Session>();
   function current(token: string) {
     const session = sessions.get(token);
@@ -107,6 +108,11 @@ export async function startAuth(
       const account = session?.account;
       const path = req.url?.split("?")[0];
       if (req.method === "GET") {
+        if (
+          domain === "nba-guard.invalid" &&
+          req.url === "/rest/v1/rpc/nba_guard_access"
+        )
+          return reply(authorize(token) === "owner");
         if (path === "/rest/v1/community_profiles" && account)
           return reply([
             {
