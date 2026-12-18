@@ -102,7 +102,8 @@ export async function GET(
     });
     const seen = new Set<string>();
     for (const team of sheet.teams) {
-      for (const final of team.finals) {
+      // Link the most recent box scores; the full sample stays on the sheet.
+      for (const final of team.finals.slice(0, 5)) {
         if (!/^\d+$/.test(final.providerId) || seen.has(final.providerId))
           continue;
         seen.add(final.providerId);

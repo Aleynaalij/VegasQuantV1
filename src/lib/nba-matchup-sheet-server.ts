@@ -2,6 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { nbaLogoCode } from "./nba-home";
 import { nbaSheetAvailability } from "./nba-matchup-sheet";
+import { propMarkets, type GameLine } from "./nba-sheet-board";
+
+/** Completed team finals each side of the sheet looks back over. */
+export const SHEET_FINALS = 20;
 
 const GAME_FIELDS =
   "id,provider_id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,venue,season,season_type,status,away_score,home_score";
@@ -55,6 +59,8 @@ export type Player = {
   games: number;
   stats: Record<Stat, number | null>;
   lastPoints: (number | null)[];
+  /** Per-appearance lines, newest first. */
+  log: GameLine[];
 };
 type Final = {
   opponent: string;
@@ -62,6 +68,8 @@ type Final = {
   against: number;
   won: boolean;
   box: Record<Stat, number | null>;
+  /** Opponent team totals in this final. */
+  allowed: Record<Stat, number | null>;
   providerId: string;
 };
 export type Team = {
@@ -72,13 +80,7 @@ export type Team = {
   players: Player[];
 };
 
-const markets = [
-  "h2h",
-  "spreads",
-  "totals",
-  "player_points",
-  "player_rebounds",
-] as const;
+const markets = ["h2h", "spreads", "totals", ...propMarkets] as const;
 type Market = (typeof markets)[number];
 export type Outcome = {
   name: string;
@@ -204,13 +206,23 @@ function profile(
       player.push(b);
       playerRows.set(b.athlete_id, player);
     }
-    const box = Object.fromEntries(
-      stats.map((stat) => {
-        const values = rows.map((r) => r[stat]);
-        const avg = mean(values);
-        return [stat, avg === null ? null : avg * values.length];
-      }),
-    ) as Final["box"];
+    const total = (list: { [k in Stat]: number | null }[]) =>
+      Object.fromEntries(
+        stats.map((stat) => {
+          const values = list.map((r) => r[stat]);
+          const avg = mean(values);
+          return [stat, avg === null ? null : avg * values.length];
+        }),
+      ) as Final["box"];
+    const box = total(rows);
+    const allowed = total(
+      boxes
+        .filter((b) => b.game_id === g.id && b.side === other)
+        .map((b) => ({
+          ...b,
+          attempts: attempts.get(key(b.game_id, b.athlete_id)) ?? null,
+        })),
+    );
     return [
       {
         points,
@@ -218,6 +230,7 @@ function profile(
         won: points > against,
         opponent: g[`${other}_abbreviation`],
         box,
+        allowed,
         providerId: g.provider_id,
       },
     ];
@@ -230,14 +243,21 @@ function profile(
       stats: Object.fromEntries(
         stats.map((s) => [s, mean(rows.map((b) => b[s]))]),
       ) as Player["stats"],
-      lastPoints: rows.map((b) => b.points),
+      lastPoints: rows.slice(0, 5).map((b) => b.points),
+      log: rows.map(({ minutes, points, rebounds, assists, threes }) => ({
+        minutes,
+        points,
+        rebounds,
+        assists,
+        threes,
+      })),
     }))
     .sort(
       (a, b) =>
         (b.stats.minutes ?? 0) - (a.stats.minutes ?? 0) ||
         a.name.localeCompare(b.name),
     )
-    .slice(0, 10);
+    .slice(0, 12);
   return { name, code, logo: image, finals, players };
 }
 
@@ -277,31 +297,46 @@ export async function loadNbaMatchupSheet(
         .or(`away_abbreviation.eq.${code},home_abbreviation.eq.${code}`)
         .order("tipoff", { ascending: false })
         .order("id")
-        .limit(5)
+        .limit(SHEET_FINALS)
         .returns<SheetGame[]>();
     }),
   );
   if (histories.some((r) => r.error)) throw Error("Game history unavailable");
   const [away, home] = histories.map((r) => r.data ?? []);
   const ids = [...new Set([...away, ...home].map((g) => g.id))];
+  // Up to 40 finals of both rosters exceed one response page, so read in
+  // batches small enough to stay well under the API row cap.
+  const batches = Array.from({ length: Math.ceil(ids.length / 8) }, (_, i) =>
+    ids.slice(i * 8, i * 8 + 8),
+  );
   const [box, shots, observed, awayLogo, homeLogo] = await Promise.all([
-    ids.length
-      ? db
+    Promise.all(
+      batches.map((chunk) =>
+        db
           .from("nba_player_results")
           .select(
             "game_id,athlete_id,side,player,position,minutes,points,rebounds,assists,threes,steals,blocks,turnovers",
           )
-          .in("game_id", ids)
+          .in("game_id", chunk)
           .eq("played", true)
-          .returns<Box[]>()
-      : { data: [] as Box[], error: null },
-    ids.length
-      ? db
+          .returns<Box[]>(),
+      ),
+    ).then((rs) => ({
+      data: rs.flatMap((r) => r.data ?? []),
+      error: rs.find((r) => r.error)?.error ?? null,
+    })),
+    Promise.all(
+      batches.map((chunk) =>
+        db
           .from("nba_player_three_attempts")
           .select("game_id,athlete_id,attempts")
-          .in("game_id", ids)
-          .returns<Attempt[]>()
-      : { data: [] as Attempt[], error: null },
+          .in("game_id", chunk)
+          .returns<Attempt[]>(),
+      ),
+    ).then((rs) => ({
+      data: rs.flatMap((r) => r.data ?? []),
+      error: rs.find((r) => r.error)?.error ?? null,
+    })),
     Promise.all(
       markets.map(async (market) => {
         const r = await db
