@@ -23,6 +23,8 @@ export type CheatSheetPayload = {
   slate: string;
   rows: CheatSheetRow[];
   quarterUnavailable?: boolean;
+  /** Players on tonight's teams left out because no stored sportsbook listing verifies their current team. */
+  teamUnverified?: number;
 };
 export type CheatSheetFilters = {
   period: SheetPeriod;

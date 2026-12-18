@@ -146,6 +146,8 @@ test("branded PNG carries provenance and hides stale prices", async () => {
   assert.match(svg, /-110/);
   assert.doesNotMatch(svg, /-999/);
   assert.match(svg, /Pushes: 1/);
+  // Pushes stay separate from misses in the export.
+  assert.match(svg, /1\/3 recorded appearances cleared · Misses: 1 · Pushes: 1/);
   const png = await renderCheatSheetExportPng(input);
   const meta = await sharp(png).metadata();
   assert.equal(meta.format, "png");
@@ -188,4 +190,131 @@ test("a late-evening sheet anchors to tomorrow after the last tipoff", async () 
   ];
   assert.equal(nextUpcomingGame(pool, now)?.id, "next");
   assert.equal(nextUpcomingGame(pool.slice(0, 2), now), undefined);
+});
+
+test("current team needs a sportsbook listing for tonight, never the last box-score team", async () => {
+  const { verifiedGamePlayers } = await import("../src/lib/nba-cheat-sheet-loader");
+  const p = (athlete_id: string, player: string, team: string, min: number) =>
+    ({
+      athlete_id, player, team, min, position: null, gp: 2, pts: 10, reb: 4, ast: 3,
+      dd: 0, tpm: 1, tpa: 3, tpaGames: 2,
+      games: [
+        { game: `${athlete_id}-g2`, team, at: "2026-12-16T00:00:00Z", pts: 10, reb: 4, ast: 3, min },
+        { game: `${athlete_id}-g1`, team: "Former Fixtures", at: "2026-12-14T00:00:00Z", pts: 12, reb: 5, ast: 2, min },
+      ],
+    }) as import("../src/lib/nba-research-tab").PlayerLine;
+  const games = [
+    { id: "g-old", away_team: "Old Town", home_team: "East Side" },
+    { id: "g-new", away_team: "New City", home_team: "West Side" },
+  ];
+  const players = [
+    // Traded: last box score was for Old Town, the book lists him in New City's game tonight.
+    p("traded", "Rowan Fixture", "Old Town", 30),
+    // Departed and not listed anywhere tonight: left out of Old Town's game.
+    p("departed", "Ellis Sample", "Old Town", 28),
+    p("staying", "Casey Example", "Old Town", 26),
+    p("twice", "Jordan Placeholder", "East Side", 24),
+    p("same-a", "Morgan Test", "West Side", 22),
+    p("same-b", "Morgan Test", "New City", 20),
+  ];
+  const listing = (...names: string[]) => ({
+    observed_at: "2026-12-18T15:00:00Z",
+    payload: {
+      book: "Fixture Book",
+      market: "player_points",
+      outcomes: names.flatMap((description) => [
+        { name: "Over", description, point: 10.5, price: -110 },
+        { name: "Under", description, point: 10.5, price: -110 },
+      ]),
+    },
+  });
+  const { byGame, unverified } = verifiedGamePlayers(
+    games,
+    players,
+    new Map([
+      ["g-old", [listing("Casey Example", "Jordan Placeholder", "Morgan Test")]],
+      ["g-new", [listing("Rowan Fixture", "Jordan Placeholder", "Morgan Test")]],
+    ]),
+  );
+  assert.deepEqual(byGame.get("g-old")?.map((x) => x.athlete_id), ["staying"]);
+  assert.deepEqual(byGame.get("g-new")?.map((x) => x.athlete_id), ["traded"]);
+  // The traded player keeps the game he played for his former team.
+  assert.deepEqual(
+    byGame.get("g-new")?.[0].games.map((g) => g.team),
+    ["Old Town", "Former Fixtures"],
+  );
+  // Departed (no listing), listed in two games, and an ambiguous name are all left out.
+  assert.equal(unverified, 4);
+  assert.equal(
+    verifiedGamePlayers(games, players, undefined).byGame.get("g-old")?.length,
+    0,
+  );
+});
+
+test("history is joined by athlete ID, so former-team games still count", () => {
+  const score = buildCheatSheetRow(
+    { ...line, side: "over", line: 20 },
+    [
+      { ...g("former-team-game", 22), athleteId: "a" },
+      { ...g("someone-else", 40), athleteId: "b" },
+    ],
+    { asOf, maxAgeMs: 3_600_000 },
+  );
+  assert.deepEqual([score?.hits, score?.sample], [1, 1]);
+});
+
+test("an 11:30 p.m. Eastern tip that has not started keeps tonight's slate", async () => {
+  const { nextUpcomingGame } = await import("../src/lib/nba-tonight");
+  const { etDay } = await import("../src/lib/research-hub");
+  const now = Date.parse("2026-12-19T04:00:00Z"); // Fri 11:00 p.m. Eastern
+  const pool = [
+    { id: "late", tipoff: "2026-12-19T04:30:00Z", tipoff_tbd: false },
+    { id: "tomorrow", tipoff: "2026-12-20T00:00:00Z", tipoff_tbd: false },
+  ];
+  const anchor = nextUpcomingGame(pool, now);
+  assert.equal(anchor?.id, "late");
+  assert.equal(etDay(anchor!.tipoff), etDay("2026-12-19T01:00:00Z"));
+  // Once it tips, the sheet moves to the next day's games.
+  assert.equal(nextUpcomingGame(pool, Date.parse("2026-12-19T04:31:00Z"))?.id, "tomorrow");
+});
+
+test("non-members and unverified ages get neither JSON nor PNG, and no research is read", async () => {
+  const original = globalThis.fetch;
+  let allowed = false,
+    verified = true,
+    researchReads = 0;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
+    assert.equal(headers.get("authorization"), "Bearer synthetic");
+    if (url.pathname === "/auth/v1/user")
+      return Response.json({ id: "reader", email_confirmed_at: "2026-01-01T00:00:00Z" });
+    if (url.pathname.endsWith("/membership_status")) return Response.json({ allowed });
+    if (url.pathname.endsWith("/age_verification_status"))
+      return Response.json({ required: true, verified });
+    researchReads++;
+    return Response.json([]);
+  };
+  try {
+    const { GET } = await import("../src/app/api/nba/cheat-sheet/route");
+    const get = (suffix: string) =>
+      GET(
+        new Request("https://example.invalid/api/nba/cheat-sheet" + suffix, {
+          headers: { authorization: "Bearer synthetic" },
+        }),
+      );
+    for (const [member, age] of [[false, true], [true, false]] as const) {
+      allowed = member;
+      verified = age;
+      for (const suffix of ["", "?format=png"]) {
+        const response = await get(suffix);
+        assert.equal(response.status, 403);
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+        assert.notEqual(response.headers.get("content-type"), "image/png");
+      }
+    }
+    assert.equal(researchReads, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

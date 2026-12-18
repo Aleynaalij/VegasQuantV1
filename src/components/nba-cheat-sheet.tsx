@@ -262,6 +262,13 @@ export default function NbaCheatSheet() {
                 : "First-quarter research references are not sportsbook quotes."}
             </p>
           )}
+          {data.teamUnverified ? (
+            <p>
+              {data.teamUnverified === 1
+                ? "1 player on tonight’s teams is left out: no sportsbook listing for tonight verifies his current team."
+                : `${data.teamUnverified} players on tonight’s teams are left out: no sportsbook listing for tonight verifies their current team.`}
+            </p>
+          ) : null}
           <p role="status">
             {filtered.length
               ? `${page * SHEET_PAGE_SIZE + 1}–${page * SHEET_PAGE_SIZE + visible.length} of ${filtered.length} results`
@@ -313,7 +320,7 @@ export default function NbaCheatSheet() {
                 </div>
                 <p>
                   {r.sample
-                    ? `Cleared in ${r.hits} of ${r.sample} recorded appearances${r.pushes ? ` · ${r.pushes} ${r.pushes === 1 ? "push" : "pushes"}` : ""}`
+                    ? `Cleared in ${r.hits} of ${r.sample} recorded appearances · ${r.misses} missed${r.pushes ? ` · ${r.pushes} ${r.pushes === 1 ? "push" : "pushes"}` : ""}`
                     : "No recorded appearances for this sample"}
                 </p>
                 {r.href?.startsWith("/nba/") && (

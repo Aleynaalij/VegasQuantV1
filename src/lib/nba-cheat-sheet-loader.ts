@@ -33,6 +33,67 @@ const slateDate = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+type PropRow = {
+  observed_at?: string | null;
+  payload?: {
+    book?: string;
+    market?: string;
+    outcomes?: { name?: string; description?: string }[];
+  } | null;
+};
+
+/**
+ * A player's latest box-score team is not proof of his current team (trades). A player counts
+ * for tonight's game only when a stored sportsbook prop for that game names him, his name maps
+ * to exactly one athlete, and no other game on the slate also lists him. History stays joined by
+ * athlete ID, so a traded player keeps games played for his former team. Everyone else on
+ * tonight's teams is left out and counted, so the page can explain the gap.
+ */
+export function verifiedGamePlayers(
+  games: readonly { id: string; home_team: string; away_team: string }[],
+  players: readonly PlayerLine[],
+  propRows: ReadonlyMap<string, readonly PropRow[]> | undefined,
+) {
+  const byName = new Map<string, PlayerLine | null>();
+  for (const p of players) {
+    const key = nameKey(p.player);
+    const seen = byName.get(key);
+    byName.set(
+      key,
+      seen === undefined || seen?.athlete_id === p.athlete_id ? p : null,
+    );
+  }
+  const listed = new Map<string, Set<string>>();
+  for (const game of games)
+    for (const { payload } of propRows?.get(game.id) ?? [])
+      for (const o of payload?.outcomes ?? []) {
+        if ((o.name !== "Over" && o.name !== "Under") || !o.description)
+          continue;
+        const player = byName.get(nameKey(o.description));
+        if (!player) continue;
+        const at = listed.get(player.athlete_id) ?? new Set<string>();
+        at.add(game.id);
+        listed.set(player.athlete_id, at);
+      }
+  const byGame = new Map<string, PlayerLine[]>(games.map((g) => [g.id, []]));
+  for (const p of players) {
+    const at = listed.get(p.athlete_id);
+    if (at?.size === 1) byGame.get([...at][0])?.push(p);
+  }
+  for (const list of byGame.values())
+    list.sort(
+      (a, b) => b.min - a.min || a.athlete_id.localeCompare(b.athlete_id),
+    );
+  const verified = new Set(
+    [...byGame.values()].flat().map((p) => p.athlete_id),
+  );
+  const teams = new Set(games.flatMap((g) => [g.home_team, g.away_team]));
+  const unverified = players.filter(
+    (p) => teams.has(p.team) && !verified.has(p.athlete_id),
+  ).length;
+  return { byGame, unverified };
+}
+
 export async function loadHomeCheatSheet(
   db: SupabaseClient,
   asOf = Date.now(),
@@ -54,12 +115,13 @@ export async function loadHomeCheatSheet(
   };
   const candidates: Candidate[] = [];
   const groups: { game: (typeof games)[number]; players: PlayerLine[] }[] = [];
+  const { byGame, unverified } = verifiedGamePlayers(
+    dayGames,
+    slate.lines,
+    slate.propRows,
+  );
   for (const game of dayGames) {
-    const players = slate.lines
-      .filter((p) => p.team === game.home_team || p.team === game.away_team)
-      .sort(
-        (a, b) => b.min - a.min || a.athlete_id.localeCompare(b.athlete_id),
-      );
+    const players = byGame.get(game.id) ?? [];
     groups.push({ game, players });
     const seen = new Set<string>();
     for (const { observed_at, payload } of slate.propRows?.get(game.id) ?? []) {
@@ -251,5 +313,5 @@ export async function loadHomeCheatSheet(
       a.player.localeCompare(b.player) ||
       a.id.localeCompare(b.id),
   );
-  return { slate: id, rows, quarterUnavailable };
+  return { slate: id, rows, quarterUnavailable, teamUnverified: unverified };
 }

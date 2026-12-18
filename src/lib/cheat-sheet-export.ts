@@ -62,7 +62,7 @@ export function buildCheatSheetExportSvg({ slate, filters, rows }: Input) {
           y + 114,
           20,
           r.sample
-            ? `${r.hits}/${r.sample} recorded appearances cleared${r.pushes ? " · Pushes: " + r.pushes : ""}`
+            ? `${r.hits}/${r.sample} recorded appearances cleared · Misses: ${r.misses}${r.pushes ? " · Pushes: " + r.pushes : ""}`
             : "No recorded sample",
           "#f4cf91",
         )
