@@ -1726,9 +1726,9 @@ export function Home3View({
         {/* Approved headlines lead Home, above the sports and tools (Mike, Dec 12). */}
         <HeadlineHero onShown={setHeadlines} />
         <SportChips />
-        {cheatSheetEntry}
         <ReplayRail />
         <ToolRail />
+        {cheatSheetEntry}
         <Ticker rows={rows} />
         <div className="h3-workspace">
           <div className="h3-workspace-main">
