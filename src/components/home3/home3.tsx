@@ -200,14 +200,23 @@ function useEdges() {
     const load = async (current: () => boolean) => {
       if (!current()) return;
       try {
-        const a = await supabase.rpc("membership_status");
-        if (!current()) return;
-        const member = !a.error && a.data?.allowed === true;
-        if (!member && slate.current?.member) {
+        // The membership check and the slate's public reads run side by side; only the member-only
+        // reads inside loadSlate wait for the answer.
+        const membership = Promise.resolve(
+          supabase.rpc("membership_status"),
+        ).then(
+          (a) => !a.error && a.data?.allowed === true,
+          () => false,
+        );
+        void membership.then((member) => {
+          if (!current() || member || !slate.current?.member) return;
           slate.current = null;
           setEdges(emptyEdges("loading"));
-        }
-        const data = await loadSlate(member);
+        });
+        const [data, member] = await Promise.all([
+          loadSlate(membership, undefined, supabase, false, undefined, true),
+          membership,
+        ]);
         if (!current()) return;
         slate.current = { member, data };
         rebuild();
