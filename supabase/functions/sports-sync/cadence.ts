@@ -2,14 +2,14 @@
 // Spreads the refreshes left today evenly until the last priced tip-off of the ET day, so the
 // evening slate still has current prices. Only games a book has priced count: listed games that
 // never get odds (early tournament slots, placeholders) must not burn the budget.
-export const DAILY_CAP: Record<string, number> = { nhl: 300, ncaab: 50, soccer: 40 }; // mirrors sports_reserve_credits
-/** Soccer splits its 40-credit day: 20 for match lines (as before player props) and 20 for props, so
- *  a busy lines morning can never starve the pre-kickoff prop pulls, or the other way round.
- *  NHL (Mike, Dec 11: double the allowance) splits 300: 60 for game lines and 240 for player props.
- *  At 150 shared, lines paced against the whole day and props ran it dry by mid-morning, leaving
- *  the evening slate, when members look, with no current prices. */
-export const LINES_CAP: Record<string, number> = { soccer: 20, nhl: 60 };
-export const PROP_CAP: Record<string, number> = { soccer: 20, nhl: 240 };
+// Sized for the 100,000-credit monthly plan (Mike, Dec 19).
+export const DAILY_CAP: Record<string, number> = { nhl: 600, ncaab: 300, soccer: 200 }; // mirrors sports_reserve_credits
+/** Soccer splits its 200-credit day: 40 for match lines and 160 for player props, so a busy lines
+ *  morning can never starve the pre-kickoff prop pulls, or the other way round.
+ *  NHL splits 600: 120 for game lines and 480 for player props (the same 1:4 split as at 300, when
+ *  props running the shared day dry by mid-morning left the evening slate with no current prices). */
+export const LINES_CAP: Record<string, number> = { soccer: 40, nhl: 120 };
+export const PROP_CAP: Record<string, number> = { soccer: 160, nhl: 480 };
 /** Whether a lines refresh fits the sport's lines share (sports without a split use the daily cap). */
 export function linesAllowed(sport: string, linesReserved: number, cost: number) {
   const cap = LINES_CAP[sport];
@@ -32,7 +32,7 @@ export function soccerPropRequest(enabled: boolean, remaining: number, dueInclud
 
 export const NHL_SOG = "player_shots_on_goal";
 /** Game-line markets per sport; The Odds API charges one credit per market per refresh. NCAAB
- *  totals share the same 50-credit day, so they cost refreshes, not extra credits. */
+ *  totals share the same 300-credit day, so they cost refreshes, not extra credits. */
 export const MARKETS: Record<string, string> = { nhl: "h2h,totals", ncaab: "h2h,spreads,totals", soccer: "h2h,totals" };
 export const COST: Record<string, number> = { nhl: 2, ncaab: 3, soccer: 2 };
 /** With no priced match left today, wait this long: Premier League matches cluster on a few days. */

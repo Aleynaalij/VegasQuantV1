@@ -6,7 +6,7 @@
 const MIN = 60000,
   H = 60 * MIN;
 /** Daily credit cap for every non-EPL competition together (mirrors sports_reserve_credits). */
-export const COMPETITION_CAP = 900;
+export const COMPETITION_CAP = 1500;
 /** Lines for one league: every 30 minutes inside 2 hours of its next kickoff, every 2 hours inside
  *  a day, every 8 hours inside a week, and never with nothing on its schedule. */
 export function competitionLinesDue(kickoffs: number[], last: number | null, now: number) {

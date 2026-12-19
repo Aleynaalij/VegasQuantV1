@@ -499,7 +499,7 @@ test("Soccer props are pulled inside 24 hours and again inside the last 3", () =
   assert.equal(soccerPropsDue(ko, ko + 1, null), false, "never after kickoff");
 });
 
-test("Soccer's 40 credits split 20 lines and 20 props, with the props ledger resetting each ET day", () => {
+test("Soccer's 200 credits split 40 lines and 160 props, with the props ledger resetting each ET day", () => {
   assert.equal(LINES_CAP.soccer + PROP_CAP.soccer, DAILY_CAP.soccer);
   assert.equal(PROP_COST.soccer, SYNC_PROP_MARKETS.soccer.split(",").length, "one credit per market");
   assert.ok(PROP_COST.soccer <= 3, "sports_reserve_credits refuses more than 3 per call");
@@ -512,16 +512,16 @@ test("Soccer's 40 credits split 20 lines and 20 props, with the props ledger res
   assert.equal(propCreditsToday(cache, now + 24 * H), 0, "a new ET day starts at zero");
   prunePropCache(cache, now);
   assert.deepEqual(Object.keys(cache).sort(), ["_credits", "fresh"]);
-  // Lines pace against their own 20, not what props spent.
+  // Lines pace against their own 40, not what props spent.
   const src = readFileSync("supabase/functions/sports-sync/index.ts", "utf8");
   assert.match(src, /cap: LINES_CAP\[sport\] \?\? DAILY_CAP\[sport\]/);
   assert.match(src, /reservedToday\(settings, now\) - propSpent/);
   // Lines stop at their share; pacing alone would only slow them (Codex, PR #370).
-  assert.equal(linesAllowed("soccer", 18, 2), true);
-  assert.equal(linesAllowed("soccer", 19, 2), false);
-  assert.equal(linesAllowed("nhl", 58, 2), true, "NHL lines stop at their 60 of 300");
-  assert.equal(linesAllowed("nhl", 59, 2), false);
-  assert.equal(linesAllowed("ncaab", 48, 3) && linesAllowed("ncaab", 60, 3), true, "no split for college: the daily cap applies");
+  assert.equal(linesAllowed("soccer", 38, 2), true);
+  assert.equal(linesAllowed("soccer", 39, 2), false);
+  assert.equal(linesAllowed("nhl", 118, 2), true, "NHL lines stop at their 120 of 600");
+  assert.equal(linesAllowed("nhl", 119, 2), false);
+  assert.equal(linesAllowed("ncaab", 48, 3) && linesAllowed("ncaab", 290, 3), true, "no split for college: the daily cap applies");
   assert.match(src, /linesAllowed\(sport, linesReserved, COST\[sport\]\) &&/);
   // The props ledger is saved with the reservation, before the paid request can fail.
   const spend = src.indexOf("spendPropCredits(cache, now, cost);");
