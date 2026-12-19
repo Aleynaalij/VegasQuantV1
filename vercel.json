@@ -119,6 +119,7 @@
       "claude/live-lines-backoff": false,
       "claude/cheat-sheet-templates": false,
       "claude/cup-player-history": false,
+      "claude/propline-budget": false,
       "claude/cup-shots-unknown": false
     }
   },

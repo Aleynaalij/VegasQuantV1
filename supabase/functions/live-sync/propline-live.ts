@@ -4,7 +4,11 @@
  * total and moneyline, freshly updated. A PropLine event is tied to an ESPN game only when both
  * teams match one live game and nothing else; otherwise it is skipped, never guessed.
  */
-import { PropLineLimited, retryAfterMs } from "./propline-gate.ts";
+import {
+  observeQuota,
+  PropLineLimited,
+  retryAfterMs,
+} from "./propline-gate.ts";
 
 export type BoardSport =
   | "nfl"
@@ -330,6 +334,7 @@ export async function readPropLine(
       redirect: "error",
       signal: AbortSignal.timeout(12000),
     });
+    observeQuota(r.headers);
     if (!r.ok) {
       status = r.status;
       // Only the parsed wait is kept from a refusal: a number, never header text.

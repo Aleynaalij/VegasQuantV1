@@ -45,6 +45,13 @@ import type {
   SportGame,
 } from "../../../src/lib/sport-contract.ts";
 import { propLineSnapshots, readPropLine, upcomingEpl } from "./propline.ts";
+import {
+  noteRequests,
+  propLineGate,
+  PropLineLimited,
+  recordRecovery,
+  recordRefusal,
+} from "../live-sync/propline-gate.ts";
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -179,13 +186,28 @@ Deno.serve(async (req: Request) => {
       // One bulk read per successful schedule refresh, independent of The Odds API.
       if (sport === "soccer" && scheduleDue && !errors.length && settings.props_enabled &&
           Deno.env.get("PROPLINE_EPL_ENABLED") === "true" && games.some(g => upcomingEpl(g, now))) {
+        const key = Deno.env.get("PROPLINE_API_KEY") ?? "";
+        let asked = false;
+        let refused = false;
         try {
-          const data = await readPropLine(Deno.env.get("PROPLINE_API_KEY") ?? "");
+          // PropLine refused recently: every caller waits out the same pause.
+          const gate = await propLineGate(db, Date.now());
+          if (gate.until !== null) throw Error("PropLine paused");
+          asked = true;
+          const data = await readPropLine(key);
+          if (gate.pending) await recordRecovery(db, "sports-sync").catch(() => {});
           const snapshots = propLineSnapshots(data, games, Date.now());
           if (snapshots.length) await rpc("ingest_sports_books", { p: { sport, snapshots } });
         } catch (e) {
-          const http = e instanceof Error ? e.message.match(/\(HTTP \d{1,3}\)/)?.[0] : null;
+          if (e instanceof PropLineLimited) {
+            refused = true;
+            await recordRefusal(db, "sports-sync", e.retryAfter, Date.now()).catch(() => null);
+          }
+          const http = e instanceof Error ? e.message.match(/\(HTTP \d{1,3}\)|paused/)?.[0] : null;
           errors.push(`PropLine soccer quotes unavailable${http ? ` ${http}` : ""}`);
+        } finally {
+          // Counted whether it succeeded or not: an attempt spends the daily allowance.
+          if (asked && key.trim()) await noteRequests(db, 1, refused);
         }
       }
       // Free matchup summaries carry provider-described injuries/rosters; no clearance inferred from absence.
