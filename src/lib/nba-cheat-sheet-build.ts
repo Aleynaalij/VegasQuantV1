@@ -213,6 +213,16 @@ const rowId = (...parts: (string | number)[]) =>
     .replace(/[^\w.|+-]/g, "_")
     .slice(0, 160);
 
+/** FNV-1a: a short fingerprint that changes when a price, capture time or result changes. */
+function fingerprint(v: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < v.length; i++) {
+    h ^= v.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
 export type NbaRowOptions = {
   basis: SheetBasis;
   lines: SheetLines;
@@ -262,17 +272,7 @@ export function buildNbaSheetRows(
     const v = values(p, market, period);
     if (!v.length) return;
     const stat = statParam[market];
-    rows.push({
-      id: rowId(
-        p.id,
-        p.gameId,
-        period,
-        market,
-        side,
-        line,
-        quote?.book ?? (alt ? "alt" : "ref"),
-        basis,
-      ),
+    const row: Omit<CheatSheetRow, "id"> = {
       gameId: p.gameId,
       athleteId: p.id,
       player: p.name,
@@ -301,6 +301,13 @@ export function buildNbaSheetRows(
               }),
           }
         : {}),
+    };
+    // The identity plus a fingerprint of what the member sees, so the PNG route rejects a sheet
+    // whose price, capture time or record changed since it was shown.
+    const { href: _href, ...shown } = row;
+    rows.push({
+      id: `${rowId(p.id, p.gameId, period, market, side, line, quote?.book ?? (alt ? "alt" : "ref"), basis)}|${fingerprint(JSON.stringify(shown))}`,
+      ...row,
     });
   };
   if (lines === "main") {
@@ -372,16 +379,19 @@ export function rescoreRow(
     Date.parse(game.tipoff),
   );
   if (line === row.line) return row;
-  // A sportsbook price belongs to its own line only.
-  const quote = data.quotes.find(
-    (q) =>
-      q.athleteId === row.athleteId &&
-      q.gameId === row.gameId &&
-      q.market === row.market &&
-      q.side === row.side &&
-      q.line === line &&
-      (!row.book || q.book === row.book),
-  );
+  // A sportsbook price belongs to its own line only, and every stored quote is full game.
+  const quote =
+    row.period !== "full"
+      ? undefined
+      : data.quotes.find(
+          (q) =>
+            q.athleteId === row.athleteId &&
+            q.gameId === row.gameId &&
+            q.market === row.market &&
+            q.side === row.side &&
+            q.line === line &&
+            (!row.book || q.book === row.book),
+        );
   return {
     ...row,
     line,

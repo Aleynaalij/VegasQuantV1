@@ -248,3 +248,36 @@ test("basis and line type round-trip through the query string", () => {
   assert.equal(sheetFilters(new URLSearchParams("basis=season")), null);
   assert.equal(sheetFilters(new URLSearchParams("lines=ladder")), null);
 });
+
+test("a first-quarter line never borrows a full-game price", () => {
+  const rows = buildNbaSheetRows(data, { basis: "recent", lines: "alt" });
+  const q1 = rows.find(
+    (r) => r.period === "q1" && r.market === "points" && r.side === "over",
+  )!;
+  const moved = rescoreRow(data, q1, 21.5)!;
+  assert.deepEqual(
+    [moved.book, moved.price, moved.status],
+    [null, null, "reference"],
+  );
+});
+
+test("row ids change when a price or capture time changes on the same line", () => {
+  const id = (d: NbaSheetData) =>
+    buildNbaSheetRows(d, { basis: "recent", lines: "main" }).find(
+      (r) => r.book === "Book One" && r.side === "over",
+    )!.id;
+  const before = id(data);
+  const repriced = {
+    ...data,
+    quotes: data.quotes.map((q, i) => (i === 0 ? { ...q, price: -130 } : q)),
+  };
+  const recaptured = {
+    ...data,
+    quotes: data.quotes.map((q, i) =>
+      i === 0 ? { ...q, observedAt: day(0.05) } : q,
+    ),
+  };
+  assert.notEqual(id(repriced), before);
+  assert.notEqual(id(recaptured), before);
+  assert.equal(id(structuredClone(data)), before);
+});
