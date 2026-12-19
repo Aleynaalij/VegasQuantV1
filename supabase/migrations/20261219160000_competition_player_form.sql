@@ -36,6 +36,15 @@ language sql stable security definer set search_path='' as $$
   where a.event is null or (a.players is null and a.attempts<3 and a.checked_at<now()-interval '12 hours')
  ) t where r<=least(greatest(per_league,1),40)
 $$;
+-- A summary is verified only when it carries players and agrees with the stored final.
+create function private.competition_form_verified(b jsonb) returns boolean
+language sql stable security definer set search_path='' as $$
+ select jsonb_typeof(b->'players')='array' and exists(select 1 from private.competition_finals(b->>'league') f
+  where f.event=b->>'event' and f.kickoff=(b->>'kickoff')::timestamptz
+  and f.home->>'provider_id'=b->>'homeId' and f.away->>'provider_id'=b->>'awayId'
+  and f.hg=(b->>'hg')::int and f.ag=(b->>'ag')::int)
+$$;
+revoke all on function private.competition_form_verified(jsonb) from public,anon,authenticated,service_role;
 create function public.competition_form_save(batch jsonb) returns integer
 language plpgsql security definer set search_path='' as $$
 declare n integer;
@@ -43,17 +52,15 @@ begin
  if jsonb_typeof(batch)<>'array' or jsonb_array_length(batch)>400 then raise invalid_parameter_value; end if;
  insert into private.competition_appearances(league,event,players)
  select b->>'league',b->>'event',b->'players' from jsonb_array_elements(batch) b
- where jsonb_typeof(b->'players')='array'
- and exists(select 1 from private.competition_finals(b->>'league') f where f.event=b->>'event'
-  and f.kickoff=(b->>'kickoff')::timestamptz and f.home->>'provider_id'=b->>'homeId' and f.away->>'provider_id'=b->>'awayId'
-  and f.hg=(b->>'hg')::int and f.ag=(b->>'ag')::int)
+ where private.competition_form_verified(b)
  on conflict(league,event) do update set players=excluded.players,checked_at=now()
  where private.competition_appearances.players is null;
  get diagnostics n=row_count;
- -- Summaries that failed the checks: count the attempt, keep no players.
+ -- Everything else (failed checks, or a summary that disagrees with the stored result) counts as
+ -- an attempt without players, so it waits twelve hours and stops after three tries.
  insert into private.competition_appearances(league,event,players)
  select b->>'league',b->>'event',null from jsonb_array_elements(batch) b
- where b->'players' is null or jsonb_typeof(b->'players')='null'
+ where not private.competition_form_verified(b)
  on conflict(league,event) do update set attempts=private.competition_appearances.attempts+1,checked_at=now()
  where private.competition_appearances.players is null;
  return n;

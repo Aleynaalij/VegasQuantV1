@@ -113,10 +113,15 @@ const save = async (batch) =>
     ])
   ).rows[0].n;
 
-// A summary that disagrees with the stored result is not saved.
+// A summary that disagrees with the stored result is not saved, and counts as an attempt.
 assert.equal(await save([row({ hg: 3 })]), 0);
+assert.ok(
+  !(await missing()).some((x) => x.league === "esp.1" && x.event === "700001"),
+  "a rejected summary waits twelve hours instead of being re-read every run",
+);
 assert.equal(await save([row({ awayId: "13" })]), 0);
 assert.equal(await save([row({ league: "fra.1" })]), 0);
+// A later summary that does agree still fills the record.
 assert.equal(await save([row()]), 1);
 assert.equal(await save([row()]), 0, "a verified record is never replaced");
 
