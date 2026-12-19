@@ -5,7 +5,6 @@ import { nameKey, type PlayerLine } from "./nba-research-tab";
 import {
   buildCheatSheetRow,
   type SheetLine,
-  type SheetMarket,
 } from "./nba-cheat-sheet-scoring";
 import type {
   CheatSheetPayload,
@@ -13,6 +12,7 @@ import type {
 } from "./nba-cheat-sheet-contract";
 import { layLineCurrent } from "./lay-slip";
 
+type NbaMarket = "points" | "rebounds" | "assists" | "threes";
 const markets = {
   player_points: "points",
   player_rebounds: "rebounds",
@@ -266,7 +266,7 @@ export async function loadHomeCheatSheet(
         completedAt: g.day,
         market: line.market,
         period: line.period,
-        value: g[line.period]?.[line.market as SheetMarket] ?? null,
+        value: g[line.period]?.[line.market as NbaMarket] ?? null,
       })),
       { asOf, maxAgeMs: current ? Number.MAX_SAFE_INTEGER : 0 },
     );
@@ -296,7 +296,7 @@ export async function loadHomeCheatSheet(
         game: game.id,
         athlete: player.athlete_id,
         stat: { points: "pts", rebounds: "reb", assists: "ast", threes: "tpm" }[
-          line.market
+          line.market as NbaMarket
         ],
         ...(line.period === "q1" ? { scope: "q1" } : {}),
       });

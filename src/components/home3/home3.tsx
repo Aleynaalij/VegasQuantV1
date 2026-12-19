@@ -1670,6 +1670,9 @@ export function Home3View({
     <div className="h3-section">
       <Link className="vq-btn" href="/nba/cheat-sheet">
         Build My Cheat Sheet
+      </Link>{" "}
+      <Link className="vq-btn" href="/nhl/cheat-sheet">
+        Build My NHL Cheat Sheet
       </Link>
     </div>
   );

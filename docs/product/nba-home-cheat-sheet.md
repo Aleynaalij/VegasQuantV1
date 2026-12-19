@@ -38,3 +38,9 @@ Players on tonight's teams who can't be verified this way are left out, and the 
 | Slate date, filters, branding, disclaimer | Vegas Quant |
 
 Removing prices does not by itself make forwarding real quotes permissible. Lines, books and capture times are still provider data. External sharing stays pending a terms review. There has been no vendor outreach.
+
+## NHL (`/nhl/cheat-sheet`)
+
+Same page, gates, filters, refresh-before-download rule and PNG. The only sportsbook source is the FanDuel shots-on-goal and goals lines the scheduled pull already stores. A line appears only while it is current, and only when both sides are priced (the same reader as Build a Lay). Points aren't offered: stored NHL box scores have no assists, so they couldn't be settled. There is no period filter.
+
+Identity and team follow the NBA rule. FanDuel names the player only, so the name must match exactly one skater who has played for either team this season, and no other game tonight may list him. Recent form is joined by athlete ID across every team he has played for, using recorded finals only (`nhl_skater_games` plus `sports_result_progress` FINAL). The slate is the Eastern date of the next game that hasn't started.

@@ -1,5 +1,12 @@
 export type SheetPeriod = "full" | "q1";
-export type SheetMarket = "points" | "rebounds" | "assists" | "threes";
+export type SheetMarket =
+  | "points"
+  | "rebounds"
+  | "assists"
+  | "threes"
+  | "shots"
+  | "goals";
+export type SheetSport = "nba" | "nhl";
 export type SheetLine = {
   gameId: string;
   athleteId: string;

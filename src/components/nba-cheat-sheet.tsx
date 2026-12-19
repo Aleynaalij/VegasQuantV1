@@ -29,14 +29,18 @@ const eastern = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 class SheetChangedError extends Error {}
-async function readSheet(q: URLSearchParams, signal?: AbortSignal) {
+async function readSheet(
+  sport: "nba" | "nhl",
+  q: URLSearchParams,
+  signal?: AbortSignal,
+) {
   if (process.env.VQ_COMBINED_STAGE_BUILD === "1")
     throw Error("Cheat sheets aren’t enabled in this preview.");
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) throw Error("Sign in to build your cheat sheet.");
-  const r = await fetch("/api/nba/cheat-sheet?" + q, {
+  const r = await fetch(`/api/${sport}/cheat-sheet?` + q, {
     cache: "no-store",
     redirect: "error",
     signal,
@@ -49,7 +53,13 @@ async function readSheet(q: URLSearchParams, signal?: AbortSignal) {
   }
   return r;
 }
-export default function NbaCheatSheet() {
+export default function NbaCheatSheet({
+  sport = "nba",
+}: {
+  /** NBA has quarter research; NHL is full game only. */
+  sport?: "nba" | "nhl";
+}) {
+  const label = sport === "nhl" ? "NHL" : "NBA";
   const [data, setData] = useState<CheatSheetPayload | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +79,7 @@ export default function NbaCheatSheet() {
       setError("");
       setFilters(initial);
       setPage(0);
-      void readSheet(new URLSearchParams(), ac.signal)
+      void readSheet(sport, new URLSearchParams(), ac.signal)
         .then((r) => r.json())
         .then((payload: CheatSheetPayload) => {
           if (!ac.signal.aborted && generation.current === index) setData(payload);
@@ -99,7 +109,7 @@ export default function NbaCheatSheet() {
       ac.abort();
       subscription.unsubscribe();
     };
-  }, []);
+  }, [sport]);
   const rows = data?.rows ?? [];
   const base = rows.filter(
     (r) => r.period === filters.period && r.status !== "unavailable",
@@ -123,7 +133,7 @@ export default function NbaCheatSheet() {
     setBusy(true);
     setError("");
     try {
-      const r = await readSheet(new URLSearchParams());
+      const r = await readSheet(sport, new URLSearchParams());
       const next: CheatSheetPayload = await r.json();
       if (generation.current !== index) return;
       const retained = retainSheetFilters(next.rows, filters);
@@ -153,13 +163,13 @@ export default function NbaCheatSheet() {
         page: String(page),
       });
       for (const r of visible) q.append("row", r.id);
-      const r = await readSheet(q);
+      const r = await readSheet(sport, q);
       const blob = await r.blob();
       if (generation.current !== index) return;
       const href = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = href;
-      a.download = "Vegas-Quant-NBA-" + data.slate + ".png";
+      a.download = `Vegas-Quant-${label}-${data.slate}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(href), 30000);
     } catch (e) {
@@ -200,7 +210,7 @@ export default function NbaCheatSheet() {
       style={{ padding: "1rem" }}
     >
       <h1 id="nba-cheat-title">Build My Cheat Sheet</h1>
-      {!data && !error && <p role="status">Loading tonight’s NBA slate…</p>}
+      {!data && !error && <p role="status">Loading tonight’s {label} slate…</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!data && error && (
@@ -213,6 +223,7 @@ export default function NbaCheatSheet() {
           <p>
             {data.slate} · {sheetFilterLabel(filters, rows)}
           </p>
+          {sport === "nba" && (
           <label>
             Period{" "}
             <select
@@ -224,6 +235,7 @@ export default function NbaCheatSheet() {
               <option value="q1">1st Quarter</option>
             </select>
           </label>
+          )}
           <details style={{ margin: "0.75rem 0" }}>
             <summary>Customize</summary>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
@@ -264,9 +276,11 @@ export default function NbaCheatSheet() {
           )}
           {data.teamUnverified ? (
             <p>
-              {data.teamUnverified === 1
-                ? "1 player on tonight’s teams is left out: no sportsbook listing for tonight verifies his current team."
-                : `${data.teamUnverified} players on tonight’s teams are left out: no sportsbook listing for tonight verifies their current team.`}
+              {sport === "nhl"
+                ? `${data.teamUnverified} listed ${data.teamUnverified === 1 ? "skater is" : "skaters are"} left out: the name didn’t match exactly one player with a verified current team.`
+                : data.teamUnverified === 1
+                  ? "1 player on tonight’s teams is left out: no sportsbook listing for tonight verifies his current team."
+                  : `${data.teamUnverified} players on tonight’s teams are left out: no sportsbook listing for tonight verifies their current team.`}
             </p>
           ) : null}
           <p role="status">
@@ -323,7 +337,7 @@ export default function NbaCheatSheet() {
                     ? `Cleared in ${r.hits} of ${r.sample} recorded appearances · ${r.misses} missed${r.pushes ? ` · ${r.pushes} ${r.pushes === 1 ? "push" : "pushes"}` : ""}`
                     : "No recorded appearances for this sample"}
                 </p>
-                {r.href?.startsWith("/nba/") && (
+                {r.href?.startsWith(`/${sport}/`) && (
                   <Link href={r.href}>View player research for {r.player}</Link>
                 )}
               </li>
