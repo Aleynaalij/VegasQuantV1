@@ -14,6 +14,8 @@ import {
   sheetFilters,
   retainSheetFilters,
   sheetRows,
+  sheetQuery,
+  type CheatSheetFilters,
   type CheatSheetRow,
 } from "../src/lib/nba-cheat-sheet-contract";
 
@@ -118,6 +120,7 @@ test("export and page use identical period, side, market and sportsbook filters"
       book: "Fixture Book",
       side: "under",
       market: "points",
+      min: "0",
     }),
   );
   assert.ok(filter);
@@ -170,13 +173,13 @@ test("anonymous data and PNG requests fail before reading member research", asyn
 
 test("refresh keeps available selections and clears an outgoing game", () => {
   const updated = { ...row, gameId: "next", price: -115 };
-  const filters = {
-    period: row.period, game: row.gameId, market: row.market,
-    side: row.side, book: row.book ?? "",
+  const filters: CheatSheetFilters = {
+    period: row.period, games: [row.gameId], markets: [row.market],
+    side: row.side, books: [row.book ?? ""], min: 0,
   };
   assert.deepEqual(retainSheetFilters([row], filters), filters);
   const retained = retainSheetFilters([updated], filters);
-  assert.deepEqual(retained, { ...filters, game: "" });
+  assert.deepEqual(retained, { ...filters, games: [] });
   assert.deepEqual(sheetRows([updated], retained), [updated]);
   assert.equal(retainSheetFilters([updated], { ...filters, period: "q1" }).period, "q1");
 });
@@ -319,4 +322,70 @@ test("non-members and unverified ages get neither JSON nor PNG, and no research 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+
+const all: CheatSheetFilters = {
+  period: "full", side: "", games: [], markets: [], books: [], min: 0,
+};
+const graded = (id: string, hits: number, sample: number, extra: Partial<CheatSheetRow> = {}) =>
+  ({ ...row, id, player: id, hits, misses: sample - hits, pushes: 0, sample, ...extra }) as CheatSheetRow;
+
+test("builder answers: several games, props and books at once", () => {
+  const rows = [
+    graded("a", 5, 5, { gameId: "g1", market: "points", book: "Book A" }),
+    graded("b", 5, 5, { gameId: "g2", market: "rebounds", book: "Book B" }),
+    graded("c", 5, 5, { gameId: "g3", market: "assists", book: "Book A" }),
+  ];
+  assert.deepEqual(
+    sheetRows(rows, { ...all, games: ["g1", "g2"] }).map((r) => r.id),
+    ["a", "b"],
+  );
+  assert.deepEqual(
+    sheetRows(rows, { ...all, markets: ["points", "assists"], books: ["Book A"] }).map((r) => r.id),
+    ["a", "c"],
+  );
+});
+
+test("100% means every one of at least 5 recorded games; best hit rate sorts first", () => {
+  const rows = [
+    graded("eight-of-ten", 8, 10),
+    graded("four-of-four", 4, 4),
+    graded("ten-of-ten", 10, 10),
+    graded("five-of-five", 5, 5),
+    graded("push", 9, 10, { misses: 0, pushes: 1 }),
+  ];
+  assert.deepEqual(sheetRows(rows, { ...all, min: 100 }).map((r) => r.id), [
+    "ten-of-ten",
+    "five-of-five",
+  ]);
+  assert.deepEqual(sheetRows(rows, { ...all, min: 80 }).map((r) => r.id), [
+    "ten-of-ten",
+    "five-of-five",
+    "push",
+    "eight-of-ten",
+  ]);
+  // Everything: the 4-game record shows, ranked by rate then by the longer record.
+  assert.deepEqual(sheetRows(rows, all).map((r) => r.id), [
+    "ten-of-ten",
+    "five-of-five",
+    "four-of-four",
+    "push",
+    "eight-of-ten",
+  ]);
+});
+
+test("the page's answers round-trip through the export query exactly", () => {
+  const f: CheatSheetFilters = {
+    period: "q1",
+    side: "over",
+    games: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
+    markets: ["points", "threes"],
+    books: ["Book A", "Book B"],
+    min: 80,
+  };
+  assert.deepEqual(sheetFilters(sheetQuery(f)), f);
+  assert.deepEqual(sheetFilters(sheetQuery(all)), all);
+  for (const bad of ["min=50", "game=not-a-uuid", "market=touchdowns", "side=sideways"])
+    assert.equal(sheetFilters(new URLSearchParams(bad)), null);
 });

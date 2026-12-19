@@ -30,6 +30,8 @@ try {
   });
   await ctx.addInitScript(() => {
     sessionStorage.setItem("vq-prompt-shown", "fixture");
+    // The one-time app refresh notice is acknowledged, as for a returning member.
+    localStorage.setItem("vq-app-refresh:00000000-0000-0000-0000-000000000001", "gold-2026-10-22-v2");
     localStorage.setItem("sb-127-auth-token", JSON.stringify({
       access_token: "smoke", refresh_token: "smoke", token_type: "bearer",
       expires_at: Math.floor(Date.now() / 1000) + 86400, expires_in: 86400,
@@ -70,15 +72,30 @@ try {
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await page.getByRole("link", { name: "Build cheat sheet" }).first().click();
   await page.waitForURL("**/nba/cheat-sheet");
-  await page.getByRole("heading", { name: "Build My Cheat Sheet", exact: true }).waitFor();
+  // One question per screen: tap an answer, Continue, and Generate on the last step.
+  const ask = async (title, answer) => {
+    await page.getByRole("heading", { name: title, exact: true }).waitFor();
+    await page.getByRole("button", { name: answer }).click();
+    assert.equal(await page.getByRole("button", { name: answer }).getAttribute("aria-pressed"), "true");
+  };
+  const next = (name = "Continue") => page.getByRole("button", { name, exact: true }).click();
+  await ask("What are you looking for?", /^Overs$/);
+  await next();
+  await ask("Which part of the game?", /^Full game$/);
+  await next();
+  await ask("How strict should it be?", /^Show everything/);
+  await next();
+  await ask("Which games to include?", /^FAL @ OWL/);
+  await next();
+  await ask("Which props do you want?", /^Points/);
+  await next();
+  await ask("Where should we look?", /^Fixture Book/);
+  await next("Generate");
+  await page.getByRole("heading", { name: "Your Cheat Sheet", exact: true }).waitFor();
   await page.getByText("Fixture Player", { exact: true }).first().waitFor();
-  await page.locator("summary").filter({ hasText: "Customize" }).click();
-  const filter = (label) => page.locator("label").filter({ hasText: new RegExp("^" + label + "\\s") }).locator("select");
-  await filter("Market").selectOption("points");
-  await filter("Sportsbook").selectOption(row.book);
-  await filter("Game").selectOption(gameId);
-  await filter("Side").selectOption("over");
-  assert.equal(await page.getByText("Rebounds · Over 8.5").count(), 0);
+  await page.getByText("60%", { exact: true }).waitFor();
+  await page.getByText("6/10", { exact: true }).waitFor();
+  assert.equal(await page.getByText(/Over 8\.5 Rebounds/).count(), 0);
 
   change = true;
   const download = () => page.getByRole("button", { name: "Download shareable PNG", exact: true });
@@ -88,10 +105,8 @@ try {
   assert.equal(delivered, 0, "A conflict must not download a file");
   await page.getByRole("button", { name: "Refresh sheet", exact: true }).click();
   await page.getByText("Sheet refreshed. Review the updated rows before downloading.").waitFor();
-  assert.equal(await filter("Market").inputValue(), "points");
-  assert.equal(await filter("Sportsbook").inputValue(), row.book);
-  assert.equal(await filter("Game").inputValue(), gameId);
-  assert.equal(await filter("Side").inputValue(), "over");
+  // Refresh keeps every answer: still the one game, prop, side and book.
+  await page.getByText(/Overs · Points · FAL @ OWL · Fixture Book/).waitFor();
   await page.getByText(/Fixture Book · -115/).waitFor();
   assert.equal(downloads, 1, "Refresh must not implicitly re-request a PNG");
   const [file] = await Promise.all([page.waitForEvent("download"), download().click()]);
@@ -103,7 +118,7 @@ try {
   assert.equal(observedRequest.book, row.book);
   assert.equal(observedRequest.game, gameId);
   assert.equal(downloads, 2);
-  console.log("Cheat sheet: Home link, mobile-sized filters, stale rejection, refresh, deliberate PNG download PASS.");
+  console.log("Cheat sheet: Home link, step-by-step answers, stale rejection, refresh, deliberate PNG download PASS.");
 } finally {
   await browser.close();
 }
