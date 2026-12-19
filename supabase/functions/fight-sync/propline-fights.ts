@@ -5,7 +5,11 @@
  * bout only when both fighters match one bout on the card and nothing else; otherwise it is
  * skipped rather than guessed.
  */
-import { PropLineLimited, retryAfterMs } from "../live-sync/propline-gate.ts";
+import {
+  observeQuota,
+  PropLineLimited,
+  retryAfterMs,
+} from "../live-sync/propline-gate.ts";
 import type { FightCard } from "../../../src/lib/ufc-card.ts";
 
 type Row = Record<string, unknown>;
@@ -235,6 +239,7 @@ export async function readPropLine(
       redirect: "error",
       signal: AbortSignal.timeout(15000),
     });
+    observeQuota(r.headers);
     if (!r.ok) {
       status = r.status;
       // Only the parsed wait is kept from a refusal: a number, never header text.

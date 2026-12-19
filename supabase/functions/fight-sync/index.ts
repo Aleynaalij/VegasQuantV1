@@ -13,6 +13,13 @@ import {
   mmaKeys,
   readPropLine,
 } from "./propline-fights.ts";
+import {
+  noteRequests,
+  propLineGate,
+  PropLineLimited,
+  recordRecovery,
+  recordRefusal,
+} from "../live-sync/propline-gate.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -56,6 +63,19 @@ Deno.serve(async (req: Request) => {
     return new Response("Unauthorized", { status: 401 });
   const now = Date.now();
   const body = await req.json().catch(() => ({}));
+  // Requests sent to PropLine this run, counted against the daily allowance at the end.
+  let attempts = 0;
+  let refused = false;
+  const key = Deno.env.get("PROPLINE_API_KEY") ?? "";
+  const ask = async (path: string) => {
+    attempts++;
+    try {
+      return await readPropLine(path, key);
+    } catch (e) {
+      if (e instanceof PropLineLimited) refused = true;
+      throw e;
+    }
+  };
   try {
     // Owner probe (feed token only): which MMA market keys PropLine serves. Reports keys and
     // counts, never prices or response bodies.
@@ -71,7 +91,7 @@ Deno.serve(async (req: Request) => {
           ),
         ].map((k) => k.slice(7, -1));
       const report: Record<string, unknown> = {};
-      const events = await readPropLine(`sports/${sport}/events`, key).catch(
+      const events = await ask(`sports/${sport}/events`).catch(
         () => null,
       );
       const first = Array.isArray(events)
@@ -84,7 +104,7 @@ Deno.serve(async (req: Request) => {
           `sports/${sport}/events/${first}/odds`,
         );
       for (const p of paths)
-        report[p] = await readPropLine(p, key)
+        report[p] = await ask(p)
           .then(keysIn)
           .catch(() => "unavailable");
       const tries = (Array.isArray(body.markets) ? body.markets : [])
@@ -92,9 +112,8 @@ Deno.serve(async (req: Request) => {
         .filter((m: string) => /^[a-z0-9_]{1,64}$/.test(m))
         .slice(0, 20);
       for (const m of tries) {
-        report[`odds?markets=${m}`] = await readPropLine(
+        report[`odds?markets=${m}`] = await ask(
           `sports/${sport}/odds?markets=${m}`,
-          key,
         )
           .then((d) => {
             if (!Array.isArray(d)) return "not a list";
@@ -154,12 +173,18 @@ Deno.serve(async (req: Request) => {
     )
       return Response.json({ skipped: "no card this week" });
 
-    const key = Deno.env.get("PROPLINE_API_KEY") ?? "";
+    // PropLine refused recently: every caller waits out the same pause.
+    const gate = await propLineGate(db, now);
+    if (gate.until !== null)
+      return Response.json({
+        skipped: "PropLine paused",
+        paused_until: new Date(gate.until).toISOString(),
+      });
     const pinned = Deno.env.get("PROPLINE_MMA_SPORT")?.trim();
     const sports =
       pinned && /^[a-z0-9_]{1,64}$/.test(pinned)
         ? [pinned]
-        : mmaKeys(await readPropLine("sports", key));
+        : mmaKeys(await ask("sports"));
     const markets = (Deno.env.get("PROPLINE_MMA_MARKETS") ?? "")
       .split(",")
       .map((m) => m.trim())
@@ -167,9 +192,11 @@ Deno.serve(async (req: Request) => {
     const q = `?markets=${(markets.length ? markets : MMA_MARKETS).join(",")}`;
     const events: unknown[] = [];
     for (const s of sports.slice(0, 3)) {
-      const data = await readPropLine(`sports/${s}/odds${q}`, key);
+      const data = await ask(`sports/${s}/odds${q}`);
       if (Array.isArray(data)) events.push(...data);
     }
+    // PropLine answered after a refusal: the next refusal starts a fresh, short pause.
+    if (gate.pending) await recordRecovery(db, "fight-sync").catch(() => {});
     const snapshots = fightSnapshots(events, card, Date.now());
     const saved = snapshots.length
       ? await rpc("ingest_fight_quotes", { p: { sport: "ufc", snapshots } })
@@ -184,9 +211,21 @@ Deno.serve(async (req: Request) => {
       saved,
     });
   } catch (e) {
+    if (e instanceof PropLineLimited) {
+      const p = await recordRefusal(db, "fight-sync", e.retryAfter, Date.now()).catch(
+        () => null,
+      );
+      return Response.json(
+        { error: e.message, paused_until: p ? new Date(p.until).toISOString() : null },
+        { status: 503 },
+      );
+    }
     const m = e instanceof Error ? e.message : "failed";
     console.error(`fight-sync: ${m.slice(0, 120)}`);
     // PropLine and ESPN errors carry no upstream body; database errors are short.
     return Response.json({ error: m.slice(0, 120) }, { status: 502 });
+  } finally {
+    // Counted whether they succeeded or not: an attempt spends the daily allowance.
+    if (key.trim() && attempts) await noteRequests(db, attempts, refused);
   }
 });

@@ -1,6 +1,12 @@
 // Server release artifact. Only public factual references belong here.
 // Approval is external to the request. No client-selectable batch or write API.
-import { reportGames, reportWindow } from "./nfl-report-games";
+import {
+  reportGames,
+  reportWindow,
+  week15Window,
+  week15Games,
+  reportWeek,
+} from "./nfl-report-games";
 import type { ReportedBaseline } from "./nfl-counter";
 import { nflContractSeason } from "./nfl-incentives";
 
@@ -69,13 +75,69 @@ const matches = {
     kickoff: "2026-12-15T01:15:00.000Z",
   },
 } as const;
+const matches15 = {
+  SEAPHI: {
+    event: "401873125",
+    slug: "sea-phi-2026-2-15",
+    kickoff: "2026-12-19T22:00:00.000Z",
+  },
+  MIAGB: {
+    event: "401873133",
+    slug: "mia-gb-2026-2-15",
+    kickoff: "2026-12-20T18:00:00.000Z",
+  },
+  INDTEN: {
+    event: "401873131",
+    slug: "ind-ten-2026-2-15",
+    kickoff: "2026-12-20T18:00:00.000Z",
+  },
+  CLENYG: {
+    event: "401873130",
+    slug: "cle-nyg-2026-2-15",
+    kickoff: "2026-12-20T18:00:00.000Z",
+  },
+  NOTB: {
+    event: "401873134",
+    slug: "no-tb-2026-2-15",
+    kickoff: "2026-12-20T18:00:00.000Z",
+  },
+  NYJARI: {
+    event: "401873135",
+    slug: "nyj-ari-2026-2-15",
+    kickoff: "2026-12-20T21:05:00.000Z",
+  },
+  DALLAR: {
+    event: "401873136",
+    slug: "dal-lar-2026-2-15",
+    kickoff: "2026-12-20T21:25:00.000Z",
+  },
+  DETMIN: {
+    event: "401873138",
+    slug: "det-min-2026-2-15",
+    kickoff: "2026-12-21T01:20:00.000Z",
+  },
+  NEKC: {
+    event: "401873139",
+    slug: "ne-kc-2026-2-15",
+    kickoff: "2026-12-22T01:15:00.000Z",
+  },
+} as const;
+export const week15Release = {
+  task: "nfl-2026-w15-reported",
+  assigned: "Codex",
+  approved: "2026-12-19",
+  ...week15Window,
+  source: "Action Network",
+  url: "https://www.actionnetwork.com/nfl/2026-nfl-contract-incentives-milestones-tracker-player-props-odds",
+} as const;
 type Target = [ReportedBaseline["metric"], number, number, string?];
-type Group = {
+type Group<T extends string = keyof typeof reportGames> = {
+  condition?: string;
   player: string;
   slug: string;
   team: string;
   athlete?: string;
-  room?: keyof typeof reportGames;
+  room?: T;
   targets: Target[];
 };
 // Week 14 finals from the ESPN box score, applied once the game was final.
@@ -326,78 +388,166 @@ const groups: Group[] = [
     athlete: "4259545",
   },
 ];
+const week15Groups: Group<keyof typeof week15Games>[] = [
+  {
+    player: "Emanuel Wilson",
+    slug: "emanuel-wilson",
+    team: "SEA",
+    room: "SEAPHI",
+    athlete: "4887558",
+    targets: [["rushingYards", 600, 562]],
+  },
+  {
+    player: "Isaiah Likely",
+    slug: "isaiah-likely",
+    team: "NYG",
+    room: "CLENYG",
+    athlete: "4361050",
+    targets: [["receivingTouchdowns", 10, 9]],
+  },
+  {
+    player: "Christian Watson",
+    slug: "christian-watson",
+    team: "GB",
+    room: "MIAGB",
+    athlete: "4248528",
+    targets: [["receivingYards", 1200, 1132]],
+  },
+  {
+    player: "Chris Olave",
+    slug: "chris-olave",
+    team: "NO",
+    room: "NOTB",
+    athlete: "4361370",
+    targets: [["receivingYards", 1200, 1150]],
+  },
+  {
+    player: "Jacob Martin",
+    slug: "jake-martin",
+    team: "TEN",
+    room: "INDTEN",
+    targets: [["sacks", 10, 9.5]],
+  },
+  {
+    player: "Tyler Allgeier",
+    slug: "tyler-allgeier",
+    team: "ARI",
+    room: "NYJARI",
+    athlete: "4373626",
+    targets: [["rushingYards", 650, 630]],
+  },
+  {
+    player: "Ryan Flournoy",
+    slug: "ryan-flournoy",
+    team: "DAL",
+    room: "DALLAR",
+    athlete: "5083754",
+    targets: [["receivingYards", 550, 510]],
+    condition: "Dallas must also make the playoffs.",
+  },
+  {
+    player: "T.J. Hockenson",
+    slug: "t-j-hockenson",
+    team: "MIN",
+    room: "DETMIN",
+    athlete: "4036133",
+    targets: [
+      ["receivingYards", 600, 572],
+      ["receptions", 60, 55],
+    ],
+  },
+  {
+    player: "Hunter Henry",
+    slug: "hunter-henry",
+    team: "NE",
+    room: "NEKC",
+    athlete: "3046439",
+    targets: [["receptions", 50, 44]],
+  },
+];
 export function reports(now: number) {
-  const before = Date.parse(release.checked);
-  if (
-    !(now >= before && now < Date.parse(release.expires)) ||
-    nflContractSeason(now) !== 2026
-  )
-    return [];
-  return groups.flatMap(({ player, slug, team, athlete, targets, room }) =>
-    targets.map(([metric, threshold, value, milestone]) => {
-      const done = athlete ? finals[athlete] : undefined;
-      const final =
-        done && now >= Date.parse(done.posted)
-          ? done.credits[metric]
-          : undefined;
-      const match =
-        room && final === undefined
-          ? { ...matches[room], game: reportGames[room] }
-          : null;
-      const source =
-        "https://www.nfl.com/players/" +
-        slug +
-        (["ty-johnson", "tommy-tremble", "treylon-burks"].includes(slug)
-          ? "/stats/logs/"
-          : "/stats/logs/2026/");
-      const baseline: ReportedBaseline | null =
-        match && athlete
-          ? {
-              kind: "reported",
-              team,
-              season: 2026,
-              metric,
-              threshold,
-              value,
-              source,
-              athlete,
-              week: 14,
-              throughWeek: 13,
-              at: before,
-              before,
-              event: match.event,
-              game: match.game,
-              slug: match.slug,
-              start: Date.parse(match.kickoff),
-            }
-          : null;
-      return {
-        id: [release.task, athlete ?? slug, metric, threshold].join("-"),
-        player,
-        team,
-        ...(athlete ? { athlete } : {}),
-        metric,
-        threshold,
-        value: value + (final ?? 0),
-        baseline,
-        source,
-        ...(milestone ? { milestone } : {}),
-        // A finalized row keeps its game room without a live counter.
-        ...(room && final !== undefined
-          ? {
-              settled: {
+  const week = reportWeek(now);
+  if (!week || nflContractSeason(now) !== 2026) return [];
+  const batch = week === 15 ? week15Release : release;
+  const before = Date.parse(batch.checked);
+  const rooms = { ...matches, ...matches15 },
+    ids = { ...reportGames, ...week15Games };
+  const selected: Group<keyof typeof rooms>[] =
+    week === 15 ? week15Groups : groups;
+  return selected.flatMap(
+    ({ player, slug, team, athlete, targets, room, condition }) =>
+      targets.map(([metric, threshold, value, milestone]) => {
+        const done = week === 14 && athlete ? finals[athlete] : undefined;
+        const final =
+          done && now >= Date.parse(done.posted)
+            ? done.credits[metric]
+            : undefined;
+        const match =
+          room && final === undefined
+            ? { ...rooms[room], game: ids[room] }
+            : null;
+        const source =
+          "https://www.nfl.com/players/" +
+          slug +
+          ([
+            "ryan-flournoy",
+            "jake-martin",
+            "ty-johnson",
+            "tommy-tremble",
+            "treylon-burks",
+          ].includes(slug)
+            ? "/stats/logs/"
+            : "/stats/logs/2026/");
+        const baseline: ReportedBaseline | null =
+          match && athlete
+            ? {
+                kind: "reported",
                 team,
-                game: reportGames[room],
-                start: Date.parse(matches[room].kickoff),
-              },
-            }
-          : {}),
-        throughWeek: team === "MIN" || final !== undefined ? 14 : 13,
-        publisher: release.source,
-        url: sources[release.source],
-        checked: before,
-      };
-    }),
+                season: 2026,
+                metric,
+                threshold,
+                value,
+                source,
+                athlete,
+                week,
+                throughWeek: week - 1,
+                at: before,
+                before,
+                event: match.event,
+                game: match.game,
+                slug: match.slug,
+                start: Date.parse(match.kickoff),
+              }
+            : null;
+        return {
+          ...(condition ? { condition } : {}),
+          id: [batch.task, athlete ?? slug, metric, threshold].join("-"),
+          player,
+          team,
+          ...(athlete ? { athlete } : {}),
+          metric,
+          threshold,
+          value: value + (final ?? 0),
+          baseline,
+          source,
+          ...(milestone ? { milestone } : {}),
+          // A final or snapshot-only row keeps its game room without a live counter.
+          ...(room && (final !== undefined || !athlete)
+            ? {
+                settled: {
+                  team,
+                  game: ids[room],
+                  start: Date.parse(rooms[room].kickoff),
+                },
+              }
+            : {}),
+          throughWeek:
+            week === 15 || team === "MIN" || final !== undefined ? 14 : 13,
+          publisher: batch.source,
+          url: week === 15 ? week15Release.url : sources[release.source],
+          checked: before,
+        };
+      }),
   );
 }
 export type Report = ReturnType<typeof reports>[number];

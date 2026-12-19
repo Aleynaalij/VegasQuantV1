@@ -1,8 +1,9 @@
 /**
  * A shared pause for PropLine after it refuses a request with HTTP 429 (rate limit or exhausted
- * quota). Every caller (live-sync each minute, boxing-sync) checks the pause before asking, so a
- * refusing account is asked about once an hour instead of twice a minute. The pause is a
- * feed_runs row (provider "PropLine", status "rate_limited"), which the admin feed health shows.
+ * quota). Every caller (live-sync each minute, boxing-sync, fight-sync and sports-sync's EPL board)
+ * checks the pause before asking, so a refusing account is asked about once an hour instead of
+ * twice a minute. The pause is a feed_runs row (provider "PropLine", status "rate_limited"), which
+ * the admin feed health shows.
  *
  * Length: the provider's Retry-After when it sends one; otherwise 5 minutes, doubling while
  * refusals continue right after each pause, up to an hour. The first success after a refusal
@@ -127,3 +128,97 @@ export async function recordRefusal(
   );
   return next;
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Daily budget. PropLine allows a fixed number of requests per UTC day, then refuses everything
+ * until midnight UTC. Every caller counts its requests (propline_spend); the live board spreads
+ * what is left of the day's allowance over the minutes until the reset, keeping a reserve for the
+ * pregame callers (EPL board, UFC and boxing lines: about 200 requests a day).
+ * ------------------------------------------------------------------------------------------- */
+
+export const PREGAME_RESERVE = 200;
+const DAY = 86400000;
+
+/** Quota-looking response headers, numbers only (their period is undocumented: shown, not used). */
+const QUOTA_HEADERS = [
+  "x-requests-remaining",
+  "x-requests-used",
+  "x-requests-last",
+  "x-ratelimit-limit",
+  "x-ratelimit-remaining",
+  "x-ratelimit-reset",
+];
+export function quotaHeaders(h: Headers): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  for (const name of QUOTA_HEADERS) {
+    const v = h.get(name)?.trim();
+    if (v && /^\d{1,10}$/.test(v)) out[name] = Number(v);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** The latest quota headers a PropLine reader saw in this invocation (read once by the caller). */
+let seen: Record<string, number> | null = null;
+export function observeQuota(h: Headers) {
+  seen = quotaHeaders(h) ?? seen;
+}
+export function takeQuota() {
+  const q = seen;
+  seen = null;
+  return q;
+}
+
+export type Budget = { requests: number; learned_limit: number | null };
+
+/** Counts requests sent to PropLine today. Never throws: counting must not stop the quotes. */
+export async function noteRequests(
+  // deno-lint-ignore no-explicit-any
+  db: { rpc: (n: string, a: Record<string, unknown>) => any },
+  requests: number,
+  refused = false,
+): Promise<Budget | null> {
+  if (requests <= 0 && !refused) return null;
+  try {
+    const r = await db.rpc("propline_spend", {
+      p_requests: requests,
+      p_refused: refused,
+      p_quota: takeQuota(),
+    });
+    return r.error ? null : (r.data as Budget);
+  } catch {
+    return null;
+  }
+}
+
+/** The day's allowance: PROPLINE_DAILY_LIMIT when set (a positive integer), else the learned one. */
+export function dailyLimit(env: string | undefined, b: Budget | null) {
+  const set = env?.trim();
+  if (set && /^\d{1,7}$/.test(set) && Number(set) > 0) return Number(set);
+  const l = b?.learned_limit;
+  return typeof l === "number" && Number.isInteger(l) && l > 0 ? l : null;
+}
+
+/**
+ * How many minutes apart the live board may read PropLine now, so that `liveSports` requests per
+ * read last until midnight UTC; null when the allowance is unknown (read every minute), Infinity
+ * when nothing is left beyond the pregame reserve.
+ */
+export function liveInterval(
+  limit: number | null,
+  requestsToday: number,
+  liveSports: number,
+  now: number,
+): number | null {
+  if (limit === null) return null;
+  if (liveSports <= 0) return 1;
+  const left = Math.max(1, Math.ceil((DAY - (now % DAY)) / 60000));
+  const reserve = Math.ceil((PREGAME_RESERVE * left) / 1440);
+  const allowance = limit - requestsToday - reserve;
+  if (allowance < liveSports) return Infinity;
+  return Math.max(1, Math.ceil((liveSports * left) / allowance));
+}
+
+/** Whether this minute is one of the live board's reading minutes at that interval. */
+export const readingMinute = (interval: number | null, now: number) =>
+  interval === null ||
+  (Number.isFinite(interval) && Math.floor(now / 60000) % interval === 0);

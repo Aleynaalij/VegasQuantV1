@@ -5,6 +5,9 @@
  * LIVE_LINE_SPORTS (comma list) limits the sports; it defaults to all six (UFC included: one
  * request a minute while a bout is in the cage). After PropLine refuses a request (HTTP 429) every
  * PropLine caller pauses (propline-gate.ts), so a refusing account is not asked every minute.
+ * Requests are counted by UTC day; once the daily allowance is known (PROPLINE_DAILY_LIMIT, or
+ * learned from a day that ran out), the board reads every few minutes instead of every minute so
+ * the allowance lasts until the midnight UTC reset.
  */
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -19,8 +22,13 @@ import {
   type BoardSport,
 } from "./propline-live.ts";
 import {
+  type Budget,
+  dailyLimit,
+  liveInterval,
+  noteRequests,
   propLineGate,
   PropLineLimited,
+  readingMinute,
   recordRecovery,
   recordRefusal,
 } from "./propline-gate.ts";
@@ -101,19 +109,47 @@ Deno.serve(async (req: Request) => {
       paused_until: new Date(gate.until).toISOString(),
     });
   let pending = gate.pending;
+  // Which sports have games in progress (ESPN, free), before any PropLine request.
+  const live: { sport: EspnSport; games: Awaited<ReturnType<typeof espnGames>> }[] = [];
   for (const sport of sports) {
-    const now = Date.now();
     try {
-      const games = await espnGames(sport, now);
-      if (!games.length) {
-        report[sport] = "no live games";
-        continue;
-      }
+      const games = await espnGames(sport, Date.now());
+      if (games.length) live.push({ sport, games });
+      else report[sport] = "no live games";
+    } catch (e) {
+      const m = (e instanceof Error ? e.message : "failed").slice(0, 120);
+      console.error(`live-sync ${sport}: ${m}`);
+      report[sport] = { error: m };
+    }
+  }
+  if (!live.length) return Response.json({ requests, report });
+  // Spread what is left of today's allowance over the minutes until the reset.
+  const budget: Budget | null = await db.rpc("propline_budget").then(
+    (r) => (r.error ? null : (r.data as Budget)),
+    () => null,
+  );
+  const limit = dailyLimit(Deno.env.get("PROPLINE_DAILY_LIMIT"), budget);
+  const now = Date.now();
+  const every = liveInterval(limit, budget?.requests ?? 0, live.length, now);
+  if (every !== null) report.pacing = { limit, today: budget?.requests ?? 0, every_minutes: every };
+  if (!readingMinute(every, now)) return Response.json({ requests, report });
+  for (const { sport, games } of live) {
+    try {
       requests++;
-      const data = await readPropLine(
-        `sports/${PROPLINE_KEYS[sport]}/odds?markets=${marketsFor(sport).join(",")}&bookmakers=${books}`,
-        key,
-      );
+      let data: unknown;
+      let refused = false;
+      try {
+        data = await readPropLine(
+          `sports/${PROPLINE_KEYS[sport]}/odds?markets=${marketsFor(sport).join(",")}&bookmakers=${books}`,
+          key,
+        );
+      } catch (e) {
+        refused = e instanceof PropLineLimited;
+        throw e;
+      } finally {
+        // Counted whether it succeeded or not: an attempt spends the allowance.
+        if (key.trim()) await noteRequests(db, 1, refused);
+      }
       if (pending) {
         // PropLine answered after a refusal: the next refusal starts a fresh, short pause.
         pending = false;

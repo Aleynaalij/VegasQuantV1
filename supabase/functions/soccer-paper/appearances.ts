@@ -153,6 +153,15 @@ export function appearances(raw: Summary, event: string, league = "eng.1") {
   )
     return null;
   if (teams[0].team.id === teams[1].team.id) return null;
+  // Every goal a player scores is a shot on target. A club whose players' shots on target add up to
+  // fewer than their goals has no real shot data (ESPN posts zeros for some lower-tier cup games):
+  // its shots are unknown, never zero.
+  for (const t of teams) {
+    const own = players.filter((p) => p.club === t.team.id);
+    const shots = own.reduce((n, p) => n + (p.shots ?? 0), 0);
+    if (shots < own.reduce((n, p) => n + (p.goals ?? 0), 0))
+      for (const p of own) p.shots = null;
+  }
   return {
     event,
     kickoff: c.date,
