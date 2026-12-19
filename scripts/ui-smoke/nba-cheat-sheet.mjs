@@ -58,10 +58,17 @@ try {
       headers: { "Content-Disposition": 'attachment; filename="fixture.png"' },
     });
   });
+  // Home's entry is the approved launch headline (no standalone button), as in production.
+  await ctx.route((url) => url.pathname === "/rest/v1/rpc/home_headlines", (route) =>
+    route.fulfill({ json: [{
+      id: "00000000-0000-4000-8000-000000000481", kind: "custom", sport: "nba",
+      headline: "Fixture Cheat Sheet Creator is live", dek: "Fixture dek.",
+      link: "/nba/cheat-sheet", source_url: null,
+    }] }));
   const page = await ctx.newPage();
   page.on("download", () => delivered++);
   await page.goto(base, { waitUntil: "domcontentloaded" });
-  await page.getByRole("link", { name: "Build My Cheat Sheet" }).click();
+  await page.getByRole("link", { name: "Build cheat sheet" }).first().click();
   await page.waitForURL("**/nba/cheat-sheet");
   await page.getByRole("heading", { name: "Build My Cheat Sheet", exact: true }).waitFor();
   await page.getByText("Fixture Player", { exact: true }).first().waitFor();

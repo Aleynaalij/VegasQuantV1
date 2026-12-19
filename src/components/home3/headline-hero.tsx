@@ -162,7 +162,9 @@ export default function HeadlineHero({
               <div className="hh-foot">
                 {h.link ? (
                   <Link className="hh-action" href={h.link}>
-                    Open {SPORT_LABEL[h.sport]} desk
+                    {/\/cheat-sheet\/?$/.test(h.link)
+                      ? "Build cheat sheet"
+                      : `Open ${SPORT_LABEL[h.sport]} desk`}
                     <span aria-hidden="true"> →</span>
                   </Link>
                 ) : null}
