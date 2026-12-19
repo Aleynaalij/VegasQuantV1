@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/zone-compact-pinned-research": false,
       "elo/home-nba-cheat-sheet": false,
       "claude/home-nba-cheat-sheet": false,
       "claude/nba-sheet-player-board": false,

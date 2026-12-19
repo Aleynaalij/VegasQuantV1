@@ -4,27 +4,33 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { PublicationPost } from "@/lib/zone-publication-card";
-import { todaysSheetPins, type SheetPin } from "@/lib/zone-sheet-pins";
+import { todaysResearchPins, type ResearchPin, type ZonePinSport } from "@/lib/zone-sheet-pins";
 import "./zone-sheet-pins.css";
 
-/** Today's NBA matchup cheat sheets from the verified Dealer feed, pinned above the Zone feed. */
-export default function ZoneSheetPins({ uid }: { uid: string | null }) {
-  const [pins, setPins] = useState<SheetPin[]>([]);
-
+export default function ZoneSheetPins({ uid, sport }: { uid: string | null; sport: ZonePinSport }) {
+  const [snapshot, setSnapshot] = useState<{ uid: string; sport: ZonePinSport; pins: ResearchPin[] } | null>(null);
   useEffect(() => {
     if (!uid) return;
     let live = true;
-    // Same cadence as the feed (focus + every minute), so sheets posted while the Zone is open
-    // appear here too, and the Eastern-day filter is reapplied after midnight.
-    const load = () =>
-      supabase
-        .rpc("community_dealer_feed", { p_sport: "nba", p_limit: 60 })
-        .then(({ data, error }) => {
-          if (!live) return;
-          setPins(
-            error ? [] : todaysSheetPins((data || []) as PublicationPost[]),
-          );
-        });
+    let request = 0;
+    const read = async (p_sport: "nba" | "nhl") => {
+      try {
+        const { data, error } = await supabase.rpc("community_dealer_feed", { p_sport, p_limit: 60 });
+        return error ? [] : ((data || []) as PublicationPost[]);
+      } catch {
+        return [];
+      }
+    };
+    const load = async () => {
+      const current = ++request;
+      const [nba, nhl] = await Promise.all([
+        sport === "nhl" ? [] : read("nba"),
+        sport === "nba" ? [] : read("nhl"),
+      ]);
+      if (live && current === request) {
+        setSnapshot({ uid, sport, pins: todaysResearchPins(nba, nhl, sport) });
+      }
+    };
     void load();
     window.addEventListener("focus", load);
     const timer = setInterval(load, 60000);
@@ -33,20 +39,18 @@ export default function ZoneSheetPins({ uid }: { uid: string | null }) {
       window.removeEventListener("focus", load);
       clearInterval(timer);
     };
-  }, [uid]);
+  }, [uid, sport]);
 
-  if (!pins.length) return null;
+  if (!uid || snapshot?.uid !== uid || snapshot.sport !== sport || !snapshot.pins.length) return null;
   return (
-    <section className="zone-sheet-pins" aria-label="Today's NBA cheat sheets">
-      <h2>
-        <span aria-hidden="true">📌</span> Today&apos;s NBA cheat sheets
-      </h2>
-      <ul>
-        {pins.map((pin) => (
-          <li key={pin.id}>
-            <Link href={`/nba/matchup-sheet/${pin.id}`}>
-              <strong>{pin.matchup}</strong>
-              {pin.tip && <span>{pin.tip}</span>}
+    <section className="zone-sheet-pins" aria-label="Pinned research">
+      <h2>Pinned research</h2>
+      <ul data-no-tab-swipe>
+        {snapshot.pins.map((pin) => (
+          <li key={pin.href}>
+            <Link prefetch={false} href={pin.href}>
+              <strong>{pin.label}</strong>
+              <span>{pin.detail}</span>
             </Link>
           </li>
         ))}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PublicationPost } from "../src/lib/zone-publication-card";
-import { easternDay, todaysSheetPins } from "../src/lib/zone-sheet-pins";
+import { easternDay, todaysResearchPins, todaysSheetPins } from "../src/lib/zone-sheet-pins";
 
 function sheet(
   id: string,
@@ -81,5 +81,35 @@ test("the pinned strip refreshes with the feed, so sheets posted while the Zone 
   assert.match(source, /setInterval\(load, 60000\)/);
   assert.match(source, /clearInterval\(timer\)/);
   // Each refresh re-runs the Eastern-day filter against the current clock.
-  assert.match(source, /todaysSheetPins\(\(data \|\| \[\]\) as PublicationPost\[\]\)/);
+  assert.match(source, /todaysResearchPins\(nba, nhl, sport\)/);
+});
+
+test("pins today's original NBA volume and NHL chart without mistaking the builder for a post", () => {
+  const old = sheet("old", "AAA", "BBB", "7:00 PM ET", "2026-12-18T14:00:00Z", { card: "nba-threes:2026-12-17" });
+  const volume = { ...old, id: "volume", card: "nba-threes:2026-12-18" };
+  const staleDuplicate = { ...volume, id: "repeat", created_at: "2026-12-18T13:55:00Z" };
+  const future = { ...volume, id: "future", created_at: "2026-12-18T21:00:00Z" };
+  const chart = { ...volume, id: "chart", sport: "nhl", title: "NHL Charts · TOR @ BOS", card: "nhl-charts:11111111-1111-1111-1111-111111111111" };
+  const matchup = sheet("game", "CCC", "DDD", "7:00 PM ET", "2026-12-18T14:00:00Z");
+  assert.deepEqual(todaysResearchPins([old, staleDuplicate, volume, future, matchup], [chart], "all", now).map(p => p.href), [
+    "/community?sport=nba&post=volume#post-volume",
+    "/nhl/cheat-sheet",
+    "/nba/matchup-sheet/game",
+    "/community?sport=nhl&post=chart#post-chart",
+  ]);
+  assert.deepEqual(todaysResearchPins([old], [], "nba", now), []);
+  assert.deepEqual(todaysResearchPins([volume], [chart], "nba", now).map(p => p.label), ["3PT Volume"]);
+  assert.deepEqual(todaysResearchPins([volume], [chart], "nhl", now).map(p => p.label), ["NHL Cheat Sheet", "TOR @ BOS"]);
+  const midnight = new Date("2026-12-19T05:00:00Z");
+  assert.deepEqual(todaysResearchPins([volume], [chart], "all", midnight).map(p => p.href), ["/nhl/cheat-sheet"]);
+});
+
+test("Zone rail scrolls internally without enabling page-level tab swipes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("src/components/zone2/zone-x.css", "utf8");
+  const rail = readFileSync("src/components/zone-sheet-pins.css", "utf8");
+  const view = readFileSync("src/components/zone-sheet-pins.tsx", "utf8");
+  assert.match(css, /grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(rail, /\.zone-sheet-pins ul \{[^}]*overflow-x: auto/);
+  assert.match(view, /<ul data-no-tab-swipe>/);
 });

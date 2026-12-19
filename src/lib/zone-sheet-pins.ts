@@ -1,3 +1,5 @@
+import { threesCardDay } from "./nba-threes-card";
+import { nhlChartRef } from "./nhl-chart-package";
 import { nbaMatchupSheetReference } from "./nba-matchup-sheet";
 import type { PublicationPost } from "./zone-publication-card";
 
@@ -56,4 +58,52 @@ export function todaysSheetPins(
         a.matchup.localeCompare(b.matchup),
     )
     .map(({ id, matchup, tip }) => ({ id, matchup, tip }));
+}
+
+export type ZonePinSport = "all" | "nba" | "nhl";
+export type ResearchPin = { label: string; detail: string; href: string };
+
+function postHref(sport: "nba" | "nhl", id: string) {
+  const key = encodeURIComponent(id);
+  return `/community?sport=${sport}&post=${key}#post-${key}`;
+}
+
+/** Accept only the already verified Dealer feed; a title alone is not a publication marker. */
+export function todaysResearchPins(
+  nba: PublicationPost[],
+  nhl: PublicationPost[],
+  sport: ZonePinSport,
+  now = new Date(),
+): ResearchPin[] {
+  const today = easternDay(now);
+  const postedToday = (p: PublicationPost) => {
+    const at = Date.parse(p.created_at);
+    return Number.isFinite(at) && at <= now.getTime() && easternDay(new Date(at)) === today;
+  };
+  const newestFirst = (a: PublicationPost, b: PublicationPost) =>
+    Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id);
+  const volume = sport === "nhl" ? undefined : nba.filter((p) =>
+    p.sport === "nba" && postedToday(p) && threesCardDay(p.card) === today
+  ).sort(newestFirst)[0];
+  const sheets = sport === "nhl" ? [] : todaysSheetPins(nba.filter(postedToday), now).map((p) => ({
+    label: p.matchup, detail: p.tip ? `NBA · ${p.tip}` : "NBA matchup",
+    href: `/nba/matchup-sheet/${encodeURIComponent(p.id)}`,
+  }));
+  const charts: ResearchPin[] = [];
+  if (sport !== "nba") {
+    const seen = new Set<string>();
+    for (const p of nhl.filter(postedToday).sort(newestFirst)) {
+      const ref = p.sport === "nhl" ? nhlChartRef(p.card)?.toLowerCase() : null;
+      const matchup = /^NHL Charts · (.{1,80})$/.exec(p.title)?.[1];
+      if (!ref || seen.has(ref)) continue;
+      seen.add(ref);
+      charts.push({ label: matchup ?? "NHL matchup", detail: "Dealer chart", href: postHref("nhl", p.id) });
+    }
+  }
+  return [
+    ...(volume ? [{ label: "3PT Volume", detail: "NBA · TheDealer", href: postHref("nba", volume.id) }] : []),
+    ...(sport !== "nba" ? [{ label: "NHL Cheat Sheet", detail: "Build your own", href: "/nhl/cheat-sheet" }] : []),
+    ...sheets.flatMap((p, i) => charts[i] ? [p, charts[i]] : [p]),
+    ...charts.slice(sheets.length),
+  ];
 }

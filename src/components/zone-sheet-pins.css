@@ -1,12 +1,13 @@
 .zone-sheet-pins {
-  margin: 12px 0;
-  padding: 12px 14px;
+  min-inline-size: 0;
+  margin: 10px 0;
+  padding: 8px 10px;
   border: 1px solid rgb(239 211 158 / 28%);
   border-radius: 14px;
   background: rgb(239 211 158 / 6%);
 }
 .zone-sheet-pins h2 {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
   color: #efd39e;
   font-size: 0.8rem;
   font-weight: 800;
@@ -18,7 +19,10 @@
   gap: 8px;
   margin: 0;
   padding: 0 0 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   list-style: none;
   scrollbar-width: thin;
 }
@@ -29,8 +33,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 108px;
-  padding: 8px 12px;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 98px;
+  min-height: 44px;
+  padding: 5px 8px;
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 10px;
   background: rgb(255 255 255 / 4%);
@@ -42,7 +49,11 @@
   border-color: #efd39e;
 }
 .zone-sheet-pins strong {
-  font-size: 0.95rem;
+  font-size: 0.82rem;
+  max-inline-size: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .zone-sheet-pins a span {
   color: #b5a3ae;
