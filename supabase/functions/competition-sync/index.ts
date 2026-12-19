@@ -17,6 +17,7 @@ import {
 import { read } from "../sports-sync/source.ts";
 
 import { keys, type League } from "./registry.ts";
+import { appearances } from "../soccer-paper/appearances.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -231,6 +232,43 @@ async function priceAll() {
     await rpc("sports_refresh_lease", { ...SPORT, p_release: true });
   }
 }
+// Player appearances for every domestic league from ESPN's final summaries (free; no odds credits).
+// A summary that fails the parser's checks is saved without players and retried later.
+async function playerHistory() {
+  const todo: { league: League; event: string }[] = await rpc(
+    "competition_form_missing",
+    { per_league: 25 },
+  );
+  const batch: unknown[] = [];
+  const failures: string[] = [];
+  for (let i = 0; i < todo.length; i += 6) {
+    await Promise.all(
+      todo.slice(i, i + 6).map(async ({ league, event }) => {
+        try {
+          const res = await fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/summary?event=${encodeURIComponent(event)}`,
+            { redirect: "error", signal: AbortSignal.timeout(10000) },
+          );
+          if (!res.ok) throw Error("HTTP " + res.status);
+          const record = appearances(await res.json(), event, league);
+          batch.push(record ? { league, ...record } : { league, event, players: null });
+        } catch (e) {
+          // Network trouble is not a failed check: no attempt is recorded, the next run retries.
+          failures.push(league + " " + event + " " + String(e).slice(0, 40));
+        }
+      }),
+    );
+    if (failures.length >= 12) break;
+  }
+  const saved = batch.length ? await rpc("competition_form_save", { batch }) : 0;
+  return {
+    requested: todo.length,
+    saved,
+    unverified: batch.filter((b) => (b as { players: unknown }).players === null).length,
+    failures: failures.slice(0, 10),
+  };
+}
+
 Deno.serve(async (req) => {
   const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
   if (
@@ -239,7 +277,8 @@ Deno.serve(async (req) => {
     (await rpc("feed_authorize", { p_digest: await sha256(token) })) !== true
   )
     return new Response(null, { status: 401 });
-  const { audit, price } = await req.json();
+  const { audit, price, form } = await req.json();
+  if (form === true) return Response.json(await playerHistory());
   // Every competition on each run ("rotate" is the old cron body, kept as an alias).
   if (price === "all" || price === "rotate") return Response.json(await priceAll());
   if (leagues.includes(audit)) {

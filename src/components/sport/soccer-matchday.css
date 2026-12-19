@@ -640,6 +640,37 @@ html[data-theme] .sd2 .sd-panel[data-tone="gold"] .sd-panel-title {
   font-size: 13px;
   line-height: 1.45;
 }
+.sd2 .sd-prop-form {
+  min-height: 44px;
+  margin-top: 2px;
+  padding: 0 12px;
+  border: 1px solid var(--sd-edge);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sd-gold);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sd2 .sd-prop .epl-player-form {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.sd2 .sd-prop .epl-player-form th {
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+}
+.sd2 .sd-prop .epl-player-form > button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 .sd2 .sd-more {
   display: flex;
   justify-content: center;

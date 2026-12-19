@@ -2,6 +2,7 @@ import { forecast } from "../../scripts/research/epl-preview";
 import type { ModelMatch } from "../../supabase/functions/soccer-paper/model";
 import { matchState } from "./soccer-desk";
 import type { SportGame } from "./sport-contract";
+import { gateForecast } from "./competition-validation";
 
 export function results(rows: unknown): ModelMatch[] {
   if (!Array.isArray(rows) || rows.length > 1600)
@@ -112,7 +113,8 @@ export function research(history: ModelMatch[], g: SportGame, now: number) {
     through: score(last).date,
     home: left,
     away: right,
-    model: forecast(prior, home, away, start),
+    // Only markets that passed the Premier League's walk-forward test (competition-validation.ts).
+    model: gateForecast(forecast(prior, home, away, start), "eng.1", now),
     meetings: prior
       .filter(
         (m) =>

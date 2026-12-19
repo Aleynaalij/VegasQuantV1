@@ -61,7 +61,7 @@ export default function CompetitionValidation({ now }: { now: number }) {
             </tr>
           </thead>
           <tbody>
-            {competitions.slice(1).map(([id, name]) => {
+            {competitions.map(([id, name]) => {
               const v = VALIDATION.leagues[id];
               return (
                 <tr key={id}>
