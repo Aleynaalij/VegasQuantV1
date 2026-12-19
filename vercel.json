@@ -117,7 +117,8 @@
       "claude/desk-live-count": false,
       "claude/live-lines-backoff": false,
       "claude/cheat-sheet-templates": false,
-      "claude/cup-player-history": false
+      "claude/cup-player-history": false,
+      "claude/cup-shots-unknown": false
     }
   },
   "headers": [
