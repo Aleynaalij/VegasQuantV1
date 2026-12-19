@@ -170,3 +170,11 @@ test("competition player history SQL: members only, verified finals, bounded ret
       stdio: "pipe",
     },
   ));
+
+test("competition sync reaches ESPN only through read(), which sends a User-Agent", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("supabase/functions/competition-sync/index.ts", "utf8");
+  // ESPN answers Deno's default User-Agent with 403, so a bare fetch silently saves nothing.
+  assert.equal(/\bfetch\(/.test(src), false);
+  assert.match(src, /await read\(\s*`https:\/\/site\.api\.espn\.com[^`]*\/summary\?event=/);
+});
