@@ -1,6 +1,7 @@
 import sharp from "sharp";
+import { EXPORT_FONT_FAMILY, ensureExportFonts } from "./export-fonts";
 import {
-  marketLabels,
+  lineLabel,
   type CheatSheetRow,
   SHEET_PAGE_SIZE,
 } from "./nba-cheat-sheet-contract";
@@ -54,7 +55,9 @@ export function buildCheatSheetExportSvg({
         r.status === "current" && r.price !== null && r.book && at
           ? `${r.book} ${r.price > 0 ? "+" : ""}${r.price} · Captured ${at}`
           : r.status === "reference"
-            ? "Research reference · No sportsbook price"
+            ? r.alt
+              ? "Alternate line · No sportsbook price stored"
+              : "Research line · No sportsbook price"
             : r.status === "stale"
               ? `${r.book ? r.book + " · " : ""}Last recorded${at ? " · " + at : ""} · Price withheld`
               : "Sportsbook price unavailable";
@@ -65,7 +68,7 @@ export function buildCheatSheetExportSvg({
           51,
           y + 58,
           22,
-          `${r.matchup} · ${r.period === "q1" ? "1Q" : "Full Game"} · ${marketLabels[r.market]} · ${r.side === "over" ? "Over" : "Under"} ${r.line}`,
+          `${r.matchup} · ${r.period === "q1" ? "1Q" : "Full Game"} · ${lineLabel(r)}`,
         ) +
         text(51, y + 86, 20, quote, "#e8c8d2") +
         text(
@@ -73,7 +76,7 @@ export function buildCheatSheetExportSvg({
           y + 114,
           20,
           r.sample
-            ? `${r.hits}/${r.sample} recorded appearances cleared · Misses: ${r.misses}${r.pushes ? " · Pushes: " + r.pushes : ""}`
+            ? `${r.hits}/${r.sample} recorded appearances cleared${r.basis === "vs" ? " vs this opponent" : r.basis === "split" ? " (home/road split)" : ""} · Misses: ${r.misses}${r.pushes ? " · Pushes: " + r.pushes : ""}`
             : "No recorded sample",
           "#f4cf91",
         )
@@ -81,7 +84,7 @@ export function buildCheatSheetExportSvg({
     })
     .join("");
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${bottom + 56}" font-family="sans-serif"><rect width="100%" height="100%" fill="#251420"/>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${bottom + 56}" font-family="${EXPORT_FONT_FAMILY}, sans-serif"><rect width="100%" height="100%" fill="#251420"/>` +
     text(48, 49, 28, "VEGAS QUANT", "#f4cf91") +
     text(48, 99, 43, `My ${sport === "nhl" ? "NHL" : "NBA"} Cheat Sheet`) +
     text(48, 143, 22, `${slate} · ${filters}`, "#e8c8d2") +
@@ -97,6 +100,7 @@ export function buildCheatSheetExportSvg({
   );
 }
 export function renderCheatSheetExportPng(input: Input) {
+  ensureExportFonts();
   return sharp(Buffer.from(buildCheatSheetExportSvg(input)))
     .png()
     .toBuffer();

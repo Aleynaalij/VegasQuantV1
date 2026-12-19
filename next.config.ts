@@ -10,6 +10,11 @@ const config: NextConfig = {
   ...(localBurgundyPreviewEnabled() && { allowedDevOrigins: ["127.0.0.1"] }),
   env: { VQ_COMBINED_STAGE_BUILD: profile === "combined" ? "1" : "0" },
   // VQ Slots was retired (Mike, Dec 8): old links get a real HTTP redirect Home.
+  // The cheat sheet PNG export rasterizes text with these TTFs; Vercel has no system fonts.
+  outputFileTracingIncludes: {
+    "/api/nba/cheat-sheet": ["./src/assets/fonts/*.ttf"],
+    "/api/nhl/cheat-sheet": ["./src/assets/fonts/*.ttf"],
+  },
   async redirects() {
     return [{ source: "/slots", destination: "/", permanent: false }];
   },

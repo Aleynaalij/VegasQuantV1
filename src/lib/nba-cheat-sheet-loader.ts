@@ -1,31 +1,17 @@
-import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSlate } from "./nba-tonight";
 import { nameKey, type PlayerLine } from "./nba-research-tab";
-import {
-  buildCheatSheetRow,
-  type SheetLine,
-} from "./nba-cheat-sheet-scoring";
-import type {
-  CheatSheetPayload,
-  CheatSheetRow,
-} from "./nba-cheat-sheet-contract";
+import type { NbaSheetData, NbaSheetQuote } from "./nba-cheat-sheet-build";
+import type { CheatSheetPayload } from "./nba-cheat-sheet-contract";
 import { layLineCurrent } from "./lay-slip";
 
-type NbaMarket = "points" | "rebounds" | "assists" | "threes";
 const markets = {
   player_points: "points",
   player_rebounds: "rebounds",
   player_assists: "assists",
   player_threes: "threes",
+  player_points_rebounds_assists: "pra",
 } as const;
-type Raw = {
-  game_id: string;
-  points: number | null;
-  rebounds: number | null;
-  assists: number | null;
-  threes?: number | null;
-};
 const slateDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/New_York",
   year: "numeric",
@@ -38,7 +24,12 @@ type PropRow = {
   payload?: {
     book?: string;
     market?: string;
-    outcomes?: { name?: string; description?: string }[];
+    outcomes?: {
+      name?: string;
+      description?: string;
+      point?: number;
+      price?: number;
+    }[];
   } | null;
 };
 
@@ -94,6 +85,20 @@ export function verifiedGamePlayers(
   return { byGame, unverified };
 }
 
+async function pages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+) {
+  const rows: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const r = await page(from, from + 999);
+    if (r.error) throw r.error;
+    rows.push(...(r.data ?? []));
+    if ((r.data ?? []).length < 1000) return rows;
+  }
+}
+const num = (v: unknown) =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+
 export async function loadHomeCheatSheet(
   db: SupabaseClient,
   asOf = Date.now(),
@@ -108,36 +113,44 @@ export async function loadHomeCheatSheet(
   const dayGames = games.filter(
     (g) => slateDate.format(new Date(g.tipoff)) === id,
   );
-  type Candidate = {
-    line: SheetLine;
-    player: PlayerLine;
-    game: (typeof games)[number];
-  };
-  const candidates: Candidate[] = [];
-  const groups: { game: (typeof games)[number]; players: PlayerLine[] }[] = [];
   const { byGame, unverified } = verifiedGamePlayers(
     dayGames,
     slate.lines,
     slate.propRows,
   );
+  const data: NbaSheetData = {
+    games: dayGames.map((g) => ({
+      id: g.id,
+      matchup: `${g.away_abbreviation ?? g.away_team} @ ${g.home_abbreviation ?? g.home_team}`,
+      away: g.away_team,
+      home: g.home_team,
+      awayAbbr: g.away_abbreviation ?? null,
+      homeAbbr: g.home_abbreviation ?? null,
+      tipoff: g.tipoff,
+    })),
+    players: [],
+    quotes: [],
+  };
   for (const game of dayGames) {
     const players = byGame.get(game.id) ?? [];
-    groups.push({ game, players });
     const seen = new Set<string>();
     for (const { observed_at, payload } of slate.propRows?.get(game.id) ?? []) {
       const { book, market: rawMarket } = payload ?? {};
       if (!book || !rawMarket || !Object.hasOwn(markets, rawMarket)) continue;
+      // Rows come newest first: the first board per book and prop is its latest.
       const key = JSON.stringify([book, rawMarket]);
       if (seen.has(key)) continue;
       seen.add(key);
       const market = markets[rawMarket as keyof typeof markets];
-      const quotes = new Map<string, Candidate | null>();
+      const quotes = new Map<string, NbaSheetQuote | null>();
       for (const o of payload?.outcomes ?? []) {
         if (
           (o.name !== "Over" && o.name !== "Under") ||
           !o.description ||
           typeof o.point !== "number" ||
-          typeof o.price !== "number"
+          typeof o.price !== "number" ||
+          !Number.isFinite(o.price) ||
+          Math.abs(o.price) < 100
         )
           continue;
         const matches = players.filter(
@@ -147,171 +160,100 @@ export async function loadHomeCheatSheet(
         const [player] = matches;
         const side = o.name === "Over" ? "over" : "under";
         const rowKey = JSON.stringify([player.athlete_id, side, o.point]);
-        const line: SheetLine = {
-          gameId: game.id,
+        const observedAt = observed_at ?? "";
+        const quote: NbaSheetQuote = {
           athleteId: player.athlete_id,
-          period: "full",
+          gameId: game.id,
           market,
           side,
           line: o.point,
-          quote: { book, price: o.price, observedAt: observed_at ?? "" },
+          book,
+          price: o.price,
+          observedAt,
+          current:
+            Number.isFinite(Date.parse(observedAt)) &&
+            Date.parse(observedAt) <= asOf &&
+            layLineCurrent(observedAt, game.tipoff, asOf),
         };
-        if (!quotes.has(rowKey)) quotes.set(rowKey, { line, player, game });
-        else if (quotes.get(rowKey)?.line.quote?.price !== o.price)
-          quotes.set(rowKey, null);
+        // Two different prices for one line on one board: keep neither.
+        if (!quotes.has(rowKey)) quotes.set(rowKey, quote);
+        else if (quotes.get(rowKey)?.price !== o.price) quotes.set(rowKey, null);
       }
-      for (const q of quotes.values()) if (q) candidates.push(q);
+      for (const q of quotes.values()) if (q) data.quotes.push(q);
     }
   }
-  const priority = groups.flatMap(({ game, players }) => {
-    const withQuote = new Set(
-      candidates
-        .filter((x) => x.game.id === game.id)
-        .map((x) => x.player.athlete_id),
-    );
-    return [...players].sort(
-      (a, b) =>
-        Number(withQuote.has(b.athlete_id)) -
-        Number(withQuote.has(a.athlete_id)),
-    );
-  });
-  // Bound the first release by player count; ensure each game contributes before adding depth.
-  const ordered = [
-    ...groups.flatMap(({ players }) => players.slice(0, 2)),
-    ...priority,
-  ];
-  const selected = [
-    ...new Map(ordered.map((p) => [p.athlete_id, p])).values(),
-  ].slice(0, 24);
-  const histories = new Map<
-    string,
-    { day: string; game: string; full?: Raw; q1?: Raw }[]
-  >();
+  const verified = dayGames.flatMap((game) =>
+    (byGame.get(game.id) ?? []).map((p) => ({ game, p })),
+  );
+  const ids = [...new Set(verified.map((x) => x.p.athlete_id))];
+  const extra = new Map<string, (number | null)[]>();
+  const quarter = new Map<string, (number | null)[]>();
   let quarterUnavailable = false;
-  for (let i = 0; i < selected.length; i += 6) {
-    await Promise.all(
-      selected.slice(i, i + 6).map(async (p) => {
-        const recent = p.games
-          .flatMap((g) => (g.game && g.at ? [{ game: g.game, day: g.at }] : []))
-          .slice(0, 10);
-        const ids = [...new Set(recent.map((g) => g.game))];
-        if (!ids.length) return;
-        const [full, q1] = await Promise.all([
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const [box, q1] = await Promise.all([
+      pages<{ game_id: string; athlete_id: string; steals: unknown; blocks: unknown; turnovers: unknown }>(
+        (from, to) =>
           db
             .from("nba_player_results")
-            .select("game_id,points,rebounds,assists,threes")
+            .select("game_id,athlete_id,steals,blocks,turnovers")
             .eq("played", true)
-            .eq("athlete_id", p.athlete_id)
-            .in("game_id", ids),
+            .in("athlete_id", chunk)
+            .order("game_id")
+            .order("athlete_id")
+            .range(from, to),
+      ),
+      pages<{ game_id: string; athlete_id: string; points: unknown; rebounds: unknown; assists: unknown }>(
+        (from, to) =>
           db
             .from("nba_player_periods")
-            .select("game_id,points,rebounds,assists")
+            .select("game_id,athlete_id,points,rebounds,assists")
             .eq("period", 1)
-            .eq("athlete_id", p.athlete_id)
-            .in("game_id", ids),
-        ]);
-        if (full.error) throw full.error;
-        if (q1.error) quarterUnavailable = true;
-        const a = new Map<string, Raw>(
-          (full.data ?? []).map((r) => [r.game_id, r]),
-        );
-        const b = new Map<string, Raw>(
-          (q1.data ?? []).map((r) => [r.game_id, r]),
-        );
-        histories.set(
-          p.athlete_id,
-          recent.map((g) => ({ ...g, full: a.get(g.game), q1: b.get(g.game) })),
-        );
+            .in("athlete_id", chunk)
+            .order("game_id")
+            .order("athlete_id")
+            .range(from, to),
+      ).catch(() => {
+        quarterUnavailable = true;
+        return [];
       }),
-    );
+    ]);
+    for (const r of box)
+      extra.set(`${r.athlete_id}|${r.game_id}`, [num(r.steals), num(r.blocks), num(r.turnovers)]);
+    for (const r of q1)
+      quarter.set(`${r.athlete_id}|${r.game_id}`, [num(r.points), num(r.rebounds), num(r.assists)]);
   }
-  if (!quarterUnavailable)
-    for (const { game, players } of groups)
-      for (const player of players) {
-        for (const market of ["points", "rebounds", "assists"] as const) {
-          const logs = (histories.get(player.athlete_id) ?? [])
-            .flatMap((x) => {
-              const v = x.q1?.[market];
-              return typeof v === "number" ? [v] : [];
-            })
-            .sort((a, b) => a - b);
-          if (!logs.length) continue;
-          for (const side of ["over", "under"] as const)
-            candidates.push({
-              player,
-              game,
-              line: {
-                gameId: game.id,
-                athleteId: player.athlete_id,
-                period: "q1",
-                market,
-                side,
-                line: logs[Math.floor(logs.length / 2)] + 0.5,
-                quote: null,
-              },
-            });
-        }
-      }
-  const rows: CheatSheetRow[] = [];
-  for (const { line, player, game } of candidates) {
-    const logs = histories.get(player.athlete_id);
-    if (!logs) continue;
-    const current =
-      !line.quote || layLineCurrent(line.quote.observedAt, game.tipoff, asOf);
-    const score = buildCheatSheetRow(
-      line,
-      logs.map((g) => ({
-        athleteId: player.athlete_id,
-        gameId: g.game,
-        completedAt: g.day,
-        market: line.market,
-        period: line.period,
-        value: g[line.period]?.[line.market as NbaMarket] ?? null,
-      })),
-      { asOf, maxAgeMs: current ? Number.MAX_SAFE_INTEGER : 0 },
-    );
-    if (!score || score.status === "unavailable") continue;
-    const { book, observedAt, price, hits, misses, pushes, sample, status } =
-      score;
-    const row = {
+  for (const { game, p } of verified) {
+    const home = p.team === game.home_team;
+    data.players.push({
+      id: p.athlete_id,
+      name: p.player,
       gameId: game.id,
-      period: line.period,
-      market: line.market,
-      side: line.side,
-      line: line.line,
-      player: player.player,
-      matchup: `${game.away_abbreviation ?? game.away_team} @ ${game.home_abbreviation ?? game.home_team}`,
-      book,
-      observedAt,
-      price,
-      hits,
-      misses,
-      pushes,
-      sample,
-      status,
-    };
-    const href =
-      "/nba/props/player?" +
-      new URLSearchParams({
-        game: game.id,
-        athlete: player.athlete_id,
-        stat: { points: "pts", rebounds: "reb", assists: "ast", threes: "tpm" }[
-          line.market as NbaMarket
-        ],
-        ...(line.period === "q1" ? { scope: "q1" } : {}),
-      });
-    const id = createHash("sha256")
-      .update(JSON.stringify([player.athlete_id, row]))
-      .digest("base64url")
-      .slice(0, 24);
-    rows.push({ ...row, id, href });
+      team: home ? (game.home_abbreviation ?? game.home_team) : (game.away_abbreviation ?? game.away_team),
+      opp: home ? (game.away_abbreviation ?? game.away_team) : (game.home_abbreviation ?? game.home_team),
+      home,
+      log: p.games.flatMap((g) => {
+        if (!g.game || !g.at) return [];
+        const key = `${p.athlete_id}|${g.game}`;
+        const [stl, blk, tov] = extra.get(key) ?? [null, null, null];
+        return [
+          {
+            g: g.game,
+            at: g.at,
+            opp: g.opp ?? null,
+            home: g.home ?? null,
+            full: [num(g.pts), num(g.reb), num(g.ast), num(g.tpm ?? null), stl, blk, tov],
+            q1: quarter.get(key) ?? null,
+          },
+        ];
+      }),
+    });
   }
-  rows.sort(
-    (a, b) =>
-      Number(b.status === "current") - Number(a.status === "current") ||
-      b.sample - a.sample ||
-      a.player.localeCompare(b.player) ||
-      a.id.localeCompare(b.id),
-  );
-  return { slate: id, rows, quarterUnavailable, teamUnverified: unverified };
+  return {
+    slate: id,
+    rows: [],
+    nba: data,
+    quarterUnavailable,
+    teamUnverified: unverified,
+  };
 }

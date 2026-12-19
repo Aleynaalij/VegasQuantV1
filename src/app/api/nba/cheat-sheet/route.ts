@@ -1,6 +1,7 @@
 import { requestUser } from "@/lib/billing-server";
 import { loadHomeCheatSheet } from "@/lib/nba-cheat-sheet-loader";
 import { renderCheatSheetExportPng } from "@/lib/cheat-sheet-export";
+import { buildNbaSheetRows, rescoreRow } from "@/lib/nba-cheat-sheet-build";
 import {
   sheetFilterLabel,
   sheetFilters,
@@ -48,19 +49,35 @@ export async function GET(request: Request) {
     const sheet = await loadHomeCheatSheet(auth.db);
     if (params.get("format") !== "png")
       return Response.json(sheet, { headers });
-    const rows = sheetRows(sheet.rows, filters).slice(
+    const all = sheet.nba ? buildNbaSheetRows(sheet.nba, filters) : sheet.rows;
+    const listed = sheetRows(all, filters).slice(
       page * SHEET_PAGE_SIZE,
       (page + 1) * SHEET_PAGE_SIZE,
     );
     if (
-      !rows.length ||
-      JSON.stringify(rows.map((r) => r.id)) !==
+      !listed.length ||
+      JSON.stringify(listed.map((r) => r.id)) !==
         JSON.stringify(params.getAll("row"))
     )
       return reply("The sheet has changed. Reload it before exporting.", 409);
+    // Lines the member moved with the "any line" stepper: "<row id>~<line>".
+    const moved = new Map<string, number>();
+    for (const a of params.getAll("adj").slice(0, SHEET_PAGE_SIZE)) {
+      const at = a.lastIndexOf("~");
+      const line = Number(a.slice(at + 1));
+      if (at < 1 || !Number.isFinite(line))
+        return reply("Invalid sheet filters.", 400);
+      moved.set(a.slice(0, at), line);
+    }
+    const rows = listed.map((r) => {
+      const line = moved.get(r.id);
+      return line === undefined || !sheet.nba
+        ? r
+        : (rescoreRow(sheet.nba, r, line) ?? r);
+    });
     const png = await renderCheatSheetExportPng({
       slate: sheet.slate,
-      filters: sheetFilterLabel(filters, sheet.rows),
+      filters: sheetFilterLabel(filters, all),
       rows,
     });
     return new Response(new Uint8Array(png), {

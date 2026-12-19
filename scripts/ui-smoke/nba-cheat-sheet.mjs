@@ -21,6 +21,21 @@ const row = {
 };
 const otherRow = { ...row, id: "rebounds", market: "rebounds", line: 8.5 };
 const updated = { ...row, id: "new-snapshot", price: -115 };
+// The NBA payload the browser builds rows from (any basis, alternate lines, any line).
+const tip = "2026-12-19T00:30:00Z";
+const ago = (n) => new Date(Date.parse(tip) - n * 86400000).toISOString();
+const nba = {
+  games: [{ id: gameId, matchup: "FAL @ OWL", away: "Fixture Falcons", home: "Fixture Owls", awayAbbr: "FAL", homeAbbr: "OWL", tipoff: tip }],
+  players: [{
+    id: "9001", name: "Fixture Guard", gameId, team: "OWL", opp: "FAL", home: true,
+    log: [30, 22, 26, 18, 35, 24, 28].map((pts, i) => ({
+      g: `old-${i}`, at: ago(i + 1), opp: i % 3 ? "ZZZ" : "FAL", home: i % 2 === 0,
+      full: [pts, 8, 5, 3, 1, 1, 2], q1: [6, 2, 1],
+    })),
+  }],
+  quotes: [{ athleteId: "9001", gameId, market: "points", side: "over", line: 21.5, book: "Fixture Book", price: -115, observedAt: ago(0.1), current: true }],
+};
+let nbaMode = false;
 const browser = await chromium.launch(process.env.PLAYWRIGHT_EXECUTABLE
   ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE } : {});
 try {
@@ -50,7 +65,9 @@ try {
     if (route.request().headers().authorization !== "Bearer smoke")
       return route.fulfill({ status: 401, json: { error: "Fixture session missing" } });
     if (q.get("format") !== "png")
-      return route.fulfill({ json: { slate, rows: [change ? updated : row, otherRow] } });
+      return route.fulfill({
+        json: nbaMode ? { slate, rows: [], nba } : { slate, rows: [change ? updated : row, otherRow] },
+      });
     downloads++;
     observedRequest = Object.fromEntries(q);
     if (q.get("row") !== updated.id)
@@ -79,9 +96,15 @@ try {
     assert.equal(await page.getByRole("button", { name: answer }).getAttribute("aria-pressed"), "true");
   };
   const next = (name = "Continue") => page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("heading", { name: "NBA Cheat Sheets", exact: true }).waitFor();
+  await page.getByRole("button", { name: /^Generate your cheat sheet/ }).click();
   await ask("What are you looking for?", /^Overs$/);
   await next();
   await ask("Which part of the game?", /^Full game$/);
+  await next();
+  await ask("Which lines do you want?", /^Main lines/);
+  await next();
+  await ask("What should we base it on?", /^Recent form/);
   await next();
   await ask("How strict should it be?", /^Show everything/);
   await next();
@@ -118,7 +141,29 @@ try {
   assert.equal(observedRequest.book, row.book);
   assert.equal(observedRequest.game, gameId);
   assert.equal(downloads, 2);
-  console.log("Cheat sheet: Home link, step-by-step answers, stale rejection, refresh, deliberate PNG download PASS.");
+  // A ready-made sheet built in the browser: 100% alternate lines, then any line with − and +.
+  nbaMode = true;
+  await page.goto(base + "/nba/cheat-sheet", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /^100% Alternate Lines/ }).click();
+  await page.getByRole("heading", { name: "Your Cheat Sheet", exact: true }).waitFor();
+  const items = page.locator(".cs-rows li");
+  await items.filter({ hasText: "15+ Points" }).getByText("7/7", { exact: true }).waitFor();
+  const texts = await items.allTextContents();
+  const alt = items.nth(texts.findIndex((t) => t.includes("15+ Points")));
+  // Seven rungs up, 15+ (14.5) becomes Over 21.5: the line a book prices, so its price shows.
+  for (let i = 0; i < 7; i++) await alt.getByRole("button", { name: "Raise line by 1" }).click();
+  await alt.getByText(/Over 21\.5 Points/).waitFor();
+  await alt.getByText(/Fixture Book · -115/).waitFor();
+  await alt.getByText("6/7", { exact: true }).waitFor();
+  const [png] = await Promise.all([
+    page.waitForRequest((r) => new URL(r.url()).searchParams.get("format") === "png"),
+    page.getByRole("button", { name: "Download shareable PNG", exact: true }).click(),
+  ]);
+  const sent = new URL(png.url()).searchParams;
+  assert.equal(sent.get("lines"), "alt");
+  assert.equal(sent.get("min"), "100");
+  assert.match(sent.get("adj") ?? "", /~21\.5$/);
+  console.log("Cheat sheet: Home link, menu, step-by-step answers, stale rejection, refresh, PNG download, alternate-line preset and any-line stepper PASS.");
 } finally {
   await browser.close();
 }

@@ -177,7 +177,7 @@ test("refresh keeps available selections and clears an outgoing game", () => {
   const updated = { ...row, gameId: "next", price: -115 };
   const filters: CheatSheetFilters = {
     period: row.period, games: [row.gameId], markets: [row.market],
-    side: row.side, books: [row.book ?? ""], min: 0,
+    side: row.side, books: [row.book ?? ""], min: 0, basis: "recent", lines: "main",
   };
   assert.deepEqual(retainSheetFilters([row], filters), filters);
   const retained = retainSheetFilters([updated], filters);
@@ -328,7 +328,7 @@ test("non-members and unverified ages get neither JSON nor PNG, and no research 
 
 
 const all: CheatSheetFilters = {
-  period: "full", side: "", games: [], markets: [], books: [], min: 0,
+  period: "full", side: "", games: [], markets: [], books: [], min: 0, basis: "recent", lines: "main",
 };
 const graded = (id: string, hits: number, sample: number, extra: Partial<CheatSheetRow> = {}) =>
   ({ ...row, id, player: id, hits, misses: sample - hits, pushes: 0, sample, ...extra }) as CheatSheetRow;
@@ -384,7 +384,7 @@ test("the page's answers round-trip through the export query exactly", () => {
     games: ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"],
     markets: ["points", "threes"],
     books: ["Book A", "Book B"],
-    min: 80,
+    min: 80, basis: "recent", lines: "main",
   };
   assert.deepEqual(sheetFilters(sheetQuery(f)), f);
   assert.deepEqual(sheetFilters(sheetQuery(all)), all);
