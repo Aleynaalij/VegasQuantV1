@@ -6,11 +6,17 @@
  *  - pregame prices -> fight_quotes (sport 'boxing'), members only;
  *  - in-fight moneyline and rounds total -> live_quotes (sport 'boxing'), members only.
  * The request is made on the pregame refresh minutes (:07, :27, :47) and otherwise only while a
- * bout is due or under way, so a quiet week costs three requests an hour.
+ * bout is due or under way, so a quiet week costs three requests an hour. While PropLine is paused
+ * after a refusal (live-sync/propline-gate.ts) nothing is asked.
  */
 import { createClient } from "@supabase/supabase-js";
 import { fightSnapshots, readPropLine } from "../fight-sync/propline-fights.ts";
 import { BOOKS, liveSnapshots } from "../live-sync/propline-live.ts";
+import {
+  pausedUntil,
+  PropLineLimited,
+  recordRefusal,
+} from "../live-sync/propline-gate.ts";
 import {
   AHEAD,
   BEHIND,
@@ -61,6 +67,12 @@ Deno.serve(async (req: Request) => {
     if (stored.error) throw Error(stored.error.message);
     if (!boxingDue(stored.data ?? [], now, refresh))
       return Response.json({ skipped: "no bout due" });
+    const paused = await pausedUntil(db, now);
+    if (paused !== null)
+      return Response.json({
+        skipped: "PropLine paused",
+        paused_until: new Date(paused).toISOString(),
+      });
 
     const books = [...new Set(Object.keys(BOOKS))].join(",");
     const data = await readPropLine(
@@ -113,6 +125,15 @@ Deno.serve(async (req: Request) => {
       },
     });
   } catch (e) {
+    if (e instanceof PropLineLimited) {
+      const p = await recordRefusal(db, "boxing-sync", e.retryAfter, Date.now()).catch(
+        () => null,
+      );
+      return Response.json(
+        { error: e.message, paused_until: p ? new Date(p.until).toISOString() : null },
+        { status: 503 },
+      );
+    }
     // PropLine errors carry no upstream body; database errors are short.
     const m = e instanceof Error ? e.message : "failed";
     console.error(`boxing-sync: ${m.slice(0, 120)}`);
