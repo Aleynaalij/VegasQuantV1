@@ -1689,9 +1689,9 @@ zoneSports.length > 1 ? (
               </div>
             )}
             {zone2 &&
-              (sport === "all" || sport === "nba") &&
+              (sport === "all" || sport === "nba" || sport === "nhl") &&
               !followingOnly &&
-              !membersOnly && <ZoneSheetPins uid={uid} />}
+              !membersOnly && <ZoneSheetPins uid={uid} sport={sport} />}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">

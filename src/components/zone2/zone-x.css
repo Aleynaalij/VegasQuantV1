@@ -8,6 +8,9 @@ html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience {
   --zx-muted: #b5a3ae !important;
   --zx-text: #fff5ee !important;
   --zx-gold: #efd39e !important;
+  /* Keep feed children and sticky filters inside the viewport even with a long rail. */
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-inline-size: 0;
   max-width: 620px !important;
   margin-inline: auto !important;
   gap: 0 !important;
