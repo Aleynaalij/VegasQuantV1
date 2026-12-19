@@ -39,6 +39,8 @@ export const marketLabels = {
   rebounds: "Rebounds",
   assists: "Assists",
   threes: "Made threes",
+  shots: "Shots on goal",
+  goals: "Goals",
 } as const;
 export function sheetRows(
   rows: readonly CheatSheetRow[],

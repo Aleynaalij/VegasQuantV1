@@ -5,7 +5,13 @@ import {
   SHEET_PAGE_SIZE,
 } from "./nba-cheat-sheet-contract";
 
-type Input = { slate: string; filters: string; rows: readonly CheatSheetRow[] };
+type Input = {
+  slate: string;
+  filters: string;
+  rows: readonly CheatSheetRow[];
+  /** Defaults to NBA, the first sheet. */
+  sport?: "nba" | "nhl";
+};
 const clean = (v: string, length = 80) =>
   [...v.replace(/[\u0000-\u001f\u007f]/g, " ")]
     .slice(0, length)
@@ -29,7 +35,12 @@ const text = (
   fill = "#fcf4f2",
 ) =>
   `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}">${clean(value)}</text>`;
-export function buildCheatSheetExportSvg({ slate, filters, rows }: Input) {
+export function buildCheatSheetExportSvg({
+  slate,
+  filters,
+  rows,
+  sport = "nba",
+}: Input) {
   const selected = rows.slice(0, SHEET_PAGE_SIZE);
   const bottom = 200 + 142 * Math.max(1, selected.length);
   const cards = selected
@@ -72,7 +83,7 @@ export function buildCheatSheetExportSvg({ slate, filters, rows }: Input) {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${bottom + 56}" font-family="sans-serif"><rect width="100%" height="100%" fill="#251420"/>` +
     text(48, 49, 28, "VEGAS QUANT", "#f4cf91") +
-    text(48, 99, 43, "My NBA Cheat Sheet") +
+    text(48, 99, 43, `My ${sport === "nhl" ? "NHL" : "NBA"} Cheat Sheet`) +
     text(48, 143, 22, `${slate} · ${filters}`, "#e8c8d2") +
     (cards || text(51, 238, 26, "No rows match these filters.")) +
     text(

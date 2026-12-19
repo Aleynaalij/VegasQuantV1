@@ -78,6 +78,11 @@ export default function NhlShots() {
         </strong>
         {count ? ` ${count} skater lines, earliest game first.` : null}
       </p>
+      <p className="ns-note">
+        <Link href="/nhl/cheat-sheet">
+          Build My NHL Cheat Sheet: shots and goals with recent hit rates →
+        </Link>
+      </p>
       {games.map((g) => (
         <section
           key={g.gameId}
