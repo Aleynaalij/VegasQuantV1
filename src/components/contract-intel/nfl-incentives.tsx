@@ -80,7 +80,7 @@ async function read(gameId?: string) {
         a.category.localeCompare(b.category) ||
         a.threshold - b.threshold,
     );
-  if (!reportsActive(now) || !needsReports(gameId)) return verified;
+  if (!reportsActive(now) || !needsReports(gameId, now)) return verified;
   const leads = (await reported()).filter(
     (r) =>
       r.milestone ||
@@ -308,7 +308,9 @@ function TrackerRow({
       left === null
         ? "No total"
         : left === 0
-          ? "Completed"
+          ? !reported || !c.condition
+            ? "Completed"
+            : "Stat target reached"
           : num(left) + " " + unit + " away";
     return (
       <article>
@@ -348,6 +350,9 @@ function TrackerRow({
               </span>
               <span className={styles.status}>{status}</span>
             </span>
+            {reported && c.condition && (
+              <span className={styles.mark}>{c.condition}</span>
+            )}
             {milestone && (
               <span className={styles.mark}>To pass {milestone}</span>
             )}
