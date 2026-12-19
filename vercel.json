@@ -22,6 +22,7 @@
       "elo/combat-coverage-copy": false,
       "elo/desk-coverage-and-navigation": false,
       "elo/soccer-goal-average-copy": false,
+      "codex/nfl-week15-incentives": false,
       "codex/nfl-incentive-radar": false,
       "codex/home-speed": false,
       "codex/home-sport-spacing": false,
@@ -118,7 +119,8 @@
       "claude/live-lines-backoff": false,
       "claude/cheat-sheet-templates": false,
       "claude/cup-player-history": false,
-      "claude/propline-budget": false
+      "claude/propline-budget": false,
+      "claude/cup-shots-unknown": false
     }
   },
   "headers": [
