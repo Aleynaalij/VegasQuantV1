@@ -4,6 +4,7 @@
  * total and moneyline, freshly updated. A PropLine event is tied to an ESPN game only when both
  * teams match one live game and nothing else; otherwise it is skipped, never guessed.
  */
+import { PropLineLimited, retryAfterMs } from "./propline-gate.ts";
 
 export type BoardSport =
   | "nfl"
@@ -322,17 +323,23 @@ export async function readPropLine(
   if (!key.trim()) throw Error("PropLine secret missing");
   // Only the numeric HTTP status leaves this function: never a body, header or the key.
   let status = 0;
+  let retryAfter: number | null = null;
   try {
     const r = await request(`https://api.prop-line.com/v1/${path}`, {
       headers: { "X-API-Key": key, Accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(12000),
     });
-    if (!r.ok) status = r.status;
-    else return await r.json();
+    if (!r.ok) {
+      status = r.status;
+      // Only the parsed wait is kept from a refusal: a number, never header text.
+      if (status === 429)
+        retryAfter = retryAfterMs(r.headers.get("retry-after"), Date.now());
+    } else return await r.json();
   } catch {
     // Never forward a response body, request or upstream exception into logs.
     throw Error("PropLine request failed");
   }
+  if (status === 429) throw new PropLineLimited(retryAfter);
   throw Error(`PropLine request failed (HTTP ${status})`);
 }

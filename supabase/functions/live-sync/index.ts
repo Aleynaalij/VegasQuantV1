@@ -3,7 +3,8 @@
  * scoreboard says whether any game is in progress; only then is PropLine asked for that sport's
  * live spread, total and moneyline (one request per live sport), so quiet minutes cost no credits.
  * LIVE_LINE_SPORTS (comma list) limits the sports; it defaults to all six (UFC included: one
- * request a minute while a bout is in the cage).
+ * request a minute while a bout is in the cage). After PropLine refuses a request (HTTP 429) every
+ * PropLine caller pauses (propline-gate.ts), so a refusing account is not asked every minute.
  */
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -17,6 +18,12 @@ import {
   ufcLive,
   type BoardSport,
 } from "./propline-live.ts";
+import {
+  propLineGate,
+  PropLineLimited,
+  recordRecovery,
+  recordRefusal,
+} from "./propline-gate.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -86,6 +93,14 @@ Deno.serve(async (req: Request) => {
   const books = [...new Set(Object.keys(BOOKS))].join(",");
   const report: Record<string, unknown> = {};
   let requests = 0;
+  // PropLine refused recently: ask nothing until the pause ends (ESPN is free but unneeded).
+  const gate = await propLineGate(db, Date.now());
+  if (gate.until !== null)
+    return Response.json({
+      requests,
+      paused_until: new Date(gate.until).toISOString(),
+    });
+  let pending = gate.pending;
   for (const sport of sports) {
     const now = Date.now();
     try {
@@ -99,6 +114,12 @@ Deno.serve(async (req: Request) => {
         `sports/${PROPLINE_KEYS[sport]}/odds?markets=${marketsFor(sport).join(",")}&bookmakers=${books}`,
         key,
       );
+      if (pending) {
+        // PropLine answered after a refusal: the next refusal starts a fresh, short pause.
+        pending = false;
+        // A failed write only means the next refusal pauses longer; the quotes still save.
+        await recordRecovery(db, "live-sync").catch(() => {});
+      }
       const snapshots = liveSnapshots(data, games, Date.now(), sport);
       const saved = snapshots.length
         ? await rpc("ingest_live_quotes", { p: { sport, snapshots } })
@@ -111,6 +132,13 @@ Deno.serve(async (req: Request) => {
         saved,
       };
     } catch (e) {
+      if (e instanceof PropLineLimited) {
+        // One refusal pauses every PropLine caller; the remaining sports wait too.
+        const p = await recordRefusal(db, "live-sync", e.retryAfter, Date.now());
+        report[sport] = { error: e.message };
+        report.paused_until = new Date(p.until).toISOString();
+        break;
+      }
       // PropLine and ESPN errors carry no upstream body; database errors are short.
       const m = (e instanceof Error ? e.message : "failed").slice(0, 120);
       console.error(`live-sync ${sport}: ${m}`);
