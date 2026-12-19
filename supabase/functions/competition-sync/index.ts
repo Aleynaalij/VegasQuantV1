@@ -135,6 +135,12 @@ async function fetchAndWrite(
   }
   return n;
 }
+/** Mirror a successful reservation in the run's settings, so later leagues see today's true total
+ *  (lines spent = reserved - props, so a prop reservation must count here too). */
+function noteReserved(s: { credit_day?: string | null; daily_reserved?: number | null }, now: number, cost: number) {
+  s.daily_reserved = reservedToday(s, now) + cost;
+  s.credit_day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+}
 /** One league's due work: lines on its cadence, then props for every match due before kickoff. */
 async function priceLeague(l: League, run: Run) {
   const { settings: s, cache, linesAt, key } = run;
@@ -156,8 +162,7 @@ async function priceLeague(l: League, run: Run) {
   if (linesDue) {
     const spentLines = reservedToday(s, now) - propCreditsToday(cache, now);
     if (spentLines + 2 <= HALF && (await rpc("sports_reserve_credits", { ...SPORT, p_cost: 2 })) === true) {
-      s.daily_reserved = reservedToday(s, now) + 2;
-      s.credit_day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+      noteReserved(s, now, 2);
       linesAt[l] = new Date(now).toISOString();
       await rpc("sports_feed_checkpoint", { ...SPORT, p: { lines_fetched: linesAt } });
       requests.push("lines");
@@ -179,6 +184,7 @@ async function priceLeague(l: League, run: Run) {
       );
       if (spent + cost > HALF) break;
       if ((await rpc("sports_reserve_credits", { ...SPORT, p_cost: cost })) !== true) break;
+      noteReserved(s, Date.now(), cost);
       spendPropCredits(cache, Date.now(), cost);
       cache[due[i].e.id] = new Date().toISOString();
       await rpc("sports_feed_checkpoint", { ...SPORT, p: { prop_fetched: cache } });
