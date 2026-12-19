@@ -158,6 +158,9 @@ export default function NbaCheatSheet({
   const [adjusting, setAdjusting] = useState(false);
   /** Tap the sheet to see it at full size (scrolls sideways on a phone). */
   const [zoom, setZoom] = useState(false);
+  /** A render that failed for another reason (network, 503) waits for "Try again". */
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   /** One quiet data refresh is tried when lines change mid-generation; a second change asks. */
   const autoRefreshed = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -494,7 +497,7 @@ export default function NbaCheatSheet({
   // Generating lands on the sheet itself: the branded image for these answers, rendered by the
   // server from the same rows (it refuses rows that changed, so a stale sheet is never shown).
   useEffect(() => {
-    if (phase !== "sheet" || !data || adjusting || needsRefresh || busy) return;
+    if (phase !== "sheet" || !data || adjusting || needsRefresh || busy || failed) return;
     if (sheet?.key === sheetKey) return;
     const ac = new AbortController();
     const index = generation.current;
@@ -522,12 +525,15 @@ export default function NbaCheatSheet({
           setNeedsRefresh(true);
           setError("Tonight’s lines are still moving. Refresh to rebuild your sheet.");
         } else {
+          setFailed(true);
           setError(e.message || "Couldn’t generate the sheet.");
         }
       });
     return () => ac.abort();
     // sheetKey covers the answers, page, lines and data the request is built from.
-  }, [phase, sheetKey, adjusting, needsRefresh, busy, data]);
+  }, [phase, sheetKey, adjusting, needsRefresh, busy, failed, attempt, data]);
+  // New answers, page or lines get a fresh attempt.
+  useEffect(() => setFailed(false), [sheetKey]);
   // Release each sheet image once it is replaced or the builder closes.
   useEffect(() => {
     if (!sheet) return;
@@ -796,7 +802,7 @@ export default function NbaCheatSheet({
                     data-stale={!ready || undefined}
                   />
                 ) : null}
-                {!ready && !needsRefresh && !error && (
+                {!ready && !needsRefresh && !failed && !error && (
                   <p role="status" className="cs-making">
                     Generating your sheet…
                   </p>
@@ -818,6 +824,21 @@ export default function NbaCheatSheet({
                     Next sheet
                   </button>
                 </nav>
+              )}
+              {failed && (
+                <div className="cs-foot">
+                  <button
+                    className="vq-btn cs-continue"
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      setFailed(false);
+                      setAttempt((n) => n + 1);
+                    }}
+                  >
+                    Try again
+                  </button>
+                </div>
               )}
               {needsRefresh && (
                 <div className="cs-foot">

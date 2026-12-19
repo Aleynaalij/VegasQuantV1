@@ -57,6 +57,7 @@ try {
   });
   let change = false;
   let jammed = false;
+  let broken = false;
   let renders = 0;
   let observedRequest;
   let delivered = 0;
@@ -70,6 +71,7 @@ try {
       });
     renders++;
     observedRequest = Object.fromEntries(q);
+    if (broken) return route.fulfill({ status: 503, json: { error: "The cheat sheet could not load. Try again." } });
     // The server refuses a sheet whose rows changed since the browser loaded them.
     if (jammed || q.getAll("row").includes(row.id) && change)
       return route.fulfill({ status: 409, json: { error: "Fixture quote changed." } });
@@ -157,10 +159,18 @@ try {
   await page.getByRole("button", { name: "Refresh sheet", exact: true }).click();
   await sheet.waitFor();
 
-  // A strict sheet with nothing on it says how to widen it, and one tap regenerates.
+  // A failed render (not a changed line) offers Try again instead of a blank result.
+  broken = true;
+  renders = 0;
   await page.goto(base + "/nba/cheat-sheet", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /^100% Recent Form/ }).click();
+  await page.getByRole("alert").filter({ hasText: "could not load" }).waitFor();
+  assert.equal(renders, 1, "A failed render is not retried on its own");
+  broken = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await page.getByRole("img", { name: /No lines clear these answers tonight/ }).waitFor();
+
+  // A strict sheet with nothing on it says how to widen it, and one tap regenerates.
   await page.getByRole("button", { name: /^Show everything/ }).click();
   await page.getByRole("img", { name: /2 lines/ }).waitFor();
 
@@ -188,7 +198,7 @@ try {
   assert.equal(sent.get("min"), "100");
   assert.match(sent.get("adj") ?? "", /~21\.5$/);
   await page.getByRole("img", { name: /^NBA cheat sheet/ }).waitFor();
-  console.log("Cheat sheet: Home link, menu, step-by-step answers, lands on the generated sheet (no download step), one quiet rebuild on moved lines, no retry loop, empty-sheet widening, alternate-line preset and line adjust PASS.");
+  console.log("Cheat sheet: Home link, menu, step-by-step answers, lands on the generated sheet (no download step), one quiet rebuild on moved lines, no retry loop, Try again after a failed render, empty-sheet widening, alternate-line preset and line adjust PASS.");
 } finally {
   await browser.close();
 }

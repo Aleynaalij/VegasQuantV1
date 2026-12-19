@@ -147,3 +147,22 @@ test("an empty sheet names the looser answers that would fill it", () => {
   assert.match(svg, /NOTHING CLEARS THIS BAR TONIGHT/);
   assert.match(svg, /80% or better/);
 });
+
+test("a ladder rung moved onto a quoted line shows that quote's provenance", () => {
+  const f: CheatSheetFilters = { ...base, lines: "alt", min: 0 };
+  const ref = { alt: true, status: "reference" as const, price: null, book: null, observedAt: null };
+  const ladder = [
+    { ...rows(1, 1)[0], ...ref, id: "a", side: "over" as const, line: 14.5 },
+    { ...rows(1, 1)[0], id: "b", side: "over" as const, line: 21.5, price: -115 },
+    { ...rows(1, 1)[0], id: "c", side: "over" as const, line: 24.5, price: -999, status: "stale" as const },
+  ];
+  const t = sheetTemplate(f, ladder, "nba");
+  assert.equal(t.body, "ladder");
+  const svg = buildCheatSheetExportSvg({ slate: "2026-12-17", filters: "Sample", rows: ladder, answers: f, template: t });
+  assert.match(svg, />Sample Book -115</);
+  assert.match(svg, />Price withheld</);
+  assert.match(svg, />No price</);
+  assert.doesNotMatch(svg, /-999/);
+  assert.match(svg, /Rungs on a sportsbook line show its stored quote/);
+  assert.doesNotMatch(svg, /Alternate lines carry no stored sportsbook price/);
+});

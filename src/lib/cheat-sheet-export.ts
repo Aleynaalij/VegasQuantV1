@@ -441,7 +441,7 @@ export function buildCheatSheetExportSvg(input: Input) {
     y += 34;
     groups.forEach((list, i) => {
       const r = list[0];
-      const h = 84;
+      const h = 100;
       rect(38, y, 1124, h, i % 2 ? stripe : panel);
       rect(38, y, 4, h, accent(r));
       text(fit(r.player, 22), 54, y + 32, 18, accent(r), 800);
@@ -450,14 +450,30 @@ export function buildCheatSheetExportSvg(input: Input) {
       list.forEach((rung, j) => {
         const x = 380 + j * 128;
         const full = rung.sample > 0 && rung.hits === rung.sample;
-        rect(x, y + 14, 116, 56, full ? "#1d4a33" : inset, 8, full ? "#2f7a52" : edge);
-        text(shortLine(rung, true), x + 58, y + 36, 16, pale, 800, "middle");
-        text(rung.sample ? `${rung.hits}/${rung.sample}` : "—", x + 58, y + 58, 14, full ? mint : tone(rung), 800, "middle");
+        rect(x, y + 12, 116, 76, full ? "#1d4a33" : inset, 8, full ? "#2f7a52" : edge);
+        text(shortLine(rung, true), x + 58, y + 34, 16, pale, 800, "middle");
+        text(rung.sample ? `${rung.hits}/${rung.sample}` : "—", x + 58, y + 56, 14, full ? mint : tone(rung), 800, "middle");
+        // A rung moved onto a quoted line keeps that quote's provenance (price withheld if stale).
+        const quote =
+          rung.status === "current"
+            ? quoteText(rung)[0]
+            : rung.status === "stale"
+              ? "Price withheld"
+              : rung.status === "reference"
+                ? "No price"
+                : "Price unavailable";
+        text(fit(quote, 18), x + 58, y + 76, 10, rung.status === "current" ? gold : muted, 700, "middle");
       });
       y += h;
     });
     y += 10;
-    text("Each rung counts the recorded games that cleared it. Alternate lines carry no stored sportsbook price.", 38, y + 8, 12, muted, 600);
+    const quoted = groups.some((list) => list.some((r) => r.status !== "reference"));
+    text(
+      quoted
+        ? "Each rung counts the recorded games that cleared it. Rungs on a sportsbook line show its stored quote; the rest have no price."
+        : "Each rung counts the recorded games that cleared it. Alternate lines carry no stored sportsbook price.",
+      38, y + 8, 12, muted, 600,
+    );
     y += 24;
   }
 
