@@ -6,7 +6,28 @@ export type GameLog = {
   date: string;
   event: string;
   opponent: string;
+  /** The competition the match was in (cup fixtures read every competition we store). */
+  competition?: string;
   players: Appearance[] | null;
+};
+
+/** Short competition names for a history row. */
+export const COMPETITION_SHORT: Record<string, string> = {
+  "eng.1": "EPL",
+  "esp.1": "LaLiga",
+  "fra.1": "Ligue 1",
+  "ita.1": "Serie A",
+  "ger.1": "Bundesliga",
+  "por.1": "Liga Portugal",
+  "ned.1": "Eredivisie",
+  "tur.1": "Süper Lig",
+  "ksa.1": "Saudi Pro League",
+  "sco.1": "Premiership",
+  "bra.1": "Brasileirão",
+  "uefa.champions": "UCL",
+  "uefa.europa": "UEL",
+  "eng.fa": "FA Cup",
+  "ita.coppa_italia": "Coppa Italia",
 };
 export type Market = "goals" | "combined" | "assists" | "shots";
 export function playerForm(
@@ -27,8 +48,9 @@ export function playerForm(
     return null;
   const seen = new Set<string>();
   const games: (Appearance &
-    Pick<GameLog, "event" | "date" | "opponent"> & { value: number | null })[] =
-    [];
+    Pick<GameLog, "event" | "date" | "opponent" | "competition"> & {
+      value: number | null;
+    })[] = [];
   let gap = false;
   for (const row of log
     .filter((r) => r.club === club)
@@ -59,6 +81,7 @@ export function playerForm(
       event: row.event,
       date: row.date,
       opponent: row.opponent,
+      competition: row.competition,
       value,
     });
     if (games.length === 20) break;
