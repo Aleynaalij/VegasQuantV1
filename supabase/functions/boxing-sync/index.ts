@@ -13,6 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 import { fightSnapshots, readPropLine } from "../fight-sync/propline-fights.ts";
 import { BOOKS, liveSnapshots } from "../live-sync/propline-live.ts";
 import {
+  noteRequests,
   propLineGate,
   PropLineLimited,
   recordRecovery,
@@ -76,10 +77,21 @@ Deno.serve(async (req: Request) => {
       });
 
     const books = [...new Set(Object.keys(BOOKS))].join(",");
-    const data = await readPropLine(
-      `sports/${BOXING_KEY}/odds?markets=${BOXING_MARKETS.join(",")}&bookmakers=${books}`,
-      Deno.env.get("PROPLINE_API_KEY") ?? "",
-    );
+    const key = Deno.env.get("PROPLINE_API_KEY") ?? "";
+    let data: unknown;
+    let refused = false;
+    try {
+      data = await readPropLine(
+        `sports/${BOXING_KEY}/odds?markets=${BOXING_MARKETS.join(",")}&bookmakers=${books}`,
+        key,
+      );
+    } catch (e) {
+      refused = e instanceof PropLineLimited;
+      throw e;
+    } finally {
+      // Counted against the daily allowance whether it succeeded or not.
+      if (key.trim()) await noteRequests(db, 1, refused);
+    }
     // PropLine answered after a refusal: the next refusal starts a fresh, short pause.
     if (gate.pending) await recordRecovery(db, "boxing-sync").catch(() => {});
     const at = Date.now();

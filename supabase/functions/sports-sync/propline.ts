@@ -1,5 +1,10 @@
 import type { SportGame } from "../../../src/lib/sport-contract.ts";
 import { COMBINED_MAX_AGE, playerKey } from "../../../src/lib/best-price.ts";
+import {
+  observeQuota,
+  PropLineLimited,
+  retryAfterMs,
+} from "../live-sync/propline-gate.ts";
 
 const books = { fanduel: "FanDuel", fanatics: "Fanatics" };
 const market = "goal_or_assist";
@@ -129,17 +134,24 @@ export async function readPropLine(
   if (!key.trim()) throw Error("PropLine secret missing");
   // Only the numeric HTTP status leaves this function: never a body, header or the key.
   let status = 0;
+  let retryAfter: number | null = null;
   try {
     const response = await request(url, {
       headers: { "X-API-Key": key, Accept: "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) status = response.status;
-    else return await response.json();
+    observeQuota(response.headers);
+    if (!response.ok) {
+      status = response.status;
+      // Only the parsed wait is kept from a refusal: a number, never header text.
+      if (status === 429)
+        retryAfter = retryAfterMs(response.headers.get("retry-after"), Date.now());
+    } else return await response.json();
   } catch {
     // Never forward a response body, request or upstream exception into feed logs.
     throw Error("PropLine request failed");
   }
+  if (status === 429) throw new PropLineLimited(retryAfter);
   throw Error(`PropLine request failed (HTTP ${status})`);
 }

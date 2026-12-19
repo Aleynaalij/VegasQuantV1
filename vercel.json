@@ -116,7 +116,8 @@
       "claude/nba-market-evidence": false,
       "claude/desk-live-count": false,
       "claude/live-lines-backoff": false,
-      "claude/cheat-sheet-templates": false
+      "claude/cheat-sheet-templates": false,
+      "claude/propline-budget": false
     }
   },
   "headers": [
