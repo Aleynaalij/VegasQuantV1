@@ -24,6 +24,7 @@ import {
   type PropGame,
   type PropTrend,
 } from "./nba-research-tab";
+import { pointsDefenseContext, type DefenseHistory, type PointsDefenseContext } from "./nba-points-defense";
 import type { LineMove } from "./nba-line-moves";
 import { teammateSplits, type TeammateSplit } from "./nba-teammate";
 import { tonightAvailability, type Availability } from "./nba-availability";
@@ -60,6 +61,8 @@ export type PropRow = {
   /** Minutes before and after tonight's absences, and who they were. */
   availability: Availability | null;
   estimate: Estimate | null;
+  pointsDefenseEnabled?: boolean;
+  pointsContext?: PointsDefenseContext;
   /** FanDuel's over chance with the vig removed. */
   fair: number | null;
   /**
@@ -136,6 +139,7 @@ export function buildPropRows(
     trends: Map<string, PropTrend[]>;
     quotes: Map<string, BookQuote[]>;
     defense: DefenseRow[];
+    pointsDefense?: DefenseHistory;
     moves?: Map<string, Map<string, LineMove>>;
     injuries?: Map<string, Injury[]>;
     scratches?: Map<string, LateScratch[]>;
@@ -165,12 +169,18 @@ export function buildPropRows(
         player.position,
         trend.market,
       );
-      const estimate = propEstimate(
+      const pointsDefenseEnabled = trend.market === "player_points" && slate.pointsDefense !== undefined;
+      const pointsContext = pointsDefenseEnabled && slate.pointsDefense &&
+        (player.team === game.home_team || player.team === game.away_team) && Date.parse(game.tipoff) > now
+        ? pointsDefenseContext(player.games, slate.pointsDefense, defense, game.tipoff, trend.line)
+        : undefined;
+      const estimate = pointsDefenseEnabled && pointsContext?.baselineRate == null ? null : propEstimate(
         player.games,
         trend.market,
         trend.line,
         minutes,
         matchup?.factor,
+        pointsContext?.rate ?? pointsContext?.baselineRate ?? undefined,
       );
       const stale = !quoteIsFresh(trend.observedAt, now);
       const lateNews = (slate.scratches?.get(game.id) || []).filter(
@@ -202,6 +212,8 @@ export function buildPropRows(
         minutes,
         availability,
         estimate,
+        pointsDefenseEnabled,
+        pointsContext,
         fair,
         projGap:
           estimate && !stale && !lateNews.length
@@ -258,13 +270,23 @@ export function sortRows(rows: PropRow[], by: PropSort) {
  * Which side the numbers point to: the side of the line our projection falls on, else the L10 hit
  * rate. A direction, not a pick or a win chance.
  */
+export function needsExplicitPropSide(r: PropRow): boolean {
+  return r.pointsDefenseEnabled === true && (!r.pointsContext || !r.estimate || !!r.lateNews?.length);
+}
+
 export function lean(r: PropRow): "over" | "under" | null {
+  if (needsExplicitPropSide(r)) return null;
   if (r.projGap != null) return r.projGap >= 0 ? "over" : "under";
   // Held for lineup news: the projection assumed the scratched teammate, so it sets no direction.
   if (r.estimate && !r.lateNews?.length)
     return r.estimate.projection >= r.trend.line ? "over" : "under";
   if (r.l10) return r.l10.pct >= 50 ? "over" : "under";
   return null;
+}
+
+/** Preserve legacy rows, but never infer a side from last-ten form on a held points row. */
+export function propSlipSide(r: PropRow, selected?: "over" | "under") {
+  return selected ?? lean(r) ?? (needsExplicitPropSide(r) ? null : "over");
 }
 
 export function filterRows(

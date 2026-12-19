@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/nba-defense-adjusted-points": false,
       "claude/soccer-league-parity": false,
       "claude/soccer-league-desk": false,
       "claude/soccer-league-forecasts": false,

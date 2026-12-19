@@ -21,7 +21,8 @@ import {
   SORTS,
   buildPropRows,
   filterRows,
-  lean,
+  needsExplicitPropSide,
+  propSlipSide,
   sortRows,
   type PropRow,
   type PropSort,
@@ -88,14 +89,15 @@ const TONE = ["", "pf-flat", "pf-lean", "pf-strong"] as const;
 
 /** What the row shows for the side the numbers lean to. */
 function side(r: PropRow) {
-  const s = lean(r) || "over";
+  const s = propSlipSide(r);
   const over = s === "over";
-  const hits = r.l10 ? (over ? r.l10.hits : r.l10.n - r.l10.hits) : null;
+  const hits = r.l10 ? (!s || over ? r.l10.hits : r.l10.n - r.l10.hits) : null;
   return {
-    over,
-    label: over ? "O" : "U",
-    price: over ? r.trend.over : r.trend.under,
-    best: over ? r.bestOver : r.bestUnder,
+    neutral: s === null,
+    over: s === null || over,
+    label: s === null ? "" : over ? "O" : "U",
+    price: s === null ? null : over ? r.trend.over : r.trend.under,
+    best: s === null ? null : over ? r.bestOver : r.bestUnder,
     projection: r.estimate?.projection ?? null,
     gap: r.projGap == null ? null : Math.abs(r.projGap),
     hits,
@@ -115,8 +117,9 @@ function Strip({ r, over }: { r: PropRow; over: boolean }) {
 }
 
 /** The slip leg for a row: the side the numbers lean to, with both quoted prices. */
-export function slipLeg(r: PropRow): SlipLeg {
-  const s = side(r);
+export function slipLeg(r: PropRow, selected?: SlipLeg["side"]): SlipLeg | null {
+  const s = propSlipSide(r, selected);
+  if (!s) return null;
   const g = r.game;
   return {
     key: r.key,
@@ -124,7 +127,7 @@ export function slipLeg(r: PropRow): SlipLeg {
     athleteId: r.player.athlete_id,
     stat: SHORT[r.trend.market],
     line: r.trend.line,
-    side: s.over ? "over" : "under",
+    side: s,
     over: r.trend.over ?? null,
     under: r.trend.under ?? null,
     game: `${abbr(g.away_abbreviation, g.away_team)} @ ${abbr(g.home_abbreviation, g.home_team)}`,
@@ -142,7 +145,7 @@ export function PropRowItem({
   r: PropRow;
   onOpen: () => void;
   /** Build a Lay: a separate add/remove control beside the row. */
-  add?: { on: boolean; toggle: () => void };
+  add?: { on: boolean; selected?: SlipLeg["side"]; toggle: (side?: SlipLeg["side"]) => void };
 }) {
   const s = side(r);
   const team = abbr(
@@ -196,13 +199,15 @@ export function PropRowItem({
               : r.lateNews.length
                 ? "proj. held · lineup news"
                 : s.gap == null
-                  ? "our proj."
+                  ? r.pointsDefenseEnabled && s.projection == null
+                    ? "projection unavailable"
+                    : "our proj."
                   : `proj. · ${s.gap} ${s.over ? "over" : "under"}`}
           </small>
         </span>
         <span className="pf-bet">
-          <span className={s.over ? "pf-o" : "pf-u"}>{s.label}</span>{" "}
-          <b>{r.trend.line}</b> {SHORT[r.trend.market]} <em>{odds(s.price)}</em>
+          {s.neutral ? null : <><span className={s.over ? "pf-o" : "pf-u"}>{s.label}</span>{" "}</>}
+          <b>{r.trend.line}</b> {SHORT[r.trend.market]} <em>{s.neutral ? "Choose side" : odds(s.price)}</em>
           {r.move && r.move.delta !== 0 && (
             <span
               className={`pf-move-tag ${r.move.delta > 0 ? "up" : "down"}`}
@@ -215,16 +220,28 @@ export function PropRowItem({
         </span>
         <span className="pf-form">
           <Strip r={r} over={s.over} />
-          <small>{s.hits == null ? "" : `${s.hits}/${s.n}`}</small>
+          <small>{s.hits == null ? "" : `${s.hits}/${s.n}${s.neutral ? " historical overs" : ""}`}</small>
         </span>
       </button>
-      {add ? (
+      {add && !add.on && needsExplicitPropSide(r) ? (
+        <span role="group" aria-label={"Choose side for " + r.trend.player}>
+          {(["over", "under"] as const).map((choice) => (
+            <button key={choice} type="button" className="pf-add"
+              aria-label={`Add ${r.trend.player} ${choice} ${r.trend.line} ${SHORT[r.trend.market]} to your slip`}
+              disabled={(choice === "over" ? r.trend.over : r.trend.under) == null ||
+                !layLineCurrent(r.trend.observedAt, r.game.tipoff, Date.now())}
+              onClick={() => add.toggle(choice)}>
+              {choice === "over" ? "O" : "U"}
+            </button>
+          ))}
+        </span>
+      ) : add ? (
         <button
           type="button"
           className={`pf-add${add.on ? " is-on" : ""}`}
           aria-pressed={add.on}
-          aria-label={`${add.on ? "Remove" : "Add"} ${r.trend.player} ${s.over ? "over" : "under"} ${r.trend.line} ${SHORT[r.trend.market]} ${add.on ? "from" : "to"} your slip`}
-          onClick={add.toggle}
+          aria-label={`${add.on ? "Remove" : "Add"} ${r.trend.player} ${add.selected ?? (s.over ? "over" : "under")} ${r.trend.line} ${SHORT[r.trend.market]} ${add.on ? "from" : "to"} your slip`}
+          onClick={() => add.toggle(add.selected)}
           disabled={
             !add.on &&
             !layLineCurrent(r.trend.observedAt, r.game.tipoff, Date.now())
@@ -246,8 +263,8 @@ function PickedLine({ r }: { r: PropRow }) {
   const s = side(r);
   return (
     <p className="pf-picked" role="status">
-      <b>Current FanDuel line:</b> {r.trend.player} {s.over ? "over" : "under"}{" "}
-      {r.trend.line} {SHORT[r.trend.market]} {odds(s.price)},{" "}
+      <b>Current FanDuel line:</b> {r.trend.player} {s.neutral ? "" : s.over ? "over" : "under"}{" "}
+      {r.trend.line} {SHORT[r.trend.market]} {s.neutral ? "(choose a side)" : odds(s.price)},{" "}
       {r.trend.observedAt
         ? `captured ${capturedAt(r.trend.observedAt)}`
         : "capture time unknown"}
@@ -517,6 +534,7 @@ export function PropSheet({
           <NbaPropCard
             held={r.lateNews.length > 0}
             availability={r.availability}
+            projectionRow={r}
             trend={r.trend}
             player={r.player}
             defense={slate.defense}
@@ -736,6 +754,9 @@ export function NbaPropsBoardView({
           params.get("game") || undefined,
           supabase,
           !!dashboard,
+          undefined,
+          false,
+          true,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,
@@ -1019,7 +1040,11 @@ export function NbaPropsBoardView({
                     builder
                       ? {
                           on: slip.legs.some((l) => l.key === r.key),
-                          toggle: () => slip.toggle(slipLeg(r)),
+                          selected: slip.legs.find((l) => l.key === r.key)?.side,
+                          toggle: (choice) => {
+                            const leg = slipLeg(r, choice);
+                            if (leg) slip.toggle(leg);
+                          },
                         }
                       : undefined
                   }
@@ -1071,7 +1096,11 @@ export function NbaPropsBoardView({
               onOpen={() => setOpen(r.key)}
               add={{
                 on: slip.legs.some((l) => l.key === r.key),
-                toggle: () => slip.toggle(slipLeg(r)),
+                selected: slip.legs.find((l) => l.key === r.key)?.side,
+                          toggle: (choice) => {
+                            const leg = slipLeg(r, choice);
+                            if (leg) slip.toggle(leg);
+                          },
               }}
             />
           )}

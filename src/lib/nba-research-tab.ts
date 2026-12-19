@@ -35,6 +35,8 @@ export type GameStat = {
   team?: string;
   at?: string;
   opp?: string | null;
+  opponentTeam?: string | null;
+  pointsRecorded?: boolean;
   home?: boolean | null;
   usage?: number | null;
 };
@@ -97,6 +99,8 @@ export function seasonLines(rows: BoxRow[]): PlayerLine[] {
       team: r.team,
       at: r.tipoff,
       opp: r.opponent_abbr ?? r.opponent ?? null,
+      opponentTeam: r.opponent ?? null,
+      pointsRecorded: r.points != null && Number.isFinite(r.points),
       home: r.home ?? null,
       usage: r.usage ?? null,
     }));
@@ -542,6 +546,7 @@ export function propEstimate(
   line: number,
   minutes: number | null,
   factor = 1,
+  pointsRate?: number,
 ): Estimate | null {
   const played = games.filter((g) => g.min > 0);
   if (played.length < 5 || minutes == null) return null;
@@ -551,7 +556,9 @@ export function propEstimate(
   const season = rate(played);
   const per =
     played.length >= 10 ? (season + rate(played.slice(0, 10))) / 2 : season;
-  const projection = per * minutes * factor;
+  const projection = market === "player_points" && pointsRate != null
+    ? pointsRate * minutes
+    : per * minutes * factor;
   const spread = Math.sqrt(
     avg(played.map((g) => (stat(g) - season * g.min) ** 2)),
   );

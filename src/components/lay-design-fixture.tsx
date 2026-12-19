@@ -31,7 +31,11 @@ export default function DesignLays() {
                 onOpen={() => {}}
                 add={{
                   on: slip.legs.some((l) => l.key === r.key),
-                  toggle: () => slip.toggle(slipLeg(r)),
+                  selected: slip.legs.find((l) => l.key === r.key)?.side,
+                  toggle: (choice) => {
+                    const leg = slipLeg(r, choice);
+                    if (leg) slip.toggle(leg);
+                  },
                 }}
               />
             ))}
