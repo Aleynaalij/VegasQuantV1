@@ -941,7 +941,10 @@ function PropCard({
   );
 }
 
-/** Leagues with recorded player appearances (cups and European competitions have none). */
+/**
+ * Competitions with recorded player appearances: every one. A cup fixture's history spans all the
+ * competitions we store, since a club plays only a few cup games a year.
+ */
 const HISTORY = new Set<Competition>([
   "eng.1",
   "esp.1",
@@ -954,6 +957,16 @@ const HISTORY = new Set<Competition>([
   "ksa.1",
   "sco.1",
   "bra.1",
+  "uefa.champions",
+  "uefa.europa",
+  "eng.fa",
+  "ita.coppa_italia",
+]);
+const CUPS = new Set<Competition>([
+  "uefa.champions",
+  "uefa.europa",
+  "eng.fa",
+  "ita.coppa_italia",
 ]);
 
 /** The player's recent games at this line, read only when asked for (one match's history). */
@@ -1016,6 +1029,7 @@ function OpenHistory({
         market={market}
         lineups={data}
         leagueName={epl ? "EPL" : SHORT[league] ?? "league"}
+        allCompetitions={CUPS.has(league)}
         defaultOpen
         fallback={
           <p className="sd-prop-meta">

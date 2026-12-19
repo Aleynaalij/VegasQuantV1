@@ -173,8 +173,71 @@ test("competition player history SQL: members only, verified finals, bounded ret
 
 test("competition sync reaches ESPN only through read(), which sends a User-Agent", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync("supabase/functions/competition-sync/index.ts", "utf8");
+  const src = readFileSync(
+    "supabase/functions/competition-sync/index.ts",
+    "utf8",
+  );
   // ESPN answers Deno's default User-Agent with 403, so a bare fetch silently saves nothing.
   assert.equal(/\bfetch\(/.test(src), false);
-  assert.match(src, /await read\(\s*`https:\/\/site\.api\.espn\.com[^`]*\/summary\?event=/);
+  assert.match(
+    src,
+    /await read\(\s*`https:\/\/site\.api\.espn\.com[^`]*\/summary\?event=/,
+  );
+});
+
+test("cup player history SQL: every competition for a cup fixture, verified reports, members only", () =>
+  void execFileSync(process.execPath, ["tests/sql/cup-player-history.mjs"], {
+    stdio: "pipe",
+  }));
+
+test("a cup fixture's history keeps each game's competition, and cups show recent form", async () => {
+  const { playerForm, COMPETITION_SHORT } = await import(
+    "../src/lib/epl-player-form"
+  );
+  const p = (id: string) => ({
+    id,
+    club: "21",
+    start: true,
+    goals: 1,
+    assists: 0,
+    shots: 2,
+    minutes: 90,
+    estimated: false,
+  });
+  const log: GameLog[] = Array.from({ length: 5 }, (_, i) => ({
+    club: "21",
+    date: new Date(
+      Date.parse("2026-12-10T20:00Z") - i * 4 * 86400000,
+    ).toISOString(),
+    event: String(800000 + i),
+    opponent: "Rival " + i,
+    competition: i % 2 ? "uefa.champions" : "esp.1",
+    players: Array.from({ length: 11 }, (_, j) => p(String(500 + j))),
+  }));
+  const f = playerForm(
+    log,
+    "21",
+    "500",
+    "goals",
+    0.5,
+    Date.parse("2026-12-19T20:00Z"),
+    false,
+  )!;
+  assert.deepEqual(
+    f.games.map((g) => COMPETITION_SHORT[g.competition!]),
+    ["LaLiga", "UCL", "LaLiga", "UCL", "LaLiga"],
+  );
+  assert.deepEqual(f.windows[0], { n: 5, hits: 5, percent: 100 });
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("src/components/sport/soccer-matchday.tsx", "utf8");
+  const set = src.match(
+    /const HISTORY = new Set<Competition>\(\[([^\]]*)\]/,
+  )![1];
+  for (const cup of [
+    "uefa.champions",
+    "uefa.europa",
+    "eng.fa",
+    "ita.coppa_italia",
+  ])
+    assert.ok(set.includes(`"${cup}"`), cup);
 });

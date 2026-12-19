@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import {
+  COMPETITION_SHORT,
   logIdentity,
   playerForm,
   type GameLog,
@@ -72,6 +73,7 @@ export function PlayerHistory({
   market,
   lineups,
   leagueName = "EPL",
+  allCompetitions = false,
   defaultOpen = false,
   fallback = null,
 }: {
@@ -81,6 +83,8 @@ export function PlayerHistory({
   lineups: Lineups | null;
   /** Short competition name for the labels (EPL by default). */
   leagueName?: string;
+  /** Cup fixtures: the log spans every competition we store, and each game names its own. */
+  allCompetitions?: boolean;
   defaultOpen?: boolean;
   /** Shown instead of nothing when this player has no verified history. */
   fallback?: React.ReactNode;
@@ -129,7 +133,8 @@ export function PlayerHistory({
       {expanded ? (
         <div>
           <strong>
-            {f.threshold}+ {units[market]} · {leagueName}
+            {f.threshold}+ {units[market]} ·{" "}
+            {allCompetitions ? "All competitions" : leagueName}
           </strong>
           <p>
             {f.windows
@@ -149,8 +154,11 @@ export function PlayerHistory({
             </p>
           )}
           <small>
-            Current club · up to 20 appearances in 30 {leagueName} matches. Hit rates
-            describe past results. ~ indicates estimated regulation minutes.
+            {allCompetitions
+              ? "Current club · up to 20 appearances in its last 30 matches across the competitions we track. Matches settled in extra time or on penalties are left out."
+              : `Current club · up to 20 appearances in 30 ${leagueName} matches.`}{" "}
+            Hit rates describe past results. ~ indicates estimated regulation
+            minutes.
           </small>
           {f.gap ? (
             <small>History stops at a missing match report.</small>
@@ -175,7 +183,11 @@ export function PlayerHistory({
                       {g.opponent}
                     </a>
                     <small>
-                      {g.date.slice(0, 10)} · {g.start ? "Start" : "Sub"}
+                      {g.date.slice(0, 10)} ·{" "}
+                      {allCompetitions && g.competition
+                        ? `${COMPETITION_SHORT[g.competition] ?? "Other"} · `
+                        : ""}
+                      {g.start ? "Start" : "Sub"}
                     </small>
                   </td>
                   <td>
