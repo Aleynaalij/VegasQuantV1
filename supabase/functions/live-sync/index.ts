@@ -18,7 +18,12 @@ import {
   ufcLive,
   type BoardSport,
 } from "./propline-live.ts";
-import { pausedUntil, PropLineLimited, recordRefusal } from "./propline-gate.ts";
+import {
+  propLineGate,
+  PropLineLimited,
+  recordRecovery,
+  recordRefusal,
+} from "./propline-gate.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -89,12 +94,13 @@ Deno.serve(async (req: Request) => {
   const report: Record<string, unknown> = {};
   let requests = 0;
   // PropLine refused recently: ask nothing until the pause ends (ESPN is free but unneeded).
-  const paused = await pausedUntil(db, Date.now());
-  if (paused !== null)
+  const gate = await propLineGate(db, Date.now());
+  if (gate.until !== null)
     return Response.json({
       requests,
-      paused_until: new Date(paused).toISOString(),
+      paused_until: new Date(gate.until).toISOString(),
     });
+  let pending = gate.pending;
   for (const sport of sports) {
     const now = Date.now();
     try {
@@ -108,6 +114,12 @@ Deno.serve(async (req: Request) => {
         `sports/${PROPLINE_KEYS[sport]}/odds?markets=${marketsFor(sport).join(",")}&bookmakers=${books}`,
         key,
       );
+      if (pending) {
+        // PropLine answered after a refusal: the next refusal starts a fresh, short pause.
+        pending = false;
+        // A failed write only means the next refusal pauses longer; the quotes still save.
+        await recordRecovery(db, "live-sync").catch(() => {});
+      }
       const snapshots = liveSnapshots(data, games, Date.now(), sport);
       const saved = snapshots.length
         ? await rpc("ingest_live_quotes", { p: { sport, snapshots } })

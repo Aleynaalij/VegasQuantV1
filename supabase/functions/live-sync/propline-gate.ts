@@ -5,7 +5,8 @@
  * feed_runs row (provider "PropLine", status "rate_limited"), which the admin feed health shows.
  *
  * Length: the provider's Retry-After when it sends one; otherwise 5 minutes, doubling while
- * refusals continue right after each pause, up to an hour. One success ends the streak.
+ * refusals continue right after each pause, up to an hour. The first success after a refusal
+ * records a "recovered" row, which ends the streak: the next refusal starts again at 5 minutes.
  */
 
 export const PROPLINE_PROVIDER = "PropLine";
@@ -60,23 +61,45 @@ export function nextPause(
 // deno-lint-ignore no-explicit-any
 type Db = { from: (t: string) => any };
 
-/** The latest recorded pause (it may already be over). */
+/** The latest recorded pause (it may already be over), or null once a success followed it. */
 export async function latestPause(db: Db): Promise<Pause | null> {
   const r = await db
     .from("feed_runs")
-    .select("details")
+    .select("status,details")
     .eq("provider", PROPLINE_PROVIDER)
-    .eq("status", "rate_limited")
+    .in("status", ["rate_limited", "recovered"])
     .order("created_at", { ascending: false })
     .limit(1);
   if (r.error) throw Error(r.error.message);
-  return readPauseDetails(r.data?.[0]?.details);
+  const row = r.data?.[0];
+  return row?.status === "rate_limited" ? readPauseDetails(row.details) : null;
+}
+
+/**
+ * Whether PropLine may be asked now: `until` while a pause runs; `pending` when a refusal has no
+ * success after it yet (the caller then records its first success with recordRecovery).
+ */
+export async function propLineGate(
+  db: Db,
+  now: number,
+): Promise<{ until: number | null; pending: boolean }> {
+  const p = await latestPause(db);
+  return { until: p && p.until > now ? p.until : null, pending: p !== null };
 }
 
 /** When PropLine may be asked again, or null when it may be asked now. */
 export async function pausedUntil(db: Db, now: number): Promise<number | null> {
-  const p = await latestPause(db);
-  return p && p.until > now ? p.until : null;
+  return (await propLineGate(db, now)).until;
+}
+
+/** Records the first success after a refusal, ending the refusal streak. */
+export async function recordRecovery(db: Db, caller: string): Promise<void> {
+  const r = await db.from("feed_runs").insert({
+    provider: PROPLINE_PROVIDER,
+    status: "recovered",
+    details: { caller },
+  });
+  if (r.error) throw Error(r.error.message);
 }
 
 /** Records a refusal and returns the pause it starts. */

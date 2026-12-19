@@ -6,7 +6,9 @@ import {
   PropLineLimited,
   nextPause,
   pausedUntil,
+  propLineGate,
   readPauseDetails,
+  recordRecovery,
   recordRefusal,
   retryAfterMs,
 } from "../supabase/functions/live-sync/propline-gate.ts";
@@ -77,9 +79,13 @@ test("a refusal is recorded in feed_runs and pauses every caller until it ends",
       const q = {
         select: () => q,
         eq: () => q,
+        in: (_: string, statuses: string[]) => {
+          assert.deepEqual(statuses, ["rate_limited", "recovered"]);
+          return q;
+        },
         order: () => q,
         limit: async () => ({
-          data: runs.filter((r) => r.provider === "PropLine" && r.status === "rate_limited").slice(-1),
+          data: runs.filter((r) => r.provider === "PropLine" && r.status !== "other").slice(-1),
           error: null,
         }),
         insert: async (row: (typeof runs)[number]) => {
@@ -104,6 +110,12 @@ test("a refusal is recorded in feed_runs and pauses every caller until it ends",
       Object.keys(runs[1].details as object).sort(),
       ["caller", "http", "pause_ms", "retry_after_ms", "until"],
     );
+    // A success after the pause ends the streak: the next refusal pauses five minutes again.
+    assert.deepEqual(await propLineGate(db, second.until + 1), { until: null, pending: true });
+    await recordRecovery(db, "live-sync");
+    assert.deepEqual(await propLineGate(db, second.until + 2), { until: null, pending: false });
+    const fresh = await recordRefusal(db, "live-sync", null, second.until + 60000);
+    assert.equal(fresh.pause, FIRST_PAUSE);
   } finally {
     console.warn = warn;
   }

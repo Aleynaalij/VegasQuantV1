@@ -13,8 +13,9 @@ import { createClient } from "@supabase/supabase-js";
 import { fightSnapshots, readPropLine } from "../fight-sync/propline-fights.ts";
 import { BOOKS, liveSnapshots } from "../live-sync/propline-live.ts";
 import {
-  pausedUntil,
+  propLineGate,
   PropLineLimited,
+  recordRecovery,
   recordRefusal,
 } from "../live-sync/propline-gate.ts";
 import {
@@ -67,11 +68,11 @@ Deno.serve(async (req: Request) => {
     if (stored.error) throw Error(stored.error.message);
     if (!boxingDue(stored.data ?? [], now, refresh))
       return Response.json({ skipped: "no bout due" });
-    const paused = await pausedUntil(db, now);
-    if (paused !== null)
+    const gate = await propLineGate(db, now);
+    if (gate.until !== null)
       return Response.json({
         skipped: "PropLine paused",
-        paused_until: new Date(paused).toISOString(),
+        paused_until: new Date(gate.until).toISOString(),
       });
 
     const books = [...new Set(Object.keys(BOOKS))].join(",");
@@ -79,6 +80,8 @@ Deno.serve(async (req: Request) => {
       `sports/${BOXING_KEY}/odds?markets=${BOXING_MARKETS.join(",")}&bookmakers=${books}`,
       Deno.env.get("PROPLINE_API_KEY") ?? "",
     );
+    // PropLine answered after a refusal: the next refusal starts a fresh, short pause.
+    if (gate.pending) await recordRecovery(db, "boxing-sync").catch(() => {});
     const at = Date.now();
     const bouts = boxingBouts(data, at);
     const seen = new Date(at).toISOString();
