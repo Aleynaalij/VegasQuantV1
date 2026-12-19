@@ -5,7 +5,15 @@ export type SheetMarket =
   | "assists"
   | "threes"
   | "shots"
-  | "goals";
+  | "goals"
+  | "pra"
+  | "pr"
+  | "pa"
+  | "ra"
+  | "steals"
+  | "blocks"
+  | "stocks"
+  | "turnovers";
 export type SheetSport = "nba" | "nhl";
 export type SheetLine = {
   gameId: string;

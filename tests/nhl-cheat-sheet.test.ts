@@ -211,7 +211,7 @@ test("NHL PNG is titled for hockey and keeps the same row fields", () => {
     ],
   });
   assert.match(svg, /My NHL Cheat Sheet/);
-  assert.match(svg, /Shots on goal · Over 2\.5/);
+  assert.match(svg, /Full Game · Over 2\.5 Shots on goal/);
   assert.match(svg, /FanDuel -120/);
   assert.doesNotMatch(svg, /My NBA Cheat Sheet/);
 });

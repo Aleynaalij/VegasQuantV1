@@ -1,4 +1,9 @@
 import type { SheetMarket, SheetPeriod } from "./nba-cheat-sheet-scoring";
+import type {
+  NbaSheetData,
+  SheetBasis,
+  SheetLines,
+} from "./nba-cheat-sheet-build";
 
 export type CheatSheetRow = {
   id: string;
@@ -18,10 +23,17 @@ export type CheatSheetRow = {
   sample: number;
   status: "current" | "stale" | "reference" | "unavailable";
   href?: string;
+  /** NBA rows built in the browser: the player, his team, what the rate is based on, alt line. */
+  athleteId?: string;
+  team?: string;
+  basis?: SheetBasis;
+  alt?: boolean;
 };
 export type CheatSheetPayload = {
   slate: string;
   rows: CheatSheetRow[];
+  /** NBA: the data rows are built from for any answer (rows is then empty). */
+  nba?: NbaSheetData;
   quarterUnavailable?: boolean;
   /** Players on tonight's teams left out because no stored sportsbook listing verifies their current team. */
   teamUnverified?: number;
@@ -37,8 +49,16 @@ export type CheatSheetFilters = {
   markets: string[];
   books: string[];
   min: 0 | 80 | 100;
+  /** What hit rates are based on; NHL is recent form only. */
+  basis: SheetBasis;
+  /** Sportsbook main lines or the alternate-line ladder. */
+  lines: SheetLines;
 };
 export const MIN_SAMPLE = 5;
+/** Few teams meet more than twice before spring, so versus-opponent rates need two games, not five. */
+export const VS_MIN_SAMPLE = 2;
+export const minSample = (r: Pick<CheatSheetRow, "basis">) =>
+  r.basis === "vs" ? VS_MIN_SAMPLE : MIN_SAMPLE;
 export const HIT_FLOORS = [100, 80, 0] as const;
 export const SHEET_PAGE_SIZE = 18;
 export const marketLabels = {
@@ -48,11 +68,26 @@ export const marketLabels = {
   threes: "Made threes",
   shots: "Shots on goal",
   goals: "Goals",
+  pra: "Pts + Reb + Ast",
+  pr: "Pts + Reb",
+  pa: "Pts + Ast",
+  ra: "Reb + Ast",
+  steals: "Steals",
+  blocks: "Blocks",
+  stocks: "Steals + Blocks",
+  turnovers: "Turnovers",
 } as const;
+/** "Over 24.5 Points", or "25+ Points" for an alternate over. */
+export function lineLabel(r: Pick<CheatSheetRow, "side" | "line" | "market" | "alt">) {
+  const m = marketLabels[r.market];
+  return r.alt && r.side === "over" && Number.isInteger(r.line + 0.5)
+    ? `${r.line + 0.5}+ ${m}`
+    : `${r.side === "over" ? "Over" : "Under"} ${r.line} ${m}`;
+}
 const pct = (r: CheatSheetRow) => (r.sample ? r.hits / r.sample : 0);
 /** The hit-rate answer alone: at least MIN_SAMPLE recorded games at or above the floor. */
 export function meetsFloor(r: CheatSheetRow, min: CheatSheetFilters["min"]) {
-  return !min || (r.sample >= MIN_SAMPLE && pct(r) * 100 >= min);
+  return !min || (r.sample >= minSample(r) && pct(r) * 100 >= min);
 }
 /**
  * Rows each builder step can offer, given the answers before it: side, period and hit rate first,
@@ -145,15 +180,19 @@ export function sheetFilters(p: URLSearchParams): CheatSheetFilters | null {
   const period = p.get("period") ?? "full",
     side = p.get("side") ?? "",
     min = Number(p.get("min") ?? "0"),
+    basis = p.get("basis") ?? "recent",
+    lines = p.get("lines") ?? "main",
     games = p.getAll("game"),
     markets = p.getAll("market"),
     books = p.getAll("book");
   if (
     (period !== "full" && period !== "q1") ||
     (side && side !== "over" && side !== "under") ||
+    !["recent", "vs", "split"].includes(basis) ||
+    (lines !== "main" && lines !== "alt") ||
     !HIT_FLOORS.includes(min as never) ||
     games.length > 40 ||
-    markets.length > 10 ||
+    markets.length > 20 ||
     books.length > 20 ||
     games.some((g) => !UUID.test(g)) ||
     markets.some((m) => !Object.hasOwn(marketLabels, m)) ||
@@ -167,6 +206,8 @@ export function sheetFilters(p: URLSearchParams): CheatSheetFilters | null {
     markets,
     books,
     min: min as CheatSheetFilters["min"],
+    basis: basis as SheetBasis,
+    lines: lines as SheetLines,
   };
 }
 /** Query string for the answers, the inverse of sheetFilters. */
@@ -174,6 +215,8 @@ export function sheetQuery(f: CheatSheetFilters) {
   const q = new URLSearchParams({ period: f.period });
   if (f.side) q.set("side", f.side);
   if (f.min) q.set("min", String(f.min));
+  if (f.basis !== "recent") q.set("basis", f.basis);
+  if (f.lines !== "main") q.set("lines", f.lines);
   for (const g of f.games) q.append("game", g);
   for (const m of f.markets) q.append("market", m);
   for (const b of f.books) q.append("book", b);
@@ -187,7 +230,10 @@ export function sheetFilterLabel(
     !items.length ? all : items.length <= 2 ? items.map(one).join(", ") : `${items.length} ${all.toLowerCase().replace(/^all /, "")}`;
   return [
     f.period === "q1" ? "1st Quarter" : "Full Game",
-    f.min ? `${f.min}% hit rate${f.min < 100 ? "+" : ""}, last 10` : "Recent form",
+    f.lines === "alt" ? "Alternate lines" : "",
+    `${f.min ? `${f.min}% hit rate${f.min < 100 ? "+" : ""} · ` : ""}${
+      f.basis === "vs" ? "Versus opponent" : f.basis === "split" ? "Home/Away splits" : "Recent form"
+    }`,
     f.side === "over" ? "Overs" : f.side === "under" ? "Unders" : "",
     list(f.markets, "All props", (m) => marketLabels[m as SheetMarket] ?? m),
     list(

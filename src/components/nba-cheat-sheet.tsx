@@ -1,11 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
+import NbaTeamLogo from "./nba-team-logo";
 import {
+  buildNbaSheetRows,
+  rescoreRow,
+  NBA_MARKETS,
+} from "@/lib/nba-cheat-sheet-build";
+import {
+  lineLabel,
   marketLabels,
   MIN_SAMPLE,
+  VS_MIN_SAMPLE,
   reconcileSheetFilters,
   retainSheetFilters,
   SHEET_PAGE_SIZE,
@@ -26,7 +34,19 @@ const initial: CheatSheetFilters = {
   markets: [],
   books: [],
   min: 100,
+  basis: "recent",
+  lines: "main",
 };
+type Preset = { id: string; label: string; hint: string; set?: Partial<CheatSheetFilters>; nbaOnly?: boolean };
+/** Ready-made sheets on the first screen; "Generate your own" walks every question. */
+const PRESETS: Preset[] = [
+  { id: "custom", label: "Generate your cheat sheet", hint: "Answer a few quick questions" },
+  { id: "recent", label: "100% Recent Form", hint: "Cleared every one of the last 10 games", set: {} },
+  { id: "vs", label: "100% Versus Opponent", hint: "Cleared every game against tonight’s opponent", set: { basis: "vs" }, nbaOnly: true },
+  { id: "alt", label: "100% Alternate Lines", hint: "The toughest alt line cleared every recent game", set: { lines: "alt" }, nbaOnly: true },
+  { id: "q1", label: "100% 1st Quarter", hint: "First-quarter props, last 10 games", set: { period: "q1" }, nbaOnly: true },
+  { id: "unders", label: "100% Unders Only", hint: "Unders that stayed under every recent game", set: { side: "under" } },
+];
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   month: "short",
@@ -61,8 +81,8 @@ async function readSheet(
   return r;
 }
 
-type Step = "side" | "period" | "strict" | "games" | "markets" | "books";
-type Option = { id: string; label: string; hint?: string };
+type Step = "side" | "period" | "lines" | "basis" | "strict" | "games" | "markets" | "books";
+type Option = { id: string; label: string; hint?: string; icon?: ReactNode };
 
 /** One question per screen; tap an answer, Continue to the next. The last step generates. */
 function Choices({
@@ -88,6 +108,7 @@ function Choices({
             aria-pressed={on}
             onClick={() => onPick(o.id)}
           >
+            {o.icon ? <span className="cs-icon">{o.icon}</span> : null}
             <span>{o.label}</span>
             {o.hint ? <small>{o.hint}</small> : null}
           </button>
@@ -117,11 +138,13 @@ export default function NbaCheatSheet({
   const [page, setPage] = useState(0);
   const steps: Step[] =
     sport === "nba"
-      ? ["side", "period", "strict", "games", "markets", "books"]
+      ? ["side", "period", "lines", "basis", "strict", "games", "markets", "books"]
       : ["side", "strict", "games", "markets", "books"];
   const [step, setStep] = useState(0);
   /** "ask": the questions; "looking": the short generating screen; "sheet": the results. */
-  const [phase, setPhase] = useState<"ask" | "looking" | "sheet">("ask");
+  const [phase, setPhase] = useState<"menu" | "ask" | "looking" | "sheet">("menu");
+  /** Lines moved with the stepper on the results: row id → line. */
+  const [moved, setMoved] = useState<Record<string, number>>({});
   const [looked, setLooked] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -136,7 +159,8 @@ export default function NbaCheatSheet({
       setFilters(initial);
       setPage(0);
       setStep(0);
-      setPhase("ask");
+      setPhase("menu");
+      setMoved({});
       void readSheet(sport, new URLSearchParams(), ac.signal)
         .then((r) => r.json())
         .then((payload: CheatSheetPayload) => {
@@ -174,7 +198,25 @@ export default function NbaCheatSheet({
     heading.current?.focus();
   }, [step, phase]);
 
-  const rows = data?.rows ?? [];
+  // NBA rows are built here from the slate data, for the chosen basis and line type.
+  const built = useMemo(() => new Map<string, CheatSheetRow[]>(), [data]);
+  const rowsFor = (f: CheatSheetFilters, d = data): CheatSheetRow[] => {
+    if (!d?.nba) return d?.rows ?? [];
+    const key = `${f.basis}|${f.lines}`;
+    const cache = d === data ? built : new Map<string, CheatSheetRow[]>();
+    let r = cache.get(key);
+    if (!r) {
+      r = buildNbaSheetRows(d.nba, { basis: f.basis, lines: f.lines });
+      cache.set(key, r);
+    }
+    return r;
+  };
+  const rows = rowsFor(filters);
+  const games = new Map((data?.nba?.games ?? []).map((g) => [g.id, g]));
+  const shown = (r: CheatSheetRow) =>
+    moved[r.id] !== undefined && data?.nba
+      ? (rescoreRow(data.nba, r, moved[r.id]) ?? r)
+      : r;
   // Answers so far (hit rate included) narrow what later steps offer, so no choice leads to an
   // empty sheet.
   const { live, inGames, inMarkets } = sheetSteps(rows, filters);
@@ -216,9 +258,33 @@ export default function NbaCheatSheet({
       ],
       selected: [filters.period],
     },
+    lines: {
+      title: "Which lines do you want?",
+      sub: "Sportsbook main lines, or every alternate line on the ladder.",
+      multi: false,
+      options: [
+        { id: "main", label: "Main lines", hint: "Sportsbook lines, plus research lines for props books don’t list" },
+        { id: "alt", label: "Alternate lines", hint: "5+, 10+, 15+… every rung a player has reached" },
+      ],
+      selected: [filters.lines],
+    },
+    basis: {
+      title: "What should we base it on?",
+      sub: "Which of each player’s games count toward the hit rate.",
+      multi: false,
+      options: [
+        { id: "recent", label: "Recent form", hint: "Last 10 games" },
+        { id: "vs", label: "Versus opponent", hint: "Games against tonight’s opponent this season" },
+        { id: "split", label: "Home/Away splits", hint: "Last 10 home or road games, matching tonight" },
+      ],
+      selected: [filters.basis],
+    },
     strict: {
       title: "How strict should it be?",
-      sub: `Based on each player’s last 10 games (at least ${MIN_SAMPLE} recorded).`,
+      sub:
+        filters.basis === "vs"
+          ? `Based on games against tonight’s opponent (at least ${VS_MIN_SAMPLE} recorded).`
+          : `Based on each player’s last 10${filters.basis === "split" ? " home or road" : ""} games (at least ${MIN_SAMPLE} recorded).`,
       multi: false,
       options: [
         { id: "100", label: "100% hit rate", hint: "Cleared every recent game" },
@@ -233,11 +299,20 @@ export default function NbaCheatSheet({
       multi: true,
       options: [
         { id: "*", label: "All", hint: lines(live.length) },
-        ...[...count(live, (r) => r.gameId)].map(([id, n]) => ({
-          id,
-          label: live.find((r) => r.gameId === id)!.matchup,
-          hint: lines(n),
-        })),
+        ...[...count(live, (r) => r.gameId)].map(([id, n]) => {
+          const g = games.get(id);
+          return {
+            id,
+            label: live.find((r) => r.gameId === id)!.matchup,
+            hint: lines(n),
+            icon: g ? (
+              <>
+                <NbaTeamLogo team={g.away} abbreviation={g.awayAbbr} size={28} />
+                <NbaTeamLogo team={g.home} abbreviation={g.homeAbbr} size={28} />
+              </>
+            ) : undefined,
+          };
+        }),
       ],
       selected: filters.games.length ? filters.games : ["*"],
     },
@@ -247,7 +322,12 @@ export default function NbaCheatSheet({
       multi: true,
       options: [
         { id: "*", label: "All", hint: lines(inGames.length) },
-        ...[...count(inGames, (r) => r.market)].map(([id, n]) => ({
+        ...[...count(inGames, (r) => r.market)]
+          .sort(
+            ([a], [b]) =>
+              NBA_MARKETS.full.indexOf(a as never) - NBA_MARKETS.full.indexOf(b as never),
+          )
+          .map(([id, n]) => ({
           id,
           label: marketLabels[id as keyof typeof marketLabels] ?? id,
           hint: lines(n),
@@ -266,7 +346,12 @@ export default function NbaCheatSheet({
             inMarkets.filter((r) => r.book),
             (r) => r.book!,
           ),
-        ].map(([id, n]) => ({ id, label: id, hint: lines(n) })),
+        ].map(([id, n]) => ({
+          id,
+          label: id,
+          hint: lines(n),
+          icon: <span className="cs-book" aria-hidden="true">{id.slice(0, 2).toUpperCase()}</span>,
+        })),
       ],
       selected: filters.books.length ? filters.books : ["*"],
     },
@@ -285,14 +370,32 @@ export default function NbaCheatSheet({
           // A different period has different games, props and books: start those over.
           return { ...f, period: id === "q1" ? "q1" : "full", games: [], markets: [], books: [] };
         if (current === "strict") return { ...f, min: Number(id) as CheatSheetFilters["min"] };
+        if (current === "lines") return { ...f, lines: id === "alt" ? "alt" : "main" };
+        if (current === "basis") return { ...f, basis: id as CheatSheetFilters["basis"] };
         const key = current as "games" | "markets" | "books";
         if (id === "*") return { ...f, [key]: [] };
         const list = f[key].includes(id) ? f[key].filter((v) => v !== id) : [...f[key], id];
         return { ...f, [key]: list };
       })();
       // Going back and changing an answer drops later picks it took away.
-      return reconcileSheetFilters(rows, changed);
+      return reconcileSheetFilters(rowsFor(changed), changed);
     });
+    setMoved({});
+  }
+  function preset(p: Preset) {
+    setError("");
+    setNotice("");
+    setPage(0);
+    setMoved({});
+    if (!p.set) {
+      setFilters(initial);
+      setStep(0);
+      setPhase("ask");
+      return;
+    }
+    setFilters({ ...initial, ...p.set });
+    setLooked(0);
+    setPhase("looking");
   }
   function next() {
     if (step < steps.length - 1) return setStep(step + 1);
@@ -302,19 +405,22 @@ export default function NbaCheatSheet({
   }
   const lookingAt = [
     filters.side === "over" ? "Overs" : filters.side === "under" ? "Unders" : "Overs and unders",
+    filters.lines === "alt" ? "Alternate lines" : "Main lines",
+    filters.basis === "vs" ? "Versus opponent" : filters.basis === "split" ? "Home/Away splits" : "Recent form",
     filters.min ? `${filters.min}% hit rate${filters.min < 100 ? " or better" : ""}` : "Recent form",
     filters.games.length ? `${filters.games.length} selected game(s)` : "Every game",
     filters.markets.length ? `${filters.markets.length} prop type(s)` : "Every prop",
   ];
   useEffect(() => {
     if (phase !== "looking") return;
-    if (looked >= lookingAt.length) {
+    if (looked >= lookingAt.length && data) {
       setPhase("sheet");
       return;
     }
+    if (looked >= lookingAt.length) return;
     const t = setTimeout(() => setLooked((n) => n + 1), 350);
     return () => clearTimeout(t);
-  }, [phase, looked, lookingAt.length]);
+  }, [phase, looked, lookingAt.length, data]);
 
   async function refreshSheet() {
     if (busy || !needsRefresh) return;
@@ -325,14 +431,16 @@ export default function NbaCheatSheet({
       const r = await readSheet(sport, new URLSearchParams());
       const next: CheatSheetPayload = await r.json();
       if (generation.current !== index) return;
+      const nextRows = rowsFor(filters, next);
       const retained = reconcileSheetFilters(
-        next.rows,
-        retainSheetFilters(next.rows, filters),
+        nextRows,
+        retainSheetFilters(nextRows, filters),
       );
       const lastPage = Math.max(
         0,
-        Math.ceil(sheetRows(next.rows, retained).length / SHEET_PAGE_SIZE) - 1,
+        Math.ceil(sheetRows(nextRows, retained).length / SHEET_PAGE_SIZE) - 1,
       );
+      setMoved({});
       setFilters(retained);
       setPage(Math.min(page, lastPage));
       setData(next);
@@ -355,7 +463,10 @@ export default function NbaCheatSheet({
       const q = sheetQuery(filters);
       q.set("format", "png");
       q.set("page", String(page));
-      for (const r of visible) q.append("row", r.id);
+      for (const r of visible) {
+        q.append("row", r.id);
+        if (moved[r.id] !== undefined) q.append("adj", `${r.id}~${moved[r.id]}`);
+      }
       const r = await readSheet(sport, q);
       const blob = await r.blob();
       if (generation.current !== index) return;
@@ -385,8 +496,12 @@ export default function NbaCheatSheet({
   return (
     <section className="cs-wizard" aria-labelledby="cs-title">
       <div className="cs-top">
-        {phase === "ask" && step > 0 ? (
-          <button type="button" className="cs-back" onClick={() => setStep(step - 1)}>
+        {phase === "ask" ? (
+          <button
+            type="button"
+            className="cs-back"
+            onClick={() => (step > 0 ? setStep(step - 1) : setPhase("menu"))}
+          >
             <span aria-hidden="true">←</span> Back
           </button>
         ) : phase === "sheet" ? (
@@ -411,10 +526,14 @@ export default function NbaCheatSheet({
         aria-label="Cheat sheet steps"
         aria-valuemin={0}
         aria-valuemax={steps.length}
-        aria-valuenow={phase === "ask" ? step + 1 : steps.length}
+        aria-valuenow={phase === "ask" ? step + 1 : phase === "menu" ? 0 : steps.length}
       >
         {steps.map((s, i) => (
-          <i key={s} data-done={i < step || phase !== "ask" || undefined} data-on={(phase === "ask" && i === step) || undefined} />
+          <i
+            key={s}
+            data-done={(phase === "ask" ? i < step : phase !== "menu") || undefined}
+            data-on={(phase === "ask" && i === step) || undefined}
+          />
         ))}
         <span hidden>{Math.round(progress * 100)}%</span>
       </div>
@@ -425,6 +544,29 @@ export default function NbaCheatSheet({
         <p>
           <Link href="/membership">Sign in or check research access</Link>
         </p>
+      )}
+
+      {phase === "menu" && (
+        <>
+          <h1 id="cs-title" ref={heading} tabIndex={-1}>
+            {label} Cheat Sheets
+          </h1>
+          <p className="cs-sub">Build your own or open a ready-made sheet for tonight.</p>
+          <div className="cs-list">
+            {PRESETS.filter((p) => sport === "nba" || !p.nbaOnly).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="cs-choice cs-preset"
+                data-custom={!p.set || undefined}
+                onClick={() => preset(p)}
+              >
+                <span>{p.label}</span>
+                <small>{p.hint}</small>
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       {phase === "ask" && (
@@ -464,6 +606,10 @@ export default function NbaCheatSheet({
         </div>
       )}
 
+      {phase === "sheet" && !data && !error && (
+        <p role="status">Loading tonight’s {label} slate…</p>
+      )}
+
       {phase === "sheet" && data && (
         <>
           <h1 id="cs-title" ref={heading} tabIndex={-1}>
@@ -496,22 +642,75 @@ export default function NbaCheatSheet({
                 : "No rows match those answers."}
           </p>
           <ul className="cs-rows">
-            {visible.map((r) => (
+            {visible.map((base) => {
+              const r = shown(base);
+              const game = games.get(r.gameId);
+              const own = game && r.team ? (r.team === (game.homeAbbr ?? game.home) ? "home" : "away") : null;
+              return (
               <li key={r.id}>
+                {own && game ? (
+                  <NbaTeamLogo
+                    team={own === "home" ? game.home : game.away}
+                    abbreviation={own === "home" ? game.homeAbbr : game.awayAbbr}
+                    size={34}
+                  />
+                ) : null}
                 <div className="cs-row-main">
-                  <strong>{r.player}</strong>
+                  <strong>
+                    {r.href?.startsWith(`/${sport}/`) ? (
+                      <Link href={r.href} aria-label={`${r.player}: view player research`}>
+                        {r.player}
+                      </Link>
+                    ) : (
+                      r.player
+                    )}
+                  </strong>
                   <span>
-                    {r.side === "over" ? "Over" : "Under"} {r.line}{" "}
-                    {marketLabels[r.market]} · {r.matchup}
+                    {lineLabel(r)}
+                    {r.period === "q1" ? " · 1Q" : ""} · {r.matchup}
                   </span>
+                  {data.nba && r.basis ? (
+                    <span className="cs-step" role="group" aria-label={`Change the line for ${r.player}`}>
+                      <button
+                        type="button"
+                        aria-label="Lower line by 1"
+                        disabled={r.line < 1}
+                        onClick={() => setMoved((m) => ({ ...m, [base.id]: r.line - 1 }))}
+                      >
+                        −
+                      </button>
+                      <output>{r.line}</output>
+                      <button
+                        type="button"
+                        aria-label="Raise line by 1"
+                        disabled={r.line > 150}
+                        onClick={() => setMoved((m) => ({ ...m, [base.id]: r.line + 1 }))}
+                      >
+                        +
+                      </button>
+                      {moved[base.id] !== undefined && (
+                        <button
+                          type="button"
+                          className="cs-reset"
+                          onClick={() =>
+                            setMoved((m) => {
+                              const { [base.id]: _drop, ...rest } = m;
+                              return rest;
+                            })
+                          }
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </span>
+                  ) : null}
                   <small>
                     {r.status === "reference"
-                      ? "Research reference · no sportsbook price"
+                      ? r.alt
+                        ? "Alternate line · no sportsbook price stored"
+                        : "Research line · no sportsbook price"
                       : `${r.status === "stale" ? "Last recorded · " : ""}${r.book ?? "Book unavailable"}${r.price !== null ? " · " + (r.price > 0 ? "+" : "") + r.price : ""}${r.observedAt ? " · " + eastern.format(new Date(r.observedAt)) : ""}`}
                   </small>
-                  {r.href?.startsWith(`/${sport}/`) && (
-                    <Link href={r.href}>View player research for {r.player}</Link>
-                  )}
                 </div>
                 <div
                   className="cs-rate"
@@ -528,7 +727,8 @@ export default function NbaCheatSheet({
                   </small>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
           {filtered.length > SHEET_PAGE_SIZE && (
             <nav aria-label="Cheat sheet pages" className="cs-pages">
@@ -561,8 +761,12 @@ export default function NbaCheatSheet({
             </button>
           </div>
           <p className="cs-note">
-            Hit rates use each player’s last 10 recorded games. Historical
-            results are not a forecast.
+            {filters.basis === "vs"
+              ? "Hit rates use each player’s games against tonight’s opponent this season."
+              : filters.basis === "split"
+                ? "Hit rates use each player’s last 10 home or road games, matching tonight."
+                : "Hit rates use each player’s last 10 recorded games."}{" "}
+            Use − and + to check any line. Historical results are not a forecast.
           </p>
         </>
       )}
