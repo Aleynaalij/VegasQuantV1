@@ -107,9 +107,36 @@ test("lineups route: numeric ESPN event only, cached a minute, ESPN summary sour
   assert.match(src, /\/\^\\d\{6,12\}\$\/\.test\(event\)/);
   assert.match(
     src,
-    /site\.api\.espn\.com\/apis\/site\/v2\/sports\/soccer\/eng\.1\/summary\?event=/,
+    /site\.api\.espn\.com\/apis\/site\/v2\/sports\/soccer\/\$\{league\}\/summary\?event=/,
   );
   assert.match(src, /s-maxage=60/);
+});
+
+test("lineups route: any listed competition, Premier League by default, nothing else", async () => {
+  const { GET } = await import("../src/app/api/soccer/lineups/route");
+  const asked: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    return new Response(JSON.stringify({ rosters: [] }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const call = (q: string) =>
+      GET(new Request("https://vq.test/api/soccer/lineups?" + q));
+    assert.equal((await call("event=123456")).status, 200);
+    assert.equal((await call("event=123456&league=esp.1")).status, 200);
+    assert.equal((await call("event=123456&league=xyz.9")).status, 400);
+    assert.equal((await call("event=12&league=esp.1")).status, 400);
+    assert.deepEqual(
+      asked.map((u) => new URL(u).pathname),
+      [
+        "/apis/site/v2/sports/soccer/eng.1/summary",
+        "/apis/site/v2/sports/soccer/esp.1/summary",
+      ],
+    );
+  } finally {
+    globalThis.fetch = real;
+  }
 });
 
 test("lineup tags: starting, bench, out only for a known club, none while pending or ambiguous", () => {

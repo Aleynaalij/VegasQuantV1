@@ -1,5 +1,5 @@
 "use client";
-// Premier League matchday (Mike's Dec 13 Soccer desk mockups): pick a match from the strip, then
+// League matchday (Mike's Dec 13 Soccer desk mockups; every competition since Dec 19): pick a match from the strip, then
 // its VQ forecast, confirmed lineups, form and every book's result price, beside one prop finder
 // across the matchday. Real data only: VQ's match model, ESPN lineups and results, book prices.
 // There is no player model for soccer, so player cards show prices and the chance a price
@@ -36,6 +36,7 @@ import {
   type SoccerCard,
 } from "@/lib/soccer-player-cards";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
+import type { Competition } from "@/lib/soccer-competitions";
 import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
 import { PlayerAvatar } from "./soccer-player-rail";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
@@ -107,6 +108,9 @@ export type MatchdayProps = {
   now: number;
   /** The Live now board's ESPN scores (every 30 seconds), so the matchday never disagrees with it. */
   scores?: LiveGame[] | null;
+  /** The competition (default Premier League): its name and where lineups are read. */
+  league?: Competition;
+  leagueName?: string;
 };
 
 const scoreLine = (l: LiveGame) =>
@@ -124,7 +128,8 @@ export default function SoccerMatchday(props: MatchdayProps) {
   if (!m)
     return (
       <p className="sd-empty" role="status">
-        No Premier League matches coming up in the next ten days.
+        No {props.leagueName ?? "Premier League"} matches coming up in the next{" "}
+        {props.league && props.league !== "eng.1" ? "week" : "ten days"}.
       </p>
     );
   const report = reports.find((r) => r.id === m.game.id);
@@ -142,7 +147,7 @@ export default function SoccerMatchday(props: MatchdayProps) {
           <PropFinder {...props} slip={slip} />
         </div>
         <div className="sd-col sd-col-right">
-          <Lineups game={m.game} now={now} />
+          <Lineups game={m.game} now={now} league={props.league} />
           <Books m={m} lines={props.lines} access={access} now={now} />
         </div>
       </div>
@@ -525,10 +530,12 @@ function Form({
   );
 }
 
-function Lineups({ game, now }: { game: SportGame; now: number }) {
+function Lineups({ game, now, league = "eng.1" }: { game: SportGame; now: number; league?: Competition }) {
   const { open, data, failed } = useSoccerLineups(
     game.provider_id,
     game.start_time,
+    undefined,
+    league,
   );
   const confirmed = data?.state === "confirmed" ? data : null;
   const title = (

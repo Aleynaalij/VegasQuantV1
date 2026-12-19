@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "claude/soccer-league-parity": false,
+      "claude/soccer-league-desk": false,
       "claude/cheat-sheet-all-lines": false,
       "claude/cheat-sheet-png-font": false,
       "elo/zone-compact-pinned-research": false,

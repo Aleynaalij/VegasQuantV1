@@ -37,6 +37,7 @@ import SoccerLineups, { LineupTag } from "./soccer-lineups";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
 import { lineupStatus } from "@/lib/soccer-lineups";
 import SoccerMatchday from "./soccer-matchday";
+import { useCompetitionFeed } from "@/lib/use-competition-feed";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -463,11 +464,33 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
         start: game.start_time, detail: game.detail ?? "", home: team("home"), away: team("away") }];
     });
   }, [board]);
+  const feed = useCompetitionFeed(picker ? board : null);
+  // The matchday finds a live score by ESPN event id, as the Premier League's Live now board keys it.
+  const matchdayScores = useMemo(
+    () => scoreboard.map((s) => ({ ...s, id: s.id.slice(league.length + 1) })),
+    [scoreboard, league],
+  );
   const reset = () => { setWeek(0); choose("All"); };
   const fixtures = <>
+    {/* The same matchday as the Premier League: match strip, outlook, props, lineups, books. */}
+    {picker && board ? <>
+      <SoccerMatchday
+        matches={feed.matches}
+        reports={[]}
+        quotes={feed.quotes}
+        lines={feed.lines}
+        access={feed.access}
+        propState={feed.propState}
+        now={feed.now}
+        scores={matchdayScores}
+        league={league}
+        leagueName={name}
+      />
+      <h2 className="sd-all-title">All fixtures</h2>
+    </> : null}
     {picker ? <LeagueCapabilities league={league} /> : null}
     <FilterBar filter={filter} clear={reset} />
-    {board && week === 0 && filter === "All" && <CompetitionBooks key={league} board={board} />}
+    {!picker && board && week === 0 && filter === "All" && <CompetitionBooks key={league} board={board} />}
     {week === 0 && (filter === "All" || filter === "Live") && known &&
       <LiveNow sport="soccer" scoreboard={scoreboard} liveOnly={filter === "Live"} showPicks={false} />}
     {filter === "All" && <nav className="soccer-weeks" aria-label="Fixture weeks">
