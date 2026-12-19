@@ -267,13 +267,23 @@ export function sortRows(rows: PropRow[], by: PropSort) {
  * Which side the numbers point to: the side of the line our projection falls on, else the L10 hit
  * rate. A direction, not a pick or a win chance.
  */
+export function needsExplicitPropSide(r: PropRow): boolean {
+  return !!r.pointsContext && (!r.estimate || !!r.lateNews?.length);
+}
+
 export function lean(r: PropRow): "over" | "under" | null {
+  if (needsExplicitPropSide(r)) return null;
   if (r.projGap != null) return r.projGap >= 0 ? "over" : "under";
   // Held for lineup news: the projection assumed the scratched teammate, so it sets no direction.
   if (r.estimate && !r.lateNews?.length)
     return r.estimate.projection >= r.trend.line ? "over" : "under";
   if (r.l10) return r.l10.pct >= 50 ? "over" : "under";
   return null;
+}
+
+/** Preserve legacy rows, but never infer a side from last-ten form on a held points row. */
+export function propSlipSide(r: PropRow, selected?: "over" | "under") {
+  return selected ?? lean(r) ?? (needsExplicitPropSide(r) ? null : "over");
 }
 
 export function filterRows(

@@ -4,6 +4,7 @@ import {
   buildPropRows,
   filterRows,
   lean,
+  propSlipSide,
   noVig,
   sortRows,
   streakOf,
@@ -475,4 +476,23 @@ test("Freshness is judged per quote against the clock: stale lines are labelled 
   assert.deepEqual(without.availability?.out, ["Joel Embiid"]);
   assert.ok(without.minutes! > usual.minutes!);
   assert.ok(without.estimate!.projection > usual.estimate!.projection);
+});
+
+test("a held defense-model points row has no suggested or default slip side", () => {
+  const row = {
+    trend: { market: "player_points", line: 15.5 },
+    estimate: { projection: 12, chance: 20, sd: 5 },
+    projGap: -3.5,
+    l10: { hits: 10, n: 10, pct: 100 },
+    pointsContext: { tonight: "Strong" },
+    lateNews: [],
+  } as unknown as Parameters<typeof lean>[0];
+  assert.equal(propSlipSide(row), "under");
+  const held = { ...row, projGap: null, lateNews: [{}] as typeof row.lateNews };
+  assert.equal(lean(held), null);
+  assert.equal(propSlipSide(held), null);
+  assert.equal(propSlipSide(held, "over"), "over");
+  assert.equal(propSlipSide(held, "under"), "under");
+  assert.equal(propSlipSide({ ...row, projGap: null, estimate: null }), null);
+  assert.equal(propSlipSide({ ...held, pointsContext: undefined }), "over");
 });
