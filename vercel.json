@@ -114,7 +114,8 @@
       "claude/nfl-incentives-completed": false,
       "claude/nhl-shots-game-room": false,
       "claude/nba-market-evidence": false,
-      "claude/desk-live-count": false
+      "claude/desk-live-count": false,
+      "claude/cheat-sheet-templates": false
     }
   },
   "headers": [

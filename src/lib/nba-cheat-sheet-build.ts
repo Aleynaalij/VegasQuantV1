@@ -403,3 +403,18 @@ export function rescoreRow(
     ...tally(v, row.side, line),
   };
 }
+
+/** The recorded values each row is scored on (most recent first), by row id, for the sheet image. */
+export function nbaRowValues(
+  data: NbaSheetData,
+  rows: readonly CheatSheetRow[],
+): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  for (const r of rows) {
+    const p = data.players.find((x) => x.id === r.athleteId && x.gameId === r.gameId);
+    const game = data.games.find((g) => g.id === r.gameId);
+    if (!p || !game || !r.basis) continue;
+    out[r.id] = basisValues(p, r.market, r.period, r.basis, Date.parse(game.tipoff));
+  }
+  return out;
+}

@@ -16,7 +16,6 @@ import {
   VS_MIN_SAMPLE,
   reconcileSheetFilters,
   retainSheetFilters,
-  SHEET_PAGE_SIZE,
   sheetFilterLabel,
   sheetQuery,
   sheetRows,
@@ -25,6 +24,11 @@ import {
   type CheatSheetPayload,
   type CheatSheetRow,
 } from "@/lib/nba-cheat-sheet-contract";
+import {
+  sheetLoosen,
+  sheetPages,
+  sheetTemplate,
+} from "@/lib/cheat-sheet-template";
 import "./nba-cheat-sheet.css";
 
 const initial: CheatSheetFilters = {
@@ -146,6 +150,16 @@ export default function NbaCheatSheet({
   /** Lines moved with the stepper on the results: row id → line. */
   const [moved, setMoved] = useState<Record<string, number>>({});
   const [looked, setLooked] = useState(0);
+  /** The generated sheet image for the answers, page and lines it was made from. */
+  const [sheet, setSheet] = useState<{ key: string; url: string } | null>(null);
+  /** Bumped whenever the slate data is replaced, so the sheet is generated again. */
+  const [version, setVersion] = useState(0);
+  /** The line stepper over the sheet's rows; the sheet regenerates when it closes. */
+  const [adjusting, setAdjusting] = useState(false);
+  /** Tap the sheet to see it at full size (scrolls sideways on a phone). */
+  const [zoom, setZoom] = useState(false);
+  /** One quiet data refresh is tried when lines change mid-generation; a second change asks. */
+  const autoRefreshed = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const ac = new AbortController();
@@ -161,11 +175,16 @@ export default function NbaCheatSheet({
       setStep(0);
       setPhase("menu");
       setMoved({});
+      setAdjusting(false);
+      setSheet(null);
+      autoRefreshed.current = false;
       void readSheet(sport, new URLSearchParams(), ac.signal)
         .then((r) => r.json())
         .then((payload: CheatSheetPayload) => {
-          if (!ac.signal.aborted && generation.current === index)
+          if (!ac.signal.aborted && generation.current === index) {
             setData(payload);
+            setVersion((v) => v + 1);
+          }
         })
         .catch((e: Error) => {
           if (!ac.signal.aborted && generation.current === index)
@@ -221,10 +240,23 @@ export default function NbaCheatSheet({
   // empty sheet.
   const { live, inGames, inMarkets } = sheetSteps(rows, filters);
   const filtered = sheetRows(rows, filters);
-  const visible = filtered.slice(
-    page * SHEET_PAGE_SIZE,
-    (page + 1) * SHEET_PAGE_SIZE,
-  );
+  // The answers pick the sheet's layout; its pages are exactly what the sheet image shows.
+  const template = sheetTemplate(filters, filtered, sport);
+  const pages = sheetPages(template, filtered);
+  const sheetPage = Math.min(page, pages.length - 1);
+  const visible = pages[sheetPage];
+  const sheetKeyParts = [
+    version,
+    filters,
+    sheetPage,
+    visible.map((r) => [r.id, moved[r.id] ?? null]),
+  ];
+  const sheetKey = JSON.stringify(sheetKeyParts);
+  const ready = sheet?.key === sheetKey;
+  const loosen =
+    data && !filtered.length
+      ? sheetLoosen(filters, (f) => sheetRows(rowsFor(f), f).length)
+      : [];
   const count = (list: CheatSheetRow[], key: (r: CheatSheetRow) => string) => {
     const m = new Map<string, number>();
     for (const r of list) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
@@ -363,6 +395,7 @@ export default function NbaCheatSheet({
     setNotice("");
     if (!needsRefresh) setError("");
     setPage(0);
+    setAdjusting(false);
     setFilters((f) => {
       const changed = ((): CheatSheetFilters => {
         if (current === "side") return { ...f, side: id as CheatSheetFilters["side"] };
@@ -387,6 +420,7 @@ export default function NbaCheatSheet({
     setNotice("");
     setPage(0);
     setMoved({});
+    setAdjusting(false);
     if (!p.set) {
       setFilters(initial);
       setStep(0);
@@ -407,7 +441,7 @@ export default function NbaCheatSheet({
     filters.side === "over" ? "Overs" : filters.side === "under" ? "Unders" : "Overs and unders",
     filters.lines === "alt" ? "Alternate lines" : "Main lines",
     filters.basis === "vs" ? "Versus opponent" : filters.basis === "split" ? "Home/Away splits" : "Recent form",
-    filters.min ? `${filters.min}% hit rate${filters.min < 100 ? " or better" : ""}` : "Recent form",
+    filters.min ? `${filters.min}% hit rate${filters.min < 100 ? " or better" : ""}` : "Every hit rate",
     filters.games.length ? `${filters.games.length} selected game(s)` : "Every game",
     filters.markets.length ? `${filters.markets.length} prop type(s)` : "Every prop",
   ];
@@ -422,8 +456,8 @@ export default function NbaCheatSheet({
     return () => clearTimeout(t);
   }, [phase, looked, lookingAt.length, data]);
 
-  async function refreshSheet() {
-    if (busy || !needsRefresh) return;
+  async function refreshSheet(auto = false) {
+    if (busy) return;
     const index = generation.current;
     setBusy(true);
     setError("");
@@ -436,16 +470,20 @@ export default function NbaCheatSheet({
         nextRows,
         retainSheetFilters(nextRows, filters),
       );
-      const lastPage = Math.max(
-        0,
-        Math.ceil(sheetRows(nextRows, retained).length / SHEET_PAGE_SIZE) - 1,
-      );
+      const nextFiltered = sheetRows(nextRows, retained);
+      const lastPage =
+        sheetPages(sheetTemplate(retained, nextFiltered, sport), nextFiltered).length - 1;
       setMoved({});
       setFilters(retained);
       setPage(Math.min(page, lastPage));
       setData(next);
+      setVersion((v) => v + 1);
       setNeedsRefresh(false);
-      setNotice("Sheet refreshed. Review the updated rows before downloading.");
+      setNotice(
+        auto
+          ? "Tonight’s lines moved while your sheet was generating, so it was rebuilt with the latest."
+          : "Sheet rebuilt with tonight’s latest lines.",
+      );
     } catch (e) {
       if (generation.current === index)
         setError(e instanceof Error ? e.message : "Couldn’t refresh the sheet.");
@@ -453,48 +491,52 @@ export default function NbaCheatSheet({
       if (generation.current === index) setBusy(false);
     }
   }
-  async function exportPng() {
-    if (busy || needsRefresh || !data || !visible.length) return;
+  // Generating lands on the sheet itself: the branded image for these answers, rendered by the
+  // server from the same rows (it refuses rows that changed, so a stale sheet is never shown).
+  useEffect(() => {
+    if (phase !== "sheet" || !data || adjusting || needsRefresh || busy) return;
+    if (sheet?.key === sheetKey) return;
+    const ac = new AbortController();
     const index = generation.current;
-    setNotice("");
-    setBusy(true);
-    setError("");
-    try {
-      const q = sheetQuery(filters);
-      q.set("format", "png");
-      q.set("page", String(page));
-      for (const r of visible) {
-        q.append("row", r.id);
-        if (moved[r.id] !== undefined) q.append("adj", `${r.id}~${moved[r.id]}`);
-      }
-      const r = await readSheet(sport, q);
-      const blob = await r.blob();
-      if (generation.current !== index) return;
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = href;
-      a.download = `Vegas-Quant-${label}-${data.slate}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(href), 30000);
-    } catch (e) {
-      if (generation.current === index) {
-        if (e instanceof SheetChangedError) {
-          setNeedsRefresh(true);
-          setError(
-            "A line or result changed. Refresh and review the sheet before downloading.",
-          );
-        } else {
-          setError(e instanceof Error ? e.message : "Couldn’t export the sheet.");
-        }
-      }
-    } finally {
-      if (generation.current === index) setBusy(false);
+    const q = sheetQuery(filters);
+    q.set("format", "png");
+    q.set("page", String(sheetPage));
+    for (const r of visible) {
+      q.append("row", r.id);
+      if (moved[r.id] !== undefined) q.append("adj", `${r.id}~${moved[r.id]}`);
     }
-  }
+    setError("");
+    void readSheet(sport, q, ac.signal)
+      .then((r) => r.blob())
+      .then((blob) => {
+        if (ac.signal.aborted || generation.current !== index) return;
+        autoRefreshed.current = false;
+        setSheet({ key: sheetKey, url: URL.createObjectURL(blob) });
+      })
+      .catch((e: Error) => {
+        if (ac.signal.aborted || generation.current !== index) return;
+        if (e instanceof SheetChangedError && !autoRefreshed.current) {
+          autoRefreshed.current = true;
+          void refreshSheet(true);
+        } else if (e instanceof SheetChangedError) {
+          setNeedsRefresh(true);
+          setError("Tonight’s lines are still moving. Refresh to rebuild your sheet.");
+        } else {
+          setError(e.message || "Couldn’t generate the sheet.");
+        }
+      });
+    return () => ac.abort();
+    // sheetKey covers the answers, page, lines and data the request is built from.
+  }, [phase, sheetKey, adjusting, needsRefresh, busy, data]);
+  // Release each sheet image once it is replaced or the builder closes.
+  useEffect(() => {
+    if (!sheet) return;
+    return () => URL.revokeObjectURL(sheet.url);
+  }, [sheet]);
 
   const progress = phase === "ask" ? step / steps.length : 1;
   return (
-    <section className="cs-wizard" aria-labelledby="cs-title">
+    <section className="cs-wizard" aria-labelledby="cs-title" data-phase={phase}>
       <div className="cs-top">
         {phase === "ask" ? (
           <button
@@ -634,140 +676,227 @@ export default function NbaCheatSheet({
                   : `${data.teamUnverified} players on tonight’s teams are left out: no sportsbook listing for tonight verifies their current team.`}
             </p>
           ) : null}
-          <p role="status">
-            {filtered.length
-              ? `${page * SHEET_PAGE_SIZE + 1}–${page * SHEET_PAGE_SIZE + visible.length} of ${filtered.length} results`
-              : filters.min
-                ? "No lines meet that hit rate tonight. Edit your answers to loosen it."
-                : "No rows match those answers."}
-          </p>
-          <ul className="cs-rows">
-            {visible.map((base) => {
-              const r = shown(base);
-              const game = games.get(r.gameId);
-              const own = game && r.team ? (r.team === (game.homeAbbr ?? game.home) ? "home" : "away") : null;
-              return (
-              <li key={r.id}>
-                {own && game ? (
-                  <NbaTeamLogo
-                    team={own === "home" ? game.home : game.away}
-                    abbreviation={own === "home" ? game.homeAbbr : game.awayAbbr}
-                    size={34}
+          {adjusting ? (
+            <>
+              <p className="cs-note">
+                Move any line with − and +, then update the sheet. Historical results are not a
+                forecast.
+              </p>
+              <ul className="cs-rows">
+                {visible.map((base) => {
+                  const r = shown(base);
+                  const game = games.get(r.gameId);
+                  const own = game && r.team ? (r.team === (game.homeAbbr ?? game.home) ? "home" : "away") : null;
+                  return (
+                  <li key={r.id}>
+                    {own && game ? (
+                      <NbaTeamLogo
+                        team={own === "home" ? game.home : game.away}
+                        abbreviation={own === "home" ? game.homeAbbr : game.awayAbbr}
+                        size={34}
+                      />
+                    ) : null}
+                    <div className="cs-row-main">
+                      <strong>
+                        {r.href?.startsWith(`/${sport}/`) ? (
+                          <Link href={r.href} aria-label={`${r.player}: view player research`}>
+                            {r.player}
+                          </Link>
+                        ) : (
+                          r.player
+                        )}
+                      </strong>
+                      <span>
+                        {lineLabel(r)}
+                        {r.period === "q1" ? " · 1Q" : ""} · {r.matchup}
+                      </span>
+                      {data.nba && r.basis ? (
+                        <span className="cs-step" role="group" aria-label={`Change the line for ${r.player}`}>
+                          <button
+                            type="button"
+                            aria-label="Lower line by 1"
+                            disabled={r.line < 1}
+                            onClick={() => setMoved((m) => ({ ...m, [base.id]: r.line - 1 }))}
+                          >
+                            −
+                          </button>
+                          <output>{r.line}</output>
+                          <button
+                            type="button"
+                            aria-label="Raise line by 1"
+                            disabled={r.line > 150}
+                            onClick={() => setMoved((m) => ({ ...m, [base.id]: r.line + 1 }))}
+                          >
+                            +
+                          </button>
+                          {moved[base.id] !== undefined && (
+                            <button
+                              type="button"
+                              className="cs-reset"
+                              onClick={() =>
+                                setMoved((m) => {
+                                  const { [base.id]: _drop, ...rest } = m;
+                                  return rest;
+                                })
+                              }
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </span>
+                      ) : null}
+                      <small>
+                        {r.status === "reference"
+                          ? r.alt
+                            ? "Alternate line · no sportsbook price stored"
+                            : "Research line · no sportsbook price"
+                          : `${r.status === "stale" ? "Last recorded · " : ""}${r.book ?? "Book unavailable"}${r.price !== null ? " · " + (r.price > 0 ? "+" : "") + r.price : ""}${r.observedAt ? " · " + eastern.format(new Date(r.observedAt)) : ""}`}
+                      </small>
+                    </div>
+                    <div
+                      className="cs-rate"
+                      aria-label={
+                        r.sample
+                          ? `Cleared in ${r.hits} of ${r.sample} recorded appearances, ${r.misses} missed${r.pushes ? `, ${r.pushes} ${r.pushes === 1 ? "push" : "pushes"}` : ""}`
+                          : "No recorded appearances for this sample"
+                      }
+                    >
+                      <b>{r.sample ? `${rate(r)}%` : "—"}</b>
+                      <small>
+                        {r.sample ? `${r.hits}/${r.sample}` : "no games"}
+                        {r.pushes ? ` · ${r.pushes}P` : ""}
+                      </small>
+                    </div>
+                  </li>
+                  );
+                })}
+              </ul>
+              <div className="cs-foot">
+                <button
+                  className="vq-btn cs-continue"
+                  type="button"
+                  onClick={() => setAdjusting(false)}
+                >
+                  Update sheet
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <figure
+                className="cs-sheet"
+                aria-busy={ready ? undefined : true}
+                data-zoom={zoom || undefined}
+              >
+                {sheet ? (
+                  <img
+                    src={sheet.url}
+                    width={1200}
+                    alt={`${label} cheat sheet${pages.length > 1 ? `, sheet ${sheetPage + 1} of ${pages.length}` : ""}: ${template.title.toLowerCase()}. ${visible.length ? `${lines(visible.length)}; the players are listed below the sheet.` : "No lines clear these answers tonight."}`}
+                    data-stale={!ready || undefined}
                   />
                 ) : null}
-                <div className="cs-row-main">
-                  <strong>
-                    {r.href?.startsWith(`/${sport}/`) ? (
-                      <Link href={r.href} aria-label={`${r.player}: view player research`}>
-                        {r.player}
-                      </Link>
-                    ) : (
-                      r.player
-                    )}
-                  </strong>
+                {!ready && !needsRefresh && !error && (
+                  <p role="status" className="cs-making">
+                    Generating your sheet…
+                  </p>
+                )}
+              </figure>
+              {pages.length > 1 && (
+                <nav aria-label="Cheat sheet pages" className="cs-pages">
+                  <button type="button" disabled={!sheetPage} onClick={() => setPage(sheetPage - 1)}>
+                    Previous sheet
+                  </button>
                   <span>
-                    {lineLabel(r)}
-                    {r.period === "q1" ? " · 1Q" : ""} · {r.matchup}
+                    Sheet {sheetPage + 1} of {pages.length}
                   </span>
-                  {data.nba && r.basis ? (
-                    <span className="cs-step" role="group" aria-label={`Change the line for ${r.player}`}>
-                      <button
-                        type="button"
-                        aria-label="Lower line by 1"
-                        disabled={r.line < 1}
-                        onClick={() => setMoved((m) => ({ ...m, [base.id]: r.line - 1 }))}
-                      >
-                        −
-                      </button>
-                      <output>{r.line}</output>
-                      <button
-                        type="button"
-                        aria-label="Raise line by 1"
-                        disabled={r.line > 150}
-                        onClick={() => setMoved((m) => ({ ...m, [base.id]: r.line + 1 }))}
-                      >
-                        +
-                      </button>
-                      {moved[base.id] !== undefined && (
-                        <button
-                          type="button"
-                          className="cs-reset"
-                          onClick={() =>
-                            setMoved((m) => {
-                              const { [base.id]: _drop, ...rest } = m;
-                              return rest;
-                            })
-                          }
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </span>
-                  ) : null}
-                  <small>
-                    {r.status === "reference"
-                      ? r.alt
-                        ? "Alternate line · no sportsbook price stored"
-                        : "Research line · no sportsbook price"
-                      : `${r.status === "stale" ? "Last recorded · " : ""}${r.book ?? "Book unavailable"}${r.price !== null ? " · " + (r.price > 0 ? "+" : "") + r.price : ""}${r.observedAt ? " · " + eastern.format(new Date(r.observedAt)) : ""}`}
-                  </small>
+                  <button
+                    type="button"
+                    disabled={sheetPage >= pages.length - 1}
+                    onClick={() => setPage(sheetPage + 1)}
+                  >
+                    Next sheet
+                  </button>
+                </nav>
+              )}
+              {needsRefresh && (
+                <div className="cs-foot">
+                  <button
+                    className="vq-btn cs-continue"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void refreshSheet()}
+                  >
+                    {busy ? "Refreshing sheet…" : "Refresh sheet"}
+                  </button>
                 </div>
-                <div
-                  className="cs-rate"
-                  aria-label={
-                    r.sample
-                      ? `Cleared in ${r.hits} of ${r.sample} recorded appearances, ${r.misses} missed${r.pushes ? `, ${r.pushes} ${r.pushes === 1 ? "push" : "pushes"}` : ""}`
-                      : "No recorded appearances for this sample"
-                  }
-                >
-                  <b>{r.sample ? `${rate(r)}%` : "—"}</b>
-                  <small>
-                    {r.sample ? `${r.hits}/${r.sample}` : "no games"}
-                    {r.pushes ? ` · ${r.pushes}P` : ""}
-                  </small>
+              )}
+              {loosen.length > 0 && (
+                <div className="cs-list" role="group" aria-label="Widen your sheet">
+                  {loosen.slice(0, 3).map((o) => (
+                    <button
+                      key={o.label}
+                      type="button"
+                      className="cs-choice"
+                      onClick={() => {
+                        setNotice("");
+                        setMoved({});
+                        setPage(0);
+                        setFilters(reconcileSheetFilters(rowsFor(o.filters), o.filters));
+                      }}
+                    >
+                      <span>{o.label}</span>
+                      <small>{lines(o.count)} tonight</small>
+                    </button>
+                  ))}
                 </div>
-              </li>
-              );
-            })}
-          </ul>
-          {filtered.length > SHEET_PAGE_SIZE && (
-            <nav aria-label="Cheat sheet pages" className="cs-pages">
-              <button type="button" disabled={!page || busy} onClick={() => setPage(page - 1)}>
-                Previous page
-              </button>
-              <button
-                type="button"
-                disabled={(page + 1) * SHEET_PAGE_SIZE >= filtered.length || busy}
-                onClick={() => setPage(page + 1)}
-              >
-                Next page
-              </button>
-            </nav>
+              )}
+              {visible.length > 0 && (
+                <>
+                  <p className="cs-note">
+                    Press and hold (or right-click) the sheet to save or share it.
+                  </p>
+                  <details className="cs-text">
+                    <summary>Players on this sheet</summary>
+                    <ul>
+                      {visible.map((base) => {
+                        const r = shown(base);
+                        return (
+                          <li key={r.id}>
+                            {r.href?.startsWith(`/${sport}/`) ? (
+                              <Link href={r.href}>{r.player}</Link>
+                            ) : (
+                              r.player
+                            )}{" "}
+                            · {lineLabel(r)}
+                            {r.period === "q1" ? " · 1Q" : ""} ·{" "}
+                            {r.sample
+                              ? `${r.hits}/${r.sample} cleared${r.pushes ? `, ${r.pushes} ${r.pushes === 1 ? "push" : "pushes"}` : ""}`
+                              : "no recorded games"}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                  <div className="cs-actions">
+                    <button
+                      type="button"
+                      className="cs-back"
+                      aria-pressed={zoom}
+                      onClick={() => setZoom((z) => !z)}
+                    >
+                      {zoom ? "Fit sheet to screen" : "View sheet full size"}
+                    </button>
+                    {data.nba && (
+                      <button type="button" className="cs-back" onClick={() => setAdjusting(true)}>
+                        Adjust lines on this sheet
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </>
           )}
-          <div className="cs-foot">
-            <button
-              className="vq-btn cs-continue"
-              type="button"
-              disabled={busy || (!needsRefresh && !visible.length)}
-              onClick={() => void (needsRefresh ? refreshSheet() : exportPng())}
-            >
-              {needsRefresh
-                ? busy
-                  ? "Refreshing sheet…"
-                  : "Refresh sheet"
-                : busy
-                  ? "Preparing sheet…"
-                  : "Download shareable PNG"}
-            </button>
-          </div>
-          <p className="cs-note">
-            {filters.basis === "vs"
-              ? "Hit rates use each player’s games against tonight’s opponent this season."
-              : filters.basis === "split"
-                ? "Hit rates use each player’s last 10 home or road games, matching tonight."
-                : "Hit rates use each player’s last 10 recorded games."}{" "}
-            Use − and + to check any line. Historical results are not a forecast.
-          </p>
         </>
       )}
     </section>
