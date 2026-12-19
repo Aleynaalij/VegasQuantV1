@@ -59,6 +59,12 @@ export function useCompetitionFeed(board: Board | null) {
       clearInterval(timer);
     };
   }, [league]);
+  // The clock runs on its own, so prices close at kickoff and quotes age out even while a
+  // refresh keeps failing and the last read is kept.
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(tick);
+  }, []);
   const { matches, rows } = useMemo(
     () =>
       board
