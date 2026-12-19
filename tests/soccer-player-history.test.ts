@@ -241,3 +241,40 @@ test("a cup fixture's history keeps each game's competition, and cups show recen
   ])
     assert.ok(set.includes(`"${cup}"`), cup);
 });
+
+test("a club whose shots on target add up to fewer than its goals has unknown shots, never zeros", () => {
+  const raw = summary("eng.fa");
+  const c = raw.header.competitions[0];
+  c.competitors[0].score = "2";
+  const stats = (side: number, i: number, goals: number, shots: number) => {
+    const s = raw.rosters[side].roster[i].stats;
+    s.find((x) => x.name === "totalGoals")!.value = goals;
+    s.find((x) => x.name === "shotsOnTarget")!.value = shots;
+  };
+  // Home: two goals, no shots on target recorded. Away: no goals, three shots on target.
+  stats(0, 0, 2, 0);
+  stats(1, 3, 0, 3);
+  const r = appearances(raw, event, "eng.fa")!;
+  assert.ok(r, "the report itself is still verified");
+  assert.ok(
+    r.players.filter((p) => p.club === "21").every((p) => p.shots === null),
+  );
+  assert.equal(r.players.find((p) => p.club === "21")!.goals, 2);
+  assert.equal(
+    r.players.filter((p) => p.club === "22").reduce((n, p) => n + p.shots!, 0),
+    3,
+  );
+  // Real data is kept: two goals from three shots on target.
+  stats(0, 1, 0, 3);
+  assert.equal(
+    appearances(raw, event, "eng.fa")!
+      .players.filter((p) => p.club === "21")
+      .reduce((n, p) => n + p.shots!, 0),
+    3,
+  );
+});
+
+test("stored FA Cup reports with impossible shot counts are corrected to unknown", () =>
+  void execFileSync(process.execPath, ["tests/sql/cup-shots-unknown.mjs"], {
+    stdio: "pipe",
+  }));
