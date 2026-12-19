@@ -15,6 +15,10 @@ import {
   reservedToday,
 } from "../supabase/functions/sports-sync/cadence";
 
+/** The scarce budgets these replays were written for (before the 100,000-credit plan): they test
+ *  the pacing rules under pressure, whatever today's caps are. */
+const SCARCE = { ncaab: 50, nhlProps: 240 };
+
 const H = 3600000;
 const at = (iso: string) => Date.parse(iso);
 const game = (id: string, start: number) => ({ id, start_time: new Date(start).toISOString() });
@@ -73,9 +77,9 @@ function replay(rule: "old" | "new") {
     if (!upcoming.length) continue;
     const interval = rule === "old"
       ? (upcoming.some((g) => Date.parse(g.start_time) <= now + 6 * H) ? 25 * 60000 : 3 * H)
-      : linesInterval({ now, games: upcoming, priced, cap: DAILY_CAP.ncaab, reserved });
+      : linesInterval({ now, games: upcoming, priced, cap: SCARCE.ncaab, reserved });
     if (last !== null && now - last < interval) continue;
-    if (reserved + 2 > DAILY_CAP.ncaab) continue; // sports_reserve_credits refuses
+    if (reserved + 2 > SCARCE.ncaab) continue; // sports_reserve_credits refuses
     reserved += 2; last = now; refreshes.push(now);
   }
   return { reserved, refreshes };
@@ -118,7 +122,7 @@ test("latest priced game: none priced today gives an empty set (discovery cadenc
 
 // ---- C-B acceptance cases ----
 
-test("caps mirror sports_reserve_credits exactly (300 NHL, 50 college, 40 soccer)", () => {
+test("caps mirror sports_reserve_credits exactly (600 NHL, 300 college, 200 soccer)", () => {
   const sql = readFileSync("supabase/migrations/20261031145407_multisport_backend.sql", "utf8");
   const m = /p_sport='nhl' then (\d+) else (\d+) end/.exec(sql);
   assert.ok(m, "reservation cap expression found");
@@ -139,7 +143,12 @@ test("caps mirror sports_reserve_credits exactly (300 NHL, 50 college, 40 soccer
   assert.ok(n, "NHL credit day patch found");
   const back = readFileSync("supabase/rollback/20261211120000_nhl_credit_day.sql", "utf8");
   assert.match(back, new RegExp(`when p_sport='nhl' then ${n![1]}\\$q\\$,\\s*\\$q\\$when p_sport='nhl' then 150`));
-  assert.deepEqual({ nhl: Number(n![1]), ncaab: Number(m![2]), soccer: Number(p![1]) }, DAILY_CAP);
+  assert.deepEqual({ nhl: Number(n![1]), ncaab: Number(m![2]), soccer: Number(p![1]) }, { nhl: 300, ncaab: 50, soccer: 40 });
+  // Dec 19: the 100,000-credit plan. The latest definition carries today's caps.
+  const plan = readFileSync("supabase/migrations/20261219234000_odds_api_caps.sql", "utf8");
+  const c = /p_sport='nhl' then (\d+) when p_sport='soccer' then (\d+) when p_sport='competitions' then (\d+) when p_sport='ncaab' then (\d+) else 50 end/.exec(plan);
+  assert.ok(c, "plan caps found");
+  assert.deepEqual({ nhl: Number(c![1]), ncaab: Number(c![4]), soccer: Number(c![2]) }, DAILY_CAP);
 });
 
 test("empty or stale market reads give discovery cadence, never a fast one", async () => {
@@ -229,11 +238,11 @@ test("every half hour of 2026: the result is 00:00 New York time on the next ET 
   }
 });
 
-test("NCAAB totals spend refreshes, not credits: three markets per refresh inside the same 50-credit day", () => {
+test("NCAAB totals spend refreshes, not credits: three markets per refresh inside the same daily cap", () => {
   assert.equal(MARKETS.ncaab, "h2h,spreads,totals");
   assert.equal(COST.ncaab, MARKETS.ncaab.split(",").length);
   assert.equal(COST.nhl, MARKETS.nhl.split(",").length);
-  assert.equal(DAILY_CAP.ncaab, 50);
+  assert.equal(DAILY_CAP.ncaab, 300);
   const now = Date.parse("2026-12-08T17:00:00Z");
   const games = [game("x", now + 8 * H)];
   const two = linesInterval({ now, games, priced: new Set(["x"]), cap: 50, reserved: 0, cost: 2 });
@@ -289,7 +298,7 @@ test("NHL early pulls give way so every game keeps its final two hours", async (
   // Inside 2 hours, only the pulls left count (every 30 minutes on the cron).
   assert.equal(nhlFinalNeed([now + 50 * 60000], now, 3), 2 * 3);
   const games = thirteen.map((start) => ({ start, last: null }));
-  const base = { now, cost: 3, cap: PROP_CAP.nhl, games };
+  const base = { now, cost: 3, cap: SCARCE.nhlProps, games };
   // A quiet morning: early pulls go ahead.
   assert.equal(nhlPullAffordable({ ...base, start: sevenPm, spent: 0 }), true);
   // 13 games x 12 final credits = 156; with 84 already spent an early pull would eat into them.
@@ -332,7 +341,7 @@ async function replayNhl(starts: number[], o: { sog: boolean; fail?: (i: number,
       const { cost } = nhlPropRequest({ sog: o.sog, start: starts[i], now: t });
       const finalCost = nhlPropRequest({ sog: o.sog, start: t, now: t }).cost;
       const games = starts.map((start, j) => ({ start, last: last[j], tried: tried[j] }));
-      if (!nhlPullAffordable({ start: starts[i], last: last[i], tried: tried[i], now: t, cost, finalCost, spent, cap: PROP_CAP.nhl, games })) {
+      if (!nhlPullAffordable({ start: starts[i], last: last[i], tried: tried[i], now: t, cost, finalCost, spent, cap: SCARCE.nhlProps, games })) {
         checked--;
         continue;
       }
@@ -368,7 +377,7 @@ for (const [name, slate] of [["13-game split", thirteenSplit], ["16-game 7 pm", 
     test(`${name} slate${sog ? " with shots on goal" : ""}: every game keeps its morning and closing pulls inside 240`, async () => {
       const { PROP_CAP } = await import("../supabase/functions/sports-sync/cadence.ts");
       const r = await replayNhl(slate, { sog });
-      assert.ok(r.spent <= PROP_CAP.nhl, `spent ${r.spent}`);
+      assert.ok(r.spent <= SCARCE.nhlProps, `spent ${r.spent}`);
       for (const [i, g] of r.stats.entries()) {
         assert.ok(g.morning >= 1, `game ${i}: morning pull`);
         assert.equal(g.closing, 1, `game ${i}: one closing pull`);
@@ -409,14 +418,17 @@ test("a failed closing request is retried, and further failures never take anoth
 });
 
 test("NHL light slates refresh between six and two hours with spare credits only", async () => {
+  const { PROP_CAP } = await import("../supabase/functions/sports-sync/cadence.ts");
   const now = sevenPmSlate - 5 * H;
   const due = (remainingGames: number, spent: number, age = 30) =>
     nhlPropsDue(sevenPmSlate, now, now - age * 60000, { remainingGames, spent });
   assert.equal(due(4, 27), true);
   assert.equal(due(4, 27, 29), false);
   assert.equal(due(5, 27), false);
-  assert.equal(due(4, 80), false);
+  // Four games reserve 4 x (8 x 3 + 20) + 4 = 180 credits, so 300 of the 480 NHL prop credits may be spent.
+  assert.equal(due(4, 300), true);
+  assert.equal(due(4, 301), false);
   const replay = await replayNhl(Array(4).fill(sevenPmSlate), { sog: true });
-  assert.ok(replay.spent <= 240);
+  assert.ok(replay.spent <= PROP_CAP.nhl);
   assert.ok(replay.stats.every(g => g.closing === 1 && g.shots >= 3));
 });

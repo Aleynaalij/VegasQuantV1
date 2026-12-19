@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "claude/odds-api-caps": false,
       "claude/soccer-league-parity": false,
       "claude/soccer-league-desk": false,
       "claude/soccer-league-forecasts": false,

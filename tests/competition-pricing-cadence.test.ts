@@ -49,7 +49,7 @@ test("the per-league cache keeps known leagues and past times only", () => {
 test("the code cap matches the database reserve cap", async () => {
   const { readFileSync } = await import("node:fs");
   const sql = readFileSync(
-    "supabase/migrations/20261219140000_competition_pricing_budget.sql",
+    "supabase/migrations/20261219234000_odds_api_caps.sql",
     "utf8",
   );
   assert.match(
