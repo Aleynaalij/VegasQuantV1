@@ -5,8 +5,12 @@ import {
   sheetFilterLabel,
   sheetFilters,
   sheetRows,
-  SHEET_PAGE_SIZE,
 } from "@/lib/nba-cheat-sheet-contract";
+import {
+  sheetLoosen,
+  sheetPages,
+  sheetTemplate,
+} from "@/lib/cheat-sheet-template";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,12 +52,12 @@ export async function GET(request: Request) {
     const sheet = await loadNhlCheatSheet(auth.db);
     if (params.get("format") !== "png")
       return Response.json(sheet, { headers });
-    const rows = sheetRows(sheet.rows, filters).slice(
-      page * SHEET_PAGE_SIZE,
-      (page + 1) * SHEET_PAGE_SIZE,
-    );
+    const filtered = sheetRows(sheet.rows, filters);
+    const template = sheetTemplate(filters, filtered, "nhl");
+    const pages = sheetPages(template, filtered);
+    const rows = pages[page];
     if (
-      !rows.length ||
+      !rows ||
       JSON.stringify(rows.map((r) => r.id)) !==
         JSON.stringify(params.getAll("row"))
     )
@@ -63,12 +67,19 @@ export async function GET(request: Request) {
       slate: sheet.slate,
       filters: sheetFilterLabel(filters, sheet.rows),
       rows,
+      answers: filters,
+      template,
+      page,
+      pages: pages.length,
+      loosen: filtered.length
+        ? []
+        : sheetLoosen(filters, (f) => sheetRows(sheet.rows, f).length),
     });
     return new Response(new Uint8Array(png), {
       headers: {
         ...headers,
         "Content-Type": "image/png",
-        "Content-Disposition": `attachment; filename="Vegas-Quant-NHL-${sheet.slate}.png"`,
+        "Content-Disposition": `inline; filename="Vegas-Quant-NHL-${sheet.slate}.png"`,
       },
     });
   } catch {

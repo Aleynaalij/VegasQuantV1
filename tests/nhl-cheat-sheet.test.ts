@@ -210,9 +210,13 @@ test("NHL PNG is titled for hockey and keeps the same row fields", () => {
       },
     ],
   });
-  assert.match(svg, /My NHL Cheat Sheet/);
-  assert.match(svg, /Full Game · Over 2\.5 Shots on goal/);
+  assert.match(svg, /NHL CHEAT SHEET/);
+  assert.match(svg, /SHOTS ON GOAL OVERS/);
+  assert.match(svg, /OVER 2\.5 SHOTS ON GOAL/);
   assert.match(svg, /FanDuel -120/);
+  // NHL rows carry no start time: the matchup panel names the slate's date instead.
+  assert.match(svg, />DEC 18, 2026</);
+  assert.doesNotMatch(svg, /Tip-off/);
   assert.doesNotMatch(svg, /My NBA Cheat Sheet/);
 });
 

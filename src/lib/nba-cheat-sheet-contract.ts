@@ -60,7 +60,6 @@ export const VS_MIN_SAMPLE = 2;
 export const minSample = (r: Pick<CheatSheetRow, "basis">) =>
   r.basis === "vs" ? VS_MIN_SAMPLE : MIN_SAMPLE;
 export const HIT_FLOORS = [100, 80, 0] as const;
-export const SHEET_PAGE_SIZE = 18;
 export const marketLabels = {
   points: "Points",
   rebounds: "Rebounds",

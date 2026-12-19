@@ -255,3 +255,79 @@
 .cs-row-main strong a:focus-visible {
   text-decoration: underline;
 }
+/* The generated sheet: the branded image itself is the result. */
+.cs-wizard[data-phase="sheet"] {
+  max-width: 60rem;
+}
+.cs-sheet {
+  position: relative;
+  margin: 0.5rem 0 0;
+  min-height: 16rem;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #08120f;
+  border: 1px solid #294438;
+}
+.cs-sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: opacity 0.2s;
+}
+.cs-sheet img[data-stale] {
+  opacity: 0.35;
+}
+.cs-making {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #f4ce83;
+  letter-spacing: 0.04em;
+}
+.cs-pages span {
+  align-self: center;
+  color: var(--muted, #cdb7bf);
+  font-variant-numeric: tabular-nums;
+}
+.cs-text {
+  margin-top: 0.75rem;
+  color: var(--muted, #cdb7bf);
+  font-size: 0.9rem;
+}
+.cs-text summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.cs-text ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  line-height: 1.6;
+}
+.cs-text a {
+  color: var(--text, #f6ead8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-sheet img {
+    transition: none;
+  }
+}
+.cs-sheet[data-zoom] {
+  overflow-x: auto;
+}
+.cs-sheet[data-zoom] img {
+  width: 1200px;
+  max-width: none;
+}
+.cs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-top: 0.25rem;
+}
+.cs-actions .cs-back {
+  color: var(--gold, #e7c77a);
+}

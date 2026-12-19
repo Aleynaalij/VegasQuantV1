@@ -147,18 +147,30 @@ test("branded PNG carries provenance and hides stale prices", async () => {
   };
   const svg = buildCheatSheetExportSvg(input);
   assert.match(svg, /VEGAS QUANT/);
+  assert.match(svg, /NBA CHEAT SHEET/);
   assert.match(svg, /Fixture &lt;Player&gt;/);
-  assert.match(svg, /-110/);
+  assert.match(svg, /Fixture Book -110/);
   assert.doesNotMatch(svg, /-999/);
   // A stale row keeps its sportsbook name, as on the page, with the price withheld.
-  assert.match(svg, /Fixture Book · Last recorded · [^<]+ · Price withheld/);
-  assert.match(svg, /Pushes: 1/);
-  // Pushes stay separate from misses in the export.
-  assert.match(svg, /1\/3 recorded appearances cleared · Misses: 1 · Pushes: 1/);
+  assert.match(svg, />Fixture Book<\/text><text[^>]*>Last recorded · price withheld</);
+  // Pushes stay separate from misses.
+  assert.match(svg, />1\/3</);
+  assert.match(svg, /Missed 1 · 1 push\./);
+  // A long sheet becomes the board layout, with the same provenance on every row.
+  const board = buildCheatSheetExportSvg({
+    ...input,
+    rows: Array.from({ length: 6 }, (_, i) =>
+      i % 2 ? ({ ...row, id: `s${i}`, price: -999, status: "stale" } as CheatSheetRow) : { ...row, id: `c${i}` },
+    ),
+  });
+  assert.match(board, /THE READ/);
+  assert.match(board, /Last recorded · price withheld/);
+  assert.doesNotMatch(board, /-999/);
+  assert.match(board, /1 \+ 1P/);
   const png = await renderCheatSheetExportPng(input);
   const meta = await sharp(png).metadata();
   assert.equal(meta.format, "png");
-  assert.equal(meta.width, 900);
+  assert.equal(meta.width, 1200);
 });
 
 test("anonymous data and PNG requests fail before reading member research", async () => {

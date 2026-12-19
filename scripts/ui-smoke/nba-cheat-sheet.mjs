@@ -3,7 +3,6 @@
 // run stub.mjs; start Next on port 3101 with VQ_GLASS_HOME=1 and LIVE_SCORES_DISABLED=1;
 // then run this script with Playwright/Chromium. Never point it at a deployed app.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const base = process.env.UI_SMOKE_URL || "http://127.0.0.1:3101";
@@ -41,7 +40,7 @@ const browser = await chromium.launch(process.env.PLAYWRIGHT_EXECUTABLE
 try {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
-    reducedMotion: "reduce", acceptDownloads: true, serviceWorkers: "block",
+    reducedMotion: "reduce", serviceWorkers: "block",
   });
   await ctx.addInitScript(() => {
     sessionStorage.setItem("vq-prompt-shown", "fixture");
@@ -57,7 +56,9 @@ try {
     }));
   });
   let change = false;
-  let downloads = 0;
+  let jammed = false;
+  let broken = false;
+  let renders = 0;
   let observedRequest;
   let delivered = 0;
   await ctx.route((url) => url.pathname === "/api/nba/cheat-sheet", async (route) => {
@@ -68,13 +69,15 @@ try {
       return route.fulfill({
         json: nbaMode ? { slate, rows: [], nba } : { slate, rows: [change ? updated : row, otherRow] },
       });
-    downloads++;
+    renders++;
     observedRequest = Object.fromEntries(q);
-    if (q.get("row") !== updated.id)
+    if (broken) return route.fulfill({ status: 503, json: { error: "The cheat sheet could not load. Try again." } });
+    // The server refuses a sheet whose rows changed since the browser loaded them.
+    if (jammed || q.getAll("row").includes(row.id) && change)
       return route.fulfill({ status: 409, json: { error: "Fixture quote changed." } });
     return route.fulfill({
       contentType: "image/png", body: fakePng,
-      headers: { "Content-Disposition": 'attachment; filename="fixture.png"' },
+      headers: { "Content-Disposition": 'inline; filename="fixture.png"' },
     });
   });
   // Home's entry is the approved launch headline (no standalone button), as in production.
@@ -113,39 +116,70 @@ try {
   await ask("Which props do you want?", /^Points/);
   await next();
   await ask("Where should we look?", /^Fixture Book/);
+  // Lines move between the last answer and Generate: the server refuses the old rows once, the
+  // builder quietly reloads them (keeping every answer) and lands on the sheet itself.
+  change = true;
   await next("Generate");
   await page.getByRole("heading", { name: "Your Cheat Sheet", exact: true }).waitFor();
-  await page.getByText("Fixture Player", { exact: true }).first().waitFor();
-  await page.getByText("60%", { exact: true }).waitFor();
-  await page.getByText("6/10", { exact: true }).waitFor();
-  assert.equal(await page.getByText(/Over 8\.5 Rebounds/).count(), 0);
-
-  change = true;
-  const download = () => page.getByRole("button", { name: "Download shareable PNG", exact: true });
-  await download().click();
-  await page.getByRole("alert").filter({ hasText: "A line or result changed" }).waitFor();
-  assert.equal(observedRequest.row, row.id);
-  assert.equal(delivered, 0, "A conflict must not download a file");
-  await page.getByRole("button", { name: "Refresh sheet", exact: true }).click();
-  await page.getByText("Sheet refreshed. Review the updated rows before downloading.").waitFor();
-  // Refresh keeps every answer: still the one game, prop, side and book.
-  await page.getByText(/Overs · Points · FAL @ OWL · Fixture Book/).waitFor();
-  await page.getByText(/Fixture Book · -115/).waitFor();
-  assert.equal(downloads, 1, "Refresh must not implicitly re-request a PNG");
-  const [file] = await Promise.all([page.waitForEvent("download"), download().click()]);
-  assert.equal(file.suggestedFilename(), `Vegas-Quant-NBA-${slate}.png`);
-  assert.deepEqual(await readFile(await file.path()), fakePng);
+  const sheet = page.getByRole("img", { name: /^NBA cheat sheet/ });
+  await sheet.waitFor();
+  await page.getByText(/rebuilt with the latest/).waitFor();
+  assert.equal(renders, 2, "One refused render, one quiet rebuild");
   assert.equal(observedRequest.row, updated.id);
   assert.equal(observedRequest.market, "points");
   assert.equal(observedRequest.side, "over");
   assert.equal(observedRequest.book, row.book);
   assert.equal(observedRequest.game, gameId);
-  assert.equal(downloads, 2);
+  // Refresh kept every answer: still the one game, prop, side and book.
+  await page.getByText(/Overs · Points · FAL @ OWL · Fixture Book/).waitFor();
+  const shown = await sheet.evaluate((img) => [img.complete, img.naturalWidth]);
+  assert.deepEqual(shown, [true, 900]);
+  // The sheet is the result: no download step, and the players stay reachable as text.
+  assert.equal(await page.getByRole("button", { name: /download/i }).count(), 0);
+  assert.equal(await page.getByRole("link", { name: /download/i }).count(), 0);
+  assert.equal(delivered, 0);
+  await page.getByText("Players on this sheet").click();
+  await page.getByText(/Fixture Player · Over 21\.5 Points · 6\/10 cleared/).waitFor();
+  assert.equal(await page.getByText(/Over 8\.5 Rebounds/).count(), 0);
+
+  // Lines that keep moving stop after one rebuild and ask, instead of looping.
+  jammed = true;
+  renders = 0;
+  await page.getByRole("button", { name: "Edit answers" }).click();
+  for (let i = 0; i < 5; i++) await next();
+  // A changed answer (every game) makes a new sheet.
+  await page.getByRole("heading", { name: "Which games to include?", exact: true }).waitFor();
+  await page.getByRole("button", { name: /^FAL @ OWL/ }).click();
+  await next();
+  await next();
+  await next("Generate");
+  await page.getByRole("alert").filter({ hasText: "still moving" }).waitFor();
+  assert.equal(renders, 2);
+  jammed = false;
+  await page.getByRole("button", { name: "Refresh sheet", exact: true }).click();
+  await sheet.waitFor();
+
+  // A failed render (not a changed line) offers Try again instead of a blank result.
+  broken = true;
+  renders = 0;
+  await page.goto(base + "/nba/cheat-sheet", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: /^100% Recent Form/ }).click();
+  await page.getByRole("alert").filter({ hasText: "could not load" }).waitFor();
+  assert.equal(renders, 1, "A failed render is not retried on its own");
+  broken = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await page.getByRole("img", { name: /No lines clear these answers tonight/ }).waitFor();
+
+  // A strict sheet with nothing on it says how to widen it, and one tap regenerates.
+  await page.getByRole("button", { name: /^Show everything/ }).click();
+  await page.getByRole("img", { name: /2 lines/ }).waitFor();
+
   // A ready-made sheet built in the browser: 100% alternate lines, then any line with − and +.
   nbaMode = true;
   await page.goto(base + "/nba/cheat-sheet", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: /^100% Alternate Lines/ }).click();
-  await page.getByRole("heading", { name: "Your Cheat Sheet", exact: true }).waitFor();
+  await page.getByRole("img", { name: /^NBA cheat sheet/ }).waitFor();
+  await page.getByRole("button", { name: "Adjust lines on this sheet" }).click();
   const items = page.locator(".cs-rows li");
   await items.filter({ hasText: "15+ Points" }).getByText("7/7", { exact: true }).waitFor();
   const texts = await items.allTextContents();
@@ -157,13 +191,14 @@ try {
   await alt.getByText("6/7", { exact: true }).waitFor();
   const [png] = await Promise.all([
     page.waitForRequest((r) => new URL(r.url()).searchParams.get("format") === "png"),
-    page.getByRole("button", { name: "Download shareable PNG", exact: true }).click(),
+    page.getByRole("button", { name: "Update sheet", exact: true }).click(),
   ]);
   const sent = new URL(png.url()).searchParams;
   assert.equal(sent.get("lines"), "alt");
   assert.equal(sent.get("min"), "100");
   assert.match(sent.get("adj") ?? "", /~21\.5$/);
-  console.log("Cheat sheet: Home link, menu, step-by-step answers, stale rejection, refresh, PNG download, alternate-line preset and any-line stepper PASS.");
+  await page.getByRole("img", { name: /^NBA cheat sheet/ }).waitFor();
+  console.log("Cheat sheet: Home link, menu, step-by-step answers, lands on the generated sheet (no download step), one quiet rebuild on moved lines, no retry loop, Try again after a failed render, empty-sheet widening, alternate-line preset and line adjust PASS.");
 } finally {
   await browser.close();
 }

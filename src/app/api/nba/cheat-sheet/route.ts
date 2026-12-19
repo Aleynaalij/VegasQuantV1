@@ -1,13 +1,21 @@
 import { requestUser } from "@/lib/billing-server";
 import { loadHomeCheatSheet } from "@/lib/nba-cheat-sheet-loader";
 import { renderCheatSheetExportPng } from "@/lib/cheat-sheet-export";
-import { buildNbaSheetRows, rescoreRow } from "@/lib/nba-cheat-sheet-build";
+import {
+  buildNbaSheetRows,
+  nbaRowValues,
+  rescoreRow,
+} from "@/lib/nba-cheat-sheet-build";
 import {
   sheetFilterLabel,
   sheetFilters,
   sheetRows,
-  SHEET_PAGE_SIZE,
 } from "@/lib/nba-cheat-sheet-contract";
+import {
+  sheetLoosen,
+  sheetPages,
+  sheetTemplate,
+} from "@/lib/cheat-sheet-template";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,19 +58,21 @@ export async function GET(request: Request) {
     if (params.get("format") !== "png")
       return Response.json(sheet, { headers });
     const all = sheet.nba ? buildNbaSheetRows(sheet.nba, filters) : sheet.rows;
-    const listed = sheetRows(all, filters).slice(
-      page * SHEET_PAGE_SIZE,
-      (page + 1) * SHEET_PAGE_SIZE,
-    );
+    const filtered = sheetRows(all, filters);
+    // The layout follows the answers; the page must be the one the member was shown (an empty
+    // sheet is one page with no rows).
+    const template = sheetTemplate(filters, filtered, "nba");
+    const pages = sheetPages(template, filtered);
+    const listed = pages[page];
     if (
-      !listed.length ||
+      !listed ||
       JSON.stringify(listed.map((r) => r.id)) !==
         JSON.stringify(params.getAll("row"))
     )
       return reply("The sheet has changed. Reload it before exporting.", 409);
     // Lines the member moved with the "any line" stepper: "<row id>~<line>".
     const moved = new Map<string, number>();
-    for (const a of params.getAll("adj").slice(0, SHEET_PAGE_SIZE)) {
+    for (const a of params.getAll("adj").slice(0, listed.length)) {
       const at = a.lastIndexOf("~");
       const line = Number(a.slice(at + 1));
       if (at < 1 || !Number.isFinite(line))
@@ -79,12 +89,29 @@ export async function GET(request: Request) {
       slate: sheet.slate,
       filters: sheetFilterLabel(filters, all),
       rows,
+      answers: filters,
+      template,
+      page,
+      pages: pages.length,
+      games: sheet.nba?.games.map((g) => ({
+        id: g.id,
+        away: g.away,
+        home: g.home,
+        awayAbbr: g.awayAbbr,
+        homeAbbr: g.homeAbbr,
+        tipoff: g.tipoff,
+      })),
+      values: sheet.nba ? nbaRowValues(sheet.nba, rows) : {},
+      loosen: filtered.length
+        ? []
+        : sheetLoosen(filters, (f) => sheetRows(all, f).length),
     });
     return new Response(new Uint8Array(png), {
       headers: {
         ...headers,
         "Content-Type": "image/png",
-        "Content-Disposition": `attachment; filename="Vegas-Quant-NBA-${sheet.slate}.png"`,
+        // Shown in the builder as the generated sheet, not offered as a download.
+        "Content-Disposition": `inline; filename="Vegas-Quant-NBA-${sheet.slate}.png"`,
       },
     });
   } catch {
