@@ -45,7 +45,7 @@ export function buildCheatSheetExportSvg({ slate, filters, rows }: Input) {
           : r.status === "reference"
             ? "Research reference · No sportsbook price"
             : r.status === "stale"
-              ? `Last recorded${at ? " · " + at : ""} · Price withheld`
+              ? `${r.book ? r.book + " · " : ""}Last recorded${at ? " · " + at : ""} · Price withheld`
               : "Sportsbook price unavailable";
       return (
         `<rect x="34" y="${y}" width="832" height="130" rx="16" fill="#3b1d2b"/>` +

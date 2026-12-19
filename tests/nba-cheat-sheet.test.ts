@@ -145,6 +145,8 @@ test("branded PNG carries provenance and hides stale prices", async () => {
   assert.match(svg, /Fixture &lt;Player&gt;/);
   assert.match(svg, /-110/);
   assert.doesNotMatch(svg, /-999/);
+  // A stale row keeps its sportsbook name, as on the page, with the price withheld.
+  assert.match(svg, /Fixture Book · Last recorded · [^<]+ · Price withheld/);
   assert.match(svg, /Pushes: 1/);
   // Pushes stay separate from misses in the export.
   assert.match(svg, /1\/3 recorded appearances cleared · Misses: 1 · Pushes: 1/);
