@@ -6,11 +6,13 @@ import { supabase } from "@/lib/supabase";
 import {
   marketLabels,
   MIN_SAMPLE,
+  reconcileSheetFilters,
   retainSheetFilters,
   SHEET_PAGE_SIZE,
   sheetFilterLabel,
   sheetQuery,
   sheetRows,
+  sheetSteps,
   type CheatSheetFilters,
   type CheatSheetPayload,
   type CheatSheetRow,
@@ -173,19 +175,9 @@ export default function NbaCheatSheet({
   }, [step, phase]);
 
   const rows = data?.rows ?? [];
-  // Answers so far narrow what later steps offer, so no choice leads to an empty sheet.
-  const live = rows.filter(
-    (r) =>
-      r.status !== "unavailable" &&
-      r.period === filters.period &&
-      (!filters.side || r.side === filters.side),
-  );
-  const inGames = live.filter(
-    (r) => !filters.games.length || filters.games.includes(r.gameId),
-  );
-  const inMarkets = inGames.filter(
-    (r) => !filters.markets.length || filters.markets.includes(r.market),
-  );
+  // Answers so far (hit rate included) narrow what later steps offer, so no choice leads to an
+  // empty sheet.
+  const { live, inGames, inMarkets } = sheetSteps(rows, filters);
   const filtered = sheetRows(rows, filters);
   const visible = filtered.slice(
     page * SHEET_PAGE_SIZE,
@@ -287,15 +279,19 @@ export default function NbaCheatSheet({
     if (!needsRefresh) setError("");
     setPage(0);
     setFilters((f) => {
-      if (current === "side") return { ...f, side: id as CheatSheetFilters["side"] };
-      if (current === "period")
-        // A different period has different games, props and books: start those over.
-        return { ...f, period: id === "q1" ? "q1" : "full", games: [], markets: [], books: [] };
-      if (current === "strict") return { ...f, min: Number(id) as CheatSheetFilters["min"] };
-      const key = current as "games" | "markets" | "books";
-      if (id === "*") return { ...f, [key]: [] };
-      const list = f[key].includes(id) ? f[key].filter((v) => v !== id) : [...f[key], id];
-      return { ...f, [key]: list };
+      const changed = ((): CheatSheetFilters => {
+        if (current === "side") return { ...f, side: id as CheatSheetFilters["side"] };
+        if (current === "period")
+          // A different period has different games, props and books: start those over.
+          return { ...f, period: id === "q1" ? "q1" : "full", games: [], markets: [], books: [] };
+        if (current === "strict") return { ...f, min: Number(id) as CheatSheetFilters["min"] };
+        const key = current as "games" | "markets" | "books";
+        if (id === "*") return { ...f, [key]: [] };
+        const list = f[key].includes(id) ? f[key].filter((v) => v !== id) : [...f[key], id];
+        return { ...f, [key]: list };
+      })();
+      // Going back and changing an answer drops later picks it took away.
+      return reconcileSheetFilters(rows, changed);
     });
   }
   function next() {
@@ -329,7 +325,10 @@ export default function NbaCheatSheet({
       const r = await readSheet(sport, new URLSearchParams());
       const next: CheatSheetPayload = await r.json();
       if (generation.current !== index) return;
-      const retained = retainSheetFilters(next.rows, filters);
+      const retained = reconcileSheetFilters(
+        next.rows,
+        retainSheetFilters(next.rows, filters),
+      );
       const lastPage = Math.max(
         0,
         Math.ceil(sheetRows(next.rows, retained).length / SHEET_PAGE_SIZE) - 1,

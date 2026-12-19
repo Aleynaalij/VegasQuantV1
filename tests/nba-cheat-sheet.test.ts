@@ -15,6 +15,8 @@ import {
   retainSheetFilters,
   sheetRows,
   sheetQuery,
+  sheetSteps,
+  reconcileSheetFilters,
   type CheatSheetFilters,
   type CheatSheetRow,
 } from "../src/lib/nba-cheat-sheet-contract";
@@ -388,4 +390,37 @@ test("the page's answers round-trip through the export query exactly", () => {
   assert.deepEqual(sheetFilters(sheetQuery(all)), all);
   for (const bad of ["min=50", "game=not-a-uuid", "market=touchdowns", "side=sideways"])
     assert.equal(sheetFilters(new URLSearchParams(bad)), null);
+});
+
+test("builder steps only offer games, props and books that meet the hit-rate answer", () => {
+  const rows = [
+    graded("perfect", 10, 10, { gameId: "g1", market: "points", book: "Book A" }),
+    graded("eighty", 8, 10, { gameId: "g2", market: "rebounds", book: "Book B" }),
+  ];
+  const strict = sheetSteps(rows, { ...all, min: 100 });
+  assert.deepEqual([...new Set(strict.live.map((r) => r.gameId))], ["g1"]);
+  assert.deepEqual([...new Set(strict.inMarkets.map((r) => r.book))], ["Book A"]);
+  assert.equal(sheetSteps(rows, { ...all, min: 80 }).live.length, 2);
+});
+
+test("changing an earlier answer drops later picks it took away", () => {
+  const rows = [
+    graded("p", 10, 10, { gameId: "g1", market: "points", book: "Book A" }),
+    graded("r", 10, 10, { gameId: "g2", market: "rebounds", book: "Book B" }),
+  ];
+  // Points in g1, then back to Games and swap to the rebounds-only g2.
+  const swapped = reconcileSheetFilters(rows, {
+    ...all, games: ["g2"], markets: ["points"], books: ["Book A"],
+  });
+  assert.deepEqual(swapped, { ...all, games: ["g2"], markets: [], books: [] });
+  assert.deepEqual(sheetRows(rows, swapped).map((r) => r.id), ["r"]);
+  // Tightening to 100% drops a game that has no 100% lines.
+  const tightened = reconcileSheetFilters(
+    [...rows, graded("e", 8, 10, { gameId: "g3" })],
+    { ...all, min: 100, games: ["g1", "g3"] },
+  );
+  assert.deepEqual(tightened.games, ["g1"]);
+  // Picks that still have lines stay as chosen.
+  const kept = { ...all, games: ["g1"], markets: ["points"], books: ["Book A"] };
+  assert.deepEqual(reconcileSheetFilters(rows, kept), kept);
 });

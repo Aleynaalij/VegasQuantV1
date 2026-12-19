@@ -50,6 +50,51 @@ export const marketLabels = {
   goals: "Goals",
 } as const;
 const pct = (r: CheatSheetRow) => (r.sample ? r.hits / r.sample : 0);
+/** The hit-rate answer alone: at least MIN_SAMPLE recorded games at or above the floor. */
+export function meetsFloor(r: CheatSheetRow, min: CheatSheetFilters["min"]) {
+  return !min || (r.sample >= MIN_SAMPLE && pct(r) * 100 >= min);
+}
+/**
+ * Rows each builder step can offer, given the answers before it: side, period and hit rate first,
+ * then games, then props. So every tile counts lines that can actually reach the sheet.
+ */
+export function sheetSteps(
+  rows: readonly CheatSheetRow[],
+  f: CheatSheetFilters,
+) {
+  const live = rows.filter(
+    (r) =>
+      r.status !== "unavailable" &&
+      r.period === f.period &&
+      (!f.side || r.side === f.side) &&
+      meetsFloor(r, f.min),
+  );
+  const inGames = live.filter(
+    (r) => !f.games.length || f.games.includes(r.gameId),
+  );
+  const inMarkets = inGames.filter(
+    (r) => !f.markets.length || f.markets.includes(r.market),
+  );
+  return { live, inGames, inMarkets };
+}
+/**
+ * Drop later answers an earlier change took away (a prop no chosen game offers, a book with none of
+ * the chosen props), so a hidden selection never empties the sheet. Leaves "all" as all.
+ */
+export function reconcileSheetFilters(
+  rows: readonly CheatSheetRow[],
+  f: CheatSheetFilters,
+): CheatSheetFilters {
+  const live = sheetSteps(rows, { ...f, games: [], markets: [], books: [] }).live;
+  const games = f.games.filter((g) => live.some((r) => r.gameId === g));
+  const inGames = live.filter((r) => !games.length || games.includes(r.gameId));
+  const markets = f.markets.filter((m) => inGames.some((r) => r.market === m));
+  const inMarkets = inGames.filter(
+    (r) => !markets.length || markets.includes(r.market),
+  );
+  const books = f.books.filter((b) => inMarkets.some((r) => r.book === b));
+  return { ...f, games, markets, books };
+}
 /** Rows for the answers, best recent hit rate first (then the longer record, then the name). */
 export function sheetRows(
   rows: readonly CheatSheetRow[],
@@ -64,7 +109,7 @@ export function sheetRows(
         (!f.markets.length || f.markets.includes(r.market)) &&
         (!f.side || f.side === r.side) &&
         (!f.books.length || (r.book !== null && f.books.includes(r.book))) &&
-        (!f.min || (r.sample >= MIN_SAMPLE && pct(r) * 100 >= f.min)),
+        meetsFloor(r, f.min),
     )
     .sort(
       (a, b) =>
