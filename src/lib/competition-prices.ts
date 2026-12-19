@@ -1,6 +1,6 @@
 import type { QuoteRow } from "./best-price";
 import type { SportGame } from "./sport-contract";
-import { matchState, matchLines, matchProps } from "./soccer-desk";
+import { matchState, matchLines, matchProps, type SoccerMatch } from "./soccer-desk";
 import type { Competition } from "./soccer-competitions";
 export type Binding = { id: string; game: SportGame; rows: QuoteRow[] };
 export function boundPrices(
@@ -44,4 +44,26 @@ export function boundPrices(
       props.assists.length
     ),
   };
+}
+/**
+ * The league's matches in the Premier League matchday's shape: every fixture on the board, with
+ * best prices on the upcoming ones a sportsbook has quoted. A priced match takes its binding id,
+ * which keys its quote rows; matches without a verified binding keep the board's id and no prices.
+ */
+export function competitionMatches(
+  league: Competition,
+  games: SportGame[],
+  data: Binding[] | null,
+  now: number,
+) {
+  const matches: SoccerMatch[] = [];
+  const rows: QuoteRow[] = [];
+  for (const g of games) {
+    const bound = data ? boundPrices(league, g, data, now) : null;
+    if (bound) {
+      matches.push(bound.match);
+      rows.push(...bound.rows);
+    } else matches.push({ game: g, state: matchState(g, now), result: null, total: null });
+  }
+  return { matches, rows };
 }

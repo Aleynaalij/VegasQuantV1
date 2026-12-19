@@ -9,7 +9,7 @@ import {
   snapshots,
 } from "../supabase/functions/competition-sync/markets";
 import { competitions } from "../src/lib/soccer-competitions";
-import { boundPrices } from "../src/lib/competition-prices";
+import { boundPrices, competitionMatches } from "../src/lib/competition-prices";
 import type { SportGame } from "../src/lib/sport-contract";
 import { matchProps } from "../src/lib/soccer-desk";
 import { soccerCards } from "../src/lib/soccer-player-cards";
@@ -99,3 +99,75 @@ for (const l of Object.keys(keys) as League[])
     assert.equal(leg?.book, "DraftKings");
     assert.equal(saveRequest([leg!], now)[0].game_id, id);
   });
+
+test("competition matchday: every fixture, prices only on verified upcoming bindings", () => {
+  const l: League = "esp.1";
+  const game = (pid: string, start: number, extra: Partial<SportGame> = {}) =>
+    ({
+      id: l + ":" + pid,
+      provider_id: pid,
+      sport: "soccer",
+      home: team("Home " + pid),
+      away: team("Away " + pid),
+      start_time: new Date(start).toISOString(),
+      status: "STATUS_SCHEDULED",
+      completed: false,
+      start_time_tbd: false,
+      ...extra,
+    }) as SportGame;
+  const priced = game("201", now + 3 * 3600000);
+  const unpriced = game("202", now + 4 * 3600000);
+  const final = game("203", now - 5 * 3600000, {
+    status: "STATUS_FULL_TIME",
+    completed: true,
+  });
+  const e = {
+    id: "b".repeat(32),
+    sport_key: keys[l],
+    commence_time: priced.start_time,
+    home_team: priced.home.name,
+    away_team: priced.away.name,
+    bookmakers: [
+      {
+        key: "draftkings",
+        last_update: at,
+        markets: [
+          {
+            key: "h2h",
+            outcomes: [
+              { name: priced.home.name, price: 120 },
+              { name: "Draw", price: 230 },
+              { name: priced.away.name, price: 210 },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const rows = snapshots(l, priced, e, source, ["h2h"], now).map((payload) => ({
+    game_id: id,
+    observed_at: at,
+    payload,
+  }));
+  const data = [{ id, game: priced, rows }];
+  const got = competitionMatches(l, [priced, unpriced, final], data, now);
+  assert.deepEqual(
+    got.matches.map((m) => [m.game.id, m.state, !!m.result]),
+    [
+      [id, "upcoming", true],
+      [unpriced.id, "upcoming", false],
+      [final.id, "final", false],
+    ],
+  );
+  assert.equal(got.rows.length, rows.length);
+  // Signed out or not a member: the fixtures, no prices.
+  const out = competitionMatches(l, [priced, unpriced], null, now);
+  assert.deepEqual(
+    out.matches.map((m) => [m.game.id, !!m.result]),
+    [
+      [priced.id, false],
+      [unpriced.id, false],
+    ],
+  );
+  assert.equal(out.rows.length, 0);
+});

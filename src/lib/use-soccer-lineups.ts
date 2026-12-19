@@ -12,9 +12,13 @@ type Entry = {
 };
 const store = new Map<string, Entry>();
 
-async function load(event: string, e: Entry) {
+async function load(event: string, league: string, e: Entry) {
   try {
-    const r = await fetch(`/api/soccer/lineups?event=${event}`);
+    const r = await fetch(
+      league === "eng.1"
+        ? `/api/soccer/lineups?event=${event}`
+        : `/api/soccer/lineups?event=${event}&league=${encodeURIComponent(league)}`,
+    );
     if (!r.ok) throw new Error();
     e.data = (await r.json()) as Lineups;
     e.failed = false;
@@ -32,7 +36,7 @@ async function load(event: string, e: Entry) {
  * `now` is the caller's clock; without one the hook keeps its own, ticking every minute, so a
  * page opened hours before kickoff still starts asking once the two-hour window opens.
  */
-export function useSoccerLineups(event: string, start: string, now?: number) {
+export function useSoccerLineups(event: string, start: string, now?: number, league = "eng.1") {
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     if (now !== undefined) return;
@@ -40,20 +44,21 @@ export function useSoccerLineups(event: string, start: string, now?: number) {
     return () => window.clearInterval(id);
   }, [now]);
   const open = lineupWindow(start, now ?? clock) && /^\d{6,12}$/.test(event);
+  const key = league + ":" + event;
   const [, bump] = useState(0);
   useEffect(() => {
     if (!open) return;
-    let e = store.get(event);
+    let e = store.get(key);
     if (!e) {
       e = { data: null, failed: false, listeners: new Set(), timer: null };
-      store.set(event, e);
+      store.set(key, e);
     }
     const entry = e;
     const ping = () => bump((n) => n + 1);
     entry.listeners.add(ping);
     if (entry.timer === null && entry.data?.state !== "confirmed") {
-      void load(event, entry);
-      entry.timer = window.setInterval(() => load(event, entry), 120_000);
+      void load(event, league, entry);
+      entry.timer = window.setInterval(() => load(event, league, entry), 120_000);
     }
     return () => {
       entry.listeners.delete(ping);
@@ -62,7 +67,7 @@ export function useSoccerLineups(event: string, start: string, now?: number) {
         entry.timer = null;
       }
     };
-  }, [event, open]);
-  const e = open ? store.get(event) : undefined;
+  }, [event, league, key, open]);
+  const e = open ? store.get(key) : undefined;
   return { open, data: e?.data ?? null, failed: e?.failed ?? false };
 }
