@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "claude/soccer-league-parity": false,
       "claude/cheat-sheet-all-lines": false,
       "claude/cheat-sheet-png-font": false,
       "elo/zone-compact-pinned-research": false,
