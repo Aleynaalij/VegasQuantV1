@@ -1,12 +1,12 @@
 import {
-  linesAllowed,
   propCreditsToday,
+  prunePropCache,
   reservedToday,
   soccerPropsDue,
   soccerPropRequest,
-  PROP_CAP,
   spendPropCredits,
 } from "../sports-sync/cadence.ts";
+import { COMPETITION_CAP, competitionLinesDue, linesCache } from "./cadence.ts";
 import { identity, snapshots } from "./markets.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -57,29 +57,31 @@ async function schedule(l: League, a: string) {
     throw Error("Incomplete range");
   return games.map((g) => ({ ...g, id: l + ":" + g.provider_id }));
 }
-async function coverage(l: League, key: string) {
-  const url =
-    "https://api.the-odds-api.com/v4/sports/" +
-    keys[l] +
-    "/events?apiKey=" +
-    encodeURIComponent(key);
-  const now = Date.now();
-  const { data } = await read(url);
+type OddsEvent = { id: string; sport_key: string; commence_time: string; home_team: string; away_team: string };
+/** The Odds API's event list for a league: free (no credits), upcoming within a week. */
+async function listedEvents(l: League, key: string) {
+  const { data } = await read(
+    "https://api.the-odds-api.com/v4/sports/" + keys[l] + "/events?apiKey=" + encodeURIComponent(key),
+  );
   if (!Array.isArray(data)) throw Error("events");
+  const now = Date.now();
+  return (data as OddsEvent[]).filter(
+    (e) =>
+      e?.sport_key === keys[l] &&
+      Date.parse(e.commence_time) > now &&
+      Date.parse(e.commence_time) < now + 7 * 86400000,
+  );
+}
+async function coverage(l: League, key: string, listed?: OddsEvent[]) {
+  const now = Date.now();
+  const data = listed ?? (await listedEvents(l, key));
   const dates = [
     ...new Set<string>(
-      data
-        .filter(
-          (e) =>
-            e?.sport_key === keys[l] &&
-            Date.parse(e.commence_time) > now &&
-            Date.parse(e.commence_time) < now + 7 * 86400000,
-        )
-        .map((e) =>
-          new Intl.DateTimeFormat("sv-SE", {
-            timeZone: "America/New_York",
-          }).format(Date.parse(e.commence_time)),
-        ),
+      data.map((e) =>
+        new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "America/New_York",
+        }).format(Date.parse(e.commence_time)),
+      ),
     ),
   ]
     .sort()
@@ -95,116 +97,132 @@ async function coverage(l: League, key: string) {
   );
   return { matched, games, listed: data.length };
 }
-// Share the existing sport lease, reserve floor, actual daily ledger and independent caps with EPL.
-async function pricing(l: League) {
-  const key = Deno.env.get("ODDS_API_KEY");
-  if (!key) return { state: "not configured" };
-  const { matched } = await coverage(l, key);
-  if (!matched.length) return { state: "no exact fixtures" };
-  const sport = { p_sport: "soccer" };
-  if ((await rpc("sports_refresh_lease", sport)) !== true)
-    return { state: "busy" };
-  try {
-    const s = await rpc("sports_feed_settings", sport);
-    const now = Date.now();
-    const cache = { ...s.prop_fetched };
-    const spent = propCreditsToday(cache, now);
-    const outcomes = { lines: 0, props: 0 };
-    const requests: string[] = [];
+const SPORT = { p_sport: "competitions" };
+/** Lines and props each take at most half the competitions' day, so neither starves the other. */
+const HALF = COMPETITION_CAP / 2;
+type Run = {
+  settings: any;
+  cache: Record<string, unknown>;
+  linesAt: Record<string, string>;
+  key: string;
+  deadline: number;
+};
+async function fetchAndWrite(
+  l: League,
+  kind: "lines" | "props",
+  markets: string,
+  key: string,
+  targets: { e: OddsEvent; g: any }[],
+) {
+  const endpoint = "https://api.the-odds-api.com/v4/sports/" + keys[l];
+  const path = kind === "lines" ? "" : "/events/" + targets[0].e.id;
+  const r = await read(
+    endpoint + path + "/odds?apiKey=" + encodeURIComponent(key) + "&bookmakers=" + BOOKMAKERS +
+      "&markets=" + markets + "&oddsFormat=american",
+  );
+  if (r.remaining !== null)
+    await rpc("sports_feed_checkpoint", { ...SPORT, p: { credits_remaining: r.remaining } });
+  const events = kind === "lines" ? r.data : [r.data];
+  if (!Array.isArray(events)) throw Error("Unexpected odds");
+  let n = 0;
+  for (const { e, g } of targets) {
+    if (!g || Date.parse(g.start_time) <= Date.now()) continue;
+    const found = events.filter((x: any) => x?.id === e.id);
+    if (found.length > 1) continue;
+    const prices = snapshots(l, g, found[0] ?? { ...e, bookmakers: [] }, r.source, markets.split(","), Date.now());
+    await rpc("competition_prices_write", { l, fixture: g, external_id: e.id, kind, prices });
+    n += prices.reduce((m, p) => m + p.outcomes.length, 0);
+  }
+  return n;
+}
+/** One league's due work: lines on its cadence, then props for every match due before kickoff. */
+async function priceLeague(l: League, run: Run) {
+  const { settings: s, cache, linesAt, key } = run;
+  const now = Date.now();
+  const listed = await listedEvents(l, key);
+  const kickoffs = listed.map((e) => Date.parse(e.commence_time));
+  const last = linesAt[l] ? Date.parse(linesAt[l]) : null;
+  const linesDue = s.lines_enabled && competitionLinesDue(kickoffs, last, now);
+  const propsMaybe =
+    s.props_enabled &&
+    listed.some((e) =>
+      soccerPropsDue(Date.parse(e.commence_time), now, typeof cache[e.id] === "string" ? Date.parse(cache[e.id] as string) : null),
+    );
+  if (!linesDue && !propsMaybe) return { l, state: "not due" };
+  const { matched } = await coverage(l, key, listed);
+  if (!matched.length) return { l, state: "no exact fixtures" };
+  const outcomes = { lines: 0, props: 0 };
+  const requests: string[] = [];
+  if (linesDue) {
+    const spentLines = reservedToday(s, now) - propCreditsToday(cache, now);
+    if (spentLines + 2 <= HALF && (await rpc("sports_reserve_credits", { ...SPORT, p_cost: 2 })) === true) {
+      s.daily_reserved = reservedToday(s, now) + 2;
+      s.credit_day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(now));
+      linesAt[l] = new Date(now).toISOString();
+      await rpc("sports_feed_checkpoint", { ...SPORT, p: { lines_fetched: linesAt } });
+      requests.push("lines");
+      outcomes.lines += await fetchAndWrite(l, "lines", "h2h,totals", key, matched);
+    }
+  }
+  if (s.props_enabled) {
     const due = matched
       .filter(({ e }) =>
-        soccerPropsDue(
-          Date.parse(e.commence_time),
-          now,
-          cache[e.id] ? Date.parse(cache[e.id]) : null,
-        ),
+        soccerPropsDue(Date.parse(e.commence_time), Date.now(), typeof cache[e.id] === "string" ? Date.parse(cache[e.id] as string) : null),
       )
-      .sort(
-        (x, y) => Date.parse(x.e.commence_time) - Date.parse(y.e.commence_time),
+      .sort((x, y) => Date.parse(x.e.commence_time) - Date.parse(y.e.commence_time));
+    for (let i = 0; i < due.length && Date.now() < run.deadline; i++) {
+      const spent = propCreditsToday(cache, Date.now());
+      const { markets, cost } = soccerPropRequest(
+        Deno.env.get("SOCCER_ASSISTS_ENABLED") === "true",
+        HALF - spent,
+        due.length - i,
       );
-    const endpoint = "https://api.the-odds-api.com/v4/sports/" + keys[l];
-    for (const kind of ["lines", "props"] as const) {
-      const lines = kind === "lines";
-      if (
-        lines
-          ? !s.lines_enabled ||
-            !linesAllowed(
-              "soccer",
-              Math.max(0, reservedToday(s, now) - spent),
-              2,
-            )
-          : !s.props_enabled ||
-            !(s.max_prop_events > 0) ||
-            !due.length ||
-            spent + 2 > PROP_CAP.soccer
-      )
+      if (spent + cost > HALF) break;
+      if ((await rpc("sports_reserve_credits", { ...SPORT, p_cost: cost })) !== true) break;
+      spendPropCredits(cache, Date.now(), cost);
+      cache[due[i].e.id] = new Date().toISOString();
+      await rpc("sports_feed_checkpoint", { ...SPORT, p: { prop_fetched: cache } });
+      requests.push("props");
+      outcomes.props += await fetchAndWrite(l, "props", markets, key, [due[i]]);
+    }
+  }
+  return { l, requests, outcomes };
+}
+/** Every competition, every run: each league prices what is due, within the run's time limit. */
+async function priceAll() {
+  const key = Deno.env.get("ODDS_API_KEY");
+  if (!key) return { state: "not configured" };
+  if ((await rpc("sports_refresh_lease", SPORT)) !== true) return { state: "busy" };
+  try {
+    const settings = await rpc("sports_feed_settings", SPORT);
+    if (!settings || (!settings.lines_enabled && !settings.props_enabled)) return { state: "paused" };
+    const now = Date.now();
+    const run: Run = {
+      settings,
+      cache: prunePropCache({ ...(settings.prop_fetched ?? {}) }, now),
+      linesAt: linesCache(settings.lines_fetched, leagues, now),
+      key,
+      deadline: now + 75000,
+    };
+    // Start from a rotating league so a slow run never leaves the same league last every time.
+    const first = Math.floor(now / (15 * 60000)) % leagues.length;
+    const order = leagues.map((_, i) => leagues[(first + i) % leagues.length]);
+    const results: unknown[] = [];
+    for (const l of order) {
+      if (Date.now() >= run.deadline) {
+        results.push({ l, state: "deferred" });
         continue;
-      const markets = lines
-        ? "h2h,totals"
-        : soccerPropRequest(
-            Deno.env.get("SOCCER_ASSISTS_ENABLED") === "true",
-            PROP_CAP.soccer - spent,
-            due.length,
-          ).markets;
-      const cost = markets.split(",").length;
-      if (
-        (await rpc("sports_reserve_credits", { ...sport, p_cost: cost })) !==
-        true
-      )
-        break;
-      if (!lines) {
-        spendPropCredits(cache, now, cost);
-        cache[due[0].e.id] = new Date(now).toISOString();
-        await rpc("sports_feed_checkpoint", {
-          ...sport,
-          p: { prop_fetched: cache },
-        });
       }
-      requests.push(kind);
-      const path = lines ? "" : "/events/" + due[0].e.id;
-      const r = await read(
-        endpoint +
-          path +
-          "/odds?apiKey=" +
-          encodeURIComponent(key) +
-          "&bookmakers=" +
-          BOOKMAKERS +
-          "&markets=" +
-          markets +
-          "&oddsFormat=american",
-      );
-      if (r.remaining !== null)
-        await rpc("sports_feed_checkpoint", {
-          ...sport,
-          p: { credits_remaining: r.remaining },
-        });
-      const events = lines ? r.data : [r.data];
-      if (!Array.isArray(events)) throw Error("Unexpected odds");
-      for (const { e, g } of lines ? matched : due.slice(0, 1)) {
-        if (!g || Date.parse(g.start_time) <= Date.now()) continue;
-        const found = events.filter((x) => x?.id === e.id);
-        if (found.length > 1) continue;
-        const prices = snapshots(
-          l,
-          g,
-          found[0] ?? { ...e, bookmakers: [] },
-          r.source,
-          markets.split(","),
-          Date.now(),
-        );
-        await rpc("competition_prices_write", {
-          l,
-          fixture: g,
-          external_id: e.id,
-          kind,
-          prices,
-        });
-        outcomes[kind] += prices.reduce((n, p) => n + p.outcomes.length, 0);
+      try {
+        results.push(await priceLeague(l, run));
+      } catch (e) {
+        results.push({ l, error: String(e instanceof Error ? e.message : e).slice(0, 80) });
       }
     }
-    return { l, requests, outcomes };
+    await rpc("sports_feed_checkpoint", { ...SPORT, p: { prop_fetched: run.cache, lines_fetched: run.linesAt } });
+    return { state: "ok", results };
   } finally {
-    await rpc("sports_refresh_lease", { ...sport, p_release: true });
+    await rpc("sports_refresh_lease", { ...SPORT, p_release: true });
   }
 }
 Deno.serve(async (req) => {
@@ -216,22 +234,8 @@ Deno.serve(async (req) => {
   )
     return new Response(null, { status: 401 });
   const { audit, price } = await req.json();
-  // Rotate through all competitions without spending on empty schedules.
-  if (price === "rotate") {
-    const slot = Math.floor(Date.now() / (4 * 3600000));
-    const settings = await rpc("sports_feed_settings", { p_sport: "soccer" });
-    if (
-      reservedToday(settings, Date.now()) >= 40 ||
-      (!settings.lines_enabled && !settings.props_enabled)
-    )
-      return Response.json({ state: "paused" });
-    for (let i = 0; i < 3; i++) {
-      const result = await pricing(leagues[(slot * 3 + i) % leagues.length]);
-      if (result.state !== "no exact fixtures") return Response.json(result);
-    }
-    return Response.json({ state: "no exact fixtures" });
-  }
-  if (leagues.includes(price)) return Response.json(await pricing(price));
+  // Every competition on each run ("rotate" is the old cron body, kept as an alias).
+  if (price === "all" || price === "rotate") return Response.json(await priceAll());
   if (leagues.includes(audit)) {
     const key = Deno.env.get("ODDS_API_KEY");
     if (!key) return Response.json({ error: "No key" });
