@@ -1,4 +1,5 @@
 /** Tonight's NBA slate for the research tab and the Prop Finder: season lines, injuries, FanDuel prop trends, every book's quotes. Browser-side reads only. */
+import { defenseHistory, type DefenseHistory } from "./nba-points-defense";
 import { confirmedPace, type PlayedBox } from "./nba-desk-view";
 import { supabase } from "@/lib/supabase";
 import { lineMoves, type LineMove } from "./nba-line-moves";
@@ -6,6 +7,7 @@ import { lateScratches, type LateScratch } from "./nba-late-news";
 import { nbaWhen } from "@/lib/nba-home";
 import {
   lineHistory,
+  possessions,
   onOffSplit,
   teamPace,
   type OnOffRow,
@@ -54,6 +56,7 @@ export type Slate = {
   propsAt: string | null;
   /** Defense vs position this season; empty until loaded or for visitors. */
   defense: DefenseRow[];
+  pointsDefense?: DefenseHistory;
   /** Every book's latest points/rebounds quotes per game, for line shopping; members only. */
   quotes: Map<string, BookQuote[]>;
   /** Every book's latest assists, threes and PRA quotes per game, for the player page; members only. */
@@ -113,6 +116,7 @@ export async function loadSlate(
    * holds only those rows, so line-history callers must leave this off.
    */
   latestBooksOnly = false,
+  withPointsDefense = false,
 ): Promise<Slate> {
   const now = upcomingOnlyAsOf ?? Date.now();
   const membership = Promise.resolve(member);
@@ -169,6 +173,7 @@ export async function loadSlate(
   const first = games[0];
   // Pace needs the member answer up front; every other public read starts without waiting on it.
   const paceMember = withPace ? await membership : false;
+  const defenseMember = withPointsDefense ? await membership : false;
   if (!games.length)
     return {
       games,
@@ -192,6 +197,10 @@ export async function loadSlate(
     home_team: string;
     away_abbreviation: string | null;
     home_abbreviation: string | null;
+    nba_game_results?: (NonNullable<PlayedBox["nba_game_results"]> & {
+      away_score?: number | null;
+      home_score?: number | null;
+    }) | null;
   };
   // Independent after the slate is known. Keep pagination sequential within each read.
   const [season, finals, onTeams] = await Promise.all([
@@ -199,7 +208,9 @@ export async function loadSlate(
       const q = client
         .from("nba_games")
         .select(
-          paceMember && first.season != null
+          defenseMember && first.season != null
+            ? "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation,nba_game_results(away_score,home_score,nba_team_box(game_id,side,periods,fga,fta,oreb,tov))"
+            : paceMember && first.season != null
             ? "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation,nba_game_results(nba_team_box(game_id,side,periods,fga,fta,oreb,tov))"
             : "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation",
         )
@@ -431,8 +442,21 @@ export async function loadSlate(
       );
     }
   }
+  const pointsDefense = defenseMember && first.season != null
+    ? defenseHistory([...played].flatMap(([id, g]) => {
+        const result = g.nba_game_results;
+        const boxes = result?.nba_team_box;
+        if (!result || !boxes || boxes.length !== 2 || !boxes.some((b) => b.side === "home") ||
+            !boxes.some((b) => b.side === "away") || result.away_score == null || result.home_score == null ||
+            !boxes.every((b) => b.game_id === id && [b.fga, b.fta, b.oreb, b.tov].every(Number.isFinite))) return [];
+        return [{ id, tipoff: g.tipoff, away: g.away_team, home: g.home_team,
+          awayPoints: result.away_score, homePoints: result.home_score,
+          possessions: (possessions(boxes[0]) + possessions(boxes[1])) / 2 }];
+      }), games.map((g) => g.tipoff))
+    : defenseMember ? new Map() : undefined;
   return {
     games,
+    pointsDefense,
     pace: paceMember ? confirmedPace(played) : undefined,
     lines,
     injuries,

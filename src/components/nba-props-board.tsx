@@ -517,6 +517,7 @@ export function PropSheet({
           <NbaPropCard
             held={r.lateNews.length > 0}
             availability={r.availability}
+            projectionRow={r}
             trend={r.trend}
             player={r.player}
             defense={slate.defense}
@@ -736,6 +737,9 @@ export function NbaPropsBoardView({
           params.get("game") || undefined,
           supabase,
           !!dashboard,
+          undefined,
+          false,
+          true,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,

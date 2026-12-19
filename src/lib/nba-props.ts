@@ -24,6 +24,7 @@ import {
   type PropGame,
   type PropTrend,
 } from "./nba-research-tab";
+import { pointsDefenseContext, type DefenseHistory, type PointsDefenseContext } from "./nba-points-defense";
 import type { LineMove } from "./nba-line-moves";
 import { teammateSplits, type TeammateSplit } from "./nba-teammate";
 import { tonightAvailability, type Availability } from "./nba-availability";
@@ -60,6 +61,7 @@ export type PropRow = {
   /** Minutes before and after tonight's absences, and who they were. */
   availability: Availability | null;
   estimate: Estimate | null;
+  pointsContext?: PointsDefenseContext;
   /** FanDuel's over chance with the vig removed. */
   fair: number | null;
   /**
@@ -136,6 +138,7 @@ export function buildPropRows(
     trends: Map<string, PropTrend[]>;
     quotes: Map<string, BookQuote[]>;
     defense: DefenseRow[];
+    pointsDefense?: DefenseHistory;
     moves?: Map<string, Map<string, LineMove>>;
     injuries?: Map<string, Injury[]>;
     scratches?: Map<string, LateScratch[]>;
@@ -165,12 +168,17 @@ export function buildPropRows(
         player.position,
         trend.market,
       );
-      const estimate = propEstimate(
+      const pointsContext = trend.market === "player_points" && slate.pointsDefense &&
+        (player.team === game.home_team || player.team === game.away_team) && Date.parse(game.tipoff) > now
+        ? pointsDefenseContext(player.games, slate.pointsDefense, defense, game.tipoff, trend.line)
+        : undefined;
+      const estimate = pointsContext && pointsContext.baselineRate == null ? null : propEstimate(
         player.games,
         trend.market,
         trend.line,
         minutes,
         matchup?.factor,
+        pointsContext?.rate ?? pointsContext?.baselineRate ?? undefined,
       );
       const stale = !quoteIsFresh(trend.observedAt, now);
       const lateNews = (slate.scratches?.get(game.id) || []).filter(
@@ -202,6 +210,7 @@ export function buildPropRows(
         minutes,
         availability,
         estimate,
+        pointsContext,
         fair,
         projGap:
           estimate && !stale && !lateNews.length

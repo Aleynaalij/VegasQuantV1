@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import type { PropRow } from "@/lib/nba-props";
 import { nbaWhen } from "@/lib/nba-home";
 import {
   filterPropGames,
@@ -52,6 +53,7 @@ export default function NbaPropCard({
   book = "FanDuel",
   held = false,
   availability,
+  projectionRow,
 }: {
   trend: PropTrend;
   player: PlayerLine;
@@ -63,6 +65,7 @@ export default function NbaPropCard({
   held?: boolean;
   /** Tonight's minutes after teammates the injury report has out; the card's own baseline if absent. */
   availability?: Availability | null;
+  projectionRow?: Pick<PropRow, "estimate" | "minutes" | "pointsContext">;
 }) {
   const [venue, setVenue] = useState<Venue>("all");
   const [rest, setRest] = useState<Rest>("any");
@@ -93,9 +96,10 @@ export default function NbaPropCard({
     trend.market,
   );
   const projMin =
-    availability?.minutes ?? projectedMinutes(player.games, tonightRest);
+    projectionRow ? projectionRow.minutes : availability?.minutes ?? projectedMinutes(player.games, tonightRest);
   const absenceNote = availabilityNote(availability);
-  const estimate = propEstimate(
+  const pointsContext = projectionRow?.pointsContext;
+  const estimate = projectionRow ? projectionRow.estimate : propEstimate(
     player.games,
     trend.market,
     trend.line,
@@ -337,12 +341,30 @@ export default function NbaPropCard({
         </section>
       ) : null}
 
+      {projectionRow && trend.market === "player_points" ? (
+        <section aria-label="Scoring by defense strength">
+          <p>{pointsContext?.tonight ? `Tonight: ${pointsContext.tonight.toLowerCase()} team defense.` : "Tonight’s defense tier is unavailable."}{" "}
+            {pointsContext?.rate != null
+              ? "Projection uses scoring per minute against comparable defenses plus a season baseline."
+              : pointsContext?.baselineRate != null
+                ? "Not enough comparable games. This projection uses season scoring per minute, not the last 10."
+                : "Not enough recorded games for an opponent-adjusted projection."}</p>
+          {pointsContext && (["Strong", "Middle", "Weak"] as const).map((tier) => {
+            const split = pointsContext.splits[tier];
+            return <p key={tier}>{tier}: {split.games
+              ? `${split.average} points per game · ${split.overs}/${split.games} over ${trend.line}${split.pushes ? ` · ${split.pushes} push${split.pushes === 1 ? "" : "es"}` : ""}`
+              : "No ranked games"}</p>;
+          })}
+          <p className="nbar-note">Team tiers use points allowed per 100 possessions entering each game day. Hit rates describe past games, not chances of winning.</p>
+        </section>
+      ) : null}
+
       <p className="nbar-note">
-        Our projection: his per-minute {STAT[trend.market]} (season and last 10)
+        {pointsContext?.rate != null ? "Defense-adjusted scoring rate times projected minutes. Research, not a pick." : pointsContext ? "Season scoring per minute times projected minutes. Research, not a pick." : <>Our projection: his per-minute {STAT[trend.market]} (season and last 10)
         times projected minutes (with the minutes rotation teammates listed Out
         or Doubtful leave tonight), adjusted for tonight&rsquo;s defense against
         his position. From our recorded box scores. A projection, not a win
-        chance or an edge; research, not a pick.
+        chance or an edge; research, not a pick.</>}
       </p>
     </div>
   );
