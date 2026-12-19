@@ -17,6 +17,15 @@ type Detail = {
   match: SoccerMatchPage | null;
 };
 const pct = (n: number) => (100 * n).toFixed(1) + "%";
+/** The goals markets this league's validation cleared (null = under review). */
+const goals = (f: NonNullable<CompetitionReport["model"]>) =>
+  (
+    [
+      ["Over 1.5", f.over15],
+      ["Over 2.5", f.over],
+      ["Both score", f.btts],
+    ] as const
+  ).flatMap(([k, v]) => (typeof v === "number" ? [`${k} ${pct(v)}`] : []));
 export function CompetitionDetail({ report: r, match, comparison }: Detail) {
   const f = r.model;
   return (
@@ -56,13 +65,11 @@ export function CompetitionDetail({ report: r, match, comparison }: Detail) {
               {f.h.toFixed(2)} – {f.a.toFixed(2)}
             </b>
           </p>
-          <p>
-            Over 1.5 {pct(f.over15)} · Over 2.5 {pct(f.over)} · Both score{" "}
-            {pct(f.btts)}
-          </p>
+          {goals(f).length ? <p>{goals(f).join(" · ")}</p> : null}
           <small>
             {f.n} competition results · goals only · no lineup or card
-            adjustment. Unvalidated outside EPL.
+            adjustment. Tested on this league&apos;s last 12 months; markets
+            that did not beat the league average stay under review.
           </small>
         </>
       ) : (

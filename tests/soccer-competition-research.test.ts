@@ -5,6 +5,10 @@ import {
   competitionReport,
   historyBlocks,
 } from "../src/lib/competition-research";
+import {
+  VALIDATION,
+  validatedMarkets,
+} from "../src/lib/competition-validation";
 import { GET } from "../src/app/api/soccer/competition/route";
 import type { SportGame } from "../src/lib/sport-contract";
 
@@ -83,6 +87,47 @@ test("a deep sample can forecast, while stale, incomplete, cup and neutral reads
     ).model,
     null,
   );
+});
+test("only markets that beat the league's base rate are published; the rest stay under review", () => {
+  const rows = Array.from({ length: 305 }, (_, i) => fixture("esp.1", i + 1));
+  const g = fixture("esp.1", -1);
+  // La Liga: home/draw/away passed; every goals market was held.
+  const r = competitionReport("esp.1", g, rows, now);
+  assert.ok(r.model && r.model.p.length === 3 && r.model.h > 0);
+  assert.equal(r.model.over, null);
+  assert.equal(r.model.over15, null);
+  assert.equal(r.model.btts, null);
+  const passing = {
+    ...VALIDATION,
+    leagues: {
+      "esp.1": {
+        ...VALIDATION.leagues["esp.1"],
+        markets: {
+          ...VALIDATION.leagues["esp.1"].markets,
+          btts: { model: 0.6, base: 0.7, z: 2.5 },
+        },
+      },
+    },
+  };
+  const cleared = competitionReport("esp.1", g, rows, now, 0, passing);
+  assert.equal(typeof cleared.model?.btts, "number");
+  assert.equal(cleared.model?.over, null);
+  // A league with no passing test, or a test that is too old, publishes nothing.
+  for (const table of [
+    { ...VALIDATION, leagues: {} },
+    { ...passing, checked: "2026-01-01" },
+    {
+      ...passing,
+      leagues: { "esp.1": { ...passing.leagues["esp.1"], n: 150 } },
+    },
+  ]) {
+    const held = competitionReport("esp.1", g, rows, now, 0, table);
+    assert.equal(held.model, null);
+    assert.equal(held.reason, "Forecast under review for this league");
+  }
+  assert.deepEqual([...validatedMarkets("uefa.champions", now)], []);
+  for (const l of Object.keys(VALIDATION.leagues))
+    assert.ok(validatedMarkets(l, Date.parse(VALIDATION.checked)).has("x12"));
 });
 test("cache intervals are bounded, adjacent and deterministic across leap days", () => {
   const blocks = historyBlocks(now);

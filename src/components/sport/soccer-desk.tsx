@@ -38,6 +38,7 @@ import { useSoccerLineups } from "@/lib/use-soccer-lineups";
 import { lineupStatus } from "@/lib/soccer-lineups";
 import SoccerMatchday from "./soccer-matchday";
 import { useCompetitionFeed } from "@/lib/use-competition-feed";
+import { useCompetitionReport } from "@/lib/use-competition-report";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -465,6 +466,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
     });
   }, [board]);
   const feed = useCompetitionFeed(picker ? board : null);
+  const research = useCompetitionReport(league);
   // The matchday finds a live score by ESPN event id, as the Premier League's Live now board keys it.
   const matchdayScores = useMemo(
     () => scoreboard.map((s) => ({ ...s, id: s.id.slice(league.length + 1) })),
@@ -476,7 +478,8 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
     {picker && board ? <>
       <SoccerMatchday
         matches={feed.matches}
-        reports={[]}
+        reports={research.reports}
+        onShow={research.show}
         quotes={feed.quotes}
         lines={feed.lines}
         access={feed.access}
