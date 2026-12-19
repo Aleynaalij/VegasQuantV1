@@ -185,3 +185,34 @@ test("a row whose minutes rose for tonight's absences says so", async () => {
   );
   assert.doesNotMatch(quiet, /min · /);
 });
+
+test("unconfirmed matchup keeps points neutral instead of substituting the last ten", async () => {
+  const { PropRowItem } = await components();
+  const { slate, now } = heldFixture();
+  const trends = slate.trends.get("g1")!;
+  const [points, rebounds] = buildPropRows({
+    ...slate,
+    lines: slate.lines.map((line) => ({ ...line, team: "Previous Team" })),
+    pointsDefense: new Map(),
+    trends: new Map([["g1", [trends[0], { ...trends[0], market: "player_rebounds" }]]]),
+  }, now);
+  assert.equal(points.pointsDefenseEnabled, true);
+  assert.equal(points.pointsContext, undefined);
+  assert.equal(points.estimate, null);
+  assert.equal(points.l10?.hits, 10);
+  assert.equal(rebounds.pointsDefenseEnabled, false);
+  assert.ok(rebounds.estimate);
+  const { slipLeg } = await import("../src/components/nba-props-board");
+  assert.equal(slipLeg(points), null);
+  const selected = slipLeg(points, "under");
+  assert.equal(selected?.side, "under");
+  assert.ok(slipLeg(rebounds));
+  const html = (side?: "under") => renderToStaticMarkup(createElement(PropRowItem, {
+    r: points,
+    onOpen: () => {},
+    add: { on: !!side, selected: side, toggle: () => {} },
+  }));
+  assert.match(html(), /Choose side for Tyrese Maxey/);
+  assert.match(html(), /10\/10 historical overs/);
+  assert.match(html("under"), /Remove Tyrese Maxey under/);
+});

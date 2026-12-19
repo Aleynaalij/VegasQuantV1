@@ -199,7 +199,9 @@ export function PropRowItem({
               : r.lateNews.length
                 ? "proj. held · lineup news"
                 : s.gap == null
-                  ? "our proj."
+                  ? r.pointsDefenseEnabled && s.projection == null
+                    ? "projection unavailable"
+                    : "our proj."
                   : `proj. · ${s.gap} ${s.over ? "over" : "under"}`}
           </small>
         </span>

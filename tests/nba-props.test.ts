@@ -484,6 +484,7 @@ test("a held defense-model points row has no suggested or default slip side", ()
     estimate: { projection: 12, chance: 20, sd: 5 },
     projGap: -3.5,
     l10: { hits: 10, n: 10, pct: 100 },
+    pointsDefenseEnabled: true,
     pointsContext: { tonight: "Strong" },
     lateNews: [],
   } as unknown as Parameters<typeof lean>[0];
@@ -494,5 +495,8 @@ test("a held defense-model points row has no suggested or default slip side", ()
   assert.equal(propSlipSide(held, "over"), "over");
   assert.equal(propSlipSide(held, "under"), "under");
   assert.equal(propSlipSide({ ...row, projGap: null, estimate: null }), null);
-  assert.equal(propSlipSide({ ...held, pointsContext: undefined }), "over");
+  const withoutContext = { ...held, pointsContext: undefined };
+  assert.equal(propSlipSide(withoutContext), null);
+  assert.equal(propSlipSide(withoutContext, "under"), "under");
+  assert.equal(propSlipSide({ ...withoutContext, pointsDefenseEnabled: undefined }), "over");
 });

@@ -65,7 +65,7 @@ export default function NbaPropCard({
   held?: boolean;
   /** Tonight's minutes after teammates the injury report has out; the card's own baseline if absent. */
   availability?: Availability | null;
-  projectionRow?: Pick<PropRow, "estimate" | "minutes" | "pointsContext">;
+  projectionRow?: Pick<PropRow, "estimate" | "minutes" | "pointsContext" | "pointsDefenseEnabled">;
 }) {
   const [venue, setVenue] = useState<Venue>("all");
   const [rest, setRest] = useState<Rest>("any");
@@ -341,14 +341,16 @@ export default function NbaPropCard({
         </section>
       ) : null}
 
-      {projectionRow && trend.market === "player_points" ? (
+      {projectionRow?.pointsDefenseEnabled ? (
         <section aria-label="Scoring by defense strength">
           <p>{pointsContext?.tonight ? `Tonight: ${pointsContext.tonight.toLowerCase()} team defense.` : "Tonight’s defense tier is unavailable."}{" "}
             {pointsContext?.rate != null
               ? "Projection uses scoring per minute against comparable defenses plus a season baseline."
               : pointsContext?.baselineRate != null
                 ? "Not enough comparable games. This projection uses season scoring per minute, not the last 10."
-                : "Not enough recorded games for an opponent-adjusted projection."}</p>
+                : !pointsContext
+                  ? "Matchup context is unavailable; no projection is shown."
+                  : "Not enough recorded games for an opponent-adjusted projection."}</p>
           {pointsContext && (["Strong", "Middle", "Weak"] as const).map((tier) => {
             const split = pointsContext.splits[tier];
             return <p key={tier}>{tier}: {split.games
@@ -360,7 +362,7 @@ export default function NbaPropCard({
       ) : null}
 
       <p className="nbar-note">
-        {pointsContext?.rate != null ? "Defense-adjusted scoring rate times projected minutes. Research, not a pick." : pointsContext ? "Season scoring per minute times projected minutes. Research, not a pick." : <>Our projection: his per-minute {STAT[trend.market]} (season and last 10)
+        {pointsContext?.rate != null ? "Defense-adjusted scoring rate times projected minutes. Research, not a pick." : pointsContext?.baselineRate != null ? "Season scoring per minute times projected minutes. Research, not a pick." : projectionRow?.pointsDefenseEnabled ? null : <>Our projection: his per-minute {STAT[trend.market]} (season and last 10)
         times projected minutes (with the minutes rotation teammates listed Out
         or Doubtful leave tonight), adjusted for tonight&rsquo;s defense against
         his position. From our recorded box scores. A projection, not a win

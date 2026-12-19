@@ -61,6 +61,7 @@ export type PropRow = {
   /** Minutes before and after tonight's absences, and who they were. */
   availability: Availability | null;
   estimate: Estimate | null;
+  pointsDefenseEnabled?: boolean;
   pointsContext?: PointsDefenseContext;
   /** FanDuel's over chance with the vig removed. */
   fair: number | null;
@@ -168,11 +169,12 @@ export function buildPropRows(
         player.position,
         trend.market,
       );
-      const pointsContext = trend.market === "player_points" && slate.pointsDefense &&
+      const pointsDefenseEnabled = trend.market === "player_points" && slate.pointsDefense !== undefined;
+      const pointsContext = pointsDefenseEnabled && slate.pointsDefense &&
         (player.team === game.home_team || player.team === game.away_team) && Date.parse(game.tipoff) > now
         ? pointsDefenseContext(player.games, slate.pointsDefense, defense, game.tipoff, trend.line)
         : undefined;
-      const estimate = pointsContext && pointsContext.baselineRate == null ? null : propEstimate(
+      const estimate = pointsDefenseEnabled && pointsContext?.baselineRate == null ? null : propEstimate(
         player.games,
         trend.market,
         trend.line,
@@ -210,6 +212,7 @@ export function buildPropRows(
         minutes,
         availability,
         estimate,
+        pointsDefenseEnabled,
         pointsContext,
         fair,
         projGap:
@@ -268,7 +271,7 @@ export function sortRows(rows: PropRow[], by: PropSort) {
  * rate. A direction, not a pick or a win chance.
  */
 export function needsExplicitPropSide(r: PropRow): boolean {
-  return !!r.pointsContext && (!r.estimate || !!r.lateNews?.length);
+  return r.pointsDefenseEnabled === true && (!r.pointsContext || !r.estimate || !!r.lateNews?.length);
 }
 
 export function lean(r: PropRow): "over" | "under" | null {
