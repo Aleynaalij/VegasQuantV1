@@ -180,6 +180,27 @@ assert.deepEqual(
   ],
 );
 await assert.rejects(read("eng.1", "11", "31"));
+
+// A club's first tie in a cup (FA Cup third round): no cup game names it, and no stored Premier
+// League game carries its id. Its name still comes from its own match reports.
+await db.exec("reset role;delete from public.sports_games");
+await db.exec("set role authenticated");
+const first = (await read("eng.fa", "31", "12")).rows[0].r.filter(
+  (g) => g.club === "31",
+);
+assert.equal(first.length, 30);
+assert.deepEqual(
+  first
+    .slice(0, 3)
+    .map((g) => [g.competition, g.event, g.players?.length ?? null]),
+  [
+    ["uefa.champions", "710001", 11],
+    ["eng.1", "730000", null],
+    ["eng.1", "730001", 11],
+  ],
+  "Premier League history found by the name recurring in the club's own reports",
+);
+assert.equal(first[2].opponent, "Opponent 1");
 await assert.rejects(db.query("select public.competition_form_missing(25)"));
 await db.exec("reset role");
 console.log("cup player history: ok");

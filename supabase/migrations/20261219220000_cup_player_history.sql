@@ -68,15 +68,34 @@ begin
    join clubs c on c.club in (f.home->>'provider_id',f.away->>'provider_id')
    left join private.competition_appearances a on a.league=lg and a.event=f.event
   ),
-  -- The club's name as this competition lists it (the Premier League history is kept by name;
-  -- ESPN uses one name per club across its competitions).
+  -- The Premier League history is kept by club name, so each club's ESPN id is turned into its
+  -- name without relying on an earlier game in this cup (a club's first tie has none stored):
+  -- the stored Premier League games, which carry id and name together; otherwise the name that
+  -- recurs in the Premier League matches whose reports list this club's players (at least twice,
+  -- and more often than any other name). No name, no Premier League rows.
+  epl_ids as (
+   select x.club,x.name,g.start_time
+   from public.sports_games g
+   cross join lateral (values (g.payload#>>'{home,provider_id}',g.payload#>>'{home,name}'),
+    (g.payload#>>'{away,provider_id}',g.payload#>>'{away,name}')) x(club,name)
+   join clubs c on c.club=x.club
+   where g.sport='soccer' and coalesce(x.name,'')<>''
+  ),
+  recurring as (
+   select c.club,v.name,count(*) k
+   from clubs c
+   join private.epl_appearances a on exists (select 1 from jsonb_array_elements(a.players) p where p->>'club'=c.club)
+   join private.soccer_model_matches m on m.espn_id=a.event and m.kickoff>now()-interval '365 days'
+   cross join lateral (values (m.home),(m.away)) v(name)
+   group by 1,2
+  ),
   names as (
-   select distinct on (t->>'provider_id') t->>'provider_id' club,t->>'name' name
-   from private.competition_days d cross join lateral jsonb_array_elements(coalesce(d.games,'[]')) x
-   cross join lateral (values (x->'home'),(x->'away')) v(t)
-   where d.league=l and d.day>=current_date-366 and t->>'provider_id' in (home,away)
-   and coalesce(t->>'name','')<>''
-   order by t->>'provider_id',d.day desc
+   select distinct on (club) club,name from (
+    select 1 rank,club,name,start_time from epl_ids
+    union all
+    select 2,r.club,r.name,null from recurring r
+    where r.k>=2 and r.k>coalesce((select max(o.k) from recurring o where o.club=r.club and o.name<>r.name),0)
+   ) n order by club,rank,start_time desc nulls last
   ),
   premier as (
    select n.club,'eng.1' competition,m.espn_id event,m.kickoff,
