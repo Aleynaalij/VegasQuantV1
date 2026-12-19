@@ -1,7 +1,12 @@
 "use client";
 import { createContext, useContext, useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import { playerForm, type GameLog, type Market } from "@/lib/epl-player-form";
+import {
+  logIdentity,
+  playerForm,
+  type GameLog,
+  type Market,
+} from "@/lib/epl-player-form";
 import type { PropRow } from "@/lib/soccer-desk";
 import type { SportGame } from "@/lib/sport-contract";
 import { faceKey } from "@/lib/zone-faces";
@@ -28,6 +33,33 @@ export function usePlayerLog(id: string, open: boolean) {
   }, [id, open]);
   return rows;
 }
+/** Any other competition's history: both clubs' last 30 league games (members only). */
+export function useCompetitionPlayerLog(
+  league: string,
+  game: SportGame,
+  open: boolean,
+) {
+  const [rows, set] = useState<GameLog[] | null>(null);
+  const home = game.home.provider_id,
+    away = game.away.provider_id;
+  useEffect(() => {
+    set(null);
+    if (!open) return;
+    const c = new AbortController();
+    const read = async () => {
+      const { data, error } = await supabase
+        .rpc("competition_player_form", { l: league, home, away })
+        .abortSignal(c.signal);
+      if (!c.signal.aborted) set(!error && Array.isArray(data) ? data : []);
+    };
+    void read().catch(() => {
+      if (!c.signal.aborted) set([]);
+    });
+    return () => c.abort();
+  }, [league, home, away, open]);
+  return rows;
+}
+
 const units = {
   goals: "goals",
   combined: "G+A",
@@ -39,22 +71,32 @@ export function PlayerHistory({
   game,
   market,
   lineups,
+  leagueName = "EPL",
+  defaultOpen = false,
+  fallback = null,
 }: {
   r: PropRow;
   game: SportGame;
   market: Market;
   lineups: Lineups | null;
+  /** Short competition name for the labels (EPL by default). */
+  leagueName?: string;
+  defaultOpen?: boolean;
+  /** Shown instead of nothing when this player has no verified history. */
+  fallback?: React.ReactNode;
 }) {
   const log = useContext(History);
-  const [expanded, toggle] = useState(false);
+  const [expanded, toggle] = useState(defaultOpen);
   if (!log) return null;
   const matches = roster()
     .get(faceKey(r.player))
     ?.filter((e) =>
       [game.home.provider_id, game.away.provider_id].includes(e.club),
     );
-  if (matches?.length !== 1) return null;
-  const { id, club } = matches[0];
+  const who =
+    matches?.length === 1 ? matches[0] : logIdentity(log, game, r.player);
+  if (!who) return <>{fallback}</>;
+  const { id, club } = who;
   const side = game.home.provider_id === club ? "home" : "away";
   const xi =
     lineups?.state === "confirmed"
@@ -70,7 +112,7 @@ export function PlayerHistory({
     Date.parse(game.start_time),
     starting,
   );
-  if (!f?.games.length) return null;
+  if (!f?.games.length) return <>{fallback}</>;
   const five = f.windows[0];
   return (
     <div className="epl-player-form">
@@ -87,7 +129,7 @@ export function PlayerHistory({
       {expanded ? (
         <div>
           <strong>
-            {f.threshold}+ {units[market]} · EPL
+            {f.threshold}+ {units[market]} · {leagueName}
           </strong>
           <p>
             {f.windows
@@ -107,7 +149,7 @@ export function PlayerHistory({
             </p>
           )}
           <small>
-            Current club · up to 20 appearances in 30 EPL matches. Hit rates
+            Current club · up to 20 appearances in 30 {leagueName} matches. Hit rates
             describe past results. ~ indicates estimated regulation minutes.
           </small>
           {f.gap ? (

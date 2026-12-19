@@ -36,6 +36,12 @@ import {
   type SoccerCard,
 } from "@/lib/soccer-player-cards";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
+import {
+  History,
+  PlayerHistory,
+  useCompetitionPlayerLog,
+  usePlayerLog,
+} from "./epl-player-form";
 import type { Competition } from "@/lib/soccer-competitions";
 import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
 import { PlayerAvatar } from "./soccer-player-rail";
@@ -748,7 +754,8 @@ export function PropFinder({
   propState,
   now,
   slip,
-}: Pick<MatchdayProps,"matches"|"quotes"|"access"|"propState"|"now"> & { slip: LaySlipApi }) {
+  league = "eng.1",
+}: Pick<MatchdayProps,"matches"|"quotes"|"access"|"propState"|"now"|"league"> & { slip: LaySlipApi }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [all, setAll] = useState(false);
   const { cards, total } = useMemo(() => {
@@ -831,6 +838,7 @@ export function PropFinder({
                 main={pick(c)!}
                 filter={filter}
                 slip={slip}
+                league={league}
               />
             ))}
           </ul>
@@ -862,11 +870,13 @@ function PropCard({
   main,
   filter,
   slip,
+  league,
 }: {
   c: SoccerCard;
   main: PropRow;
   filter: Filter;
   slip: LaySlipApi;
+  league: Competition;
 }) {
   const { game } = c;
   const label =
@@ -923,10 +933,112 @@ function PropCard({
             ? ` · best of ${main.quotes.length} books`
             : ""}
         </p>
+        {HISTORY.has(league) ? (
+          <CardHistory c={c} main={main} league={league} />
+        ) : null}
       </div>
     </li>
   );
 }
+
+/** Leagues with recorded player appearances (cups and European competitions have none). */
+const HISTORY = new Set<Competition>([
+  "eng.1",
+  "esp.1",
+  "fra.1",
+  "ita.1",
+  "ger.1",
+  "por.1",
+  "ned.1",
+  "tur.1",
+  "ksa.1",
+  "sco.1",
+  "bra.1",
+]);
+
+/** The player's recent games at this line, read only when asked for (one match's history). */
+function CardHistory({
+  c,
+  main,
+  league,
+}: {
+  c: SoccerCard;
+  main: PropRow;
+  league: Competition;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="sd-prop-form"
+        aria-expanded={false}
+        onClick={() => setOpen(true)}
+      >
+        Recent form
+      </button>
+    );
+  return <OpenHistory c={c} main={main} league={league} />;
+}
+
+function OpenHistory({
+  c,
+  main,
+  league,
+}: {
+  c: SoccerCard;
+  main: PropRow;
+  league: Competition;
+}) {
+  const epl = league === "eng.1";
+  const eplLog = usePlayerLog(c.game.id, epl);
+  const leagueLog = useCompetitionPlayerLog(league, c.game, !epl);
+  const log = epl ? eplLog : leagueLog;
+  const { data } = useSoccerLineups(
+    c.game.provider_id,
+    c.game.start_time,
+    undefined,
+    league,
+  );
+  const market =
+    main === c.scorer ? "goals" : main === c.shots ? "shots" : "assists";
+  if (!log)
+    return (
+      <p className="sd-prop-meta" role="status">
+        Loading recent form…
+      </p>
+    );
+  return (
+    <History.Provider value={log}>
+      <PlayerHistory
+        r={main}
+        game={c.game}
+        market={market}
+        lineups={data}
+        leagueName={epl ? "EPL" : SHORT[league] ?? "league"}
+        defaultOpen
+        fallback={
+          <p className="sd-prop-meta">
+            No verified match history for this player yet.
+          </p>
+        }
+      />
+    </History.Provider>
+  );
+}
+
+const SHORT: Partial<Record<Competition, string>> = {
+  "esp.1": "LaLiga",
+  "fra.1": "Ligue 1",
+  "ita.1": "Serie A",
+  "ger.1": "Bundesliga",
+  "por.1": "Liga Portugal",
+  "ned.1": "Eredivisie",
+  "tur.1": "Süper Lig",
+  "ksa.1": "Saudi Pro League",
+  "sco.1": "Premiership",
+  "bra.1": "Brasileirão",
+};
 
 /** Adds the card's line to the lay slip at the best book's price, or takes it off again. */
 function AddToSlip({

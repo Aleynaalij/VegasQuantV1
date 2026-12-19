@@ -13,6 +13,7 @@ import { MARKETS, type Market } from "../../src/lib/competition-validation";
 
 const DAY = 86400000;
 const LEAGUES = [
+  "eng.1",
   "esp.1",
   "fra.1",
   "ita.1",
@@ -42,6 +43,10 @@ async function get(url: string) {
 }
 
 type Stat = { name: string; displayValue: string };
+const stat = (t: { statistics?: Stat[] }, name: string) => {
+  const v = t.statistics?.find((x) => x.name === name)?.displayValue;
+  return v == null || v === "" || !Number.isFinite(+v) ? null : +v;
+};
 async function history(league: string): Promise<ModelMatch[]> {
   const file = cache && `${cache}/${league}.json`;
   if (file && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
@@ -74,12 +79,19 @@ async function history(league: string): Promise<ModelMatch[]> {
             away: a.team.id,
             hg: +h.score,
             ag: +a.score,
-            // Production has scores only, so the validation does too.
-            hs: null,
-            as: null,
-            hst: null,
-            ast: null,
-            red: false,
+            // The same input as production: the Premier League model also reads shots and red
+            // cards; every other league has scores only.
+            ...(league === "eng.1"
+              ? {
+                  hs: stat(h, "totalShots"),
+                  as: stat(a, "totalShots"),
+                  hst: stat(h, "shotsOnTarget"),
+                  ast: stat(a, "shotsOnTarget"),
+                  red: (c.details ?? []).some(
+                    (x: { redCard?: boolean }) => x.redCard === true,
+                  ),
+                }
+              : { hs: null, as: null, hst: null, ast: null, red: false }),
             homeXI: [],
             awayXI: [],
           });

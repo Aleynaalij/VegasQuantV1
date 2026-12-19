@@ -119,13 +119,22 @@ export function EplReport({ r }: { r: Report }) {
               {f.h.toFixed(2)} – {f.a.toFixed(2)}
             </b>
           </p>
-          <p>Both teams score <b>{pct(f.btts)}</b></p>
-          <p className="epl-totals">
-            {Number.isFinite(f.over15) && (
-              <span>Over 1.5 <b>{pct(f.over15)}</b></span>
-            )}
-            <span>Over 2.5 <b>{pct(f.over)}</b></span>
-          </p>
+          {typeof f.btts === "number" ? (
+            <p>Both teams score <b>{pct(f.btts)}</b></p>
+          ) : null}
+          {typeof f.over15 === "number" || typeof f.over === "number" ? (
+            <p className="epl-totals">
+              {typeof f.over15 === "number" && Number.isFinite(f.over15) && (
+                <span>Over 1.5 <b>{pct(f.over15)}</b></span>
+              )}
+              {typeof f.over === "number" ? (
+                <span>Over 2.5 <b>{pct(f.over)}</b></span>
+              ) : null}
+            </p>
+          ) : null}
+          {f.btts === null || f.over === null || f.over15 === null ? (
+            <p>Goals markets are under review.</p>
+          ) : null}
         </>
       ) : (
         <p>Insufficient history for a forecast.</p>

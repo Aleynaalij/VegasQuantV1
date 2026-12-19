@@ -1,0 +1,172 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { appearances } from "../supabase/functions/soccer-paper/appearances";
+import { logIdentity, type GameLog } from "../src/lib/epl-player-form";
+import { research, results } from "../src/lib/epl-research";
+import type { SportGame } from "../src/lib/sport-contract";
+
+const event = "654321";
+function summary(slug: string) {
+  const sides = ["home", "away"].map((homeAway, i) => ({
+    homeAway,
+    team: { id: String(i + 21), displayName: homeAway + " side" },
+    score: "0",
+  }));
+  return {
+    header: {
+      league: { slug },
+      competitions: [
+        {
+          id: event,
+          date: "2026-12-05T14:00Z",
+          status: { type: { completed: true, name: "STATUS_FULL_TIME" } },
+          competitors: sides,
+        },
+      ],
+    },
+    rosters: sides.map((t, j) => ({
+      ...t,
+      roster: Array.from({ length: 12 }, (_, i) => ({
+        athlete: {
+          id: String(500 + 100 * j + i),
+          displayName: `Sample Player ${j}-${i}`,
+        },
+        starter: i < 11,
+        subbedIn: false,
+        subbedOut: false,
+        plays: [],
+        stats: Object.entries({
+          appearances: i < 11 ? 1 : 0,
+          redCards: 0,
+          ownGoals: 0,
+          totalGoals: 0,
+          goalAssists: 0,
+          shotsOnTarget: 0,
+        }).map(([name, value]) => ({ name, value })),
+      })),
+    })),
+  };
+}
+
+test("every domestic league parses its own summaries, with ESPN names and club ids", () => {
+  const r = appearances(summary("esp.1"), event, "esp.1")!;
+  assert.equal(r.players.length, 22);
+  assert.equal(r.players[0].name, "Sample Player 0-0");
+  assert.deepEqual([r.homeId, r.awayId], ["21", "22"]);
+  // A summary from another competition is never filed under this one.
+  assert.equal(appearances(summary("esp.1"), event), null);
+  assert.equal(appearances(summary("fra.1"), event, "esp.1"), null);
+  // Premier League rows keep their existing shape (no names).
+  assert.equal(
+    appearances(summary("eng.1"), event)!.players[0].name,
+    undefined,
+  );
+});
+
+test("a prop's player is matched by name only when exactly one appearance of either club fits", () => {
+  const game = {
+    home: { provider_id: "21", name: "Home" },
+    away: { provider_id: "22", name: "Away" },
+  } as Pick<SportGame, "home" | "away">;
+  const p = (id: string, club: string, name: string) => ({
+    id,
+    club,
+    name,
+    start: true,
+    goals: 0,
+    assists: 0,
+    shots: 0,
+    minutes: 90,
+    estimated: false,
+  });
+  const log: GameLog[] = [
+    {
+      club: "21",
+      date: "2026-12-05T14:00Z",
+      event,
+      opponent: "Away",
+      players: [p("501", "21", "Álex Ejemplo"), p("502", "21", "Sam Sample")],
+    },
+    {
+      club: "22",
+      date: "2026-12-05T14:00Z",
+      event,
+      opponent: "Home",
+      players: [p("601", "22", "Sam Sample"), p("777", "99", "Jordan Test")],
+    },
+    {
+      club: "21",
+      date: "2026-11-28T14:00Z",
+      event: "654320",
+      opponent: "X",
+      players: null,
+    },
+  ];
+  assert.deepEqual(logIdentity(log, game, "Alex Ejemplo"), {
+    id: "501",
+    club: "21",
+  });
+  assert.equal(
+    logIdentity(log, game, "Sam Sample"),
+    null,
+    "two players, two clubs: ambiguous",
+  );
+  assert.equal(
+    logIdentity(log, game, "Jordan Test"),
+    null,
+    "a club outside this match",
+  );
+  assert.equal(logIdentity(log, game, "Nobody Here"), null);
+});
+
+test("the Premier League forecast publishes home/draw/away and holds the goals markets", () => {
+  const day = 86400000;
+  const now = Date.parse("2026-12-19T12:00Z");
+  const teams = ["A", "B", "C", "D", "E", "F"];
+  const rows = Array.from({ length: 330 }, (_, i) => {
+    const h = teams[i % 6],
+      a =
+        teams[
+          (i + 1 + Math.floor(i / 6)) % 6 === i % 6
+            ? (i + 2) % 6
+            : (i + 1 + Math.floor(i / 6)) % 6
+        ];
+    return [
+      now - (i + 2) * day,
+      h,
+      a,
+      (i * 7) % 4,
+      (i * 3) % 3,
+      null,
+      null,
+      null,
+      null,
+      false,
+    ];
+  }).filter((r) => r[1] !== r[2]);
+  const g = {
+    sport: "soccer",
+    home: { name: "A" },
+    away: { name: "B" },
+    season: 2026,
+    start_time: new Date(now + 3 * 3600000).toISOString(),
+    start_time_tbd: false,
+    status: "SCHEDULED",
+  } as SportGame;
+  const r = research(results(rows), g, now)!;
+  assert.ok(r.model, "home/draw/away passed for the Premier League");
+  assert.ok(Math.abs(r.model.p.reduce((s, x) => s + x, 0) - 1) < 1e-8);
+  assert.equal(r.model.over, null);
+  assert.equal(r.model.over15, null);
+  assert.equal(r.model.btts, null);
+});
+
+test("competition player history SQL: members only, verified finals, bounded retries", () =>
+  void execFileSync(
+    process.execPath,
+    ["tests/sql/competition-player-form.mjs"],
+    {
+      stdio: "pipe",
+    },
+  ));

@@ -1,4 +1,4 @@
-// Which competition forecasts members may see (Mike, Dec 19). Each league's forecast is published
+// Which soccer forecasts members may see, the Premier League's included (Mike, Dec 19). Each league's forecast is published
 // only after a walk-forward test on its own last 12 months of results beats that league's base
 // rate (scripts/research/competition-backtest.ts). Each market passes or fails on its own; whatever
 // fails, or a test that is out of date, stays in the admin review queue instead of going live.
@@ -28,6 +28,8 @@ export const VALIDATION: {
   from: "2025-12-19",
   to: "2026-12-18",
   leagues: {
+    // Premier League: shots and red cards included, as in its production forecast.
+    "eng.1": { n: 356, markets: { x12: { model: 1.0504, base: 1.102, z: 3.93 }, over25: { model: 0.69, base: 0.6958, z: 0.7 }, over15: { model: 0.5126, base: 0.5207, z: 1.12 }, btts: { model: 0.6853, base: 0.6876, z: 0.35 } } },
     "esp.1": { n: 367, markets: { x12: { model: 0.9826, base: 1.0646, z: 3.99 }, over25: { model: 0.6844, base: 0.6929, z: 0.59 }, over15: { model: 0.5221, base: 0.518, z: -0.35 }, btts: { model: 0.6899, base: 0.6828, z: -0.62 } } },
     "fra.1": { n: 277, markets: { x12: { model: 1.0072, base: 1.0769, z: 3.09 }, over25: { model: 0.6847, base: 0.6923, z: 0.64 }, over15: { model: 0.5326, base: 0.5365, z: 0.33 }, btts: { model: 0.6869, base: 0.6909, z: 0.41 } } },
     "ita.1": { n: 368, markets: { x12: { model: 0.955, base: 1.0707, z: 5.46 }, over25: { model: 0.7038, base: 0.6954, z: -0.88 }, over15: { model: 0.5658, base: 0.5625, z: -0.45 }, btts: { model: 0.6841, base: 0.6947, z: 1.43 } } },
@@ -52,4 +54,22 @@ export function validatedMarkets(league: string, now: number, table = VALIDATION
   const age = (now - Date.parse(table.checked)) / 86400000;
   if (!v || !(age <= GATE.maxAgeDays)) return new Set<Market>();
   return new Set(MARKETS.filter((k) => marketPasses(v, k)));
+}
+
+type Forecast = { p: number[]; over: number; over15: number; btts: number };
+/** A forecast with only its cleared markets: null when home/draw/away itself is not cleared. */
+export function gateForecast<F extends Forecast>(
+  raw: F | null,
+  league: string,
+  now: number,
+  table = VALIDATION,
+) {
+  const cleared = validatedMarkets(league, now, table);
+  if (!raw || !cleared.has("x12")) return null;
+  return {
+    ...raw,
+    over: cleared.has("over25") ? raw.over : null,
+    over15: cleared.has("over15") ? raw.over15 : null,
+    btts: cleared.has("btts") ? raw.btts : null,
+  };
 }

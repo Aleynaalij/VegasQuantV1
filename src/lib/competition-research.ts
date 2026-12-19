@@ -4,7 +4,7 @@ import type { SportGame } from "./sport-contract";
 import type { Competition } from "./soccer-competitions";
 import { matchState } from "./soccer-desk";
 import type { ModelMatch } from "../../supabase/functions/soccer-paper/model";
-import { VALIDATION, validatedMarkets } from "./competition-validation";
+import { VALIDATION, gateForecast } from "./competition-validation";
 
 const DAY = 86400000;
 const tournaments = new Set<Competition>([
@@ -108,16 +108,7 @@ export function competitionReport(
   const raw = reason ? null : forecast(matches, h, a, start);
   // Only markets that beat this league's base rate in the walk-forward test are published; the
   // rest stay in the admin review queue (src/lib/competition-validation.ts).
-  const cleared = validatedMarkets(league, now, validation);
-  const model =
-    raw && cleared.has("x12")
-      ? {
-          ...raw,
-          over: cleared.has("over25") ? raw.over : null,
-          over15: cleared.has("over15") ? raw.over15 : null,
-          btts: cleared.has("btts") ? raw.btts : null,
-        }
-      : null;
+  const model = gateForecast(raw, league, now, validation);
   return {
     id: game.id,
     start: game.start_time,

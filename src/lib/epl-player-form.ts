@@ -1,4 +1,6 @@
 import type { Appearance } from "../../supabase/functions/soccer-paper/appearances";
+import type { SportGame } from "./sport-contract";
+import { faceKey } from "./zone-faces";
 export type GameLog = {
   club: string;
   date: string;
@@ -76,4 +78,23 @@ export function playerForm(
       ? starts.reduce((sum, g, i) => sum + g.value! * (10 - i), 0) / 55
       : null;
   return { games, windows, projection, threshold, gap };
+}
+
+/**
+ * Competitions have no static roster: a prop's player is the one entry, among both clubs' recorded
+ * appearances, whose ESPN name folds to the same key. Two or none and the card shows no history.
+ */
+export function logIdentity(
+  log: GameLog[],
+  game: Pick<SportGame, "home" | "away">,
+  player: string,
+) {
+  const key = faceKey(player);
+  const clubs = [game.home.provider_id, game.away.provider_id];
+  const found = new Map<string, { id: string; club: string }>();
+  for (const row of log)
+    for (const p of row.players ?? [])
+      if (clubs.includes(p.club) && p.name && faceKey(p.name) === key)
+        found.set(p.club + ":" + p.id, { id: p.id, club: p.club });
+  return found.size === 1 ? [...found.values()][0] : null;
 }

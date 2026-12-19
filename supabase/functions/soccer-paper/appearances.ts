@@ -1,6 +1,8 @@
-// Final EPL summaries only. Never infer a zero from a missing box score.
+// Final league summaries only (EPL by default). Never infer a zero from a missing box score.
 export type Appearance = {
   id: string;
+  /** ESPN display name: competitions match prop names to players by it (no static roster). */
+  name?: string;
   club: string;
   start: boolean;
   goals: number | null;
@@ -10,7 +12,7 @@ export type Appearance = {
   estimated: boolean;
 };
 type Player = {
-  athlete?: { id?: string };
+  athlete?: { id?: string; displayName?: string };
   starter?: boolean;
   subbedIn?: boolean;
   subbedOut?: boolean;
@@ -60,10 +62,10 @@ function minutes(p: Player) {
     estimated: true,
   };
 }
-export function appearances(raw: Summary, event: string) {
+export function appearances(raw: Summary, event: string, league = "eng.1") {
   const c = raw.header?.competitions?.[0];
   if (
-    raw.header?.league?.slug !== "eng.1" ||
+    raw.header?.league?.slug !== league ||
     !/^\d{6,12}$/.test(event) ||
     c?.id !== event ||
     !c.status?.type?.completed ||
@@ -123,8 +125,10 @@ export function appearances(raw: Summary, event: string) {
       goals += g;
       assists += a ?? 0;
       own += stat(p, "ownGoals") ?? 0;
+      const name = p.athlete?.displayName?.trim();
       players.push({
         id,
+        ...(league !== "eng.1" && name ? { name: name.slice(0, 80) } : {}),
         club: r.team.id,
         start: p.starter,
         goals: g,
@@ -154,6 +158,8 @@ export function appearances(raw: Summary, event: string) {
     kickoff: c.date,
     home: teams[0].team.displayName,
     away: teams[1].team.displayName,
+    homeId: teams[0].team.id,
+    awayId: teams[1].team.id,
     hg: +teams[0].score,
     ag: +teams[1].score,
     players,
