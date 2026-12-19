@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { EXPORT_FONT_FAMILY, ensureExportFonts } from "./export-fonts";
 import {
   marketLabels,
   type CheatSheetRow,
@@ -81,7 +82,7 @@ export function buildCheatSheetExportSvg({
     })
     .join("");
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${bottom + 56}" font-family="sans-serif"><rect width="100%" height="100%" fill="#251420"/>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${bottom + 56}" font-family="${EXPORT_FONT_FAMILY}, sans-serif"><rect width="100%" height="100%" fill="#251420"/>` +
     text(48, 49, 28, "VEGAS QUANT", "#f4cf91") +
     text(48, 99, 43, `My ${sport === "nhl" ? "NHL" : "NBA"} Cheat Sheet`) +
     text(48, 143, 22, `${slate} · ${filters}`, "#e8c8d2") +
@@ -97,6 +98,7 @@ export function buildCheatSheetExportSvg({
   );
 }
 export function renderCheatSheetExportPng(input: Input) {
+  ensureExportFonts();
   return sharp(Buffer.from(buildCheatSheetExportSvg(input)))
     .png()
     .toBuffer();
