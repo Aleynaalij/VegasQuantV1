@@ -92,23 +92,32 @@ async function all<T>(
   }
 }
 
-export function nextUpcomingGame<T extends { tipoff: string; tipoff_tbd?: boolean | null }>(
-  ordered: readonly T[],
-  asOf: number,
-): T | undefined {
+export function nextUpcomingGame<
+  T extends { tipoff: string; tipoff_tbd?: boolean | null },
+>(ordered: readonly T[], asOf: number): T | undefined {
   return ordered.find((g) => !g.tipoff_tbd && Date.parse(g.tipoff) > asOf);
 }
 
 /** Tonight's NBA slate with season lines, injuries, FanDuel prop trends and every book's quotes. */
 export async function loadSlate(
-  member: boolean,
+  /** Whether the reader is a member. A pending answer lets the public reads start before it settles. */
+  member: boolean | PromiseLike<boolean>,
   /** An nba_games id to load that game's Eastern day instead of tonight's (per-game links). */
   forGame?: string,
   client = supabase,
   withPace = false,
   upcomingOnlyAsOf?: number,
+  /**
+   * Home only: skip other books' snapshots that are already too old to quote (allBookQuotes keeps an
+   * hour), keeping FanDuel's full history for line moves, trends and late scratches. propRows then
+   * holds only those rows, so line-history callers must leave this off.
+   */
+  latestBooksOnly = false,
 ): Promise<Slate> {
   const now = upcomingOnlyAsOf ?? Date.now();
+  const membership = Promise.resolve(member);
+  // Settled below on every path that uses it; this only keeps an early return from leaving it unhandled.
+  membership.catch(() => undefined);
   const upcoming = await client
     .from("nba_games")
     .select(
@@ -150,13 +159,16 @@ export async function loadSlate(
   }
   // The cheat sheet only displays unstarted games. Pick its next eligible
   // East Coast date before grouping, without changing any existing slate caller.
-  const anchor = upcomingOnlyAsOf === undefined
-    ? pool.find((g) => g.id === forGame) || pool[0]
-    : nextUpcomingGame(pool, upcomingOnlyAsOf);
+  const anchor =
+    upcomingOnlyAsOf === undefined
+      ? pool.find((g) => g.id === forGame) || pool[0]
+      : nextUpcomingGame(pool, upcomingOnlyAsOf);
   const games = anchor
     ? pool.filter((g) => etDay(g.tipoff) === etDay(anchor.tipoff))
     : [];
   const first = games[0];
+  // Pace needs the member answer up front; every other public read starts without waiting on it.
+  const paceMember = withPace ? await membership : false;
   if (!games.length)
     return {
       games,
@@ -187,7 +199,7 @@ export async function loadSlate(
       const q = client
         .from("nba_games")
         .select(
-          withPace && member && first.season != null
+          paceMember && first.season != null
             ? "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation,nba_game_results(nba_team_box(game_id,side,periods,fga,fta,oreb,tov))"
             : "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation",
         )
@@ -263,9 +275,10 @@ export async function loadSlate(
     box.push(...results);
   }
   // Usage per player game, and defense vs position, for members only (props are members-only too).
+  const isMember = await membership;
   const usage = new Map<string, number>();
   let defense: DefenseRow[] = [];
-  if (member) {
+  if (isMember) {
     type Usage = {
       game_id: string;
       athlete_id: string;
@@ -319,7 +332,7 @@ export async function loadSlate(
   const propRows: NonNullable<Slate["propRows"]> = new Map();
   const moves = new Map<string, Map<string, LineMove>>();
   const scratches = new Map<string, LateScratch[]>();
-  if (member) {
+  if (isMember) {
     // Injury reports and every book's props, each read in full (paged), so no book crowds out another.
     const observations = (kind: "injury" | "prop") =>
       all<Observation>((from, to) => {
@@ -331,7 +344,13 @@ export async function loadSlate(
             games.map((g) => g.id),
           )
           .eq("kind", kind);
-        return q
+        return (
+          latestBooksOnly && kind === "prop"
+            ? q.or(
+                `payload->>book.eq.FanDuel,observed_at.gte.${new Date(Date.now() - 65 * 60000).toISOString()}`,
+              )
+            : q
+        )
           .order("recorded_at", { ascending: false })
           .order("id")
           .range(from, to);
@@ -414,7 +433,7 @@ export async function loadSlate(
   }
   return {
     games,
-    pace: withPace && member ? confirmedPace(played) : undefined,
+    pace: paceMember ? confirmedPace(played) : undefined,
     lines,
     injuries,
     trends,
