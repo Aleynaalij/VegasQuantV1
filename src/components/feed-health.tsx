@@ -7,6 +7,7 @@ import { Shell, Panel } from "./ui";
 import SportradarConnection from "./sportradar-connection";
 import SourceObservations from "./source-observations";
 import ManualResult from "./manual-result";
+import CompetitionValidation from "./competition-validation";
 import { feedAlerts, researchDeadline } from "@/lib/feed-health";
 export default function FeedHealth() {
   const [allowed, setAllowed] = useState(false),
@@ -119,6 +120,7 @@ export default function FeedHealth() {
       ) : (
         <>
           <SportradarConnection />
+          <CompetitionValidation now={checkedAt} />
           <Panel title="Needs attention">
             <div className="notebook" role="status">
               {error && <p>{error}</p>}

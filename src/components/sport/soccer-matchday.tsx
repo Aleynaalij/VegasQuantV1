@@ -4,7 +4,7 @@
 // across the matchday. Real data only: VQ's match model, ESPN lineups and results, book prices.
 // There is no player model for soccer, so player cards show prices and the chance a price
 // implies, never a projection or an edge.
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   Check,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { QuoteRow } from "@/lib/best-price";
 import type { LiveGame } from "@/lib/live-scores";
-import type { Report } from "@/lib/epl-research";
+import type { Report as EplReport } from "@/lib/epl-research";
 import type { SportGame } from "@/lib/sport-contract";
 import type { PropState } from "@/lib/use-soccer-feed";
 import {
@@ -96,6 +96,19 @@ function Crest({
   );
 }
 
+type Model = NonNullable<EplReport["model"]>;
+/** The Premier League report, or a competition's (goals markets null while under review). */
+export type Report = Pick<EplReport, "id" | "home" | "away" | "meetings"> & {
+  through: string | null;
+  model:
+    | (Omit<Model, "btts" | "over" | "over15"> & {
+        btts: number | null;
+        over: number | null;
+        over15: number | null;
+      })
+    | null;
+};
+
 export type MatchdayProps = {
   matches: SoccerMatch[];
   reports: Report[];
@@ -111,6 +124,8 @@ export type MatchdayProps = {
   /** The competition (default Premier League): its name and where lineups are read. */
   league?: Competition;
   leagueName?: string;
+  /** Told which match is on screen, so a competition can load that match's report. */
+  onShow?: (game: SportGame) => void;
 };
 
 const scoreLine = (l: LiveGame) =>
@@ -125,6 +140,11 @@ export default function SoccerMatchday(props: MatchdayProps) {
   const choices = featuredMatches(matches, props.scores);
   const [picked, setPicked] = useState<string | null>(null);
   const m = choices.find((c) => c.game.id === picked) ?? defaultMatch(choices);
+  const { onShow } = props;
+  const shown = m?.game;
+  useEffect(() => {
+    if (shown) onShow?.(shown);
+  }, [shown, onShow]);
   if (!m)
     return (
       <p className="sd-empty" role="status">
@@ -287,7 +307,10 @@ function Forecast({
       : null;
   const home = clubColor(game.home.provider_id);
   const away = clubColor(game.away.provider_id);
-  const fair = model ? fairOdds(model.btts) : null;
+  const fair = typeof model?.btts === "number" ? fairOdds(model.btts) : null;
+  const held = model
+    ? [model.btts, model.over15, model.over].some((v) => v === null)
+    : false;
   return (
     <Panel
       area="fore"
@@ -368,31 +391,41 @@ function Forecast({
                 <p className="sd-fine">Average goals, not an exact score.</p>
               </div>
               <dl className="sd-tiles">
-                <div>
-                  <dt>Both teams to score</dt>
-                  <dd>
-                    {pct1(model.btts)}
-                    {fair !== null ? (
-                      <small> (Model fair: {signed(fair)})</small>
-                    ) : null}
-                  </dd>
-                </div>
-                {Number.isFinite(model.over15) ? (
+                {typeof model.btts === "number" ? (
+                  <div>
+                    <dt>Both teams to score</dt>
+                    <dd>
+                      {pct1(model.btts)}
+                      {fair !== null ? (
+                        <small> (Model fair: {signed(fair)})</small>
+                      ) : null}
+                    </dd>
+                  </div>
+                ) : null}
+                {typeof model.over15 === "number" &&
+                Number.isFinite(model.over15) ? (
                   <div>
                     <dt>Over 1.5 goals</dt>
                     <dd>{pct1(model.over15)}</dd>
                   </div>
                 ) : null}
-                <div>
-                  <dt>Over 2.5 goals</dt>
-                  <dd>{pct1(model.over)}</dd>
-                </div>
+                {typeof model.over === "number" ? (
+                  <div>
+                    <dt>Over 2.5 goals</dt>
+                    <dd>{pct1(model.over)}</dd>
+                  </div>
+                ) : null}
                 <div className="sd-xgd">
                   <dt>Projected goal difference</dt>
                   <dd>{signed(Number((model.h - model.a).toFixed(2)))}</dd>
                 </div>
               </dl>
-              <p className="sd-fine">VQ forecast · experimental · 90 minutes</p>
+              <p className="sd-fine">
+                VQ forecast · experimental · 90 minutes
+                {held
+                  ? " · Goals markets for this league are under review"
+                  : ""}
+              </p>
             </>
           ) : (
             <p className="sd-fine">
@@ -523,8 +556,8 @@ function Form({
         )}
       </div>
       <p className="sd-fine">
-        League games this season · GF/GA per game · results through{" "}
-        {report.through}
+        League games this season · GF/GA per game
+        {report.through ? ` · results through ${report.through}` : ""}
       </p>
     </Panel>
   );
