@@ -111,7 +111,8 @@ test("Zone2 opens on All / Dealer / Members / Following filters with no search b
   assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
   assert.match(source, /\["Members", membersOnly, "members"\]/);
   // Filters lead the signed-in Zone2 page, ahead of the composer; legacy keeps its old spot.
-  assert.match(source, /<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  // Today's NBA cheat sheets may sit pinned between the filters and the composer, in All/Dealer views only.
+  assert.match(source, /<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\)\}\s*(?:\{zone2 &&\s*\(sport === "all" \|\| sport === "nba"\) &&\s*!followingOnly &&\s*!membersOnly && <ZoneSheetPins uid=\{uid\} \/>\}\s*)?<form className="zone-composer"/);
   assert.match(source, /\{!zone2 && feedTabs\}/);
   // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
   assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
