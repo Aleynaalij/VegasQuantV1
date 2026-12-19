@@ -29,3 +29,9 @@ The CAR–TB recording preserves halftime receiving and defense columns. The tes
 The Game Room reuses the existing summary poll. ESPN HTTP Date timestamps the response, not an individual play. A failed poll or 90 seconds without a fresh response marks the last reading delayed. Research shows league-wide baselines, links to each room and delayed box totals from rooms visited in the same client session. There is no continuous background league feed. Reloading loses provisional memory. Preserve member access checks on every refresh.
 
 Before live release verify reuse rights and a real event's identifiers, timestamps and box definitions against a gamebook, including whether totalTackles matches a given combined clause. Confirm the signed-in desk and room with a reviewed row. Do not advertise per-play coverage or activate a collector from this proof.
+
+## Week 15 desk • December 19, 2026
+
+Mike assigned Codex the current NFL Desk refresh. The release commit for this section binds the dated server batch. Week 14 remains available to historical tests only. Week 15 ends at midnight Eastern entering December 23. Verify the release checks before shipping.
+
+Ten reported counting-stat targets across nine matchups. Contract reference [Action Network, dated Dec 15](https://www.actionnetwork.com/nfl/2026-nfl-contract-incentives-milestones-tracker-player-props-odds). Progress uses individual NFL regular-season logs through Week 14. Dallas had a bye. Flournoy also requires a playoff berth. [Tennessee's game log](https://www.tennesseetitans.com/team/players-roster/jacob-martin/logs/) confirms zero additional sacks for Jacob Martin at Detroit. His 9.5 is a dated snapshot only. The other eight athletes match roster IDs and the specific Week 15 event, game and kickoff. Likely starts at nine receiving touchdowns with no Week 14 overlay. No payout claims, unverified snap shares, kicker statistics, registry writes, alerts or recurring jobs.
