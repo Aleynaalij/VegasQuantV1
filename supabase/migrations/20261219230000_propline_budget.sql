@@ -43,9 +43,11 @@ language sql stable security definer set search_path='' as $$
  select jsonb_build_object(
   'day',(now() at time zone 'utc')::date,
   'requests',coalesce((select requests from private.propline_usage where day=(now() at time zone 'utc')::date),0),
-  -- A day counted from its start: counting was already running the day before.
+  -- A day counted from its start: counting was already running the day before. The latest one is
+  -- kept however old: once pacing works there are no new refusals to learn from. A plan change is
+  -- set with PROPLINE_DAILY_LIMIT.
   'learned_limit',(select u.refused_at from private.propline_usage u
-   where u.refused_at > 0 and u.day >= (now() at time zone 'utc')::date - 7
+   where u.refused_at > 0
    and exists (select 1 from private.propline_usage p where p.day=u.day-1)
    order by u.day desc limit 1))
 $$;

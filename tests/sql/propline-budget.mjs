@@ -54,6 +54,16 @@ assert.deepEqual(
   "numbers kept for the admin view",
 );
 
+// Weeks of successful pacing bring no new refusals: the learned allowance is kept.
+await db.exec("update private.propline_usage set day=day-40");
+b = await spend(1);
+assert.equal(b.requests, 1);
+assert.equal(
+  b.learned_limit,
+  997,
+  "kept until a newer fully counted day replaces it",
+);
+
 for (const bad of [-1, 51, null])
   await assert.rejects(spend(bad), "bounded counts");
 await assert.rejects(
