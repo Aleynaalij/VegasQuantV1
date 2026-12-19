@@ -2,6 +2,8 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/home-nba-cheat-sheet": false,
+      "claude/home-nba-cheat-sheet": false,
       "claude/nba-sheet-player-board": false,
       "claude/zone-pinned-sheets": false,
       "elo/soccer-hide-default-slip": false,

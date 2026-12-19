@@ -92,6 +92,13 @@ async function all<T>(
   }
 }
 
+export function nextUpcomingGame<T extends { tipoff: string; tipoff_tbd?: boolean | null }>(
+  ordered: readonly T[],
+  asOf: number,
+): T | undefined {
+  return ordered.find((g) => !g.tipoff_tbd && Date.parse(g.tipoff) > asOf);
+}
+
 /** Tonight's NBA slate with season lines, injuries, FanDuel prop trends and every book's quotes. */
 export async function loadSlate(
   member: boolean,
@@ -99,8 +106,9 @@ export async function loadSlate(
   forGame?: string,
   client = supabase,
   withPace = false,
+  upcomingOnlyAsOf?: number,
 ): Promise<Slate> {
-  const now = Date.now();
+  const now = upcomingOnlyAsOf ?? Date.now();
   const upcoming = await client
     .from("nba_games")
     .select(
@@ -140,7 +148,11 @@ export async function loadSlate(
       pool = day.data || [];
     }
   }
-  const anchor = pool.find((g) => g.id === forGame) || pool[0];
+  // The cheat sheet only displays unstarted games. Pick its next eligible
+  // East Coast date before grouping, without changing any existing slate caller.
+  const anchor = upcomingOnlyAsOf === undefined
+    ? pool.find((g) => g.id === forGame) || pool[0]
+    : nextUpcomingGame(pool, upcomingOnlyAsOf);
   const games = anchor
     ? pool.filter((g) => etDay(g.tipoff) === etDay(anchor.tipoff))
     : [];
