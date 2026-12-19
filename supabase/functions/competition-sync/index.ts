@@ -245,12 +245,11 @@ async function playerHistory() {
     await Promise.all(
       todo.slice(i, i + 6).map(async ({ league, event }) => {
         try {
-          const res = await fetch(
+          // Through read(): ESPN answers Deno's default User-Agent with 403.
+          const { data } = await read(
             `https://site.api.espn.com/apis/site/v2/sports/soccer/${league}/summary?event=${encodeURIComponent(event)}`,
-            { redirect: "error", signal: AbortSignal.timeout(10000) },
           );
-          if (!res.ok) throw Error("HTTP " + res.status);
-          const record = appearances(await res.json(), event, league);
+          const record = appearances(data, event, league);
           batch.push(record ? { league, ...record } : { league, event, players: null });
         } catch (e) {
           // Network trouble is not a failed check: no attempt is recorded, the next run retries.
