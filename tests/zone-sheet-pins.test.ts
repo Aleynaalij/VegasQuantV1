@@ -73,3 +73,13 @@ test("falls back to the title when the research line is missing", () => {
     { id: "t", matchup: "AAA City @ BBB City", tip: null },
   ]);
 });
+
+test("the pinned strip refreshes with the feed, so sheets posted while the Zone is open appear", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("src/components/zone-sheet-pins.tsx", "utf8");
+  assert.match(source, /window\.addEventListener\("focus", load\)/);
+  assert.match(source, /setInterval\(load, 60000\)/);
+  assert.match(source, /clearInterval\(timer\)/);
+  // Each refresh re-runs the Eastern-day filter against the current clock.
+  assert.match(source, /todaysSheetPins\(\(data \|\| \[\]\) as PublicationPost\[\]\)/);
+});

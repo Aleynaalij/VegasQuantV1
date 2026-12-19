@@ -14,14 +14,24 @@ export default function ZoneSheetPins({ uid }: { uid: string | null }) {
   useEffect(() => {
     if (!uid) return;
     let live = true;
-    supabase
-      .rpc("community_dealer_feed", { p_sport: "nba", p_limit: 60 })
-      .then(({ data, error }) => {
-        if (!live) return;
-        setPins(error ? [] : todaysSheetPins((data || []) as PublicationPost[]));
-      });
+    // Same cadence as the feed (focus + every minute), so sheets posted while the Zone is open
+    // appear here too, and the Eastern-day filter is reapplied after midnight.
+    const load = () =>
+      supabase
+        .rpc("community_dealer_feed", { p_sport: "nba", p_limit: 60 })
+        .then(({ data, error }) => {
+          if (!live) return;
+          setPins(
+            error ? [] : todaysSheetPins((data || []) as PublicationPost[]),
+          );
+        });
+    void load();
+    window.addEventListener("focus", load);
+    const timer = setInterval(load, 60000);
     return () => {
       live = false;
+      window.removeEventListener("focus", load);
+      clearInterval(timer);
     };
   }, [uid]);
 
