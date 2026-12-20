@@ -1,4 +1,5 @@
 "use client";
+import SaveCardImage, {pngFromUrl} from "./save-card-image";
 
 import { useEffect, useState } from "react";
 import "./nba-threes-card-preview.css";
@@ -84,14 +85,7 @@ export function NbaThreesCardPreview({
           <p>{body}</p>
         </details>
         {loaded && (
-          <a
-            href={src}
-            download={
-              image?.download || `vegas-quant-3-point-volume-${day}.png`
-            }
-          >
-            Download card
-          </a>
+          <SaveCardImage key={src} filename={image?.download || `vegas-quant-3-point-volume-${day}.png`} make={()=>pngFromUrl(src)} />
         )}
       </figcaption>
     </>

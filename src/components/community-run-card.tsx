@@ -1,4 +1,5 @@
 "use client";
+import SaveCardImage from "./save-card-image";
 import { viewerAuth } from "@/lib/viewer-auth";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -277,26 +278,6 @@ export default function CommunityCard({
       setBusy(false);
     }
   }
-  async function share(download = false) {
-    if (!blob.current) return;
-    const file = new File([blob.current], "vegas-quant-run-card.png", {
-      type: "image/png",
-    });
-    try {
-      if (!download && navigator.canShare?.({ files: [file] }))
-        await navigator.share({ files: [file], title: "My Vegas Quant run" });
-      else {
-        const a = document.createElement("a");
-        a.href = preview;
-        a.download = file.name;
-        a.click();
-        setNotice("Card downloaded. You can upload it to Instagram.");
-      }
-    } catch (e) {
-      if ((e as Error).name !== "AbortError")
-        setNotice("Sharing unavailable. Use Download card instead.");
-    }
-  }
   return (
     <section className="community-panel">
       <span className="eyebrow">YOUR COLLECTIBLE</span>
@@ -368,12 +349,7 @@ export default function CommunityCard({
                 src={preview}
                 alt="Preview of your Vegas Quant Run Card"
               />
-              <button className="primary" onClick={() => void share()}>
-                Share this card ↗
-              </button>
-              <button className="secondary" onClick={() => void share(true)}>
-                Download card
-              </button>
+              <SaveCardImage make={()=>blob.current!} filename="vegas-quant-run-card.png" />
             </>
           )}
           {notice && <p role="status">{notice}</p>}

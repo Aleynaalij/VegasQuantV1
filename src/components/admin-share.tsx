@@ -1,4 +1,5 @@
 "use client";
+import SaveCardImage from "./save-card-image";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -46,25 +47,6 @@ export default function AdminShare({ id }: { id: string }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [id]);
-  async function share() {
-    if (!file) return;
-    try {
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: "Vegas Quant · Official Play",
-        });
-      } else
-        setNotice(
-          "Your browser does not support image sharing. Save the card below, then share it from Photos or Files.",
-        );
-    } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError"))
-        setNotice(
-          "Sharing unavailable. Save the image below to share it manually.",
-        );
-    }
-  }
   return (
     <main
       className="share-page"
@@ -93,16 +75,7 @@ export default function AdminShare({ id }: { id: string }) {
               marginTop: 20,
             }}
           >
-            <button className="primary" onClick={share}>
-              Share Pick
-            </button>
-            <a
-              className="primary"
-              href={url}
-              download={`vegas-quant-${id}.png`}
-            >
-              Save image
-            </a>
+            {file && <SaveCardImage make={()=>file} filename={file.name}/>}
           </div>
         </>
       )}

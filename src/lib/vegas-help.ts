@@ -385,6 +385,7 @@ export const helpTopics: HelpTopic[] = [
     category: "Use a slip",
     phrases: [
       "download card",
+      "save image",
       "download this page",
       "export card",
       "share",
@@ -393,9 +394,9 @@ export const helpTopics: HelpTopic[] = [
       "share card",
     ],
     answer:
-      "Use Download card on supported published cards in The Zone. It generates one watermarked Vegas Quant PNG. Longer cards grow to fit the full content. Open the preview and choose Save image. Member slips can be posted separately in Community. A watermark identifies the brand but cannot prevent screenshots or copying.",
+      "Tap Save image on a supported card. Choose Save Image in your phone’s share sheet if available. If you see a preview, press and hold the image, or right-click on desktop. Member slips can be posted separately in Community. A watermark identifies the brand but cannot prevent screenshots or copying.",
     href: "/feed",
-    link: "Download a published card",
+    link: "Save a published card",
   },
   {
     id: "sportsbook",

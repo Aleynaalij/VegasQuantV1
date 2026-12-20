@@ -6,6 +6,25 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
 );
+async function saveImage(page, card) {
+  await card.getByRole("button", { name: "Save image", exact:true }).click();
+  const preview = page.locator("dialog.vq-photo");
+  const image = preview.locator("img");
+  await image.waitFor();
+  const bytes = await image.evaluate(async img => {
+    await img.decode();
+    const blob = await (await fetch(img.src)).blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  });
+  await preview.getByRole("button",{name:"Close",exact:true}).click();
+  await preview.waitFor({state:"detached"});
+  return Buffer.from(bytes, "base64");
+}
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_EXECUTABLE,
   headless: true,
@@ -101,7 +120,6 @@ try {
     const ctx = await browser.newContext({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
-      acceptDownloads: true,
     });
     await ctx.addInitScript(
       ({ uid, version }) => {
@@ -197,10 +215,10 @@ try {
         await p.evaluate(() => window.fixtureCopies.at(-1)),
         `${sport.toUpperCase()} stored selection\n${posts[0].legs[0]}`,
       );
-      assert.ok((await card.locator('svg').boundingBox()).width * 56 / 1080 >= 14, "analysis must remain readable at phone scale");
+      assert.ok((await card.locator(".zone-publication-face").boundingBox()).width * 56 / 1080 >= 14, "analysis must remain readable at phone scale");
       await card.scrollIntoViewIfNeeded();
       await p.screenshot({ path: `${out}/${width}-${sport}-card.png` });
-      const geometry = await card.locator('svg').evaluate(svg => {
+      const geometry = await card.locator(".zone-publication-face").evaluate(svg => {
         const divider = svg.querySelector(':scope > path');
         const body = svg.querySelector('text[font-size="56"]');
         return { divider: divider.getBBox().y, body: body.getBBox().y };
@@ -209,7 +227,7 @@ try {
       const lines = await card.locator("svg text[font-size='56']").allTextContents();
       const details = card.locator("details.publication-analysis");
       assert.equal(await details.getAttribute("open"), null);
-      assert.doesNotMatch(await card.locator("svg").textContent(), /Original analysis|Risk:|https:/);
+      assert.doesNotMatch(await card.locator(".zone-publication-face").textContent(), /Original analysis|Risk:|https:/);
       await details.locator("summary").click();
       assert.match(await details.innerText(), /Original analysis with source timestamps/);
       assert.equal(await details.locator("a").count(), 1);
@@ -230,7 +248,7 @@ try {
     }
     for (const report of [research, longResearch]) {
       const card = p.locator(`#post-${report.id} .zone-publication`);
-      const face = card.locator("svg");
+      const face = card.locator(".zone-publication-face");
       assert.equal(
         await face.locator(".publication-headline").getAttribute("fill"),
         colors[await card.getAttribute("data-palette")],
@@ -261,17 +279,10 @@ try {
       await summary.focus();
       await p.keyboard.press("Space");
       assert.equal(await details.getAttribute("open"), null);
-      await card.getByRole("button", { name: "Download card", exact: true }).click();
-      const save = card.getByRole("link", { name: "Save image", exact: true });
-      await save.waitFor();
-      const download = p.waitForEvent("download");
-      await save.click();
-      const bytes = readFileSync(await (await download).path());
+      const bytes = await saveImage(p, card);
       assert.equal(bytes.readUInt32BE(16), 1080);
       assert.equal(bytes.readUInt32BE(20), 1350);
       writeFileSync(`${out}/${width}-${report.id}-download.png`, bytes);
-      await card.getByRole("button", { name: "Close download", exact: true }).click();
-      assert.equal(await save.count(), 0);
       // Repeated open/close must remain usable and not change the card geometry.
       await summary.click();
       await summary.click();
@@ -279,15 +290,9 @@ try {
       await card.screenshot({ path: `${out}/${width}-${report.id}.png` });
     }
     const first = p.locator(".zone-publication[data-sport=nfl]:not([data-research-preview])");
-    await first.getByRole("button", { name: /Download card/ }).click();
-    const save = first.getByRole("link", { name: /Save image/ });
-    await save.waitFor();
-    const dl = p.waitForEvent("download");
-    await save.click();
-    const file = await (await dl).path(),
-      bytes = readFileSync(file);
+    const bytes = await saveImage(p, first);
     assert.equal(bytes.readUInt32BE(16), 1080);
-    const expectedHeight = await first.locator("svg").evaluate((svg) => svg.viewBox.baseVal.height);
+    const expectedHeight = await first.locator(".zone-publication-face").evaluate((svg) => svg.viewBox.baseVal.height);
     assert.equal(bytes.readUInt32BE(20), expectedHeight);
     assert.ok(expectedHeight < 900, "analysis does not extend the pick image");
     const parlay = p.locator("#post-member-parlay .community-parlay-card");
@@ -296,14 +301,11 @@ try {
     assert.match(await parlay.locator(".vqc-legs").innerText(), /Member Player 7/);
     assert.equal(await parlay.getByRole("button", { name: "Next", exact: true }).count(), 0);
     assert.match(await parlay.locator(".vqc").getAttribute("data-palette"), /^(green|gold|black)$/);
-    await parlay.getByRole("button", { name: "Download card", exact: true }).click();
-    const memberImage = parlay.getByRole("img", { name: "My parlay card" });
-    await memberImage.waitFor();
-    await memberImage.evaluate((img) => img.decode());
-    assert.ok(await memberImage.evaluate((img) => img.naturalHeight > 1512));
+    const memberImage = await saveImage(p, parlay);
+    assert.ok(memberImage.readUInt32BE(20) > 1512);
     await parlay.locator(".vqc").screenshot({ path: `${out}/${width}-seven-leg-parlay.png` });
     writeFileSync(`${out}/${width}-downloaded-card.png`, bytes);
-    await first.locator("svg").screenshot({ path: `${out}/${width}-matching-feed-card.png` });
+    await first.locator(".zone-publication-face").screenshot({ path: `${out}/${width}-matching-feed-card.png` });
     await first
       .getByRole("button", { name: "Open with Gambly ↗", exact: true })
       .click();
@@ -361,9 +363,7 @@ try {
     await p.getByRole("button", {name:"Zoom to read"}).click();
     assert.ok((await board.boundingBox()).width >= 1200);
     assert.ok(await p.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) <= innerWidth + 1));
-    const sheetDownload = p.waitForEvent("download");
-    await p.getByRole("link", {name:"Download PNG"}).click();
-    const sheetBytes = readFileSync(await (await sheetDownload).path());
+    const sheetBytes = await saveImage(p, p);
     assert.equal(sheetBytes.readUInt32BE(16), 2400);
     assert.equal(sheetBytes.readUInt32BE(20), 2580);
     await p.screenshot({ path: `${out}/${width}-matchup-sheet.png` });
@@ -378,7 +378,7 @@ try {
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log(
-      `PASS publication cards ${width}px: labelled sports with restrained accents, full single-card content, bounded text, copy, matching single-image download, Gambly age gate, inline matchup sheet, and unchanged manual/threes`,
+      `PASS publication cards ${width}px: labelled sports with restrained accents, full single-card content, bounded text, copy, matching single-image preview, Gambly age gate, inline matchup sheet, and unchanged manual/threes`,
     );
   }
 } finally {

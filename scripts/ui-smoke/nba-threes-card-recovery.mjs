@@ -52,10 +52,10 @@ try {
     await page.getByText("Card image unavailable").waitFor();
     assert.equal(await page.locator("details").getAttribute("open"), "");
     assert.equal(
-      await page.getByRole("link", { name: "Download card" }).count(),
+      await page.getByRole("button", { name: "Save image" }).count(),
       0,
     );
-    await page.getByRole("link", { name: "Download card" }).waitFor();
+    await page.getByRole("button", { name: "Save image" }).waitFor();
     assert.equal(requests.length, 2);
     assert.match(requests[1], /retry=/);
     assert.equal(
@@ -97,19 +97,29 @@ try {
     assert.equal(requests.length, 3);
     mode = "recover";
     await page.getByRole("button", { name: "Retry image" }).click();
-    await page.getByRole("link", { name: "Download card" }).waitFor();
+    await page.getByRole("button", { name: "Save image" }).waitFor();
     assert.equal(requests.length, 4);
     assert.equal(
       new Set(requests).size,
       4,
       "retries bypass a cached failed URL",
     );
-    assert.match(
-      await page
-        .getByRole("link", { name: "Download card" })
-        .getAttribute("download"),
-      /2026-11-08/,
-    );
+    let downloads=0;
+    page.on("download",()=>downloads++);
+    await page.evaluate(()=>{
+      Object.defineProperties(navigator,{
+        canShare:{value:({files})=>files.length===1&&files[0].type==="image/png"},
+        share:{value:async({files})=>{
+          window.sharedFile=files[0].name;
+          throw new DOMException("Cancelled","AbortError");
+        }}
+      });
+    });
+    await page.getByRole("button",{name:"Save image"}).click();
+    await page.waitForFunction(()=>window.sharedFile);
+    assert.match(await page.evaluate(()=>window.sharedFile), /2026-11-08/);
+    assert.equal(await page.locator("dialog[open], [role=alert]").count(),0);
+    assert.equal(downloads,0);
     console.log(
       `PASS ${width}px: transient recovery, bounded failure, original text, repeated manual retry, day remount, no overflow`,
     );

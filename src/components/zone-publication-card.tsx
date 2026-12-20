@@ -1,4 +1,6 @@
 "use client";
+import SaveCardImage from "./save-card-image";
+import {dealerCardImage} from "@/lib/dealer-card-image";
 import { useEffect, useId, useMemo, useState } from "react";
 import { ticketItems, type TicketItem } from "@/lib/dealer-post";
 import { MARK_PATHS } from "./brand-mark";
@@ -85,18 +87,10 @@ export default function ZonePublicationCard({
   );
   const [copied, setCopied] = useState(false),
     [error, setError] = useState(""),
-    [manual, setManual] = useState(false),
-    [busy, setBusy] = useState(false),
-    [exported, setExported] = useState("");
+    [manual, setManual] = useState(false);
   const id = useId().replace(/[^a-zA-Z0-9]/g, ""),
     watchers = useMemo(() => watcherRows(p), [p]),
     layout = useMemo(() => publicationLayout(p, !!watchers), [p, watchers]);
-  useEffect(
-    () => () => {
-      if (exported) URL.revokeObjectURL(exported);
-    },
-    [exported],
-  );
   if (!isSport(p.sport)) return null;
   const theme = vqCardPalette(p.id);
   const label = PUBLICATION_LABELS[p.sport];
@@ -138,119 +132,111 @@ export default function ZonePublicationCard({
       setError("Automatic copy failed. Select and copy your picks below.");
     }
   }
-  async function download() {
-    setBusy(true);
-    setError("");
-    try {
-      const css = getComputedStyle(document.body),
-        body = css.getPropertyValue("--font-body").trim();
-      await Promise.all([
-        // Next's fallback faces reference local system fonts. Loading the entire family list
-        // rejects when Arial Narrow is absent, even though our bundled font loaded correctly.
-        document.fonts.load(`800 40px ${body.split(",")[0]}`),
-        document.fonts.load(`700 60px ${body.split(",")[0]}`),
-        document.fonts.load(`500 56px ${body.split(",")[0]}`),
-      ]);
-      const canvas = document.createElement("canvas");
-      canvas.width = 1080;
-      canvas.height = height;
-      const c = canvas.getContext("2d");
-      if (!c) throw Error("Canvas unavailable");
-      c.fillStyle = theme.base;
-      c.fillRect(0, 0, 1080, height);
-      const glow = c.createRadialGradient(540, -135, 0, 540, -135, 950);
-      glow.addColorStop(0, theme.glow);
-      glow.addColorStop(1, theme.base);
-      c.fillStyle = glow;
-      c.fillRect(0, 0, 1080, height);
-      c.strokeStyle = theme.accent + "66";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.roundRect(28, 28, 1024, height - 56, 28);
-      c.stroke();
-      c.save();
-      c.translate(74, 70);
-      c.scale(64 / 480, 48 / 360);
-      for (const [fill, d] of MARK_PATHS) {
-        c.fillStyle = fill;
-        c.fill(new Path2D(d));
-      }
-      c.restore();
-      const text = (
-        s: string,
-        x: number,
-        y: number,
-        size: number,
-        color: string,
-        weight = 500,
-        family = body,
-      ) => {
-        c.font = `${weight} ${size}px ${family}`;
-        c.fillStyle = color;
-        c.fillText(s, x, y);
-      };
-      text("V E G A S Q U A N T", 152, 102, 22, "#f4dc99", 700);
-      c.strokeStyle = theme.accent + "88";
-      c.beginPath();
-      c.roundRect(800, 76, 206, 40, 20);
-      c.stroke();
-      text(label, 828, 103, 20, theme.accent, 700);
-      text(headline, 74, 204, 40, theme.accent, 800, body);
-      title.forEach((line, n) =>
-        text(line, 74, 260 + n * 72, 60, "#f5eedd", 700),
-      );
-      text(stamp, 74, start - 110, 40, "#c2cdbf");
-      c.strokeStyle = theme.accent + "55";
-      c.beginPath();
-      c.moveTo(74, start - 80);
-      c.lineTo(1006, start - 80);
-      c.stroke();
-      if (watchers) {
-        text("LINE", 74, 464, 22, theme.accent, 700);
-        text("CONCERN", 540, 464, 22, theme.accent, 700);
-        for (const row of watchers) {
-          row.line.forEach((line, n) =>
-            text(line, 74, row.y + n * 34, 26, "#f5eedd", 700),
-          );
-          row.risk.forEach((line, n) =>
-            text(line, 540, row.y + n * 34, 26, "#e0e9df"),
-          );
-        }
-      }
-      rows.forEach((row) =>
-        text(
-          row.text,
-          row.x,
-          row.y,
-          row.size ?? 56,
-          rowColor(row),
-          row.weight ?? 500,
-        ),
-      );
-      for (const y of rules || []) {
-        c.strokeStyle = theme.accent + "33";
-        c.beginPath();
-        c.moveTo(74, y);
-        c.lineTo(1006, y);
-        c.stroke();
-      }
-      if (research)
-        text("Complete report in The Zone", 74, 1200, 34, theme.accent, 700);
-      text(footer, 74, height - 104, 24, "#c2cdbf");
-      text("VEGASQUANT.APP", 74, height - 66, 24, theme.accent, 700);
-      const blob = await new Promise<Blob>((ok, fail) =>
-        canvas.toBlob(
-          (b) => (b ? ok(b) : fail(Error("Export failed"))),
-          "image/png",
-        ),
-      );
-      setExported(URL.createObjectURL(blob));
-    } catch (cause) {
-      console.error("Vegas Quant card export failed", cause);
-      setError("The card could not download. Please retry.");
-    } finally {
-      setBusy(false);
+  async function makeCard(button: HTMLButtonElement) {
+    if (renderCard) return dealerCardImage(button);
+    const css = getComputedStyle(document.body),
+      body = css.getPropertyValue("--font-body").trim();
+    await Promise.all([
+      // Next's fallback faces reference local system fonts. Loading the entire family list
+      // rejects when Arial Narrow is absent, even though our bundled font loaded correctly.
+      document.fonts.load(`800 40px ${body.split(",")[0]}`),
+      document.fonts.load(`700 60px ${body.split(",")[0]}`),
+      document.fonts.load(`500 56px ${body.split(",")[0]}`),
+    ]);
+    const canvas = document.createElement("canvas");
+    canvas.width = 1080;
+    canvas.height = height;
+    const c = canvas.getContext("2d");
+    if (!c) throw Error("Canvas unavailable");
+    c.fillStyle = theme.base;
+    c.fillRect(0, 0, 1080, height);
+    const glow = c.createRadialGradient(540, -135, 0, 540, -135, 950);
+    glow.addColorStop(0, theme.glow);
+    glow.addColorStop(1, theme.base);
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 1080, height);
+    c.strokeStyle = theme.accent + "66";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.roundRect(28, 28, 1024, height - 56, 28);
+    c.stroke();
+    c.save();
+    c.translate(74, 70);
+    c.scale(64 / 480, 48 / 360);
+    for (const [fill, d] of MARK_PATHS) {
+      c.fillStyle = fill;
+      c.fill(new Path2D(d));
     }
+    c.restore();
+    const text = (
+      s: string,
+      x: number,
+      y: number,
+      size: number,
+      color: string,
+      weight = 500,
+      family = body,
+    ) => {
+      c.font = `${weight} ${size}px ${family}`;
+      c.fillStyle = color;
+      c.fillText(s, x, y);
+    };
+    text("V E G A S Q U A N T", 152, 102, 22, "#f4dc99", 700);
+    c.strokeStyle = theme.accent + "88";
+    c.beginPath();
+    c.roundRect(800, 76, 206, 40, 20);
+    c.stroke();
+    text(label, 828, 103, 20, theme.accent, 700);
+    text(headline, 74, 204, 40, theme.accent, 800, body);
+    title.forEach((line, n) =>
+      text(line, 74, 260 + n * 72, 60, "#f5eedd", 700),
+    );
+    text(stamp, 74, start - 110, 40, "#c2cdbf");
+    c.strokeStyle = theme.accent + "55";
+    c.beginPath();
+    c.moveTo(74, start - 80);
+    c.lineTo(1006, start - 80);
+    c.stroke();
+    if (watchers) {
+      text("LINE", 74, 464, 22, theme.accent, 700);
+      text("CONCERN", 540, 464, 22, theme.accent, 700);
+      for (const row of watchers) {
+        row.line.forEach((line, n) =>
+          text(line, 74, row.y + n * 34, 26, "#f5eedd", 700),
+        );
+        row.risk.forEach((line, n) =>
+          text(line, 540, row.y + n * 34, 26, "#e0e9df"),
+        );
+      }
+    }
+    rows.forEach((row) =>
+      text(
+        row.text,
+        row.x,
+        row.y,
+        row.size ?? 56,
+        rowColor(row),
+        row.weight ?? 500,
+      ),
+    );
+    for (const y of rules || []) {
+      c.strokeStyle = theme.accent + "33";
+      c.beginPath();
+      c.moveTo(74, y);
+      c.lineTo(1006, y);
+      c.stroke();
+    }
+    if (research)
+      text("Complete report in The Zone", 74, 1200, 34, theme.accent, 700);
+    text(footer, 74, height - 104, 24, "#c2cdbf");
+    text("VEGASQUANT.APP", 74, height - 66, 24, theme.accent, 700);
+    const blob = await new Promise<Blob>((ok, fail) =>
+      canvas.toBlob(
+        (b) => (b ? ok(b) : fail(Error("Export failed"))),
+        "image/png",
+      ),
+    );
+    return blob;
   }
   return (
     <section
@@ -470,14 +456,7 @@ export default function ZonePublicationCard({
       </details>
       </>}
       <div className="publication-controls">
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => void download()}
-        >
-          {busy ? "Creating card…" : "Download card"}
-        </button>
+        <SaveCardImage make={makeCard} disabled={!!releaseId && !sleeper} filename={`vegas-quant-${p.sport}-${p.id}.png`}/>
         {sleeper && canCopySleeper && Date.now() < sleeper.expiresAt && (
           <GamblyLink
             url="https://gambly.com/"
@@ -507,24 +486,6 @@ export default function ZonePublicationCard({
           </>
         )}
       </div>
-      {exported && (
-        <div className="publication-controls">
-          <a
-            className="primary"
-            href={exported}
-            download={`vegas-quant-${p.sport}-${p.id}.png`}
-          >
-            Save image
-          </a>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setExported("")}
-          >
-            Close download
-          </button>
-        </div>
-      )}
       {error && <p role="alert">{error}</p>}
       {manual && (
         <textarea

@@ -1,4 +1,5 @@
 "use client";
+import SaveCardImage from "../save-card-image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { LiveSummary } from "@/lib/live-game";
@@ -29,8 +30,7 @@ export default function HalftimeReads({
 }) {
   const [lines, setLines] = useState<PregameLine[] | null>(null);
   const [picked, setPicked] = useState<Map<string, Leg>>(new Map());
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
+
   // Loaded when play starts (the last pregame quote is final by then), and retried every minute
   // while none have come back, so a page opened before the start never keeps an early or empty
   // read (Codex review, #336).
@@ -86,48 +86,28 @@ export default function HalftimeReads({
   const price = chosen.length ? parlayPrice(odds) : null;
 
   async function makeCard() {
-    if (!summary || !chosen.length) return;
-    setBusy(true);
-    setNote("");
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = CARD_SIZE.width;
-      canvas.height = CARD_SIZE.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw Error("no canvas");
-      drawParlayCard(ctx, {
-        title: `${summary.halftime ? "Halftime" : "Live"} ${chosen.length}-Leg Parlay`,
-        subtitle: `${summary.away.abbreviation} @ ${summary.home.abbreviation} · Vegas Quant live reads`,
-        away: { abbreviation: summary.away.abbreviation, score: summary.away.score },
-        home: { abbreviation: summary.home.abbreviation, score: summary.home.score },
-        status: summary.detail,
-        legs: chosen.map((r) => {
-          const leg = picked.get(keyOf(r))!;
-          return { player: r.player, label: r.label, line: `O ${leg.line}`, odds: leg.odds };
-        }),
-        price: price == null ? null : signed(price),
-      });
-      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
-      if (!blob) throw Error("no image");
-      const name = `vq-${summary.away.abbreviation}-${summary.home.abbreviation}-parlay.png`.toLowerCase();
-      const file = new File([blob], name, { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: "Vegas Quant parlay card" }).catch(() => undefined);
-      } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      }
-      setNote("Card saved.");
-    } catch {
-      setNote("The card could not be made on this device.");
-    } finally {
-      setBusy(false);
-    }
+    if (!summary || !chosen.length) throw Error("Empty card");
+    const canvas = document.createElement("canvas");
+    canvas.width = CARD_SIZE.width;
+    canvas.height = CARD_SIZE.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw Error("no canvas");
+    drawParlayCard(ctx, {
+      title: `${summary.halftime ? "Halftime" : "Live"} ${chosen.length}-Leg Parlay`,
+      subtitle: `${summary.away.abbreviation} @ ${summary.home.abbreviation} · Vegas Quant live reads`,
+      away: { abbreviation: summary.away.abbreviation, score: summary.away.score },
+      home: { abbreviation: summary.home.abbreviation, score: summary.home.score },
+      status: summary.detail,
+      legs: chosen.map((r) => {
+        const leg = picked.get(keyOf(r))!;
+        return { player: r.player, label: r.label, line: `O ${leg.line}`, odds: leg.odds };
+      }),
+      price: price == null ? null : signed(price),
+    });
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+    if (!blob) throw Error("no image");
+    return blob;
   }
-
   return (
     <div className="gh-reads">
       <p className="gh-reads-how">
@@ -192,15 +172,8 @@ export default function HalftimeReads({
           {chosen.length >= MAX_CARD_LEGS ? ` (max ${MAX_CARD_LEGS})` : ""}
           {price != null ? ` · ≈ ${signed(price)} if independent` : ""}
         </span>
-        <button type="button" disabled={!chosen.length || busy} onClick={makeCard}>
-          {busy ? "Making…" : "Make card"}
-        </button>
+        <SaveCardImage make={makeCard} disabled={!chosen.length} filename={`vq-${summary.away.abbreviation}-${summary.home.abbreviation}-parlay.png`}/>
       </div>
-      {note && (
-        <p className="gh-note" role="status">
-          {note}
-        </p>
-      )}
       <p className="gh-source">
         Pace from FanDuel&rsquo;s pregame line, not a pick. Live lines move; a same-game parlay prices lower.
       </p>

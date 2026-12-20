@@ -1,4 +1,5 @@
 "use client";
+import SaveCardImage from "./save-card-image";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ type SheetView = Omit<NbaSheetResponse, "svg"> & { image: string };
 
 export default function NbaMatchupSheet({ id }: { id: string }) {
   const [sheet, setSheet] = useState<SheetView | null>(null);
-  const [png, setPng] = useState("");
+  const [png, setPng] = useState<Blob | null>(null);
   const [error, setError] = useState("");
   const [exportFailed, setExportFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
@@ -23,17 +24,16 @@ export default function NbaMatchupSheet({ id }: { id: string }) {
 
   useEffect(() => {
     const abort = new AbortController();
-    let image = "",
-      exportUrl = "";
+    let image = "";
     setSheet(null);
-    setPng("");
+    setPng(null);
     setError("");
     setExportFailed(false);
     setZoom(false);
     const stop = onUserChange(() => {
       abort.abort();
       setSheet(null);
-      setPng("");
+      setPng(null);
       setAttempt((n) => n + 1);
     });
     async function load() {
@@ -62,9 +62,8 @@ export default function NbaMatchupSheet({ id }: { id: string }) {
             canvas.toBlob(resolve, "image/png"),
           );
           if (abort.signal.aborted) return;
-          if (!blob) throw Error("PNG unavailable");
-          exportUrl = URL.createObjectURL(blob);
-          setPng(exportUrl);
+          if (!blob) throw Error("Image unavailable");
+          setPng(blob);
         } catch {
           if (!abort.signal.aborted) setExportFailed(true);
         }
@@ -82,7 +81,6 @@ export default function NbaMatchupSheet({ id }: { id: string }) {
       abort.abort();
       stop();
       if (image) URL.revokeObjectURL(image);
-      if (exportUrl) URL.revokeObjectURL(exportUrl);
     };
   }, [id, attempt]);
 
@@ -113,18 +111,13 @@ export default function NbaMatchupSheet({ id }: { id: string }) {
                 {zoom ? "Fit to screen" : "Zoom to read"}
               </button>
               {png && (
-                <a
-                  href={png}
-                  download={`vegas-quant-${sheet.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`}
-                >
-                  Download PNG
-                </a>
+                <SaveCardImage make={()=>png} filename={`vegas-quant-${sheet.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`} />
               )}
               {!png && !exportFailed && (
-                <span role="status">Preparing PNG…</span>
+                <span role="status">Preparing image…</span>
               )}
               {exportFailed && (
-                <span role="status">PNG unavailable. Reload to try again.</span>
+                <span role="status">Image unavailable. Reload to try again.</span>
               )}
             </div>
             <div

@@ -55,7 +55,6 @@ try {
     const ctx = await browser.newContext({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
-      acceptDownloads: true,
     });
     await ctx.addInitScript(
       ({ uid, version }) => {
@@ -109,16 +108,24 @@ try {
         const i = document.querySelector(".nhl-chart-package img");
         return i?.complete && i.naturalWidth === 1080;
       });
-      const d = page.waitForEvent("download");
-      await chart
-        .getByRole("link", { name: "Download card", exact: true })
-        .click();
-      const download = await d;
-      const path = await download.path();
+      await chart.getByRole("button",{name:"Save image",exact:true}).click();
+      const preview=page.locator("dialog.vq-photo img");
+      await preview.waitFor();
+      const bytes = await preview.evaluate(async img => {
+        await img.decode();
+        const blob = await (await fetch(img.src)).blob();
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+      });
+      await page.locator("dialog.vq-photo button").first().click();
       assert.equal(
-        hash(fs.readFileSync(path)),
+        hash(Buffer.from(bytes, "base64")),
         hash(pngs[i - 1]),
-        "download bytes match displayed native chart",
+        "preview bytes match displayed native chart",
       );
       if (i < 9)
         await chart.getByRole("button", { name: "Next chart" }).click();
@@ -188,7 +195,7 @@ try {
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log(
-      `PASS NHL charts ${width}px: native PNGs, pages/swipe, exact downloads, provenance/missing data, error/retry, no overflow`,
+      `PASS NHL charts ${width}px: native PNGs, pages/swipe, exact saved images, provenance/missing data, error/retry, no overflow`,
     );
   }
 } finally {
