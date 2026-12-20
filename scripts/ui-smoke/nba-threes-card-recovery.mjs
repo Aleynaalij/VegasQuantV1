@@ -57,7 +57,12 @@ try {
     );
     await page.getByRole("link", { name: "Download card" }).waitFor();
     assert.equal(requests.length, 2);
-    assert.match(requests[1], /retry=/);
+    assert.equal(new URL(requests[0]).search, "?v=2");
+    assert.match(new URL(requests[1]).search, /^\?v=2&retry=/);
+    assert.equal(
+      await page.getByRole("link", { name: "Download card" }).getAttribute("href"),
+      new URL(requests[1]).pathname + new URL(requests[1]).search,
+    );
     assert.equal(
       await page
         .locator("img")
