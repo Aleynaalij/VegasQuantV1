@@ -1,5 +1,6 @@
 "use client";
 
+import { gameStartLabel } from "@/components/game-start-label";
 import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
 import type { Market } from "@/lib/epl-player-form";
 import CompetitionBooks from "./competition-books";
@@ -40,11 +41,6 @@ import SoccerMatchday from "./soccer-matchday";
 import { useCompetitionFeed } from "@/lib/use-competition-feed";
 import { useCompetitionReport } from "@/lib/use-competition-report";
 
-const eastern = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  hour: "numeric",
-  minute: "2-digit",
-});
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 const quotedAt = new Intl.DateTimeFormat("en-US", {
@@ -332,7 +328,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
           </button>
         </p>
       ) : !page ? (
-        <p role="status" className="soccer-desk-note">
+        <p role="status" className="soccer-desk-note desk-loading">
           Loading fixtures…
         </p>
       ) : !days.length ? (
@@ -619,7 +615,7 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
     </button>
   );
   if (failed) return <p role="status">Schedule unavailable. {again}</p>;
-  if (!board) return <p role="status">Loading fixtures…</p>;
+  if (!board) return <p className="desk-loading" role="status">Loading fixtures…</p>;
   const days = byDay(groups(matchesFor(board), Date.now())[filter]);
   if (filter === "Live" || filter === "Today") {
     if (board.missing.includes(board.days[0])) return <p role="status">Schedule unavailable today. {again}</p>;
@@ -705,13 +701,15 @@ function FixtureHeader({game,state,league}:Pick<SoccerMatch,"game"|"state"> & {l
         <FixtureClub team={game.away} side="away" />
       </div>
       <p className="soccer-when">
+        <span className="game-phase" data-live={state === "live"}>
         {state === "upcoming"
           ? game.start_time_tbd
             ? "Kickoff time to be confirmed"
-            : `${eastern.format(new Date(game.start_time))} ET`
+            : gameStartLabel(game.start_time, true)
           : state === "off" && /POSTPON/i.test(game.status)
             ? "Postponed"
             : matchLabels[state]}
+        </span>
         {game.venue ? ` · ${game.venue}` : ""}
         {room ? <> · <Link prefetch={false} className="soccer-match-link" href={room}>{state === "upcoming" ? "Head-to-head" : "Match page"} →</Link></> : null}
       </p>

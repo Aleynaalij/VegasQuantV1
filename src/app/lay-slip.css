@@ -411,3 +411,60 @@ span.lay-side {
   color: var(--text);
   font-weight: 700;
 }
+
+/* One continuous horizontal track: search, market and fixture filters. */
+.shell .lay-builder .pf { grid-template-columns: minmax(0, 1fr); }
+.shell .lay-builder .pf-controls { display: flex; }
+.shell .lay-builder .pf-controls > * {
+  flex: none;
+  overflow: visible;
+}
+.shell .lay-builder .pf-search {
+  width: clamp(228px, 28vw, 320px);
+  border-radius: var(--desk-control);
+}
+html[data-theme] body .lay-builder .pf-search input {
+  padding: 0 !important;
+  min-height: 40px !important;
+  height: 40px;
+  background: none !important;
+  border: none !important;
+}
+.shell .lay-builder .builder-book-filters label {
+  display: flex;
+  align-items: center;
+  flex: none;
+  font-size: 12px;
+}
+.shell .builder-book-filters input { max-width: 180px; }
+.shell .builder-book-rows li > span { min-width: 0; }
+.shell .builder-book-sides button {
+  border-radius: var(--desk-control);
+  font-size: 13px;
+}
+.shell.screen-lays .lay-dock {
+  background: var(--desk-surface);
+  border-radius: var(--desk-card);
+  border-color: var(--desk-ring);
+  gap: 10px;
+  padding: 10px;
+  line-height: 1.35;
+}
+.shell.screen-lays .lay-dock-count { border-radius: var(--desk-control); }
+.shell.screen-lays .lay-dock-go {
+  padding: 10px 12px;
+  background: var(--gold-hi);
+  border-radius: var(--desk-control);
+}
+@media (max-width: 1099px) {
+  html[data-theme] body .shell.screen-lays .lay-dock {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    font-size: 14px;
+  }
+  html[data-theme] body .shell.screen-lays:has(.lay-dock) main {
+    padding-bottom: calc(192px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .shell.screen-lays:has(.lay-dock) main :is(button, input, a, select, [id]) {
+    scroll-margin-bottom: calc(192px + env(safe-area-inset-bottom, 0px));
+  }
+}

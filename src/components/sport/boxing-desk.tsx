@@ -1,5 +1,6 @@
 "use client";
 
+import { gameStartLabel } from "@/components/game-start-label";
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronDown, Flame, Users } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
@@ -117,7 +118,7 @@ export default function BoxingDesk() {
 
   const body =
     state === "loading" ? (
-      <p role="status" className="ufc-note">
+      <p role="status" className="ufc-note desk-loading desk-loading-fight">
         Loading the fights…
       </p>
     ) : state === "error" ? (
@@ -141,6 +142,8 @@ export default function BoxingDesk() {
           feed is behind, so this is the last schedule we had: start times
           may have moved and prices are held until it updates.
         </p>
+      ) : lines === "loading" && upcoming.length ? (
+        <p className="ufc-note desk-loading" role="status">Checking fight prices…</p>
       ) : lines === "ready" && !books && upcoming.length ? (
         <p role="status" className="ufc-note" data-boxing-state="unpriced">
           These fights are scheduled, but we don’t have current sportsbook prices.
@@ -213,7 +216,7 @@ export default function BoxingDesk() {
             value: live.length
               ? live.length
               : next
-                ? short.format(new Date(next)) + " ET"
+                ? gameStartLabel(next, true)
                 : state === "loading"
                   ? null
                   : "–",
@@ -447,7 +450,7 @@ function Headliner({
     >
       <h2 className="sr-only">Featured fight</h2>
       <p className="ufc-kicker">
-        Featured fight · {clock.format(new Date(bout.starts_at))} ET
+        Featured fight · <span className="game-phase">{gameStartLabel(bout.starts_at)}</span>
         {division ? ` · ${division}` : ""}
       </p>
       <div className="ufc-faceoff">
@@ -511,7 +514,7 @@ function BoutCard({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="ufc-bout-class">
-          {clock.format(new Date(bout.starts_at))} ET
+          {gameStartLabel(bout.starts_at)}
           {division ? ` · ${division}` : ""}
         </span>
         {[a, b].map((f) => (

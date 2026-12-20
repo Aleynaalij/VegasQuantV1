@@ -1,9 +1,9 @@
 .frame {
   --nv-gold: #fbd47f;
-  --nv-border: #59444f;
+  --nv-border: var(--desk-hairline);
   --nv-muted: #d6c8cf;
   --nv-bar: calc(64px + env(safe-area-inset-top, 0px));
-  --nv-rail: 54px;
+  --nv-rail: 48px;
   --inset: clamp(16px, 2.3vw, 48px);
 }
 .frame :global(.shell .main-wrap) {
@@ -74,10 +74,10 @@
   font-size: 14px !important;
 }
 .frame :global(.shell .main-wrap nav.sports-rail a[aria-current="page"]) {
-  border-color: #48c898 !important;
-  background: #183b33 !important;
+  border-color: var(--nv-gold) !important;
+  background: var(--panel2) !important;
   color: var(--nv-gold) !important;
-  box-shadow: 0 0 10px #2ae1a038 !important;
+  box-shadow: none !important;
 }
 .frame :global(.desk-tabs-bar) {
   position: static !important;
@@ -97,7 +97,7 @@
   max-width: 100%;
 }
 .frame :global(.shell .desk-tabs-list button) {
-  min-height: 38px !important;
+  min-height: 44px !important;
   font-size: 14px !important;
   padding: 5px 12px !important;
 }
@@ -128,10 +128,15 @@
   align-items: stretch;
   gap: 8px;
   background: #19131b;
-  padding: 12px var(--inset);
-  margin: 0 calc(-1 * var(--inset)) 16px;
+  padding: 12px 0;
+  margin: 0 0 16px;
   min-width: 0;
   border-bottom: 1px solid #483841;
+}
+/* Let the prop filters occupy the sticky slot on NBA and NHL. */
+.frame .strip:has(~ * :global(.desk-filters)) {
+  position: relative;
+  z-index: auto;
 }
 .strip > div {
   display: flex;
@@ -150,7 +155,7 @@
   cursor: pointer;
   background: linear-gradient(115deg, #302833, #211c25) !important;
   color: #fff8f0 !important;
-  border: 1px solid #5f515f !important;
+  border: 1px solid var(--desk-hairline) !important;
   border-radius: 10px !important;
   padding: 0 !important;
   min-width: 28px;
@@ -323,7 +328,7 @@
   align-items: center;
 }
 .split b:first-child {
-  color: #63e5a6 !important;
+  color: var(--desk-meta) !important;
 }
 .split b:last-child {
   color: var(--nv-gold) !important;
@@ -418,7 +423,6 @@
 @media (max-width: 1050px) {
   .frame {
     --inset: 12px;
-    --nv-rail: 50px;
   }
   .grid {
     grid-template-columns: minmax(0, 1fr);

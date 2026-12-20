@@ -1,4 +1,5 @@
 "use client";
+import { gameStartLabel } from "@/components/game-start-label";
 import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { MoneylineRead } from "@/lib/home-props";
@@ -17,6 +18,7 @@ export default function SportSlate({
   summaryExtra,
   onOpen,
   children,
+  loading = false,
   empty = "No games scheduled this week.",
 }: {
   games: SlateGame[];
@@ -27,6 +29,7 @@ export default function SportSlate({
   /** Called the first time any game opens, so markets load only when wanted. */
   onOpen?: () => void;
   children: (game: SlateGame) => ReactNode;
+  loading?: boolean;
   empty?: string;
 }) {
   const slate = upcomingSlate(games);
@@ -37,7 +40,11 @@ export default function SportSlate({
       className="vq-game-list"
       aria-label="This week's games"
     >
-      {slate.length === 0 ? <p className="vq-slate-empty">{empty}</p> : null}
+      {slate.length === 0 && (
+        <p className={loading ? "vq-slate-empty desk-loading" : "vq-slate-empty"}>
+          {empty}
+        </p>
+      )}
       {slate.slice(0, visible).map((g) => (
         <GameRow
           key={g.id}
@@ -113,11 +120,7 @@ function GameRow({
             <span className="vq-game-time">
               {g.tbd
                 ? `${easternTime(g.start, { weekday: "short" })} · TBD`
-                : `${easternTime(g.start, {
-                    weekday: "short",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })} ET`}
+                : gameStartLabel(g.start, true)}
             </span>
             <ChevronDown
               className="vq-expand-chevron"

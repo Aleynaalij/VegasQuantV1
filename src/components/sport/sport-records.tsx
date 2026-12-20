@@ -84,7 +84,7 @@ export function SportRecordsBody({
   const info = SPORTS[sport];
   if (admin !== true || gate === "private")
     return (
-      <div className="sport-game">
+      <div className="sport-game record-access">
         {compact ? null : <h1 className="sr-only">{info.name} record</h1>}
         <p className="vq-soft-notice" role="status">
           {admin === null ? "Checking access…" : "Records are private."}
@@ -121,7 +121,7 @@ export function SportRecordsBody({
           </button>
         </p>
       ) : !counts ? (
-        <p role="status" className="vq-slate-empty">
+        <p role="status" className="vq-slate-empty desk-loading">
           Loading…
         </p>
       ) : counts.selections === 0 ? (

@@ -9,6 +9,7 @@ body {
   margin: 0;
   font-family: var(--font-body), Arial, sans-serif;
   line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 a {
   color: inherit;

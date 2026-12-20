@@ -153,7 +153,7 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
     >
       <h2>{sport.toUpperCase()} player lines</h2>
       <p>FanDuel lines. No Vegas Quant projection for these markets.</p>
-      {state.kind === "loading" && <p role="status">Checking current lines…</p>}
+      {state.kind === "loading" && <p className="desk-loading" role="status">Checking current lines…</p>}
       {state.kind === "locked" && (
         <p>
           <Link href="/membership">Sign in with active membership</Link> to see
@@ -249,7 +249,7 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
                           }}
                         >
                           {side === "over" ? "Over" : "Under"}{" "}
-                          {fmtOdds(l[side])}
+                          <b>{fmtOdds(l[side])}</b>
                         </button>
                       ))}
                     </div>

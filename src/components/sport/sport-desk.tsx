@@ -135,6 +135,7 @@ export default function SportDesk({
         games={games}
         faces={faces}
         quoteTimes={quoteTimes}
+        loading={!page && !error}
         empty={
           page
             ? `No ${info.name} games scheduled this week.`
@@ -380,6 +381,7 @@ export default function SportDesk({
         games={games}
         faces={faces}
         quoteTimes={quoteTimes}
+        loading={!page && !error}
         empty={
           page
             ? `No ${info.name} games scheduled this week.`

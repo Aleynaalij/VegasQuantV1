@@ -243,6 +243,7 @@ export default function NbaHome({
       )}
       faces={faces}
       onOpen={() => setOpened(true)}
+      loading={!loaded}
       empty={loaded ? "No NBA games scheduled this week." : "Loading games…"}
     >
       {(g) => {

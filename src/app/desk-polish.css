@@ -1,0 +1,336 @@
+/* Shared desk geometry. Theme colors still come from Glass / Burgundy. */
+:root {
+  --desk-card: 12px;
+  --desk-control: 8px;
+  --desk-hairline: rgb(255 255 255 / 6%);
+  --desk-ring: color-mix(in srgb, var(--gold) 29%, transparent);
+  --desk-meta: color-mix(in srgb, var(--muted) 58%, #a3b1c7);
+  --desk-surface: color-mix(in srgb, var(--bg) 94%, white);
+  --desk-rail: 48px;
+}
+.shell {
+  --desk-header: var(--nv-bar, 64px);
+  --desk-sticky: calc(var(--desk-header) + var(--desk-rail));
+}
+@media (min-width: 1100px) {
+  .shell { --desk-header: var(--nv-bar, 68px); }
+}
+
+/* A font shorthand on a control resets inherited tabular figures. */
+.shell :is(button, input, select, time, td, th, dd, output, b, strong, small, em, [role="timer"]) {
+  font-variant-numeric: tabular-nums;
+}
+.shell :is(.mobile-nav, .sports-rail, main) svg.lucide {
+  stroke-width: 1.8;
+}
+html[data-theme] body .shell:is(.screen-lobby, .screen-home, .screen-lays, .screen-props, .screen-history) {
+  --radius: var(--desk-card);
+  --radius-sm: var(--desk-control);
+}
+html[data-theme] body .shell main :is(.primary, .secondary, .vq-btn, .badge, .vq-chip, input:not([type="checkbox"], [type="radio"], [type="range"]), select) {
+  border-radius: var(--desk-control) !important;
+}
+html[data-theme] body .shell main :is(.panel, .stat, .empty, .builder-book, .pf-row, .pf-sheet, .lay-sheet, .live-now-game, .sport-record > div, .ufc-bout, .ufc-headliner, .soccer-match, .hl-card, .h3-edge, .h3-game, .vq-game-row, .sport-research-link, .desk-link, .vq-tonight-card, .vq-lobby-desk) {
+  border-color: var(--desk-hairline) !important;
+  border-radius: var(--desk-card) !important;
+}
+html[data-theme] body .shell main :is(.builder-book, .pf-row, .ufc-bout, .soccer-match, .h3-game, .vq-game-row, .hl-card, .sport-record > div) {
+  background: var(--desk-surface) !important;
+}
+@media (hover: hover) {
+  html[data-theme] body .shell main :is(.pf-row, .h3-game, .vq-game-row, .hl-card, .builder-book-rows li, .ufc-bout):hover {
+    background: color-mix(in srgb, var(--desk-surface) 94%, white) !important;
+  }
+}
+
+/* The shell, desk and builder share one sticky stack. Each rail scrolls
+   independently without expanding its grid column or shrinking hit targets. */
+.shell :is(.sports-rail, .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .builder-book-filters, .pf-controls, .box-chips, .soccer-counts, .soccer-dates, .soccer-leagues) {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: 6px;
+}
+.shell :is(.sports-rail, .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .builder-book-filters, .pf-controls, .box-chips, .soccer-counts, .soccer-dates, .soccer-leagues)::-webkit-scrollbar {
+  display: none;
+}
+html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .box-chips, .soccer-counts, .builder-book-filters, .pf-controls) {
+  box-sizing: border-box;
+  height: var(--desk-rail) !important;
+  padding-block: 2px !important;
+  border-block: none !important;
+  background: var(--bg-raised, var(--bg)) !important;
+}
+html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .pf-chips, .box-chips, .soccer-counts) > :is(button, a) {
+  flex: none;
+  white-space: nowrap;
+  min-height: 44px !important;
+  padding: 0 12px !important;
+  border-radius: var(--desk-control) !important;
+  font-weight: 600;
+  font-size: 13px;
+  box-shadow: none !important;
+}
+html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .pf-chips, .box-chips, .soccer-counts) :focus-visible {
+  outline-offset: -3px;
+}
+html[data-theme] body .shell .main-wrap nav.sports-rail,
+.shell .home3 .h3-sports {
+  position: sticky;
+  top: var(--desk-header);
+  z-index: 32;
+  margin-block: 0;
+}
+html[data-theme] body .shell .main-wrap nav.sports-rail {
+  padding-inline: var(--inset, 16px) !important;
+}
+.shell .desk-tabs-bar {
+  padding: 0;
+}
+.shell :is(.desk-filters, .builder-sports, .h3-chips, .soccer-counts, .box-chips) {
+  position: sticky;
+  top: var(--desk-sticky);
+  z-index: 7;
+}
+.shell .desk-panel :is(.soccer-counts, .box-chips),
+.shell .lay-builder :is(.pf-controls, .builder-book-filters) {
+  position: sticky;
+  top: calc(var(--desk-sticky) + var(--desk-rail));
+  z-index: 6;
+}
+html[data-theme] body .shell .main-wrap nav.sports-rail a[aria-current="page"],
+html[data-theme] body .shell main :is(.builder-sports, .pf-chips, .box-chips, .soccer-counts, .h3-chips, .desk-tabs-list, .desk-filters) :is([aria-pressed="true"], [aria-selected="true"], .is-active) {
+  background: color-mix(in srgb, var(--gold) 13%, var(--bg)) !important;
+  border-color: var(--desk-ring) !important;
+  color: var(--gold-hi) !important;
+  box-shadow: inset 0 -2px var(--gold) !important;
+}
+.shell .mobile-nav .vq-zone-nav-icon {
+  color: inherit;
+  filter: none;
+}
+.shell .mobile-nav .vq-zone-nav-icon i { display: none; }
+.shell .mobile-nav a.vq-zone-nav {
+  animation: none;
+  box-shadow: none;
+}
+.shell main :is([id], button, input, a, select) {
+  scroll-margin-block: calc(var(--desk-sticky) + 60px) 96px;
+}
+
+/* Signals outrank names; sources and timestamps remain legible. */
+.shell main :is(.pf-bet b, .sport-price > b, .ufc-price b, .sport-props li b, .soccer-prop-price b, .vq-ml-prices b, .nbar-line, .h3-pick b, .builder-book-sides b) {
+  font-size: clamp(17px, 1.35vw, 20px);
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+.shell main :is(.h3-edge-head b, .hl-who b, .pf-who b, .builder-book-rows li > span > b, .ufc-bout-name b, .soccer-prop-who b, .vq-game-teams b) {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+.shell main :is(.pf-score small, .pf-who small, .hl-who small, .h3-edge-foot, .live-books, .ufc-record, .ufc-price small, .ufc-bout-name small, .soccer-book, .soccer-match > small, .builder-book-rows li small, .vq-ml-stamp) {
+  font-size: 12px;
+  color: var(--desk-meta) !important;
+  line-height: 1.4;
+}
+.shell main :is(.pf-o, .pf-u) {
+  background: var(--panel3);
+  color: var(--text);
+}
+.shell .pf-score b { font-size: 16px; }
+.shell .pf-bet { white-space: normal; }
+.shell .pf-score { max-width: 13ch; text-align: right; }
+.shell .pf-row { min-height: 88px; }
+.shell .pf-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.shell .pf-addable:has(.pf-add[aria-pressed="true"]) .pf-row,
+.shell .builder-book-sides button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--gold), inset 4px 0 var(--gold);
+}
+.shell .builder-book-sides button[aria-pressed="true"] {
+  background: var(--desk-ring) !important;
+  color: var(--gold-hi) !important;
+}
+
+/* Shared game states. Only existing live markup gets a beacon. */
+.shell main :is(.live-pill, .h3-live, .game-phase, .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live, .vq-game-time, .h3-when:not(:has(.h3-live)), .ufc-bout[data-state="pre"] .ufc-bout-class) {
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: var(--desk-control);
+  background: color-mix(in srgb, var(--desk-meta) 12%, transparent);
+  color: var(--desk-meta) !important;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.shell main :is(.live-pill:not(.is-final), .h3-live, .game-phase[data-live="true"], .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffa4aa !important;
+  background: rgb(235 79 97 / 14%);
+  letter-spacing: .04em;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.shell main :is(.live-pill:not(.is-final), .h3-live) i,
+.shell main :is(.game-phase[data-live="true"], .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live)::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: desk-status-pulse 1.6s ease-in-out infinite;
+}
+@keyframes desk-status-pulse { 50% { opacity: .38; } }
+.shell main :is(.live-now-game:has(.is-final), .h3-game.final, .h3-game.off, [data-finished="true"], .ufc-bout[data-state="post"], .ufc-headliner[data-state="post"], .soccer-match:is([data-state="final"], [data-state="off"]), [data-boxing-state="stale"], .pf-stale, .hl-recorded, .h3-snapshot):not(:hover, :focus-within, [aria-pressed="true"]) {
+  opacity: .75;
+}
+
+/* Empty and private views share a footprint without replacing the message. */
+html[data-theme] body .shell main :is(.record-access, .replay-access, .vq-slate-empty, .pf-empty, .nbar-head, .ufc-note, .soccer-desk-note, .lay-builder > p[role="status"], .builder-book > p[role="status"]) {
+  margin-block: 12px;
+  padding: 16px;
+  border: 1px solid var(--desk-hairline) !important;
+  border-radius: var(--desk-card) !important;
+  background: var(--desk-surface) !important;
+  color: var(--desk-meta) !important;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.shell .record-access {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  min-height: 104px;
+}
+.shell .record-access .vq-soft-notice {
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Keep loading copy in the accessibility tree. The placeholders are decorative. */
+.shell .desk-loading, .shell .pf-skeleton {
+  position: relative;
+  min-height: 88px;
+  overflow: hidden;
+  border-radius: var(--desk-card);
+}
+/* Keep the footer below the initial rows while a slate resolves. */
+.shell .vq-game-list:has(.desk-loading) {
+  min-height: 22rem;
+  align-content: start;
+}
+.shell .vq-game-list .desk-loading {
+  box-shadow: 0 100px var(--desk-surface), 0 200px var(--desk-surface);
+}
+.shell .desk-loading-fight { min-height: 30rem; }
+.shell .boxing-desk .ufc-note[data-boxing-state="unpriced"],
+.shell .boxing-desk .ufc-note.desk-loading:not(.desk-loading-fight) {
+  min-height: 4.875rem;
+}
+.shell .sd2 .sd-head { margin-inline: 0; }
+.shell .sd2 .soccer-counts button { align-items: center; }
+.shell .boxing-desk .desk-hero-stats {
+  grid-template-columns: 1fr 1.5fr 1fr;
+}
+.shell .boxing-desk .desk-hero-stats > div {
+  grid-template-rows: 44px auto;
+  align-items: center;
+  padding-inline: 8px;
+}
+.shell .boxing-desk .desk-hero-stats > :nth-child(2):not(.is-live) dd {
+  font-size: 18px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.shell .desk-loading::before, .shell .pf-skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--panel3) 0 0) left 16px top 22px / 38% 12px,
+    linear-gradient(var(--panel2) 0 0) left 16px top 48px / 53% 9px,
+    linear-gradient(var(--panel3) 0 0) right 16px top 27px / 17% 22px,
+    var(--desk-surface);
+  background-repeat: no-repeat;
+}
+.shell .desk-loading-fight::before {
+  background:
+    linear-gradient(var(--panel2) 0 0) center 20px / 46% 12px,
+    radial-gradient(circle 42px at 25% 114px, var(--panel3) 98%, transparent),
+    radial-gradient(circle 42px at 75% 114px, var(--panel3) 98%, transparent),
+    linear-gradient(var(--panel3) 0 0) 14% 182px / 30% 16px,
+    linear-gradient(var(--panel3) 0 0) 86% 182px / 30% 16px,
+    linear-gradient(var(--panel2) 0 0) center 248px / 92% 76px,
+    var(--desk-surface);
+  background-repeat: no-repeat;
+}
+.shell .pf-skeleton { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .shell :is(.desk-loading, .pf-skeleton)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 33%, var(--desk-hairline), transparent 67%);
+    animation: desk-sweep 1.65s linear infinite;
+  }
+}
+@keyframes desk-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell main :is(.live-pill, .h3-live) i,
+  .shell main :is(.game-phase, .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live)::before {
+    animation: none !important;
+  }
+}
+@media (max-width: 480px) {
+  .shell .pf-list .pf-addable .pf-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 5px 6px;
+    padding: 9px;
+  }
+  .shell .pf-row .pf-face { width: 36px; height: 36px; }
+  .shell .pf-bet em { display: inline-block; }
+  .shell .pf-form { flex-wrap: wrap; justify-content: end; max-width: 74px; }
+  .shell .pf-score { max-width: 80px; }
+}
+
+/* Reserve the same headline / access area through the loading transition. */
+.shell .sport-home .vq-hero {
+  border-radius: var(--desk-card) !important;
+  border-color: var(--desk-hairline) !important;
+  padding: 16px !important;
+}
+html[data-theme] body .shell .sport-home .vq-hero-title {
+  font-size: clamp(20px, 2.25vw, 30px) !important;
+  line-height: 1.2;
+  min-height: 2.4em;
+}
+.shell .vq-kicker i { background: var(--gold); box-shadow: none; }
+.shell .replay-access { min-height: 76px; }
+.shell .lay-builder .pf:has(.pf-empty, .pf-locked) { min-height: 300px; align-content: start; }
+.shell .home3.hr .hr-board .h3-chips { margin-inline: 0; }
+.shell .home3.hr .hr-board .h3-chips > button { flex: none; }
+@media (max-width: 600px) {
+  .shell .sport-home .vq-hero-title { min-height: 3.6em; }
+}

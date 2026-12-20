@@ -1,5 +1,6 @@
 "use client";
 
+import { gameStartLabel } from "@/components/game-start-label";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { DeskHero } from "./desk-frame";
@@ -81,7 +82,7 @@ export default function UfcDesk() {
           {
             label: "Main card",
             value: mainStart
-              ? clock.format(new Date(mainStart)) + " ET"
+              ? gameStartLabel(mainStart)
               : cardState === "loading"
                 ? null
                 : "–",
@@ -94,7 +95,7 @@ export default function UfcDesk() {
         ]}
       />
       {cardState === "loading" ? (
-        <p role="status" className="ufc-note">
+        <p role="status" className="ufc-note desk-loading desk-loading-fight">
           Loading the card…
         </p>
       ) : cardState === "error" ? (
@@ -133,7 +134,7 @@ export default function UfcDesk() {
                   {s.label}
                   <small>
                     {bouts.length} bout{bouts.length === 1 ? "" : "s"} ·{" "}
-                    {clock.format(new Date(start))} ET
+                    <span className="game-phase">{gameStartLabel(start)}</span>
                   </small>
                 </h2>
                 <ul>
@@ -413,6 +414,7 @@ function Headliner({
   return (
     <article
       className="ufc-headliner"
+      data-state={bout.state}
       aria-label={`Main event: ${a.name} vs ${b.name}`}
     >
       <h2 className="sr-only">Main event</h2>

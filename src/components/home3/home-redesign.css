@@ -26,8 +26,8 @@
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
-  margin: -4px -16px 0;
-  padding: 2px 16px 4px;
+  margin: 0;
+  padding: 2px 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -65,6 +65,18 @@
 .hr-grid > * {
   min-width: 0;
 }
+.hr-lines .hl-rail:empty { display: none; }
+.hr-lines .hl-section > .h3-quiet:only-of-type {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  min-height: 150px;
+  margin: 0;
+  padding: 16px;
+  background: var(--desk-surface);
+  border: 1px solid var(--desk-hairline);
+  border-radius: var(--desk-card);
+}
 .hr-spot:empty,
 .hr-streaks:empty {
   display: none;
@@ -85,13 +97,14 @@
   color: var(--gold);
 }
 .home3.hr .h3-headliner {
-  min-height: 0;
+  min-height: 260px;
   border-color: rgb(232 196 106 / 42%);
 }
 
 /* ---------- Section heads ---------- */
 .hl-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
 }
@@ -103,6 +116,8 @@
 }
 .hl-head h2 {
   display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   margin: 0;
@@ -130,8 +145,8 @@
 .hl-rail {
   display: flex;
   gap: 12px;
-  margin-inline: -16px;
-  padding: 0 16px 4px;
+  margin-inline: 0;
+  padding: 0 0 4px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -401,6 +416,7 @@
   .hl-card {
     width: 300px;
   }
+  .home3.hr .h3-headliner,
   .home3.hr .hh-card {
     min-height: 300px;
     padding: 30px 30px 26px;
@@ -421,10 +437,6 @@
     font-size: clamp(30px, 2.6vw, 42px);
     text-transform: uppercase;
   }
-  .home3.hr .hr-board .h3-chips {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
   .home3.hr .hr-dealer .h3-heading h2 {
     font-size: 22px;
   }
@@ -434,16 +446,7 @@
 .home3.hr .hl-head h2,
 .home3.hr .hl-head h2 span {
   color: var(--gold);
-  white-space: nowrap;
-}
-.home3.hr .hl-head h2 {
-  flex-wrap: nowrap;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.home3.hr .h3-chips button[aria-pressed="true"] small {
-  color: #3a2a10;
+  white-space: normal;
 }
 .home3.hr .hl-streak-row {
   font-size: 14px;
@@ -520,7 +523,7 @@ html[data-theme] .home3.hr .hl-head h2 {
   color: var(--gold) !important;
 }
 html[data-theme] .home3.hr .h3-chips button[aria-pressed="true"] small {
-  color: #3a2a10 !important;
+  color: inherit !important;
 }
 
 /* An NHL-only rail with nothing to show takes no room. */

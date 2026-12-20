@@ -1,4 +1,5 @@
 "use client";
+import { gameStartLabel } from "@/components/game-start-label";
 import { gameHubPath } from "@/lib/game-hub-path";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -50,7 +51,7 @@ function status(g: SportGame) {
     ? g.status.replace("STATUS_", "")
     : g.start_time_tbd
       ? "Time TBD"
-      : time(g.start_time);
+      : gameStartLabel(g.start_time);
 }
 function Logo({ team, size = 26 }: { team: SportTeam; size?: number }) {
   return (
@@ -91,6 +92,7 @@ function Strip({
           <button
             key={g.id}
             aria-label={title(g) + " " + status(g)}
+            data-finished={g.completed || /FINAL/i.test(g.status)}
             aria-pressed={current.id === g.id}
             onClick={() => select(g.id)}
           >
@@ -99,7 +101,9 @@ function Strip({
               {short(g.away)} @ {short(g.home)}
               <Logo team={g.home} />
             </strong>
-            <small>{status(g)}</small>
+            <small className="game-phase" data-live={isLiveStatus(g.status) && !g.completed}>
+              {status(g)}
+            </small>
           </button>
         ))}
       </div>
@@ -257,7 +261,7 @@ function Finder({
           <span>All games</span>
         )}
       </div>
-      <div className={s.filters} data-no-tab-swipe>
+      <div className={s.filters + " desk-filters"} data-no-tab-swipe>
         {options.map((o) => (
           <button
             key={o}
@@ -506,7 +510,7 @@ export default function NhlDashboard({
       <input
         type="search"
         aria-label="Search NHL props"
-        placeholder="Search players, teams, props…"
+        placeholder="Find props"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -525,13 +529,16 @@ export default function NhlDashboard({
           Slate refresh failed. <button onClick={retry}>Retry</button>
         </p>
       )}
+      {!page && !error && (
+        <div className={s.pendingStrip + " desk-loading"} aria-hidden="true" />
+      )}
       {game && <Strip games={games} current={game} select={select} />}
       {!!active.length && !visible && (
         <button className={d.restore} onClick={() => dismiss([])}>
           Show slip ({active.length})
         </button>
       )}
-      <div className={s.grid}>
+      <div className={s.grid} aria-busy={!page && !error}>
         <Finder
           key={selection + ":" + query}
           rows={rows}

@@ -60,7 +60,7 @@ export default function NbaResearchTab() {
         {error}
       </p>
     );
-  if (!slate) return <p className="nbar-note">Loading NBA research…</p>;
+  if (!slate) return <p role="status" className="nbar-note desk-loading">Loading NBA research…</p>;
   const teams = new Set(slate.games.flatMap((g) => [g.away_team, g.home_team]));
   const watch = doubleDoubleWatch(slate.lines, teams);
   const attempted = threePointLeaders(slate.lines, teams, "tpa");
