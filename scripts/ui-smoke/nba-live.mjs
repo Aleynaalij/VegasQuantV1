@@ -365,12 +365,12 @@ for (const width of [390, 1280]) {
       await p.waitForFunction(
         () => document.querySelector(".sport-record dd")?.textContent === "3",
       );
-    } else
-      await p
-        .getByText("No NBA selections have been published yet.", {
-          exact: true,
-        })
-        .waitFor();
+    } else {
+      const gate = p.getByRole("link", { name: /Sign in to view NBA records/i });
+      assert.equal(await gate.getAttribute("href"), "/membership");
+      assert.equal(await p.locator(".sport-record").count(), 0);
+      assert.doesNotMatch(await p.locator("body").innerText(), /No NBA selections have been published yet/);
+    }
     assert.deepEqual(errors, [], label);
     await ctx.close();
   }

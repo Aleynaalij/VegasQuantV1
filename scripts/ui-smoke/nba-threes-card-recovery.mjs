@@ -60,7 +60,7 @@ try {
     assert.equal(new URL(requests[0]).search, "?v=2");
     assert.match(new URL(requests[1]).search, /^\?v=2&retry=/);
     assert.equal(
-      await page.getByRole("link", { name: "Download card" }).getAttribute("href"),
+      await page.locator("figure img").getAttribute("src"),
       new URL(requests[1]).pathname + new URL(requests[1]).search,
     );
     assert.equal(
@@ -120,7 +120,10 @@ try {
         }}
       });
     });
+    const recoveredUrl = requests[3];
+    const savedRequest = page.waitForRequest(r => r.resourceType() === "fetch" && r.url() === recoveredUrl);
     await page.getByRole("button",{name:"Save image"}).click();
+    await savedRequest;
     await page.waitForFunction(()=>window.sharedFile);
     assert.match(await page.evaluate(()=>window.sharedFile), /2026-11-08/);
     assert.equal(await page.locator("dialog[open], [role=alert]").count(),0);
