@@ -345,7 +345,7 @@ export default function CandidateTracker({
         </header>
         {multiple && (
           <CasinoCardDownload
-            label={`Download all ${list.length} legs as one card`}
+            label={`Save image · All ${list.length} legs`}
             data={{
               variant: "pick",
               eyebrow: `${list.length} legs we like`,

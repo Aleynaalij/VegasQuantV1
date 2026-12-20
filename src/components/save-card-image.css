@@ -1,0 +1,53 @@
+.vq-save-image {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+dialog.vq-photo {
+  width: min(94vw, 540px);
+  max-height: 90dvh;
+  margin: auto;
+  background: #201821;
+  border: 1px solid #795f44;
+  border-radius: 18px;
+  color: #fff5eb;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.vq-photo::backdrop {
+  background: #08060bee;
+}
+.vq-photo > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.vq-photo button {
+  color: #f8da99;
+  background: transparent;
+  border: 1px solid #795f44;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.vq-photo p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+dialog.vq-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  user-select: auto;
+  -webkit-touch-callout: default !important;
+  -webkit-user-select: auto !important;
+  pointer-events: auto;
+  margin-top: 10px;
+}

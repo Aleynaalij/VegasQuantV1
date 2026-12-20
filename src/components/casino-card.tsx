@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Download } from "lucide-react";
+import SaveCardImage from "./save-card-image";
+import { type CSSProperties } from "react";
+
 import BrandMark, { markSvg } from "./brand-mark";
 import { time } from "@/lib/domain";
 import {
@@ -111,62 +112,20 @@ function loadMark() {
   return markImage;
 }
 
-/** "Download card": renders the complete card as a single PNG, with preview, save and share. */
-export function CasinoCardDownload({ data, label = "Download card" }: { data: CasinoCardData; label?: string }) {
-  const [url, setUrl] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const blob = useRef<Blob | null>(null);
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+export function CasinoCardDownload({ data, label = "Save image" }: { data: CasinoCardData; label?: string }) {
   const filename = `vegas-quant-${data.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "card"}.png`;
   async function render() {
-    setBusy(true);
-    setError("");
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = CARD_W;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw Error("Image export unavailable");
-      const css = getComputedStyle(document.body);
-      const display = css.getPropertyValue("--font-display").trim() || "Arial";
-      const bodyFont = css.getPropertyValue("--font-body").trim() || "Arial";
-      await document.fonts?.ready;
-      drawCasinoCard(ctx, data, { display: `${display}, Arial, sans-serif`, body: `${bodyFont}, Arial, sans-serif` }, await loadMark());
-      const png = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(Error("Export failed"))), "image/png"));
-      blob.current = png;
-      setUrl(URL.createObjectURL(png));
-    } catch {
-      setError("The card couldn’t be created. Please retry.");
-    } finally {
-      setBusy(false);
-    }
+    const canvas = document.createElement("canvas");
+    canvas.width = CARD_W;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw Error("Image export unavailable");
+    const css = getComputedStyle(document.body);
+    const display = css.getPropertyValue("--font-display").trim() || "Arial";
+    const bodyFont = css.getPropertyValue("--font-body").trim() || "Arial";
+    await document.fonts?.ready;
+    drawCasinoCard(ctx, data, { display: `${display}, Arial, sans-serif`, body: `${bodyFont}, Arial, sans-serif` }, await loadMark());
+    const png = await new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(Error("Export failed"))), "image/png"));
+    return png;
   }
-  async function share() {
-    const file = blob.current && new File([blob.current], filename, { type: "image/png" });
-    if (file && navigator.canShare?.({ files: [file] }))
-      await navigator.share({ files: [file], title: data.title }).catch(() => {});
-  }
-  return (
-    <div className="vqc-download">
-      {!url ? (
-        <button type="button" className="secondary" onClick={() => void render()} disabled={busy}>
-          <Download size={18} aria-hidden="true" /> {busy ? "Dealing your card…" : label}
-        </button>
-      ) : (
-        <div className="vqc-preview">
-          {/* Locally rendered PNG of the card above. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={`${data.title} card`} width={CARD_W} />
-          <div>
-            <a className="primary" href={url} download={filename}>Save image</a>
-            {typeof navigator !== "undefined" && "share" in navigator && (
-              <button type="button" className="secondary" onClick={() => void share()}>Share</button>
-            )}
-            <button type="button" className="text-link" onClick={() => setUrl("")}>Close</button>
-          </div>
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </div>
-  );
+  return <div className="vqc-download"><SaveCardImage make={render} filename={filename} label={label}/></div>;
 }
