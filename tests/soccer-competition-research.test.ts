@@ -129,6 +129,32 @@ test("only markets that beat the league's base rate are published; the rest stay
   for (const l of Object.keys(VALIDATION.leagues))
     assert.ok(validatedMarkets(l, Date.parse(VALIDATION.checked)).has("x12"));
 });
+test("stored team shots change the forecast; missing or malformed stats fall back to goals", () => {
+  const rows = Array.from({ length: 305 }, (_, i) => fixture("esp.1", i + 1));
+  const g = fixture("esp.1", -1);
+  const plain = competitionReport("esp.1", g, rows, now).model!;
+  // Club 1 outshoots Club 2 heavily in every match: its attack rating rises with the shot proxy.
+  const shots = rows.map((r) => ({
+    ...r,
+    stats: r.home.provider_id === "1"
+      ? { hs: 22, as: 4, hst: 9, ast: 1, red: false }
+      : { hs: 4, as: 22, hst: 1, ast: 9, red: false },
+  }));
+  const withShots = competitionReport("esp.1", g, shots, now).model!;
+  assert.notDeepEqual(withShots.p, plain.p);
+  // Junk, partial or impossible counts are gaps: the forecast matches the score-only one.
+  const junk = [
+    { hs: "22", as: 4, hst: 9, ast: 1 },
+    { hs: 22, as: 4, hst: null, ast: 1 },
+    { hs: 5, as: 4, hst: 9, ast: 1 },
+    { hs: 0, as: 0, hst: 0, ast: 0 },
+    null,
+  ];
+  for (const stats of junk) {
+    const r = competitionReport("esp.1", g, rows.map((x) => ({ ...x, stats })), now).model!;
+    assert.deepEqual(r.p, plain.p);
+  }
+});
 test("cache intervals are bounded, adjacent and deterministic across leap days", () => {
   const blocks = historyBlocks(now);
   assert.equal(blocks.length, 9);

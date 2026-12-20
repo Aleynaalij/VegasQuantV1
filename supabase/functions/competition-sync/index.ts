@@ -18,6 +18,7 @@ import { read } from "../sports-sync/source.ts";
 
 import { keys, type League } from "./registry.ts";
 import { appearances } from "../soccer-paper/appearances.ts";
+import { boxStats } from "./stats.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -56,7 +57,15 @@ async function schedule(l: League, a: string) {
     )
   )
     throw Error("Incomplete range");
-  return games.map((g) => ({ ...g, id: l + ":" + g.provider_id }));
+  // Completed matches carry team shots and red cards for the goals model (null counts are gaps).
+  const events = new Map(
+    (data.events as { id?: unknown }[]).map((e) => [String(e?.id), e]),
+  );
+  return games.map((g) => ({
+    ...g,
+    id: l + ":" + g.provider_id,
+    ...(g.completed ? { stats: boxStats(events.get(g.provider_id)) } : {}),
+  }));
 }
 type OddsEvent = { id: string; sport_key: string; commence_time: string; home_team: string; away_team: string };
 /** The Odds API's event list for a league: free (no credits), upcoming within a week. */

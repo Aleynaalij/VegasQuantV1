@@ -3,13 +3,15 @@
 // Usage: npx tsx scripts/research/competition-backtest.ts [YYYY-MM-DD] [cacheDir]
 // Fetches every day's ESPN scoreboard (ranges are not served) for three years before the
 // evaluation window plus the window itself, then scores every league match in the last 12 months
-// with exactly the input production uses: regulation scores only, no shots, cards or lineups.
+// with exactly the input production uses: regulation scores, team shots and red cards, no lineups.
 // Each market is compared with the league's own base rate over the prior 365 days (paired log
-// loss). Paste the printed table into src/lib/competition-validation.ts.
+// loss); the goals markets include the pull toward that rate (SHRINK in epl-preview.ts). Paste
+// the printed table into src/lib/competition-validation.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { forecast } from "./epl-preview";
 import type { ModelMatch } from "../../supabase/functions/soccer-paper/model";
 import { MARKETS, type Market } from "../../src/lib/competition-validation";
+import { boxStats } from "../../supabase/functions/competition-sync/stats";
 
 const DAY = 86400000;
 const LEAGUES = [
@@ -42,11 +44,6 @@ async function get(url: string) {
   throw Error("Unavailable: " + url);
 }
 
-type Stat = { name: string; displayValue: string };
-const stat = (t: { statistics?: Stat[] }, name: string) => {
-  const v = t.statistics?.find((x) => x.name === name)?.displayValue;
-  return v == null || v === "" || !Number.isFinite(+v) ? null : +v;
-};
 async function history(league: string): Promise<ModelMatch[]> {
   const file = cache && `${cache}/${league}.json`;
   if (file && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
@@ -79,19 +76,9 @@ async function history(league: string): Promise<ModelMatch[]> {
             away: a.team.id,
             hg: +h.score,
             ag: +a.score,
-            // The same input as production: the Premier League model also reads shots and red
-            // cards; every other league has scores only.
-            ...(league === "eng.1"
-              ? {
-                  hs: stat(h, "totalShots"),
-                  as: stat(a, "totalShots"),
-                  hst: stat(h, "shotsOnTarget"),
-                  ast: stat(a, "shotsOnTarget"),
-                  red: (c.details ?? []).some(
-                    (x: { redCard?: boolean }) => x.redCard === true,
-                  ),
-                }
-              : { hs: null, as: null, hst: null, ast: null, red: false }),
+            // The same input as production: team shots and red cards for every league, parsed by
+            // the function the competition sync stores them with.
+            ...boxStats(e),
             homeXI: [],
             awayXI: [],
           });
