@@ -4,6 +4,7 @@
 // across the matchday. Real data only: VQ's match model, ESPN lineups and results, book prices.
 // There is no player model for soccer, so player cards show prices and the chance a price
 // implies, never a projection or an edge.
+import { gameStartLabel } from "@/components/game-start-label";
 import { legClosed } from "@/lib/lay-slip";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
@@ -237,7 +238,7 @@ function MatchStrip({
                 <span className="sd-live">Live</span>
               </>
             ) : (
-              <small>· {dayClock.format(new Date(game.start_time))} ET</small>
+              <small>· <span className="game-phase">{gameStartLabel(game.start_time, true)}</span></small>
             )}
           </button>
         ))}
@@ -349,7 +350,7 @@ function Forecast({
         <div className="sd-vs">
           <b>VS</b>
           <small>
-            {clock.format(new Date(game.start_time))} ET
+            <span className="game-phase">{gameStartLabel(game.start_time, true)}</span>
             {game.venue ? ` · ${game.venue}` : ""}
           </small>
         </div>

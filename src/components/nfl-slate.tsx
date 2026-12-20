@@ -1,4 +1,5 @@
 "use client";
+import { gameStartLabel } from "@/components/game-start-label";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -47,7 +48,7 @@ const date = (at: number | string) =>
   }) + " ET";
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const kick = (g: MatchupGame) =>
-  g.kickoff_tbd ? "Kickoff TBD" : date(g.kickoff);
+  g.kickoff_tbd ? "Kickoff TBD" : gameStartLabel(g.kickoff, true);
 
 // Replaces HomeGameList's batched moneyline read in the framed view.
 // Pull only the desk fields and use a bounded lookback in the same request.
@@ -227,14 +228,18 @@ export default function NflSlate({
               aria-label={
                 game.away_team + " at " + game.home_team + " · " + kick(game)
               }
+              data-finished={score?.state === "post"}
               aria-pressed={g?.id === game.id}
               onClick={() => select(game)}
             >
               <small>
                 {game.week ? "Week " + game.week : "NFL"}{" "}
-                <b>
+                <b
+                  className={score && score.state !== "pre" ? "game-phase" : undefined}
+                  data-live={score?.state === "in"}
+                >
                   {score?.state === "in"
-                    ? "● LIVE"
+                    ? "LIVE"
                     : score?.state === "post"
                       ? "Final"
                       : game.id === g?.id
@@ -266,7 +271,7 @@ export default function NflSlate({
                 ) : score && score.state !== "pre" ? (
                   score.detail
                 ) : (
-                  kick(game)
+                  <span className="game-phase">{kick(game)}</span>
                 )}{" "}
                 {board.spreads && (!score || score.state === "pre") && (
                   <>
@@ -421,7 +426,7 @@ function Split({
       <i
         style={{
           background:
-            "linear-gradient(90deg,#40d69b " +
+            "linear-gradient(90deg,var(--desk-meta) " +
             away +
             "%,#f6c253 " +
             away +

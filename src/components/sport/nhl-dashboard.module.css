@@ -16,12 +16,16 @@
 .frame:has(:global(#desk-panel-nhl-games[hidden])) :global(#nhl-search) {
   display: none !important;
 }
-.frame :global(.sports-rail a[data-sport="nhl"]) {
-  border-radius: 99px !important;
-}
 .frame .strip > div button {
   justify-items: center;
   flex: 1 0 auto;
+}
+.frame .pendingStrip {
+  min-height: 100px;
+  margin-bottom: 16px;
+}
+.grid[aria-busy="true"] {
+  min-height: 33rem;
 }
 .grid {
   display: grid;
@@ -36,8 +40,8 @@
 }
 .frame .grid section {
   background: linear-gradient(120deg, #251f29, #1c181f);
-  border-color: #514551;
-  overflow: hidden;
+  border-color: var(--desk-hairline);
+  overflow: clip;
 }
 .frame .grid section h2 {
   color: var(--gold-desk) !important;
@@ -80,12 +84,12 @@
   overflow: hidden;
 }
 .chance > div > div {
-  background: #32c692;
+  background: var(--desk-meta);
   height: 100%;
 }
 .chance strong {
   display: block;
-  color: var(--green-desk);
+  color: var(--desk-meta);
 }
 .chance span {
   float: right;
@@ -189,8 +193,8 @@
   align-items: center;
   gap: 12px;
   background: #ffffff08;
-  border: 1px solid var(--line-desk);
-  border-radius: 12px;
+  border: 1px solid var(--desk-hairline);
+  border-radius: var(--desk-card);
   padding: 14px;
 }
 .row :global(.nr-face) {
@@ -217,8 +221,10 @@
   font-size: 13px;
 }
 .quote strong {
-  background: #12524266;
-  color: #63e7b9;
+  font-size: 17px;
+  font-weight: 800;
+  background: var(--panel2);
+  color: var(--text);
   padding: 3px 6px;
   border-radius: 5px;
 }
@@ -229,7 +235,7 @@
   margin: 5px 10px 0 0;
 }
 .hits {
-  color: #76edbb;
+  color: var(--desk-meta);
 }
 .frame .row .add {
   width: 44px;
@@ -242,7 +248,8 @@
   cursor: pointer;
 }
 .frame .row .add[aria-pressed="true"] {
-  background: #56e6ac !important;
+  background: var(--gold-hi) !important;
+  box-shadow: 0 0 0 3px var(--desk-ring);
 }
 .add:disabled {
   opacity: 0.5;
@@ -273,6 +280,10 @@
     gap: 6px;
     font-size: 12px;
     padding-top: 6px;
+  }
+  .frame .pendingStrip {
+    min-height: 82px;
+    margin-bottom: 10px;
   }
   .mobile label {
     max-width: 45%;

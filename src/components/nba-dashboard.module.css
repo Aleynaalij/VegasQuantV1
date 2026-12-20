@@ -12,15 +12,6 @@
 .frame :global(.shell .main-wrap main) {
   padding-bottom: calc(164px + env(safe-area-inset-bottom)) !important;
 }
-.frame
-  :global(
-    .shell .main-wrap nav.sports-rail a[data-sport="nba"][aria-current="page"]
-  ) {
-  background: linear-gradient(120deg, #634822, #18382c) !important;
-  border: 1px solid #d1a64b !important;
-  border-radius: 999px !important;
-  box-shadow: 0 0 16px #e2ae4030 !important;
-}
 .frame .search {
   width: min(31vw, 400px);
   margin: 0 12px 0 auto;
@@ -73,7 +64,7 @@
   min-width: 0;
   background: linear-gradient(135deg, #2d222d, #1b161f);
   color: #fff8ef;
-  border: 1px solid #594550;
+  border: 1px solid var(--desk-hairline);
   border-radius: 14px;
   overflow-wrap: anywhere;
   font-size: 14px;
@@ -153,12 +144,12 @@
   justify-content: space-between;
   gap: 6px;
 }
-.prob b:first-child,
-.builder li svg {
-  color: var(--green-desk);
+.prob b:first-child {
+  color: var(--desk-meta);
 }
+.builder li svg,
 .prob b:last-child {
-  color: #ff8995;
+  color: var(--gold-desk);
 }
 .stat,
 .line,
@@ -341,7 +332,7 @@
   align-items: center;
   gap: 9px;
   padding: 15px 56px 15px 11px !important;
-  border: 1px solid #67515d !important;
+  border: 1px solid var(--desk-hairline) !important;
   border-radius: 12px !important;
   color: #fff !important;
   text-align: left !important;
@@ -355,8 +346,8 @@
 }
 .frame .finder :global(.pf-who b) {
   color: #fff1d8;
-  white-space: normal;
-  font-size: 16px;
+  white-space: nowrap;
+  font-size: 15px;
 }
 .frame .finder :global(.pf-score) {
   max-width: 110px;
@@ -364,8 +355,8 @@
   gap: 4px;
 }
 .frame .finder :global(.pf-score b) {
-  font-size: 23px;
-  color: var(--green-desk);
+  font-size: 16px;
+  color: var(--text);
 }
 .frame .finder :global(.pf-form) {
   display: flex;

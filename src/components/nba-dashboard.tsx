@@ -1,4 +1,5 @@
 "use client";
+import { gameStartLabel } from "@/components/game-start-label";
 import {
   createContext,
   useEffect,
@@ -97,13 +98,13 @@ function matchup(g: NbaGame, h: Home) {
           : g.tipoff_tbd
             ? "Tip TBD"
             : g.status === "STATUS_SCHEDULED"
-              ? time(g.tipoff)
+              ? gameStartLabel(g.tipoff)
               : g.status?.replace(/^STATUS_/, "").replaceAll("_", " ") ||
-                time(g.tipoff));
+                gameStartLabel(g.tipoff));
   const quotes = h.allowed && !score ? h.quotes[g.id] : undefined;
   const lines = deskMarkets(g, quotes, h.clock);
   const face = lines && quotes ? h.faces[g.id] : undefined;
-  return { g, live, status, scoreText, lines, face, quotes };
+  return { g, live, final, status, scoreText, lines, face, quotes };
 }
 type Match = ReturnType<typeof matchup>;
 function Logo({ g, away, size }: { g: NbaGame; away: boolean; size: number }) {
@@ -146,15 +147,16 @@ function Ribbon({
         <ChevronLeft />
       </button>
       <div ref={rail}>
-        {games.map(({ g, live, status, scoreText, lines }) => (
+        {games.map(({ g, live, final, status, scoreText, lines }) => (
           <button
             key={g.id}
+            data-finished={final}
             aria-pressed={active?.g.id === g.id}
             onClick={() => choose(g.id)}
           >
             <small>
               {live ? (
-                <em>● Live</em>
+                <em className="game-phase" data-live="true">Live</em>
               ) : (
                 nbaWhen(g.tipoff, {
                   weekday: "short",
@@ -171,7 +173,7 @@ function Ribbon({
             </strong>
             <span>
               {scoreText ? scoreText + " · " : ""}
-              {status}
+              <span className={live ? undefined : "game-phase"}>{status}</span>
               {lines?.spread[0]
                 ? " · " +
                   short(g, "away") +
@@ -223,9 +225,9 @@ function MatchCard({ match: m, slate }: { match: Match; slate: Slate | null }) {
             <div
               style={{
                 background:
-                  "linear-gradient(90deg,#39cd95 " +
+                  "linear-gradient(90deg,var(--desk-meta) " +
                   pct +
-                  "%,#ee6472 " +
+                  "%,var(--gold-desk) " +
                   pct +
                   "%)",
               }}
@@ -364,7 +366,7 @@ function Preview({ p, expand }: { p: Props; expand: () => void }) {
       </header>
       {member && (
         <>
-          <div className={s.filters} data-no-tab-swipe>
+          <div className={s.filters + " desk-filters"} data-no-tab-swipe>
             {(["all", "player_points", "player_rebounds"] as const).map(
               (k, i) => (
                 <button
@@ -406,7 +408,7 @@ function Preview({ p, expand }: { p: Props; expand: () => void }) {
       {p.error ? (
         <p role="status">{p.error}</p>
       ) : !slate ? (
-        <p role="status">Loading player lines…</p>
+        <p className="desk-loading" role="status">Loading player lines…</p>
       ) : !member ? (
         p.teaser
       ) : shown.length ? (

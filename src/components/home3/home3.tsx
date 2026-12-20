@@ -1,4 +1,5 @@
 "use client";
+import { gameStartLabel } from "@/components/game-start-label";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -66,6 +67,9 @@ const SoccerPlayerRail = dynamic(
 const NhlPlayerRail = dynamic(
   () => import("@/components/sport/nhl-player-rail"),
 );
+
+const boardStart = (g: BoardRow) =>
+  g.tbd ? startLabel(g) : gameStartLabel(g.start);
 
 type Schedule = { games: Game[]; unavailable: boolean };
 export type Home3Props = {
@@ -814,7 +818,7 @@ function Headliner({
                 ? burgundyPreview
                   ? "Last reported in progress"
                   : "Live now"
-                : startLabel(game)}
+                : boardStart(game)}
             </small>
             <b>
               {game.away} at {game.home}
@@ -936,7 +940,7 @@ function Ticker({ rows }: { rows: BoardRow[] }) {
                   <i aria-hidden="true" /> {g.live?.detail || "Live"}
                 </span>
               ) : (
-                <span>{startLabel(g)}</span>
+                <span>{boardStart(g)}</span>
               )}
             </span>
             <span
@@ -1163,7 +1167,7 @@ function Board({
                     ) : g.phase === "off" ? (
                       statusLabel(g.status)
                     ) : (
-                      startLabel(g)
+                      boardStart(g)
                     )}{" "}
                     · {SPORTS[g.sport].label}
                   </small>
@@ -1178,7 +1182,7 @@ function Board({
                   ) : g.phase === "off" ? (
                     <span className="h3-off">{statusLabel(g.status)}</span>
                   ) : (
-                    startLabel(g)
+                    boardStart(g)
                   )}
                   <small>{SPORTS[g.sport].label}</small>
                 </span>
