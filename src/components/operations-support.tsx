@@ -436,6 +436,18 @@ export function MalfunctionReport() {
   return (
     <article className="vq-policy">
       <h1>Report a malfunction</h1>
+      <section aria-label="Account, billing and safety help">
+        <h2>Locked out or having trouble with billing?</h2>
+        <p>
+          <Link href="/membership">Open Account</Link> to reset your password
+          or manage a subscription. Signing in and age verification are not
+          required to read <Link href="/support">Help &amp; Support</Link>.
+        </p>
+        <p>
+          This form reports app issues only. It cannot accept private billing
+          or safety messages. Never post payment or identity details in The Zone.
+        </p>
+      </section>
       <p>
         Choose the feature and symptom. A signed-in, eligible session is
         required. Reports do not send email.

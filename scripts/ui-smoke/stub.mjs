@@ -36,6 +36,7 @@ const posts = [
 // Test-only switch for server-rendered failures (the browser cannot intercept server reads):
 // GET /__stub/desk?fail=1 makes desk_data fail until GET /__stub/desk?fail=0.
 let deskFails = false;
+const nbaGames = new Map();
 const json = (res, body, status = 200) => { res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); };
 http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -46,6 +47,32 @@ http.createServer((req, res) => {
   const rpc = (name) => u.startsWith(`/rest/v1/rpc/${name}`);
   if (u.startsWith("/__stub/desk")) { deskFails = u.includes("fail=1"); return json(res, { deskFails }); }
   if (rpc("nhl_chart_snapshot")) return json(res, JSON.parse(fs.readFileSync("tests/fixtures/nhl-chart.json", "utf8")));
+  // The first schedule lookup now runs on the server; browser interception only sees refreshes.
+  if (req.method === "POST" && u === "/__stub/nba-game") {
+    let payload = "";
+    req.on("data", part => payload += part);
+    req.on("end", () => {
+      const game = JSON.parse(payload);
+      nbaGames.set(game.slug, game);
+      json(res, {ok:true});
+    });
+    return;
+  }
+  if (u.startsWith("/rest/v1/nba_games?")) {
+    const slug = new URL(req.url, "http://localhost").searchParams.get("slug")?.slice(3);
+    const game = nbaGames.get(slug);
+    return json(res, game ? [game] : []);
+  }
+  if (u.startsWith("/rest/v1/sports_games?")) {
+    const q = new URL(req.url, "http://localhost").searchParams;
+    const sport = q.get("sport")?.slice(3);
+    if (!["nhl","ncaab"].includes(sport)) return json(res, []);
+    const games = JSON.parse(fs.readFileSync(`tests/fixtures/sports/${sport}/page.json`)).games;
+    const aliases = sport === "nhl"
+      ? [{slug:"chi-ott-401891811",payload_slug:"ott-chi-401891811",provider_id:"401891811"}]
+      : [{slug:"uofo-bay-401909757",payload_slug:"cofo-bay-401909757",provider_id:"401909757"}];
+    return json(res, [...games,...aliases].filter(g => q.get("slug") === "eq."+g.slug || q.get("provider_id") === "eq."+g.provider_id));
+  }
   if (rpc("desk_data")) return deskFails ? json(res, { message: "synthetic desk failure" }, 500) : json(res, desk);
   if (rpc("matchup_directory")) return json(res, games.map((game) => ({ game, analysis: null, market: null })));
   if (rpc("public_research_status")) return json(res, { updated_at: NOW, games: [], results: [{ id: "r1", game: "BUF @ LAR", published_at: pick.created_at, selection: pick.selection, odds: -110, result: "WIN", profit_cents: 1818, stake_cents: 2000, closing_recorded: false }] });

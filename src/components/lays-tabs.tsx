@@ -1,3 +1,5 @@
+"use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import "@/app/lays-tabs.css";
 
@@ -7,15 +9,30 @@ import "@/app/lays-tabs.css";
  * the records stay separate underneath.
  */
 export default function LaysTabs({ current }: { current: "build" | "tailed" }) {
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      setSaved(current === "build" && location.hash === "#saved");
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [current]);
   return (
     <nav className="lays-tabs" aria-label="Your lays">
       <Link
         href="/parlays"
-        aria-current={current === "build" ? "page" : undefined}
+        onClick={() => setSaved(false)}
+        aria-current={current === "build" && !saved ? "page" : undefined}
       >
         Build
       </Link>
-      <Link href="/parlays#saved">Saved</Link>
+      {current === "build" ? (
+        <a href="#saved" aria-current={saved ? "page" : undefined}>
+          Saved
+        </a>
+      ) : (
+        <Link href="/parlays#saved">Saved</Link>
+      )}
       <Link
         href="/parlays/tailed"
         aria-current={current === "tailed" ? "page" : undefined}

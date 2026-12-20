@@ -9,6 +9,7 @@ import {
   Star,
   Zap,
 } from "lucide-react";
+import Link from "next/link";
 import { ago } from "@/lib/zone-feed";
 import { supabase } from "@/lib/supabase";
 import { faceFor, faceInitials } from "@/lib/zone-faces";
@@ -62,10 +63,47 @@ export function useDealerPicks(rows: DealerPost[], publisher?: string) {
   return publisher ? data : [];
 }
 
+export function DealerBookmarks({ uid }: {uid:string}) {
+  const [items, setItems] = useState<[string,string][]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const prefix = "vq-zone-bookmark:" + uid + ":";
+    function read(){
+      try {
+        const entries: [string,string][] = [];
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith(prefix)) continue;
+          const id = key.slice(prefix.length);
+          if (!/^[0-9a-f-]{36}$/i.test(id)) continue;
+          const label = localStorage.getItem(key);
+          if (label) entries.push([id, label === "1" ? "Dealer post · " + id.slice(0,8) : label]);
+        }
+        setItems(entries);
+        setFailed(false);
+      } catch {setFailed(true)}
+    }
+    read();
+    window.addEventListener("storage",read);
+    window.addEventListener("vq:bookmarks",read);
+    return () => {
+      window.removeEventListener("storage",read);
+      window.removeEventListener("vq:bookmarks",read);
+    };
+  },[uid]);
+  if (!items.length && !failed) return null;
+  return <details className="zone-notice">
+    <summary>Dealer bookmarks on this device ({items.length})</summary>
+    {failed && <p role="alert">Bookmarks unavailable on this device.</p>}
+    {items.map(([id,title]) => <p key={id}><Link prefetch={false} href={`/community?post=${id}#post-${id}`}>{title} →</Link></p>)}
+  </details>;
+}
+
 export function DealerBookmark({
+  title,
   uid,
   postId,
 }: {
+  title: string;
   uid: string;
   postId: string;
 }) {
@@ -74,7 +112,7 @@ export function DealerBookmark({
     [error, fail] = useState(false);
   useEffect(() => {
     try {
-      set(localStorage.getItem(key) === "1");
+      set(!!localStorage.getItem(key));
     } catch {
       fail(true);
     }
@@ -90,7 +128,8 @@ export function DealerBookmark({
         onClick={() => {
           try {
             if (saved) localStorage.removeItem(key);
-            else localStorage.setItem(key, "1");
+            else localStorage.setItem(key, title.slice(0,120) || "1");
+            window.dispatchEvent(new Event("vq:bookmarks"));
             set(!saved);
             fail(false);
           } catch {

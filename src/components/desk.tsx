@@ -688,9 +688,9 @@ export default function DeskApp({
                             <tr key={p.id}>
                               <td>{time(p.created_at)}</td>
                               <td>
-                                <Link href={`/games/${game?.slug}`}>
-                                  {game?.away_team} @ {game?.home_team}
-                                </Link>
+                                {game?.slug ? <Link href={`/matchups/${game.slug}`}>
+                                  {game.away_team} @ {game.home_team}
+                                </Link> : "Matchup unavailable"}
                               </td>
                               <td>{st?.stage_number || "Standalone"}</td>
                               <td>{p.market}</td>

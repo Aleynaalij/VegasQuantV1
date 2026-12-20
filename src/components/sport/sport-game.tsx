@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { onUserChange } from "@/lib/auth-user";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
 import { BEST_MAX_AGE_MS, type QuoteRow } from "@/lib/best-price";
@@ -56,7 +57,7 @@ export default function SportGame({
         p_slug: slug,
       });
       if (!live || n !== generation) return;
-      if (r.error || r.data?.version !== 1 || r.data.sport !== sport) {
+      if (r.error || r.data?.version !== 1 || r.data.sport !== sport || !Array.isArray(r.data.games)) {
         setState("error");
         return;
       }
@@ -82,11 +83,16 @@ export default function SportGame({
     }
     void load();
     const timer = setInterval(load, 60000);
-    const auth = supabase.auth.onAuthStateChange(() => void load());
+    const stop = onUserChange(() => {
+      setPage(null);
+      setBooks([]);
+      setState("loading");
+      void load();
+    });
     return () => {
       live = false;
       clearInterval(timer);
-      auth.data.subscription.unsubscribe();
+      stop();
     };
   }, [sport, slug, retry]);
   const raw = page?.games[0];

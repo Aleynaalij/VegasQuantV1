@@ -1,4 +1,6 @@
 "use client";
+import { soccerMatchHref } from "@/lib/soccer-match";
+import type { Competition } from "@/lib/soccer-competitions";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Lock } from "lucide-react";
@@ -133,6 +135,7 @@ async function lookup(sport: ScoreSport, ids: string[]): Promise<Ours> {
  */
 export default function LiveNow({
   scoreboard,
+  league,
   onScores,
   liveOnly = false,
   sport,
@@ -143,6 +146,7 @@ export default function LiveNow({
 }: {
   /** Competition-owned scoreboards must never request EPL scores or lines. */
   scoreboard?: LiveGame[];
+  league?: Competition;
   onScores?: (games: LiveGame[] | null) => void;
   liveOnly?: boolean;
   sport: ScoreSport;
@@ -341,7 +345,7 @@ export default function LiveNow({
       : sport === "nba"
         ? known.hrefs.get(g.id) || null
         : sport === "soccer"
-          ? null
+          ? league ? soccerMatchHref(league, g.id) : null
           : ours.find((o) => sameGame(g, o))?.href || null;
   const card = (g: LiveGame) => {
     const to = href(g);

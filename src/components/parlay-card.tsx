@@ -93,13 +93,6 @@ export default function ParlayCard({
       ) : (
         <p>{c.why}</p>
       )}
-      {!c.worth_a_dollar && (
-        <p>
-          <Link href="/games/sea-den-2026-2-6">
-            Latest matchup analysis and injury updates →
-          </Link>
-        </p>
-      )}
       <p>
         <strong>Next update:</strong> {c.next}
       </p>
@@ -140,7 +133,7 @@ export default function ParlayCard({
             <strong>{l.name}:</strong> {l.why} {l.risk}
           </p>
         ))}
-        {(c.sources ?? []).map((s) => (
+        {(Array.isArray(c.sources) ? c.sources : []).filter(s => s && typeof s.url === "string" && s.url.startsWith("https://")).map((s) => (
           <p key={s.url}>
             <a href={s.url} target="_blank" rel="noopener noreferrer">
               {s.label} ↗

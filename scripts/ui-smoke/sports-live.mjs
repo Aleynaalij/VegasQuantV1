@@ -384,13 +384,18 @@ for (const width of [390, 1280])
           ),
         );
       } else await p.getByText(/Sign in with research access/).waitFor();
-      await p.goto(`${base}/${sport}/games/no-such-game`, {
+      const missing = await p.goto(`${base}/${sport}/games/no-such-game`, {
         waitUntil: "networkidle",
       });
-      await p.getByRole("heading", { name: "Matchup not found" }).waitFor();
+      // With App Router streaming the shell may already have sent 200.
+      if (missing.status() !== 404)
+        await p.locator('meta[name="robots"][content*="noindex"]').first().waitFor({state:"attached"});
+      await p.getByRole("heading", { name: /isn’t on the board/ }).waitFor();
       await p.goto(`${base}/${sport}/records`, { waitUntil: "networkidle" });
-      await p.locator(".sport-record").waitFor();
-      assert.match(await p.locator(".sport-record").innerText(), /Won\s*2/i);
+      if (signedIn) {
+        await p.locator(".sport-record").waitFor();
+        assert.match(await p.locator(".sport-record").innerText(), /Won\s*2/i);
+      } else await p.getByText(/Sign in to view .* records/).waitFor();
       assert.ok(
         calls.every(([, s]) => s === sport),
         `only ${sport} requested`,

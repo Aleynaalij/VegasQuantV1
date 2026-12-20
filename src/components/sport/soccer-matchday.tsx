@@ -4,6 +4,7 @@
 // across the matchday. Real data only: VQ's match model, ESPN lineups and results, book prices.
 // There is no player model for soccer, so player cards show prices and the chance a price
 // implies, never a projection or an edge.
+import { legClosed } from "@/lib/lay-slip";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
@@ -1068,7 +1069,7 @@ function AddToSlip({
 }) {
   const leg = soccerSlipLeg(c, row, Date.now());
   const on = leg ? hasLeg(slip.legs, leg.key) : false;
-  const full = !on && slipFull(slip.legs);
+  const full = !on && slipFull(slip.legs.filter(l => !legClosed(l, Date.now())));
   return (
     <button
       type="button"

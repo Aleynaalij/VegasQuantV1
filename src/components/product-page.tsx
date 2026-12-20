@@ -19,7 +19,7 @@ export default function ProductPage({ kind }: { kind: ProductPageKey }) {
             <div className="burgundy-support-entry">
               <Link href="/support/report">Report a malfunction</Link>
               <span>
-                For app issues. Sign in is required to submit a report.
+                For app issues. Sign in is required to submit a report. Age verification may also be required.
               </span>
             </div>
           )}
@@ -68,6 +68,9 @@ export default function ProductPage({ kind }: { kind: ProductPageKey }) {
             </a>
           </div>
         ) : null}
+        {kind === "support" && !supportPreview && (
+          <p>For app issues, sign in to submit a malfunction report. Age verification may also be required.</p>
+        )}
         <div className="vq-help-actions">
           {kind === "support" && !supportPreview ? (
             <Link href="/support/report">Report a malfunction</Link>

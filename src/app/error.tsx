@@ -1,4 +1,5 @@
 "use client";
+import { recoveryDesk } from "@/lib/sports";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
@@ -12,10 +13,10 @@ export default function ErrorPage({
   /** Re-fetches the page's data, then re-renders (reset alone re-renders the same broken state). */
   retry: () => void;
 }) {
-  const nba = usePathname()?.startsWith("/nba") ?? false;
+  const desk = recoveryDesk(usePathname());
   useEffect(() => reportClientError("page", error), [error]);
   return (
-    <Shell active="error" sport={nba ? "nba" : "nfl"}>
+    <Shell active="error" {...desk}>
       <div className="fatal" role="alert">
         <h1>The desk hit a snag.</h1>
         <p>

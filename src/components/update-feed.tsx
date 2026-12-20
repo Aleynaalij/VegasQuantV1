@@ -93,7 +93,7 @@ export default function UpdateFeed({
               Mark read
             </button>
           )}
-          <Link href={`/games/${game.slug}#analysis-history`}>
+          <Link href={`/matchups/${game.slug}#analysis-history`}>
             Full analysis history →
           </Link>
         </div>

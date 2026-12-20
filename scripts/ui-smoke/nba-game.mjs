@@ -1,3 +1,4 @@
+import { seedSchedule } from "./seed-schedule.mjs";
 // Synthetic browser fixtures only: never published or used as analysis.
 import assert from "node:assert/strict";
 const { chromium } = await import(
@@ -37,6 +38,7 @@ for (const width of [390, 1280]) {
     source: "https://www.espn.com/nba/",
     updated_at: new Date().toISOString(),
   };
+  await seedSchedule(game);
   let releaseSchedule;
   const scheduleGate = new Promise((resolve) => {
     releaseSchedule = resolve;
@@ -171,6 +173,7 @@ for (const width of [390, 1280]) {
     false,
   );
   final = true;
+  await seedSchedule({...game,status:"STATUS_FINAL",away_score:102,home_score:108});
   await p.reload();
   await p.getByRole("button", { name: "Check final result" }).first().waitFor();
   await p.getByRole("button", { name: "Check final result" }).first().click();
@@ -191,11 +194,11 @@ for (const width of [390, 1280]) {
   assert.equal(observations, before);
   assert.equal(await p.locator(".nba-price-card").count(), 0);
   missing = true;
-  await p.reload();
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
   await p.getByRole("heading", { name: "Matchup not found" }).waitFor();
   assert.equal(observations, before);
   fail = true;
-  await p.reload();
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
   await p
     .getByRole("alert")
     .filter({ hasText: "This matchup could not refresh" })

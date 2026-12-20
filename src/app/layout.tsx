@@ -80,7 +80,7 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/vq-lounge-apple.png" },
   title: "Vegas Quant | Sports Intelligence",
   description:
-    "NFL research, live scores and transparent picks. Find the play. Understand the case. Keep the record.",
+    "Multi-sport research, live scores and transparent picks. Find the play. Understand the case. Keep the record.",
 };
 export const viewport: Viewport = {
   width: "device-width",

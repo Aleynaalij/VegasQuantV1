@@ -1,3 +1,4 @@
+import { seedSchedule } from "./seed-schedule.mjs";
 // Real DOM / synthetic data acceptance for the arena lobby. No production writes.
 // Run with the app + stub from scripts/ui-smoke/check.mjs. Screenshots are actual viewports.
 // Negative control: UI_SMOKE_NEGATIVE=oversized-intro must fail the first-fold assertion.
@@ -24,6 +25,7 @@ const nba = Array.from({ length: 3 }, (_, i) => ({
   tipoff_tbd: false,
   status: i === 0 ? "STATUS_FINAL" : "STATUS_SCHEDULED",
 }));
+for (const game of nba) await seedSchedule(game);
 const otherSports = {
   nhl: [
     {

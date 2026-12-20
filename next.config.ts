@@ -16,7 +16,10 @@ const config: NextConfig = {
     "/api/nhl/cheat-sheet": ["./src/assets/fonts/*.ttf"],
   },
   async redirects() {
-    return [{ source: "/slots", destination: "/", permanent: false }];
+    return [
+      { source: "/slots", destination: "/", permanent: false },
+      { source: "/account", destination: "/membership", permanent: false },
+    ];
   },
   // Next's custom route extensions trace a client manifest that route handlers
   // do not emit. Keep Vercel from packaging that nonexistent file. Page client

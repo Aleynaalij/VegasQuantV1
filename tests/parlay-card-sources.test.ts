@@ -67,6 +67,11 @@ test("parlay card: a release without a sources list renders instead of crashing"
   assert.doesNotMatch(html, /↗<\/a>/);
 });
 
+test("D15: a non-sleeper ticket never inherits a Week 6 matchup", async () => {
+  const html = await render({ ...candidate, worth_a_dollar: false });
+  assert.doesNotMatch(html, /sea-den-2026-2-6|Latest matchup analysis/);
+});
+
 test("parlay card: listed sources still render", async () => {
   const html = await render({
     ...candidate,

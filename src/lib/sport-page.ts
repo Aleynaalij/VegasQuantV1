@@ -1,3 +1,4 @@
+import { gameHubPath } from "./game-hub-path";
 import type { MoneylineRead } from "./home-props";
 import { implied } from "./home-props";
 import type {
@@ -29,7 +30,7 @@ export function slateGame(g: SportGame): SlateGame {
     venue: g.venue,
     neutral: g.neutral_site === true,
     status: g.completed ? "STATUS_FINAL" : g.status,
-    href: g.slug ? `/${g.sport}/games/${encodeURIComponent(g.slug)}` : null,
+    href: g.slug ? gameHubPath(g.sport as NewSport, g.slug) : null,
   };
 }
 

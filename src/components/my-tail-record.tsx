@@ -206,7 +206,7 @@ export default function MyTailRecord() {
           ) : (
             entries.map((e) => (
               <article className="ledger-card" key={e.id}>
-                <Link href={`/sweat/${e.pick_id}`}>
+                <Link href={`/sweat/${encodeURIComponent(e.pick_id)}`}>
                   Original published pick →
                 </Link>
                 <p>

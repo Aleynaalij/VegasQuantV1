@@ -153,7 +153,7 @@ export function Shell({
       community: "/community?sport=nba",
       home: "/nba",
       game: "/nba/analysis",
-      feed: "/nba/zone",
+      feed: "/community?sport=nba",
       history: "/nba/records",
       performance: "/nba/records",
     } as Record<string, string>
@@ -257,7 +257,7 @@ export function Shell({
             <Link
               href="/soccer"
               aria-current={soccer ? "page" : undefined}
-              aria-label="Premier League"
+              aria-label="Soccer"
               className={soccer ? "selected" : ""}
               data-sport="soccer"
             >

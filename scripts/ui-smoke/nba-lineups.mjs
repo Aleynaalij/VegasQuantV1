@@ -1,3 +1,4 @@
+import { seedSchedule } from "./seed-schedule.mjs";
 // Synthetic NBA lineup acceptance: no member data, provider calls, database writes or credentials.
 import fs from "node:fs";
 const { chromium } = await import(
@@ -297,6 +298,7 @@ await run(
   "cross-tab sign-out hides report; detail page has the same panel",
   390,
   async ({ page, fail }) => {
+    await seedSchedule(game);
     await page.goto(`${BASE}/nba/games/${game.slug}`, {
       waitUntil: "networkidle",
     });

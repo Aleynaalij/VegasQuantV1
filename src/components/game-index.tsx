@@ -37,7 +37,7 @@ export default function GameIndex({ games }: { games: Game[] }) {
       </label>
       <div className="workspace-index">
         {filtered.slice(0, count).map((g) => (
-          <Link key={g.id} href={`/games/${g.slug}`}>
+          <Link key={g.id} href={`/matchups/${g.slug}`}>
             <span className="eyebrow">{g.slot}</span>
             <h2>
               {g.away_team} @ {g.home_team}

@@ -278,6 +278,7 @@ export async function checkSoccerDesk(browser, base, session) {
       assert.equal(await page.locator(".live-books, .live-price").count(), 0);
       await filter("Live").tap();
       assert.equal(await page.locator(".live-card").count(), 1);
+      assert.equal(await page.locator(".live-card a").getAttribute("href"), `/soccer/matches/${id}/401000004`);
       assert.equal(await page.locator(".soccer-match").count(), 0);
       await filter("Upcoming").tap();
       assert.equal(await page.locator(".soccer-match").count(), 1);

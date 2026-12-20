@@ -443,6 +443,12 @@ export default function NbaHome({
         panel: (
           <DeskResearch sport="nba">
             <DeskLink
+              href="/nba/cheat-sheet"
+              icon={ListChecks}
+              title="NBA cheat sheet"
+              note="View the daily research sheet"
+            />
+            <DeskLink
               href="/parlays"
               icon={ListChecks}
               title="Build a Lay"

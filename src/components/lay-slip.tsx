@@ -25,55 +25,77 @@ import {
 } from "@/lib/lay-slip";
 
 /**
- * The slip lives on this device, per account (a different sign-in gets its own slip). Storage can
- * be unavailable (private mode): the slip still works for the visit.
+ * Storage events cover other tabs; the local event covers sibling desks in this tab.
  */
-export function useLaySlip(strict = false) {
+export function useLaySlip() {
   const [storageError, setStorageError] = useState("");
   const persisted = useRef<SlipLeg[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
   const [legs, setLegs] = useState<SlipLeg[]>([]);
-  const loaded = useRef(false);
+  const snapshot = useRef<string | null>(null);
 
   useEffect(() => {
+    let viewer: string | null = null;
+    let active = true;
     const read = (id: string) => {
-      let raw: string | null = null;
+      viewer = id;
       try {
-        raw = localStorage.getItem(slipStorageKey(id));
+        snapshot.current = localStorage.getItem(slipStorageKey(id));
+        setStorageError("");
       } catch {
-        /* storage blocked */
+        snapshot.current = null;
+        setStorageError("Slip storage is unavailable on this device.");
       }
-      persisted.current = parseSlip(raw);
-      setStorageError("");
+      persisted.current = parseSlip(snapshot.current);
       setLegs(persisted.current);
       setOwner(id);
-      loaded.current = true;
     };
-    void viewerAuth
-      .getSession()
-      .then((r) => read(r.data.session?.user.id ?? ""));
-    return onUserChange((id) => read(id ?? ""));
+    const sync = (e: StorageEvent | CustomEvent<{key:string; source:unknown}>) => {
+      const key = "key" in e ? e.key : e.detail.key;
+      if (viewer === null || (key !== null && key !== slipStorageKey(viewer))) return;
+      if (e instanceof CustomEvent && e.detail.source === snapshot) return;
+      read(viewer);
+    };
+    void viewerAuth.getSession().then(r => {
+      if (active && viewer === null) read(r.data.session?.user.id ?? "");
+    });
+    const stop = onUserChange(id => read(id ?? ""));
+    window.addEventListener("storage", sync);
+    window.addEventListener("vq:slip", sync as EventListener);
+    return () => {
+      active = false;
+      stop();
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("vq:slip", sync as EventListener);
+    };
   }, []);
 
   useEffect(() => {
-    if (!loaded.current || owner === null || legs === persisted.current) return;
+    if (owner === null || legs === persisted.current) return;
+    const key = slipStorageKey(owner);
     try {
-      localStorage.setItem(slipStorageKey(owner), JSON.stringify(legs));
-    } catch {
-      if (strict) {
-        setStorageError(
-          "Could not save this slip on your device. Changes reverted.",
-        );
+      const stored = localStorage.getItem(key);
+      if (stored !== snapshot.current) {
+        snapshot.current = stored;
+        persisted.current = parseSlip(stored);
         setLegs(persisted.current);
+        setStorageError("Your slip changed in another tab. Review it and try again.");
+        return;
       }
-      return;
+      const next = JSON.stringify(legs);
+      localStorage.setItem(key, next);
+      snapshot.current = next;
+      persisted.current = legs;
+      setStorageError("");
+      window.dispatchEvent(new CustomEvent("vq:slip", { detail: { key, source:snapshot } }));
+    } catch {
+      setStorageError("Could not save this slip on your device. Changes reverted.");
+      setLegs(persisted.current);
     }
-    persisted.current = legs;
-    setStorageError("");
-  }, [legs, owner, strict]);
+  }, [legs, owner]);
 
   const toggle = useCallback(
-    (leg: SlipLeg) => setLegs((s) => toggleLeg(s, leg)),
+    (leg: SlipLeg) => setLegs((s) => toggleLeg(s.filter(l => !legClosed(l, Date.now())), leg)),
     [],
   );
   const remove = useCallback(
@@ -184,9 +206,11 @@ export function LaySlipDock({
     }
   }
 
-  if (!slip.legs.length) return null;
+  const warning = slip.storageError ? <p role="alert">{slip.storageError}</p> : null;
+  if (!slip.legs.length) return warning;
   return (
     <>
+      {warning}
       <button
         type="button"
         className="lay-dock"

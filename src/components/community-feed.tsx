@@ -57,7 +57,7 @@ import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import ZoneSheetPins from "./zone-sheet-pins";
 import "./nba-matchup-sheet.css";
-import { DealerPostCard, DealerBookmark, useDealerPicks } from "./dealer-post-card";
+import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard } from "@/lib/dealer-post";
 import { useLaySlip } from "./lay-slip";
 import ZonePublicationCard from "./zone-publication-card";
@@ -942,7 +942,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   }, [uid, routePost, targetComment]);
   const [publisher, setPublisher] = useState<string>();
   const dealerPicks = useDealerPicks(rows, publisher);
-  const slip = useLaySlip(true);
+  const slip = useLaySlip();
   const epoch = useRef(0);
   const sessionUid = useRef<string | null | undefined>(undefined);
   useEffect(() => {
@@ -1822,6 +1822,7 @@ zoneSports.length > 1 ? (
                 )}
               </fieldset>
             </form>
+            {uid && <DealerBookmarks key={uid} uid={uid} />}
             {/* The member's saved lays and lay in progress live on /parlays. */}
             {zone2 ? null : (
               <p style={{ margin: "4px 0 8px" }}>
@@ -2186,7 +2187,7 @@ zoneSports.length > 1 ? (
                         >
                           <Share2 size={20} aria-hidden="true" />
                         </button>
-                        {card && uid && <DealerBookmark key={uid} uid={uid} postId={p.id} />}
+                        {card && uid && <DealerBookmark title={p.title} key={uid} uid={uid} postId={p.id} />}
                         <details className="post-options zone-more">
                           <summary aria-label="Post options">
                             <MoreHorizontal size={20} aria-hidden="true" />

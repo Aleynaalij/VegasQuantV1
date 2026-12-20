@@ -1,5 +1,6 @@
 // VQ Tonight: today's games across sports from the readers Home already uses, on the Eastern-time
 // product day. Pure helpers only; the component does the reads (see docs/product/vq-tonight-spec.md).
+import { gameHubPath } from "./game-hub-path";
 import type { Sport } from "./sports";
 
 export type TonightGame = {
@@ -98,7 +99,7 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
     if (!slugOk(g.slug) || !str(g.id) || !str(g.start_time) || !away || !home) return [];
     return [{
       sport, id: str(g.id), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
-      start: str(g.start_time), tbd: g.start_time_tbd === true, status: str(g.status) || null, href: `/${sport}/games/${g.slug}`,
+      start: str(g.start_time), tbd: g.start_time_tbd === true, status: str(g.status) || null, href: gameHubPath(sport, g.slug),
     }];
   });
 }

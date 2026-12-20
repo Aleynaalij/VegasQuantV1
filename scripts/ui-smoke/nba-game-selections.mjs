@@ -1,3 +1,4 @@
+import { seedSchedule } from "./seed-schedule.mjs";
 // Synthetic local fixtures only. All external requests are intercepted or blocked.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -68,6 +69,8 @@ try {
       home_score: null,
       updated_at: new Date().toISOString(),
     };
+    await seedSchedule(game);
+    await seedSchedule({...game, id:"game-b",slug:"fixture-b"});
     const pick = {
       id: "pick-a",
       game_id: game.id,
@@ -255,6 +258,7 @@ try {
           supersedes_id: pick.id,
           expires_at: new Date(Date.now() - 60000).toISOString(),
         });
+      await seedSchedule(game);
       await page.reload();
       await section.getByText("Fixture Selection A", { exact: true }).waitFor();
       assert.equal(

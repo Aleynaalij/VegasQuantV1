@@ -33,7 +33,7 @@ type Quote = {
 };
 export default function Membership() {
   return combinedViewer ? (
-    <Shell active="membership">
+    <Shell active="account">
       <CombinedAccountContent />
     </Shell>
   ) : (
@@ -875,9 +875,9 @@ function OrdinaryMembership() {
             </p>
             <p>
               You are buying sports analysis and tracking, not a wager or entry
-              into a prize pool. No outcome is guaranteed. See Help & Support
-              for the current billing and refund contact status; a monitored
-              request destination has not yet been confirmed. Cancellation stops
+              into a prize pool. No outcome is guaranteed. See <Link href="/support">Help &amp; Support</Link>
+              for billing and refund options. Direct support is unavailable;
+              a monitored request destination has not yet been confirmed. Cancellation stops
               future monthly renewals; it is separate from a refund request.
             </p>
           </div>

@@ -1,3 +1,4 @@
+import { gameHubPath } from "./game-hub-path";
 import type { LiveGame } from "./live-scores";
 import { pickAlert, type LiveBox, type SweatPick } from "./live-sweat";
 
@@ -76,7 +77,7 @@ export async function planAlerts(
         sport: c.sport,
         pick: c.id,
         message: message.slice(0, 200),
-        link: `/${c.sport}/games/${c.slug}`,
+        link: gameHubPath(c.sport, c.slug),
       });
   }
   return out;

@@ -73,6 +73,8 @@ try {
     await ctx.addInitScript(
       ({ uid, version }) => {
         sessionStorage.setItem("vq-prompt-shown", "fixture");
+        localStorage.setItem("vq-zone-bookmark:"+uid+":00000000-0000-4000-8000-000000000030","1");
+        localStorage.setItem("vq-zone-bookmark:another:00000000-0000-4000-8000-000000000022","Other user");
         localStorage.setItem("vq-app-refresh:" + uid, version);
         localStorage.setItem(
           "sb-127-auth-token",
@@ -158,6 +160,11 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base + "/community", { waitUntil: "networkidle" });
     await page.locator(`#post-${members[0].id}`).waitFor();
+    const saved = page.getByText("Dealer bookmarks on this device (1)", {exact:true});
+    await saved.click();
+    const bookmark = page.getByRole("link", {name:/Dealer post ·/});
+    assert.equal(await bookmark.getAttribute("href"), `/community?post=${dealerPosts[0].id}#post-${dealerPosts[0].id}`);
+    await saved.click();
     const tab = page.getByRole("tab", { name: "Dealer only", exact: true });
     assert.equal(
       await page.getByRole("tab", { name: "VIP lays", exact: true }).count(),

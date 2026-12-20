@@ -141,7 +141,7 @@ test("CBB mounts the member market watch using the already loaded sports_home re
   assert.match(display, /game\.neutral_site === true \? " vs\. " : " at "/);
   assert.match(
     display,
-    /\/ncaab\/games\/\$\{encodeURIComponent\(game.slug\)\}/,
+    /gameHubPath\("ncaab", game.slug\)/,
   );
   assert.doesNotMatch(display, /\.rpc\(|fetch\(/);
 });

@@ -1,3 +1,4 @@
+import { gameHubPath } from "./game-hub-path";
 /**
  * Live game day (owner, Oct 31 2026): scores for games in progress and today's finals, from ESPN's
  * public scoreboard, for every sport. Games leave the Home slate once they start; this keeps them on
@@ -176,8 +177,8 @@ export function sameGame(
 
 /** NHL and college matchup pages use the collector's slug: away and home abbreviations plus the ESPN id. */
 export const sportGameHref = (sport: "nhl" | "ncaab", g: LiveGame) =>
-  `/${sport}/games/${encodeURIComponent(
+  gameHubPath(sport,
     `${g.away.abbreviation}-${g.home.abbreviation}-${g.id}`
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, ""),
-  )}`;
+  );
