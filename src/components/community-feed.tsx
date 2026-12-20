@@ -59,7 +59,7 @@ import ZoneSheetPins from "./zone-sheet-pins";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, useDealerPicks } from "./dealer-post-card";
 import { dealerCard } from "@/lib/dealer-post";
-import { useLaySlip, LaySlipDock } from "./lay-slip";
+import { useLaySlip } from "./lay-slip";
 import ZonePublicationCard from "./zone-publication-card";
 import ReactionPicker, {
   useTypedReactions,
@@ -2329,7 +2329,6 @@ zoneSports.length > 1 ? (
           </>
         )}
       </div>
-      {uid && slip.owner === uid && <LaySlipDock slip={slip} />}
     </Shell>
   );
 }
