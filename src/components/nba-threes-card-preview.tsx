@@ -18,8 +18,11 @@ export function NbaThreesCardPreview({
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [retryToken, setRetryToken] = useState("");
-  const base = image?.src || `/api/nba/threes-card/${day}`;
-  const src = retryToken ? `${base}?retry=${retryToken}` : base;
+  // Version the artwork separately from the stable daily post and card ID.
+  const base = image?.src || `/api/nba/threes-card/${day}?v=2`;
+  const src = retryToken
+    ? `${base}${base.includes("?") ? "&" : "?"}retry=${retryToken}`
+    : base;
 
   function retry() {
     setLoaded(false);
