@@ -85,10 +85,13 @@ export function appearances(raw: Summary, event: string, league = "eng.1") {
     if (
       !r ||
       !t ||
-      !/^\d+$/.test(r.team.id) ||
-      r.team.id !== t.team.id ||
+      !/^\d+$/.test(r.team?.id) ||
+      r.team.id !== t.team?.id ||
       !/^\d+$/.test(t.score) ||
       !t.team.displayName ||
+      // Lower-tier cup ties can come without lineups: unverified, never a crash (a crash is
+      // retried as if it were network trouble, every run).
+      !Array.isArray(r.roster) ||
       r.roster.filter((p) => p.starter === true).length !== 11
     )
       return null;
