@@ -106,7 +106,15 @@ export function competitionReport(
   const raw = reason ? null : forecast(matches, h, a, start);
   // Only markets that beat this league's base rate in the walk-forward test are published; the
   // rest stay in the admin review queue (src/lib/competition-validation.ts).
-  const model = gateForecast(raw, league, now, validation);
+  const gated = gateForecast(raw, league, now, validation);
+  // The goals markets were validated on shot-based history: until every match in the year before
+  // kickoff has its stats stored (the backfill), they stay held. Home/draw/away is unaffected.
+  const year = rows.filter((g) => cutoff - Date.parse(g.start_time) <= 365 * DAY);
+  const withStats = year.every((g) => "stats" in g);
+  const model =
+    gated && !withStats
+      ? { ...gated, over: null, over15: null, btts: null }
+      : gated;
   return {
     id: game.id,
     start: game.start_time,

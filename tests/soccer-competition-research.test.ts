@@ -109,9 +109,18 @@ test("only markets that beat the league's base rate are published; the rest stay
       },
     },
   };
-  const cleared = competitionReport("esp.1", g, rows, now, 0, passing);
+  const stored = rows.map((x) => ({ ...x, stats: { hs: null, as: null, hst: null, ast: null, red: false } }));
+  const cleared = competitionReport("esp.1", g, stored, now, 0, passing);
   assert.equal(typeof cleared.model?.btts, "number");
   assert.equal(cleared.model?.over, null);
+  // Until the past year's stats are all stored, a passing goals market is still held.
+  const partial = stored.map((x, i) => (i === 3 ? fixture("esp.1", i + 1) : x));
+  const waiting = competitionReport("esp.1", g, partial, now, 0, passing);
+  assert.equal(waiting.model?.btts, null);
+  assert.equal(waiting.model?.p.length, 3);
+  // A match older than a year without stats does not hold anything.
+  const old = [...stored, fixture("esp.1", 400)];
+  assert.equal(typeof competitionReport("esp.1", g, old, now, 0, passing).model?.btts, "number");
   // A league with no passing test, or a test that is too old, publishes nothing.
   for (const table of [
     { ...VALIDATION, leagues: {} },

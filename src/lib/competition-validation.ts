@@ -23,23 +23,23 @@ export const VALIDATION: {
   to: string;
   leagues: Record<string, LeagueValidation>;
 } = {
-  // npx tsx scripts/research/competition-backtest.ts 2026-12-19
-  checked: "2026-12-19",
-  from: "2025-12-19",
-  to: "2026-12-18",
+  // npx tsx scripts/research/competition-backtest.ts 2026-12-20
+  checked: "2026-12-20",
+  from: "2025-12-20",
+  to: "2026-12-19",
   leagues: {
-    // Premier League: shots and red cards included, as in its production forecast.
-    "eng.1": { n: 356, markets: { x12: { model: 1.0504, base: 1.102, z: 3.93 }, over25: { model: 0.69, base: 0.6958, z: 0.7 }, over15: { model: 0.5126, base: 0.5207, z: 1.12 }, btts: { model: 0.6853, base: 0.6876, z: 0.35 } } },
-    "esp.1": { n: 367, markets: { x12: { model: 0.9826, base: 1.0646, z: 3.99 }, over25: { model: 0.6844, base: 0.6929, z: 0.59 }, over15: { model: 0.5221, base: 0.518, z: -0.35 }, btts: { model: 0.6899, base: 0.6828, z: -0.62 } } },
-    "fra.1": { n: 277, markets: { x12: { model: 1.0072, base: 1.0769, z: 3.09 }, over25: { model: 0.6847, base: 0.6923, z: 0.64 }, over15: { model: 0.5326, base: 0.5365, z: 0.33 }, btts: { model: 0.6869, base: 0.6909, z: 0.41 } } },
-    "ita.1": { n: 368, markets: { x12: { model: 0.955, base: 1.0707, z: 5.46 }, over25: { model: 0.7038, base: 0.6954, z: -0.88 }, over15: { model: 0.5658, base: 0.5625, z: -0.45 }, btts: { model: 0.6841, base: 0.6947, z: 1.43 } } },
-    "ger.1": { n: 284, markets: { x12: { model: 0.982, base: 1.0696, z: 3.53 }, over25: { model: 0.6411, base: 0.636, z: -0.28 }, over15: { model: 0.4498, base: 0.4402, z: -0.67 }, btts: { model: 0.6629, base: 0.6564, z: -0.52 } } },
-    "por.1": { n: 296, markets: { x12: { model: 0.9266, base: 1.0788, z: 5.66 }, over25: { model: 0.6882, base: 0.692, z: 0.25 }, over15: { model: 0.5752, base: 0.5854, z: 0.84 }, btts: { model: 0.7018, base: 0.6951, z: -0.74 } } },
-    "ned.1": { n: 293, markets: { x12: { model: 1.0237, base: 1.0904, z: 2.54 }, over25: { model: 0.643, base: 0.6583, z: 1.38 }, over15: { model: 0.3969, base: 0.4013, z: 0.48 }, btts: { model: 0.6523, base: 0.6541, z: 0.2 } } },
-    "tur.1": { n: 285, markets: { x12: { model: 0.963, base: 1.0598, z: 4.12 }, over25: { model: 0.6745, base: 0.6824, z: 0.48 }, over15: { model: 0.5097, base: 0.5263, z: 1.31 }, btts: { model: 0.6973, base: 0.694, z: -0.26 } } },
-    "ksa.1": { n: 352, markets: { x12: { model: 0.8877, base: 1.061, z: 7.69 }, over25: { model: 0.6949, base: 0.6848, z: -0.8 }, over15: { model: 0.5322, base: 0.5159, z: -1.68 }, btts: { model: 0.6892, base: 0.6897, z: 0.05 } } },
-    "sco.1": { n: 229, markets: { x12: { model: 0.9501, base: 1.0498, z: 3.89 }, over25: { model: 0.6735, base: 0.6856, z: 1.1 }, over15: { model: 0.5309, base: 0.517, z: -1.38 }, btts: { model: 0.6799, base: 0.6912, z: 1.82 } } },
-    "bra.1": { n: 361, markets: { x12: { model: 0.9996, base: 1.0409, z: 2.41 }, over25: { model: 0.703, base: 0.6967, z: -0.73 }, over15: { model: 0.5518, base: 0.5399, z: -1.52 }, btts: { model: 0.7039, base: 0.6922, z: -1.85 } } },
+    // Every league: team shots and red cards included, goals markets pulled toward the league rate.
+    "eng.1": { n: 361, markets: { x12: { model: 1.0493, base: 1.1011, z: 3.95 }, over25: { model: 0.6891, base: 0.6954, z: 1.14 }, over15: { model: 0.5095, base: 0.517, z: 1.43 }, btts: { model: 0.6834, base: 0.6868, z: 1.07 } } },
+    "esp.1": { n: 370, markets: { x12: { model: 0.9758, base: 1.0631, z: 4.92 }, over25: { model: 0.6829, base: 0.6926, z: 1.25 }, over15: { model: 0.5101, base: 0.5155, z: 0.73 }, btts: { model: 0.6826, base: 0.6842, z: 0.35 } } },
+    "fra.1": { n: 277, markets: { x12: { model: 0.9978, base: 1.0769, z: 3.93 }, over25: { model: 0.6762, base: 0.6923, z: 2.17 }, over15: { model: 0.5244, base: 0.5365, z: 2 }, btts: { model: 0.6854, base: 0.6909, z: 1.46 } } },
+    "ita.1": { n: 371, markets: { x12: { model: 0.9655, base: 1.0712, z: 6.3 }, over25: { model: 0.6955, base: 0.6952, z: -0.05 }, over15: { model: 0.5569, base: 0.5602, z: 0.8 }, btts: { model: 0.6885, base: 0.6947, z: 2.01 } } },
+    "ger.1": { n: 288, markets: { x12: { model: 0.9846, base: 1.0695, z: 4.17 }, over25: { model: 0.6339, base: 0.6358, z: 0.23 }, over15: { model: 0.4388, base: 0.4366, z: -0.34 }, btts: { model: 0.6532, base: 0.6543, z: 0.3 } } },
+    "por.1": { n: 297, markets: { x12: { model: 0.9297, base: 1.0803, z: 7 }, over25: { model: 0.6821, base: 0.6927, z: 1.18 }, over15: { model: 0.569, base: 0.5839, z: 2 }, btts: { model: 0.6934, base: 0.6951, z: 0.51 } } },
+    "ned.1": { n: 296, markets: { x12: { model: 1.013, base: 1.091, z: 3.27 }, over25: { model: 0.6445, base: 0.6581, z: 2.47 }, over15: { model: 0.401, base: 0.405, z: 0.65 }, btts: { model: 0.6511, base: 0.6539, z: 0.77 } } },
+    "tur.1": { n: 287, markets: { x12: { model: 0.9688, base: 1.0625, z: 5.08 }, over25: { model: 0.6702, base: 0.6847, z: 1.54 }, over15: { model: 0.511, base: 0.5287, z: 1.99 }, btts: { model: 0.6907, base: 0.6943, z: 0.69 } } },
+    "ksa.1": { n: 352, markets: { x12: { model: 0.8894, base: 1.061, z: 9.05 }, over25: { model: 0.6851, base: 0.6848, z: -0.04 }, over15: { model: 0.5207, base: 0.5159, z: -0.83 }, btts: { model: 0.6849, base: 0.6897, z: 1.16 } } },
+    "sco.1": { n: 233, markets: { x12: { model: 0.9538, base: 1.052, z: 4.49 }, over25: { model: 0.6775, base: 0.686, z: 1.37 }, over15: { model: 0.5236, base: 0.5178, z: -1.05 }, btts: { model: 0.687, base: 0.6913, z: 1.43 } } },
+    "bra.1": { n: 361, markets: { x12: { model: 0.9977, base: 1.0409, z: 3.02 }, over25: { model: 0.7047, base: 0.6967, z: -1.38 }, over15: { model: 0.5509, base: 0.5399, z: -1.85 }, btts: { model: 0.6979, base: 0.6922, z: -1.63 } } },
   },
 };
 
