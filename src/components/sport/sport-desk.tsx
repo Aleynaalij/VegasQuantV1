@@ -18,6 +18,7 @@ import { FrankAnniversaryFireworks } from "../frank-anniversary";
 import NhlScorers from "./nhl-scorers";
 import NhlShots from "./nhl-shots";
 import { SportRecordsBody } from "./sport-records";
+import { useIsAdmin } from "@/lib/use-admin";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
 import { deskStats } from "@/lib/desk-stats";
@@ -42,6 +43,7 @@ export default function SportDesk({
   /** The tabbed desk: a sport hero, then Games / Scorers + Shots or Lines / Research / Record tabs. */
   framed?: boolean;
 }) {
+  const admin = useIsAdmin();
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
@@ -202,7 +204,8 @@ export default function SportDesk({
         </>
       ),
     };
-    const tabs: DeskTab[] =
+    // Records are owner-only for now: members don't get the Record tab at all.
+    const tabs: DeskTab[] = (
       sport === "nhl"
         ? [
             {
@@ -298,7 +301,8 @@ export default function SportDesk({
               icon: BarChart3,
               panel: <SportRecordsBody sport="ncaab" compact />,
             },
-          ];
+          ]
+    ).filter((t) => admin === true || t.id !== "record");
     return (
       <div className="sport-home" data-sport={sport}>
         {sport === "nhl" && page && !error ? (

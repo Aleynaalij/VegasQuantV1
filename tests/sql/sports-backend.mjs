@@ -82,6 +82,14 @@ await db.exec("update public.sports_result_progress set checked_at=now()-interva
 assert.equal((await rpc('record_sport_result',withdrawn)).status,'CONFLICT');
 assert.equal((await rpc('sports_grade_market',mid)),'PENDING');
 assert.equal((await rpc('sports_records','nhl')).pending,1);
+// Owner-only records (20261220030000): anon can't execute, a member is refused, an admin reads the same counts.
+const recordBefore=await rpc('sports_records','nhl');
+await db.exec(readFileSync('supabase/migrations/20261220030000_records_owner_only.sql','utf8'));
+await db.exec('set role anon');await assert.rejects(rpc('sports_records','nhl'),/permission denied/);
+await db.exec("reset role;set app.member='yes';set app.age='yes';set role authenticated");await assert.rejects(rpc('sports_records','nhl'),/Records are private/);
+await db.exec("reset role;set app.admin='yes';set role authenticated");assert.deepEqual(await rpc('sports_records','nhl'),recordBefore);
+await db.exec("reset role;set app.admin='yes';set app.member='no';set app.age='no'");
+assert.equal((await db.query("select has_function_privilege('anon','public.nba_editorial_records()','execute') p")).rows[0].p,false);
 assert.equal((await db.query('select fingerprint from public.sports_results')).rows[0].fingerprint,original);
 assert.equal((await db.query("select count(*)::int n from private.sports_result_corrections where payload->>'status'='STATUS_SUSPENDED'")).rows[0].n,1);
 assert.equal((await db.query("select checked_at>now()-interval '1 minute' fresh from public.sports_result_progress")).rows[0].fresh,true);

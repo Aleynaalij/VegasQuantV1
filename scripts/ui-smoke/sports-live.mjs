@@ -388,9 +388,21 @@ for (const width of [390, 1280])
         waitUntil: "networkidle",
       });
       await p.getByRole("heading", { name: "Matchup not found" }).waitFor();
+      // Records are owner-only: members and signed-out visitors never request them.
       await p.goto(`${base}/${sport}/records`, { waitUntil: "networkidle" });
-      await p.locator(".sport-record").waitFor();
-      assert.match(await p.locator(".sport-record").innerText(), /Won\s*2/i);
+      await p.getByText("Records are private.", { exact: true }).waitFor();
+      assert.ok(
+        !calls.some(([n]) => n === "sports_records"),
+        `${label}: record requested without owner access`,
+      );
+      if (signedIn) {
+        await ctx.route("**/rest/v1/rpc/is_admin", (r) =>
+          r.fulfill({ json: true }),
+        );
+        await p.goto(`${base}/${sport}/records`, { waitUntil: "networkidle" });
+        await p.locator(".sport-record").waitFor();
+        assert.match(await p.locator(".sport-record").innerText(), /Won\s*2/i);
+      }
       assert.ok(
         calls.every(([, s]) => s === sport),
         `only ${sport} requested`,
