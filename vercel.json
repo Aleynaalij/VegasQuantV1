@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "claude/threes-recovery-smoke": false,
       "claude/records-owner-only": false,
       "claude/coppa-form": false,
       "claude/odds-api-caps": false,
