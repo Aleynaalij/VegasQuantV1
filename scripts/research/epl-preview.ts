@@ -6,6 +6,13 @@ import {
   type ModelMatch,
 } from "../../supabase/functions/soccer-paper/model";
 
+/**
+ * How far each goals market trusts the model over the league's own last-365-day rate (Mike, Dec 20).
+ * Chosen once, on all eleven leagues' Dec 2024 to Dec 2025 matches, before the Dec 2025 to Dec 2026
+ * test that decides publication: the fitted totals swing further than results bear out.
+ */
+export const SHRINK = { over: 0.7, over15: 0.75, btts: 0.5 } as const;
+
 export function forecast(
   history: ModelMatch[],
   home: string,
@@ -62,13 +69,19 @@ export function forecast(
       if (i + j >= 3) over += mass;
     }
   }
+  // The league's rate over the 365 days before the match day, smoothed (+1/+2) as in the test.
+  const year = prior.filter((m) => day - m.kickoff <= 365 * 86400000);
+  const rate = (hit: (m: ModelMatch) => boolean) =>
+    (year.filter(hit).length + 1) / (year.length + 2);
+  const blend = (model: number, w: number, base: number) =>
+    w * model + (1 - w) * base;
   return {
     p: p.map((x) => x / total),
     h,
     a,
-    btts: btts / total,
-    over15: over15 / total,
-    over: over / total,
+    btts: blend(btts / total, SHRINK.btts, rate((m) => m.hg > 0 && m.ag > 0)),
+    over15: blend(over15 / total, SHRINK.over15, rate((m) => m.hg + m.ag >= 2)),
+    over: blend(over / total, SHRINK.over, rate((m) => m.hg + m.ag >= 3)),
     n: prior.length,
   };
 }

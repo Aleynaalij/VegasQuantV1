@@ -5,6 +5,7 @@ import type { Competition } from "./soccer-competitions";
 import { matchState } from "./soccer-desk";
 import type { ModelMatch } from "../../supabase/functions/soccer-paper/model";
 import { VALIDATION, gateForecast } from "./competition-validation";
+import { readStats } from "../../supabase/functions/competition-sync/stats";
 
 const DAY = 86400000;
 const tournaments = new Set<Competition>([
@@ -58,7 +59,8 @@ export function competitionReport(
     for (const t of [g.home, g.away]) names.set(t.provider_id, t.name);
   const h = game.home.provider_id,
     a = game.away.provider_id;
-  // Score-only input. Disable the red-card weight and XI adjustments when no event feed is present.
+  // Scores plus each match's team shots and red cards, as the Premier League model reads them. A
+  // match without stored stats falls back to goals; no XI adjustments without lineups.
   const matches = rows.map(
     (g): ModelMatch => ({
       kickoff: Date.parse(g.start_time),
@@ -66,11 +68,7 @@ export function competitionReport(
       away: g.away.provider_id,
       hg: g.home_score!,
       ag: g.away_score!,
-      hs: null,
-      as: null,
-      hst: null,
-      ast: null,
-      red: false,
+      ...readStats((g as SportGame & { stats?: unknown }).stats),
       homeXI: [],
       awayXI: [],
     }),
@@ -108,7 +106,15 @@ export function competitionReport(
   const raw = reason ? null : forecast(matches, h, a, start);
   // Only markets that beat this league's base rate in the walk-forward test are published; the
   // rest stay in the admin review queue (src/lib/competition-validation.ts).
-  const model = gateForecast(raw, league, now, validation);
+  const gated = gateForecast(raw, league, now, validation);
+  // The goals markets were validated on shot-based history: until every match in the year before
+  // kickoff has its stats stored (the backfill), they stay held. Home/draw/away is unaffected.
+  const year = rows.filter((g) => cutoff - Date.parse(g.start_time) <= 365 * DAY);
+  const withStats = year.every((g) => "stats" in g);
+  const model =
+    gated && !withStats
+      ? { ...gated, over: null, over15: null, btts: null }
+      : gated;
   return {
     id: game.id,
     start: game.start_time,

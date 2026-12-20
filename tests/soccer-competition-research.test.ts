@@ -109,9 +109,18 @@ test("only markets that beat the league's base rate are published; the rest stay
       },
     },
   };
-  const cleared = competitionReport("esp.1", g, rows, now, 0, passing);
+  const stored = rows.map((x) => ({ ...x, stats: { hs: null, as: null, hst: null, ast: null, red: false } }));
+  const cleared = competitionReport("esp.1", g, stored, now, 0, passing);
   assert.equal(typeof cleared.model?.btts, "number");
   assert.equal(cleared.model?.over, null);
+  // Until the past year's stats are all stored, a passing goals market is still held.
+  const partial = stored.map((x, i) => (i === 3 ? fixture("esp.1", i + 1) : x));
+  const waiting = competitionReport("esp.1", g, partial, now, 0, passing);
+  assert.equal(waiting.model?.btts, null);
+  assert.equal(waiting.model?.p.length, 3);
+  // A match older than a year without stats does not hold anything.
+  const old = [...stored, fixture("esp.1", 400)];
+  assert.equal(typeof competitionReport("esp.1", g, old, now, 0, passing).model?.btts, "number");
   // A league with no passing test, or a test that is too old, publishes nothing.
   for (const table of [
     { ...VALIDATION, leagues: {} },
@@ -128,6 +137,32 @@ test("only markets that beat the league's base rate are published; the rest stay
   assert.deepEqual([...validatedMarkets("uefa.champions", now)], []);
   for (const l of Object.keys(VALIDATION.leagues))
     assert.ok(validatedMarkets(l, Date.parse(VALIDATION.checked)).has("x12"));
+});
+test("stored team shots change the forecast; missing or malformed stats fall back to goals", () => {
+  const rows = Array.from({ length: 305 }, (_, i) => fixture("esp.1", i + 1));
+  const g = fixture("esp.1", -1);
+  const plain = competitionReport("esp.1", g, rows, now).model!;
+  // Club 1 outshoots Club 2 heavily in every match: its attack rating rises with the shot proxy.
+  const shots = rows.map((r) => ({
+    ...r,
+    stats: r.home.provider_id === "1"
+      ? { hs: 22, as: 4, hst: 9, ast: 1, red: false }
+      : { hs: 4, as: 22, hst: 1, ast: 9, red: false },
+  }));
+  const withShots = competitionReport("esp.1", g, shots, now).model!;
+  assert.notDeepEqual(withShots.p, plain.p);
+  // Junk, partial or impossible counts are gaps: the forecast matches the score-only one.
+  const junk = [
+    { hs: "22", as: 4, hst: 9, ast: 1 },
+    { hs: 22, as: 4, hst: null, ast: 1 },
+    { hs: 5, as: 4, hst: 9, ast: 1 },
+    { hs: 0, as: 0, hst: 0, ast: 0 },
+    null,
+  ];
+  for (const stats of junk) {
+    const r = competitionReport("esp.1", g, rows.map((x) => ({ ...x, stats })), now).model!;
+    assert.deepEqual(r.p, plain.p);
+  }
 });
 test("cache intervals are bounded, adjacent and deterministic across leap days", () => {
   const blocks = historyBlocks(now);
