@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
+import { useIsAdmin } from "@/lib/use-admin";
 import type { NewSport } from "@/lib/sport-contract";
 import { SPORTS } from "@/lib/sports";
 import { Shell } from "../ui";
@@ -17,7 +18,7 @@ type Counts = {
   review?: number;
 };
 
-/** Each sport's published selections, derived from its confirmed-result grader. */
+/** Each sport's published selections, derived from its confirmed-result grader. Owner-only for now. */
 export default function SportRecords({ sport }: { sport: NewSport | "nba" }) {
   return (
     <Shell active="history" sport={sport}>
@@ -34,9 +35,12 @@ export function SportRecordsBody({
   sport: NewSport | "nba";
   compact?: boolean;
 }) {
+  const admin = useIsAdmin();
   const [counts, setCounts] = useState<Counts | null>(null),
     [error, setError] = useState(false);
   useEffect(() => {
+    // Records stay private until each sport's grading is audited; the RPCs refuse anyone else too.
+    if (admin !== true) return;
     let live = true,
       generation = 0;
     async function load() {
@@ -59,8 +63,17 @@ export function SportRecordsBody({
       clearInterval(timer);
       stop();
     };
-  }, [sport]);
+  }, [sport, admin]);
   const info = SPORTS[sport];
+  if (admin !== true)
+    return (
+      <div className="sport-game">
+        {compact ? null : <h1 className="sr-only">{info.name} record</h1>}
+        <p className="vq-soft-notice" role="status">
+          {admin === null ? "Checking access…" : "Records are private."}
+        </p>
+      </div>
+    );
   return (
     <div className="sport-game">
       {compact ? null : (
