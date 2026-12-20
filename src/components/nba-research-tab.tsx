@@ -75,7 +75,7 @@ export default function NbaResearchTab() {
         <p>
           Season trends from every box score we have recorded, today’s injury
           reports and FanDuel’s lines side by side. New NBA picks are paused.
-          Past selections remain in the NBA record.
+          Past selections remain in the private NBA record.
         </p>
       </header>
 

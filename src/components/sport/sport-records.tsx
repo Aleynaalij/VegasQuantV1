@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { viewerAuth } from "@/lib/viewer-auth";
+import { useIsAdmin } from "@/lib/use-admin";
 import { supabase } from "@/lib/supabase";
-import { onUserChange } from "@/lib/auth-user";
 import type { NewSport } from "@/lib/sport-contract";
 import { SPORTS } from "@/lib/sports";
 import { Shell } from "../ui";
@@ -36,24 +35,22 @@ export function SportRecordsBody({
   sport: NewSport | "nba";
   compact?: boolean;
 }) {
+  const admin = useIsAdmin();
   const [retry, setRetry] = useState(0);
   const [counts, setCounts] = useState<Counts | null>(null),
-    [gate, setGate] = useState<"guest" | "upgrade" | "error" | null>(null);
+    [gate, setGate] = useState<"private" | "error" | null>(null);
   useEffect(() => {
+    // Only a verified owner may request counts. The auth hook rechecks on account or MFA changes.
+    setGate(null);
+    setCounts(null);
+    if (admin !== true) return;
     let live = true,
       generation = 0;
     async function load() {
+      if (!live) return;
       const version = ++generation;
       const current = () => live && version === generation;
       try {
-        const session = await viewerAuth.getSession();
-        if (!current()) return;
-        if (session.error) throw session.error;
-        if (!session.data.session) {
-          setGate("guest");
-          setCounts(null);
-          return;
-        }
         const r = await (sport === "nba"
           ? supabase.rpc("nba_editorial_records")
           : supabase.rpc("sports_records", { p_sport: sport }));
@@ -61,24 +58,13 @@ export function SportRecordsBody({
         if (r.error) {
           if (r.status !== 401 && r.status !== 403 && r.error.code !== "42501")
             throw r.error;
-          setGate(r.status === 401 ? "guest" : "upgrade");
+          setGate("private");
+          live = false;
           setCounts(null);
           return;
         }
         if (!Number.isSafeInteger(r.data?.selections) || r.data.selections < 0)
           throw Error("Invalid record");
-        // The invoker aggregate cannot tell an RLS-filtered zero from a genuine empty record.
-        if (r.data.selections === 0) {
-          const access = await supabase.rpc("membership_status");
-          if (!current()) return;
-          if (access.error || typeof access.data?.allowed !== "boolean")
-            throw Error("Access unavailable");
-          if (!access.data.allowed) {
-            setGate("upgrade");
-            setCounts(null);
-            return;
-          }
-        }
         setGate(null);
         setCounts(r.data as Counts);
       } catch {
@@ -90,18 +76,24 @@ export function SportRecordsBody({
     }
     void load();
     const timer = setInterval(() => void load(), 60000);
-    const stop = onUserChange(() => {
-      setCounts(null);
-      setGate(null);
-      void load();
-    });
     return () => {
       live = false;
       clearInterval(timer);
-      stop();
     };
-  }, [sport, retry]);
+  }, [sport, retry, admin]);
   const info = SPORTS[sport];
+  if (admin !== true || gate === "private")
+    return (
+      <div className="sport-game">
+        {compact ? null : <h1 className="sr-only">{info.name} record</h1>}
+        <p className="vq-soft-notice" role="status">
+          {admin === null ? "Checking access…" : "Records are private."}
+        </p>
+        {admin !== null && (
+          <Link href="/membership">Sign in with a verified owner account →</Link>
+        )}
+      </div>
+    );
   return (
     <div className="sport-game">
       {compact ? null : (
@@ -114,14 +106,7 @@ export function SportRecordsBody({
           </p>
         </section>
       )}
-      {gate === "guest" || gate === "upgrade" ? (
-        <p className="vq-slate-empty">
-          <Link href="/membership">
-            {gate === "guest" ? "Sign in" : "Check membership access"} to view{" "}
-            {info.label} records →
-          </Link>
-        </p>
-      ) : gate === "error" ? (
+      {gate === "error" ? (
         <p role="alert" className="vq-slate-empty">
           The record could not load.{" "}
           <button

@@ -57,7 +57,9 @@ try {
       "/" + desk,
     );
     await go(`/${desk}/records`);
-    assert.match(await text(), /Sign in to view/i);
+    assert.match(await text(), /Records are private/);
+    assert.equal(await p.locator('.sport-game a[href="/membership"]').count(),1);
+    assert.equal(reads.some(path=>/\/(nba_editorial_records|sports_records)$/.test(path)),false);
   }
   assert.equal((await go("/not-found")).status(), 404);
   assert.equal(

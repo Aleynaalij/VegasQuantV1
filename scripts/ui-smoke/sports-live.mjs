@@ -391,11 +391,21 @@ for (const width of [390, 1280])
       if (missing.status() !== 404)
         await p.locator('meta[name="robots"][content*="noindex"]').first().waitFor({state:"attached"});
       await p.getByRole("heading", { name: /isn’t on the board/ }).waitFor();
+      // Records are owner-only: members and signed-out visitors never request them.
       await p.goto(`${base}/${sport}/records`, { waitUntil: "networkidle" });
+      await p.getByText("Records are private.", { exact: true }).waitFor();
+      assert.ok(
+        !calls.some(([n]) => n === "sports_records"),
+        `${label}: record requested without owner access`,
+      );
       if (signedIn) {
+        await ctx.route("**/rest/v1/rpc/is_admin", (r) =>
+          r.fulfill({ json: true }),
+        );
+        await p.goto(`${base}/${sport}/records`, { waitUntil: "networkidle" });
         await p.locator(".sport-record").waitFor();
         assert.match(await p.locator(".sport-record").innerText(), /Won\s*2/i);
-      } else await p.getByText(/Sign in to view .* records/).waitFor();
+      }
       assert.ok(
         calls.every(([, s]) => s === sport),
         `only ${sport} requested`,

@@ -21,6 +21,7 @@ import DeskResearch from "./sport/desk-research";
 import { DeskLink, type DeskTab } from "./sport/desk-frame";
 import { deskStats } from "@/lib/desk-stats";
 import { supabase } from "@/lib/supabase";
+import { useIsAdmin } from "@/lib/use-admin";
 import { americanPrice, type MoneylineRead } from "@/lib/home-props";
 import {
   gameLines,
@@ -72,6 +73,7 @@ export default function NbaHome({
   framed?: boolean;
   showPropFinderPromo?: boolean;
 } = {}) {
+  const admin = useIsAdmin();
   const [scores, setScores] = useState<LiveGame[] | null>(null);
   const [games, setGames] = useState<SlateGame[]>([]),
     [researchGames, setResearchGames] = useState<NbaGame[]>([]),
@@ -481,7 +483,8 @@ export default function NbaHome({
         icon: BarChart3,
         panel: <SportRecordsBody sport="nba" compact />,
       },
-    ];
+      // Records are owner-only for now: members don't get the tab at all.
+    ].filter((t) => admin === true || t.id !== "record");
     return (
       <div className="nba-home sport-home">
         <DashboardContext.Provider

@@ -13,7 +13,9 @@ insert into public.nba_result_progress values(1,'FINAL'),(2,'CONFLICT'),(3,'FINA
 insert into private.fixture_grades values(1,'WIN'),(2,'WIN'),(3,'PUSH'),(4,'VOID'),(5,'WIN'),(6,'WIN');
 alter table public.nba_editorial_picks enable row level security;
 grant select on public.nba_editorial_picks,public.nba_result_progress,public.nba_games to anon,authenticated;
-create policy member_read on public.nba_editorial_picks for select to anon,authenticated using(current_setting('test.member',true)='yes');`);
+create policy member_read on public.nba_editorial_picks for select to anon,authenticated using(current_setting('test.member',true)='yes');
+grant usage on schema private to anon,authenticated;
+create function private.is_admin()returns boolean language sql as $$select current_setting('app.admin',true)='yes'$$;`);
 await db.exec(
   readFileSync(
     "supabase/migrations/20261031183000_nba_editorial_records.sql",
@@ -49,7 +51,33 @@ const finalized = await read();
 assert.equal(finalized.win, 2);
 assert.equal(finalized.pending, 2);
 assert.equal(finalized.review, 0);
+// Owner-only records (20261220030000): anon can't execute, a member is refused, an admin reads the same counts.
+await db.exec("reset role");
+await db.exec(
+  readFileSync(
+    "supabase/migrations/20261220030000_records_owner_only.sql",
+    "utf8",
+  ),
+);
+await db.exec("set role anon");
+await assert.rejects(read(), /permission denied/);
+await db.exec("reset role;set role authenticated");
+await assert.rejects(read(), /Records are private/);
+await db.exec("reset role;set app.admin='yes';set role authenticated");
+assert.deepEqual(await read(), finalized);
+// The rollback reopens them to anon with the same counts.
+// This fixture has no sports tables, so skip body checks for the sports_records half of the rollback.
+await db.exec("reset role;set app.admin='no';set check_function_bodies=off");
+await db.exec(
+  readFileSync(
+    "supabase/rollback/20261220030000_records_owner_only.sql",
+    "utf8",
+  ),
+);
+await db.exec("set role authenticated");
+assert.deepEqual(await read(), finalized);
+await db.exec("reset role");
 console.log(
-  "PASS NBA records: RLS, current revisions only, existing grade, conflict/confirmation pending, push/void and derived updates",
+  "PASS NBA records: RLS, current revisions only, existing grade, conflict/confirmation pending, push/void, derived updates and owner-only access",
 );
 await db.close();

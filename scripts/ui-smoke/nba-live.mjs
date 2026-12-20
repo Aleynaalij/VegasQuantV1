@@ -354,9 +354,20 @@ for (const width of [390, 1280]) {
       );
     }
     await p.clock.install({ time: Date.now() });
+    // Records are owner-only: a member or visitor sees the notice; the signed-in pass then checks
+    // the owner's view, including the one-minute refresh.
     await p.goto(base + "/nba/records", { waitUntil: "networkidle" });
-    await p.getByRole("heading", { name: "NBA record", exact: true }).waitFor();
+    await p.getByText("Records are private.", { exact: true }).waitFor();
+    assert.equal(await p.locator(".sport-record").count(), 0);
+    assert.doesNotMatch(await p.locator("body").innerText(), /No NBA selections have been published yet/);
     if (signedIn) {
+      await ctx.route("**/rest/v1/rpc/is_admin", (r) =>
+        r.fulfill({ json: true }),
+      );
+      await p.goto(base + "/nba/records", { waitUntil: "networkidle" });
+      await p
+        .getByRole("heading", { name: "NBA record", exact: true })
+        .waitFor();
       await p.waitForFunction(
         () => document.querySelector(".sport-record dd")?.textContent === "2",
       );
@@ -365,11 +376,6 @@ for (const width of [390, 1280]) {
       await p.waitForFunction(
         () => document.querySelector(".sport-record dd")?.textContent === "3",
       );
-    } else {
-      const gate = p.getByRole("link", { name: /Sign in to view NBA records/i });
-      assert.equal(await gate.getAttribute("href"), "/membership");
-      assert.equal(await p.locator(".sport-record").count(), 0);
-      assert.doesNotMatch(await p.locator("body").innerText(), /No NBA selections have been published yet/);
     }
     assert.deepEqual(errors, [], label);
     await ctx.close();
