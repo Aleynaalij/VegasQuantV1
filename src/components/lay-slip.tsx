@@ -28,7 +28,9 @@ import {
  * The slip lives on this device, per account (a different sign-in gets its own slip). Storage can
  * be unavailable (private mode): the slip still works for the visit.
  */
-export function useLaySlip() {
+export function useLaySlip(strict = false) {
+  const [storageError, setStorageError] = useState("");
+  const persisted = useRef<SlipLeg[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
   const [legs, setLegs] = useState<SlipLeg[]>([]);
   const loaded = useRef(false);
@@ -41,7 +43,9 @@ export function useLaySlip() {
       } catch {
         /* storage blocked */
       }
-      setLegs(parseSlip(raw));
+      persisted.current = parseSlip(raw);
+      setStorageError("");
+      setLegs(persisted.current);
       setOwner(id);
       loaded.current = true;
     };
@@ -52,13 +56,21 @@ export function useLaySlip() {
   }, []);
 
   useEffect(() => {
-    if (!loaded.current || owner === null) return;
+    if (!loaded.current || owner === null || legs === persisted.current) return;
     try {
       localStorage.setItem(slipStorageKey(owner), JSON.stringify(legs));
     } catch {
-      /* storage blocked */
+      if (strict) {
+        setStorageError(
+          "Could not save this slip on your device. Changes reverted.",
+        );
+        setLegs(persisted.current);
+      }
+      return;
     }
-  }, [legs, owner]);
+    persisted.current = legs;
+    setStorageError("");
+  }, [legs, owner, strict]);
 
   const toggle = useCallback(
     (leg: SlipLeg) => setLegs((s) => toggleLeg(s, leg)),
@@ -73,13 +85,19 @@ export function useLaySlip() {
     [],
   );
   const clear = useCallback(() => setLegs([]), []);
-  return { legs, toggle, remove, flip, clear };
+  return { legs, toggle, remove, flip, clear, owner, storageError, setLegs };
 }
 
 export type LaySlipApi = ReturnType<typeof useLaySlip>;
 
 /** The floating slip above the tab bar; tap to open the full slip sheet. */
-export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:boolean }) {
+export function LaySlipDock({
+  slip,
+  desk = false,
+}: {
+  slip: LaySlipApi;
+  desk?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState("");
@@ -100,6 +118,7 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
   }, [slip.legs.length]);
 
   const openLegs = slip.legs.filter((l) => !legClosed(l, now));
+  const entertainment = openLegs.some((l) => l.inclusive);
   const closed = slip.legs.length - openLegs.length;
   const started = slip.legs.filter(
     (leg) => Date.parse(leg.tipoff) <= now,
@@ -139,7 +158,7 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
 
   // Saved on the account: the server rebuilds every leg from FanDuel's current quote.
   async function save() {
-    if (saving) return;
+    if (saving || entertainment) return;
     setSaving(true);
     setNote("");
     try {
@@ -184,14 +203,31 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
             slip
           </b>
           <small>
-            {desk && openLegs.length === 1 ? [openLegs[0].player, openLegs[0].side, openLegs[0].line, openLegs[0].stat].join(" ") : price == null
-              ? openLegs.length < 2
-                ? "Add one more leg to combine"
-                : "Combined price unavailable"
-              : `Combined at quoted prices ${fmtOdds(price)}`}
+            {entertainment
+              ? "Entertainment · markets unconfirmed"
+              : desk && openLegs.length === 1
+                ? [
+                    openLegs[0].player,
+                    openLegs[0].side,
+                    openLegs[0].line,
+                    openLegs[0].stat,
+                  ].join(" ")
+                : price == null
+                  ? openLegs.length < 2
+                    ? "Add one more leg to combine"
+                    : "Combined price unavailable"
+                  : `Combined at quoted prices ${fmtOdds(price)}`}
           </small>
         </span>
-        <span className="lay-dock-go">{desk ? <>View<span> &amp; save</span> slip</> : "View slip"}</span>
+        <span className="lay-dock-go">
+          {desk && !entertainment ? (
+            <>
+              View<span> &amp; save</span> slip
+            </>
+          ) : (
+            "View slip"
+          )}
+        </span>
       </button>
       <dialog
         ref={sheet}
@@ -247,10 +283,12 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
                       className="lay-side is-over"
                       title={l.book ? `${l.book} price` : undefined}
                     >
-                      O {l.line} {l.stat}
+                      {l.inclusive ? l.line + "+" : "O " + l.line} {l.stat}
                     </span>
                   )}
-                  <span className="lay-leg-price">{fmtOdds(legPrice(l))}</span>
+                  <span className="lay-leg-price">
+                    {!l.inclusive && fmtOdds(legPrice(l))}
+                  </span>
                   <button
                     type="button"
                     className="lay-leg-remove"
@@ -272,19 +310,27 @@ export function LaySlipDock({ slip, desk=false }: { slip: LaySlipApi; desk?:bool
             <b>{price == null ? "—" : fmtOdds(price)}</b>
           </div>
           <p className="lay-fine">
-            Combined from each leg&rsquo;s quoted price (FanDuel; soccer legs
-            use the best book quoting them); books price same-game legs
-            differently, so treat it as a reference. Tap O/U to switch sides
-            (soccer props are over only). Save lay keeps it in Saved prop lays. To use Gambly,
-            copy your recorded selections and paste them there. This does not
-            verify current lines or prices; review any changes before using them. Research, not a wager confirmation or a guarantee. 21+.
+            {entertainment ? (
+              "Entertainment targets are saved on this device only. Exact markets are unconfirmed. Remove these targets to save a priced lay."
+            ) : (
+              <>
+                Combined from each leg&rsquo;s quoted price (FanDuel; soccer
+                legs use the best book quoting them); books price same-game legs
+                differently, so treat it as a reference. Tap O/U to switch sides
+                (soccer props are over only). Save lay keeps it in Saved prop
+                lays. To use Gambly, copy your recorded selections and paste
+                them there. This does not verify current lines or prices; review
+                any changes before using them. Research, not a wager
+                confirmation or a guarantee. 21+.
+              </>
+            )}
           </p>
           <div className="lay-actions">
             <button
               type="button"
               className="lay-save"
               onClick={save}
-              disabled={saving || openLegs.length < 2}
+              disabled={saving || entertainment || openLegs.length < 2}
             >
               {saving ? "Saving…" : "Save lay"}
             </button>

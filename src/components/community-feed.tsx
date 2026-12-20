@@ -57,6 +57,9 @@ import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import ZoneSheetPins from "./zone-sheet-pins";
 import "./nba-matchup-sheet.css";
+import { DealerPostCard, DealerBookmark, useDealerPicks } from "./dealer-post-card";
+import { dealerCard } from "@/lib/dealer-post";
+import { useLaySlip, LaySlipDock } from "./lay-slip";
 import ZonePublicationCard from "./zone-publication-card";
 import ReactionPicker, {
   useTypedReactions,
@@ -937,6 +940,9 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   useEffect(() => {
     if (uid && routePost && targetComment) setOpenComments(routePost);
   }, [uid, routePost, targetComment]);
+  const [publisher, setPublisher] = useState<string>();
+  const dealerPicks = useDealerPicks(rows, publisher);
+  const slip = useLaySlip(true);
   const epoch = useRef(0);
   const sessionUid = useRef<string | null | undefined>(undefined);
   useEffect(() => {
@@ -951,6 +957,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       setBody("");
       setBusy(false);
       setUid(id);
+      setPublisher(undefined);
       setRows([]);
       // Nothing from the previous account survives a switch: its lays (an admin also sees hidden
       // ones), author photos and profile.
@@ -998,8 +1005,8 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       targetPost && !dealerOnly
         ? supabase.rpc("community_post", { p_id: targetPost })
         : Promise.resolve({ data: null, error: null }),
-      // Members view: the verified Dealer feed names the publisher whose posts are left out.
-      membersOnly
+      // Use the server's Dealer identity in every view; a handle is not provenance.
+      !dealerOnly
         ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: 1 })
         : Promise.resolve({ data: null, error: null }),
     ]);
@@ -1020,6 +1027,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     }
     setFeedError("");
     setFetched(((r.data || []) as Post[]).length);
+    setPublisher((dealerOnly ? r.data : dealer.data)?.[0]?.user_id);
     const dealerId: string | undefined = membersOnly
       ? (dealer.data as { user_id?: string }[] | null)?.[0]?.user_id
       : undefined;
@@ -1907,12 +1915,27 @@ zoneSports.length > 1 ? (
               ) : (
                 (() => {
                   const p = item.post;
+                  const card = dealerCard(p, publisher, dealerPicks);
                   return (
                     <article
-                      className={`zone-post ${p.id === targetPost ? "linked-post" : ""}`}
+                      className={`zone-post ${card ? "dealer-shell " + (card.variant === "pick_update" ? card.status : "") : ""} ${p.id === targetPost ? "linked-post" : ""}`}
                       id={`post-${p.id}`}
                       key={p.id}
                     >
+                      {card ? (
+                        <DealerPostCard
+                          post={p}
+                          card={card}
+                          slip={slip}
+                          uid={uid}
+                          profileHref={memberProfileLink(p.user_id)}
+                          follow={p.user_id !== uid && !(zone2 && p.following) ? (
+                            <button disabled={busy} aria-pressed={p.following} onClick={() => void follow(p)}>
+                              {p.following ? "Following" : "Follow"}
+                            </button>
+                          ) : null}
+                        />
+                      ) : <>
                       <header className="zone-post-head">
                         <Link
                           className="zone-author"
@@ -2043,6 +2066,7 @@ zoneSports.length > 1 ? (
                         </p>
                       )}
                       </Zone2Publication>
+                      </>}
                       {p.photo_path ? (
                         <div
                           className="zone-media"
@@ -2162,6 +2186,7 @@ zoneSports.length > 1 ? (
                         >
                           <Share2 size={20} aria-hidden="true" />
                         </button>
+                        {card && uid && <DealerBookmark key={uid} uid={uid} postId={p.id} />}
                         <details className="post-options zone-more">
                           <summary aria-label="Post options">
                             <MoreHorizontal size={20} aria-hidden="true" />
@@ -2304,6 +2329,7 @@ zoneSports.length > 1 ? (
           </>
         )}
       </div>
+      {uid && slip.owner === uid && <LaySlipDock slip={slip} />}
     </Shell>
   );
 }
