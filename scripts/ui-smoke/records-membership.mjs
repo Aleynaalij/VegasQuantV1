@@ -45,6 +45,9 @@ const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: "ap
 const text = (page) => page.evaluate(() => document.body.innerText);
 
 // ---------- Records ----------
+// Records are owner-only: the count checks run as an administrator.
+const owner = { signedIn: true };
+const ownerRoute = { "**/rest/v1/rpc/is_admin": json(true) };
 const recordRpc = { nhl: "**/rest/v1/rpc/sports_records", ncaab: "**/rest/v1/rpc/sports_records", nba: "**/rest/v1/rpc/nba_editorial_records" };
 async function shownCounts(page) {
   return page.locator("dl.sport-record > div").evaluateAll((rows) =>
@@ -58,7 +61,7 @@ for (const sport of ["nhl", "ncaab", "nba"]) {
     ? { selections: 10, win: 4, loss: 3, push: 0, void: 1, pending: 2, review: 1 }
     : { selections: 10, win: 4, loss: 3, push: 1, void: 1, pending: 1 };
   await open(`${path}: every published selection is accounted for${sport === "nba" ? ", and review is shown" : ""}`, {
-    routes: { [recordRpc[sport]]: json(counts) },
+    ...owner, routes: { ...ownerRoute, [recordRpc[sport]]: json(counts) },
   }, async ({ page, fail }) => {
     await page.goto(BASE + path, { waitUntil: "networkidle" });
     await page.locator("dl.sport-record").waitFor();
@@ -68,7 +71,7 @@ for (const sport of ["nhl", "ncaab", "nba"]) {
     if (sport === "nba" && !/1 in review/.test(await text(page))) fail("pending selections held for review are not identified");
   });
   await open(`${path}: empty, error and pending-only states`, {
-    routes: { [recordRpc[sport]]: async (r) => {
+    ...owner, routes: { ...ownerRoute, [recordRpc[sport]]: async (r) => {
       const n = (globalThis.__recCalls = (globalThis.__recCalls || 0) + 1);
       return n === 1 ? r.fulfill({ json: { selections: 0, win: 0, loss: 0, push: 0, void: 0, pending: 0, review: 0 } }) : r.fulfill({ status: 500, json: { message: "synthetic" } });
     } },
@@ -82,7 +85,7 @@ for (const sport of ["nhl", "ncaab", "nba"]) {
   });
 }
 await open("/nhl/records: pending-only record never shows a win/loss rate", {
-  routes: { [recordRpc.nhl]: json({ selections: 2, win: 0, loss: 0, push: 0, void: 0, pending: 2, review: 0 }) },
+  ...owner, routes: { ...ownerRoute, [recordRpc.nhl]: json({ selections: 2, win: 0, loss: 0, push: 0, void: 0, pending: 2, review: 0 }) },
 }, async ({ page, fail }) => {
   await page.goto(BASE + "/nhl/records", { waitUntil: "networkidle" });
   await page.locator("dl.sport-record").waitFor();
@@ -152,7 +155,7 @@ for (const [name, signedIn, access, status] of [
     await page.screenshot({ path: `/tmp/trust-membership-${name.replaceAll(" ", "-")}.png`, fullPage: true });
   });
 
-for (const path of ["/history", "/performance"])
+for (const path of ["/history", "/performance", "/nba/records", "/nhl/records", "/ncaab/records"])
   for (const [name, signedIn, admin] of [["signed out", false, false], ["member", true, false], ["admin", true, true]])
     await open(`${path}: unchanged ${name} access`, { signedIn, routes: { "**/rest/v1/rpc/is_admin": json(admin) } }, async ({ page, fail }) => {
       await page.goto(BASE + path, { waitUntil: "networkidle" });
