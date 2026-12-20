@@ -62,3 +62,36 @@ test("daily card keeps transient failures separate from missing data and renders
     globalThis.fetch = original;
   }
 });
+
+test("volume PNG includes the last matchup even on a full 15-game slate", async () => {
+  const original = globalThis.fetch;
+  const day = "2026-11-07";
+  const games = Array.from({ length: 15 }, () => ({
+    away: "AAA",
+    home: "BBB",
+    tipoff: "2026-11-08T00:00:00Z",
+  }));
+  const lines = Array.from({ length: 8 }, (_, i) => ({
+    player: "Synthetic Long Player Name " + i,
+    team: "AAA",
+    games: 3,
+    tpa: 10 - i,
+    tpm: 4 - i / 2,
+  }));
+  globalThis.fetch = async () =>
+    Response.json({ day, games, attempted: lines, made: lines });
+  async function render() {
+    const res = await GET(new Request(`https://example.test/${day}`), {
+      params: Promise.resolve({ day }),
+    });
+    assert.equal(res.status, 200);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  try {
+    const first = await render();
+    games[14].home = "CCC";
+    assert.ok(!first.equals(await render()), "the last game was omitted");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
