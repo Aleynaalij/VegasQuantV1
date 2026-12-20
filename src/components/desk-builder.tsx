@@ -28,8 +28,10 @@ export default function Builder({
           {active.map((l) => (
             <li key={l.key}>
               <span>
-                <b>{l.player}</b> {l.side} {l.line} {l.stat} (
-                {fmtOdds(legPrice(l))})<small>{l.game}</small>
+                <b>{l.player}</b>{" "}
+                {l.inclusive ? l.line + "+" : l.side + " " + l.line} {l.stat}
+                {!l.inclusive && " (" + fmtOdds(legPrice(l)) + ")"}
+                <small>{l.game}</small>
               </span>
               <CheckCircle2 size={20} />
             </li>

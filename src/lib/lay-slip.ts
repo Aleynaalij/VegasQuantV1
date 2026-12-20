@@ -34,6 +34,8 @@ export function propStat(sport: PropSport, market: string): string | undefined {
 export type SlipSide = "over" | "under";
 
 export type SlipLeg = {
+  /** An inclusive, unpriced entertainment target. Never a quoted Over. */
+  inclusive?: true;
   /** The Prop Finder row key (player · market · game). */
   key: string;
   player: string;
@@ -73,7 +75,7 @@ export const slipStorageKey = (owner: string) =>
   `vq-lay-slip-v1:${owner || "guest"}`;
 
 /** A leg's family: the same player and stat may appear only once on a slip. */
-const family = (l: Pick<SlipLeg, "player" | "stat" | "sport">) =>
+export const slipFamily = (l: Pick<SlipLeg, "player" | "stat" | "sport">) =>
   `${l.sport ?? "nba"}|${l.player.trim().toLowerCase()}|${l.stat}`;
 
 export function hasLeg(slip: SlipLeg[], key: string) {
@@ -86,7 +88,7 @@ export function hasLeg(slip: SlipLeg[], key: string) {
  */
 export function toggleLeg(slip: SlipLeg[], leg: SlipLeg): SlipLeg[] {
   if (hasLeg(slip, leg.key)) return slip.filter((l) => l.key !== leg.key);
-  const rest = slip.filter((l) => family(l) !== family(leg));
+  const rest = slip.filter((l) => slipFamily(l) !== slipFamily(leg));
   if (rest.length >= SLIP_MAX) return slip;
   return [...rest, leg];
 }
@@ -96,7 +98,8 @@ export function removeLeg(slip: SlipLeg[], key: string) {
 }
 
 /** Whether a leg can switch to the other side. Soccer props are quoted over only. */
-export const canFlip = (l: Pick<SlipLeg, "sport">) => l.sport !== "soccer";
+export const canFlip = (l: Pick<SlipLeg, "sport" | "inclusive">) =>
+  !l.inclusive && l.sport !== "soccer";
 
 export function flipLeg(slip: SlipLeg[], key: string): SlipLeg[] {
   return slip.map((l) =>
@@ -170,12 +173,26 @@ export function combinedPrice(slip: SlipLeg[], now: number): number | null {
 export const fmtOdds = (p: number | null) =>
   p == null ? "—" : p > 0 ? `+${p}` : String(p);
 
+export const sleeperMarkets = {
+  player_reception_yds: ["REC YDS", "receiving yards"],
+  player_pass_yds: ["PASS YDS", "passing yards"],
+  player_rush_yds: ["RUSH YDS", "rushing yards"],
+  player_receptions: ["REC", "receptions"],
+} as const;
+export function inclusiveCopy(l: SlipLeg) {
+  const metric = Object.values(sleeperMarkets).find(
+    ([abbr]) => abbr === l.stat,
+  );
+  return l.player + " " + l.line + "+ " + (metric?.[1] ?? l.stat);
+}
+
 /** Plain text for copying or sharing the slip. */
 export function slipText(slip: SlipLeg[], now: number) {
   const open = slip.filter((l) => !legClosed(l, now));
-  const lines = open.map(
-    (l) =>
-      `• ${l.player} ${l.side === "over" ? "over" : "under"} ${l.line} ${l.stat} (${l.sport ? `${l.sport.toUpperCase()} · ` : ""}${l.game}) ${fmtOdds(legPrice(l))}`,
+  const lines = open.map((l) =>
+    l.inclusive
+      ? inclusiveCopy(l)
+      : `• ${l.player} ${l.side === "over" ? "over" : "under"} ${l.line} ${l.stat} (${l.sport ? `${l.sport.toUpperCase()} · ` : ""}${l.game}) ${fmtOdds(legPrice(l))}`,
   );
   return [
     `My lay · ${open.length} ${open.length === 1 ? "leg" : "legs"}`,
@@ -223,6 +240,19 @@ export function parseSlip(raw: string | null): SlipLeg[] {
       continue;
     const market = typeof l.key === "string" ? l.key.split("|")[1] : "";
     const expiry = l.expiresAt;
+    const inclusive = l.inclusive === true;
+    if (
+      inclusive &&
+      (sport !== "nfl" ||
+        l.side !== "over" ||
+        l.over !== null ||
+        l.under !== null ||
+        !Number.isInteger(l.line) ||
+        Number(l.line) < 1 ||
+        !Object.hasOwn(sleeperMarkets, market) ||
+        sleeperMarkets[market as keyof typeof sleeperMarkets][0] !== l.stat)
+    )
+      continue;
     if (
       sport !== "nba" &&
       (!isStr(expiry, 40) || !Number.isFinite(Date.parse(expiry)))
@@ -235,7 +265,8 @@ export function parseSlip(raw: string | null): SlipLeg[] {
       l.athleteId.length <= 20 &&
       (sport === "nba"
         ? l.stat === "PTS" || l.stat === "REB"
-        : typeof l.stat === "string" && propStat(sport, market) === l.stat) &&
+        : inclusive ||
+          (typeof l.stat === "string" && propStat(sport, market) === l.stat)) &&
       isNum(l.line) &&
       (l.side === "over" || l.side === "under") &&
       isPrice(l.over) &&
@@ -247,11 +278,13 @@ export function parseSlip(raw: string | null): SlipLeg[] {
     )
       out.push({
         key: l.key,
+        ...(inclusive ? { inclusive: true as const } : {}),
         player: l.player,
         athleteId: l.athleteId,
         ...(sport !== "nba" && typeof expiry === "string"
           ? { sport, expiresAt: expiry }
           : {}),
+        ...(sport === "nba" && isStr(expiry, 40) ? { expiresAt: expiry } : {}),
         ...(sport === "nba" &&
         isStr(l.observedAt, 40) &&
         Number.isFinite(Date.parse(l.observedAt))
@@ -276,6 +309,7 @@ export function parseSlip(raw: string | null): SlipLeg[] {
  * best current book). Prices are never sent.
  */
 export function saveRequest(slip: SlipLeg[], now: number) {
+  if (slip.some((l) => l.inclusive && !legClosed(l, now))) return [];
   return slip
     .filter((l) => !legClosed(l, now))
     .map((l) => {

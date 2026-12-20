@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useState } from "react";
+import { ticketItems, type TicketItem } from "@/lib/dealer-post";
 import { MARK_PATHS } from "./brand-mark";
 import GamblyLink from "./gambly-link";
 import {
@@ -21,13 +22,18 @@ import "./zone-publication-card.css";
  * Original nba-threes image rendering remains completely separate and unchanged. */
 export default function ZonePublicationCard({
   post,
+  renderCard,
+  canTransfer = true,
 }: {
+  canTransfer?: boolean;
+  renderCard?: (items?: TicketItem[], open?: boolean) => React.ReactNode;
   post: PublicationPost;
 }) {
   const releaseId = zoneSleeperReleaseId(post);
   const [ticket, setTicket] = useState<{
     postId: string;
     releaseId: string;
+    items: TicketItem[];
     data: NonNullable<ReturnType<typeof verifiedZoneSleeper>>;
   } | null>(null);
   const [canCopySleeper, setCanCopySleeper] = useState(false);
@@ -48,7 +54,12 @@ export default function ZonePublicationCard({
         .maybeSingle();
       if (controller.signal.aborted || error || !data) return;
       const result = verifiedZoneSleeper(post, data);
-      if (result) setTicket({ postId: post.id, releaseId: id, data: result });
+      if (result) setTicket({
+        postId: post.id,
+        releaseId: id,
+        data: result,
+        items: ticketItems(data.candidates.slice(1), data.expires_at),
+      });
     }
     void read();
     return () => controller.abort();
@@ -249,6 +260,7 @@ export default function ZonePublicationCard({
       data-research-preview={research || undefined}
       aria-label={`${label} Vegas Quant publication`}
     >
+      {renderCard ? renderCard(sleeper ? ticket?.items : undefined, !!sleeper && canCopySleeper && Date.now() < sleeper.expiresAt) : <>
       {!research && (
         <p className="publication-time">
           {stamp}
@@ -456,6 +468,7 @@ export default function ZonePublicationCard({
           </ol>
         )}
       </details>
+      </>}
       <div className="publication-controls">
         <button
           type="button"
@@ -470,13 +483,14 @@ export default function ZonePublicationCard({
             url="https://gambly.com/"
             selection={sleeper.copyText}
             label="Copy parlay & open Gambly ↗"
+            allowTransfer={() => Date.now() < sleeper.expiresAt}
             beforeOpen={async () => Date.now() < sleeper.expiresAt}
           />
         )}
         {sleeper && Date.now() >= sleeper.expiresAt && (
           <p>Pregame copying closed at kickoff.</p>
         )}
-        {!releaseId && !!p.legs.length && (
+        {canTransfer && !releaseId && !!p.legs.length && (
           <>
             <button
               type="button"

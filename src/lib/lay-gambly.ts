@@ -1,4 +1,9 @@
-import { layLineCurrent, legClosed, type SlipLeg } from "./lay-slip";
+import {
+  inclusiveCopy,
+  layLineCurrent,
+  legClosed,
+  type SlipLeg,
+} from "./lay-slip";
 
 const stats = {
   nba: { PTS: "points", REB: "rebounds" },
@@ -44,6 +49,10 @@ export function gamblySlipSelection(
     const player = clean(leg.player);
     const game = clean(leg.game);
     if (!market || !player || !game || !Number.isFinite(leg.line)) return null;
+    if (leg.inclusive) {
+      lines.push(inclusiveCopy(leg));
+      continue;
+    }
     lines.push(
       `${sport.toUpperCase()}: ${player} ${leg.side} ${leg.line} ${market} (${game}, ${gameDate.format(new Date(leg.tipoff))} ET)`,
     );

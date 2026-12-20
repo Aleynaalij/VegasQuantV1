@@ -44,7 +44,7 @@ export function nbaEditorialCopy(
   return `${p.player} ${nbaEditorialMarket(p).toLowerCase()}`;
 }
 export function nbaEditorialOpen(
-  p: NbaEditorialPick,
+  p: Pick<NbaEditorialPick, "game" | "expires_at">,
   now: number,
   superseded: boolean,
 ) {
