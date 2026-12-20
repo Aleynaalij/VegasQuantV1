@@ -159,7 +159,7 @@ export const productPages = {
       ],
       [
         "Questions and closure",
-        "See Help & Support for current contact status. Account includes permanent deletion after password verification. Deletion ends access and cancels linked recurring memberships without a refund. Uninstalling alone does not cancel a subscription or delete an account.",
+        "For account, billing or privacy questions, email us through Help & Support. Account includes permanent deletion after password verification. Deletion ends access and cancels linked recurring memberships without a refund. Uninstalling alone does not cancel a subscription or delete an account.",
       ],
     ],
   },
@@ -214,10 +214,6 @@ export const productPages = {
       [
         "Privacy and account deletion",
         "Signed-in members can permanently delete their account in Account using their current password and typed DELETE confirmation. Successful deletion removes account data and cancels linked recurring memberships without a refund. Save any personal records first; a dedicated data-export flow is not available. If deletion fails after billing cancellation, your account remains and the form explains how to retry.",
-      ],
-      [
-        "Private billing and safety requests",
-        "Direct support is unavailable. The malfunction report is for technical issues only. Do not send payment details, identity documents or private requests through The Zone.",
       ],
     ],
   },

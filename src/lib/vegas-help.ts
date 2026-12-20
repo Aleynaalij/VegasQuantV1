@@ -111,7 +111,7 @@ export const helpTopics: HelpTopic[] = [
       "disclaimer",
     ],
     answer:
-      "Vegas Quant is a product of JourneyBuilt, LLC. Help and legal links are available in the footer: About, FAQs, Support, Privacy, Terms and Responsible play. Use Support for the currently available contact route; do not assume an email inbox or SMS support is active. Ask Vegas cannot inspect accounts or payments.",
+      "Vegas Quant is a product of JourneyBuilt, LLC. Help and legal links are available in the footer: About, FAQs, Support, Privacy, Terms and Responsible play. Open Support to email us about access, billing, refunds, privacy or safety without signing in. Ask Vegas cannot inspect accounts or payments.",
     href: "/support",
     link: "Open Help & Support",
   },

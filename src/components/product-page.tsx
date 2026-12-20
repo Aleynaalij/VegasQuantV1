@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SupportContact from "./support-contact";
 import { Shell } from "./ui";
 import BrandMark from "./brand-mark";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
@@ -24,6 +25,7 @@ export default function ProductPage({ kind }: { kind: ProductPageKey }) {
             </div>
           )}
         </header>
+        {kind === "support" && <SupportContact />}
         <nav aria-label="Help and policies">
           {Object.entries(productPages).map(([key, value]) => (
             <Link

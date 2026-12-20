@@ -160,7 +160,9 @@ for (const [name, signedIn, access, status] of [
     const t = await text(page);
     if (/public\s+official record/i.test(t)) fail("promises public official history");
     if (!/records are currently restricted to administrators/i.test(t)) fail("missing record access limitation");
-    if (!access.allowed && !/monitored\s+request destination has not yet been confirmed/i.test(t)) fail("missing honest support contact status");
+    const support = page.getByRole("link", { name: "contact support", exact: true });
+    if (!(await support.isVisible()) || (await support.getAttribute("href")) !== "/support")
+      fail("missing private account and billing support link");
     await page.screenshot({ path: `/tmp/trust-membership-${name.replaceAll(" ", "-")}.png`, fullPage: true });
   });
 

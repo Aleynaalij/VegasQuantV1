@@ -79,10 +79,26 @@ try {
   assert.doesNotMatch(await text(), /Original published pick/);
   await go("/sweat/unknown");
   await p.getByRole("heading", { name: /isn’t on the board/ }).waitFor();
+  const checkSupport = async () => {
+    const region = p.getByRole("region", { name: "Private support" });
+    const link = region.getByRole("link");
+    await link.waitFor();
+    const email = (await link.innerText()).trim();
+    assert.match(email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    const url = new URL(await link.getAttribute("href"));
+    assert.equal(url.protocol, "mailto:");
+    assert.equal(url.pathname, email);
+    assert.deepEqual([...url.searchParams], [["subject", "Vegas Quant support"]]);
+    assert.match(await region.innerText(), /No sign-in or age verification is required/);
+    assert.ok(await region.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    return email;
+  };
   await go("/support");
   assert.match(await text(), /Age verification may also be required/);
+  const supportEmail = await checkSupport();
   await go("/support/report");
-  assert.match(await text(), /Locked out/);
+  assert.equal(await checkSupport(), supportEmail);
+  assert.match(await text(), /Reports do not send email/);
   await go("/admin");
   assert.equal(await p.locator('a[href="/admin/engagement"]').count(), 0);
   for (const sport of ["nba", "nfl"]) {
@@ -181,7 +197,10 @@ try {
   await go("/nba");
   await p.locator('.age-access-gate a[href="/support/report"]').click();
   await p.getByRole("heading", { name: "Report a malfunction" }).waitFor();
-  assert.match(await text(), /cannot accept private billing/);
+  await p.setViewportSize({ width: 320, height: 740 });
+  assert.equal(await checkSupport(), supportEmail);
+  await go("/support");
+  assert.equal(await checkSupport(), supportEmail);
   assert.deepEqual(errors, []);
   console.log("PASS: account alias and restricted-account support guidance");
 } finally {

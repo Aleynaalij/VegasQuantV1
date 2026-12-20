@@ -440,7 +440,7 @@ try {
     await admin.page.getByRole("button", { name: "Mark in review" }).click();
     await admin.page.getByText("Marked in review", { exact: false }).waitFor();
     await admin.page
-      .getByText("Support email not connected", { exact: false })
+      .getByText("Malfunction reports are not forwarded by email", { exact: false })
       .waitFor();
     await fits(admin.page);
     assert.deepEqual(
