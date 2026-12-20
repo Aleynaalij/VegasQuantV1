@@ -325,7 +325,7 @@ try {
     await p.waitForFunction(() => { const img = document.querySelector("#post-threes .zone-card img"); return img?.complete && img.naturalWidth === 1080; });
     assert.equal(
       await p.locator("#post-threes .zone-card img").getAttribute("src"),
-      "/api/nba/threes-card/2026-10-31",
+      "/api/nba/threes-card/2026-10-31?v=2",
     );
     assert.ok(
       await p.evaluate(
