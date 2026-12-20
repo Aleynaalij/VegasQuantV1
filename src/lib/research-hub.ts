@@ -1,3 +1,4 @@
+import { gameHubPath } from "./game-hub-path";
 import { isSport, type Sport } from "./sports";
 export const TOPICS = [
   "all",
@@ -215,7 +216,5 @@ export function eventFinding(
     : null;
 }
 export function eventHref(e: ResearchEvent) {
-  return e.sport === "nfl"
-    ? `/matchups/${encodeURIComponent(e.slug)}`
-    : `/${e.sport}/games/${encodeURIComponent(e.slug)}`;
+  return gameHubPath(e.sport, e.slug);
 }

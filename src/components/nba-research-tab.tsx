@@ -74,8 +74,8 @@ export default function NbaResearchTab() {
         <h1>NBA research</h1>
         <p>
           Season trends from every box score we have recorded, today’s injury
-          reports and FanDuel’s lines side by side. We are not publishing NBA
-          picks yet: this is the evidence, and the read is yours.
+          reports and FanDuel’s lines side by side. New NBA picks are paused.
+          Past selections remain in the private NBA record.
         </p>
       </header>
 

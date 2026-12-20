@@ -81,3 +81,14 @@ export function sportFromLabel(value: string | null | undefined): Sport | null {
   const key = (value || "").trim().toLowerCase();
   return isSport(key) ? key : null;
 }
+
+export function recoveryDesk(path: string | null) {
+  const [, root, sub] = (path || "").split("/");
+  const key = root === "game" ? sub : root;
+  if (isSport(key)) return {sport:key, ...SPORTS[key]};
+  if (key === "soccer" || key === "ufc" || key === "boxing") {
+    return {home:"/" + key, label:key === "ufc" ? "UFC" : key === "boxing" ? "Boxing" : "Soccer",
+      soccer:key==="soccer", ufc:key==="ufc", boxing:key==="boxing"};
+  }
+  return {sport:"nfl" as const, ...SPORTS.nfl};
+}

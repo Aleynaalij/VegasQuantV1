@@ -120,7 +120,10 @@ try {
         }}
       });
     });
+    const recoveredUrl = requests[3];
+    const savedRequest = page.waitForRequest(r => r.resourceType() === "fetch" && r.url() === recoveredUrl);
     await page.getByRole("button",{name:"Save image"}).click();
+    await savedRequest;
     await page.waitForFunction(()=>window.sharedFile);
     assert.match(await page.evaluate(()=>window.sharedFile), /2026-11-08/);
     assert.equal(await page.locator("dialog[open], [role=alert]").count(),0);

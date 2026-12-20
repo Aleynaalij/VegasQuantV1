@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { onUserChange } from "@/lib/auth-user";
+import Link from "next/link";
 import { useIsAdmin } from "@/lib/use-admin";
+import { supabase } from "@/lib/supabase";
 import type { NewSport } from "@/lib/sport-contract";
 import { SPORTS } from "@/lib/sports";
 import { Shell } from "../ui";
@@ -18,7 +18,7 @@ type Counts = {
   review?: number;
 };
 
-/** Each sport's published selections, derived from its confirmed-result grader. Owner-only for now. */
+/** Each sport's published selections, derived from its confirmed-result grader. */
 export default function SportRecords({ sport }: { sport: NewSport | "nba" }) {
   return (
     <Shell active="history" sport={sport}>
@@ -36,42 +36,62 @@ export function SportRecordsBody({
   compact?: boolean;
 }) {
   const admin = useIsAdmin();
+  const [retry, setRetry] = useState(0);
   const [counts, setCounts] = useState<Counts | null>(null),
-    [error, setError] = useState(false);
+    [gate, setGate] = useState<"private" | "error" | null>(null);
   useEffect(() => {
-    // Records stay private until each sport's grading is audited; the RPCs refuse anyone else too.
+    // Only a verified owner may request counts. The auth hook rechecks on account or MFA changes.
+    setGate(null);
+    setCounts(null);
     if (admin !== true) return;
     let live = true,
       generation = 0;
     async function load() {
+      if (!live) return;
       const version = ++generation;
-      const r = await (sport === "nba"
-        ? supabase.rpc("nba_editorial_records")
-        : supabase.rpc("sports_records", { p_sport: sport }));
-      if (!live || version !== generation) return;
-      setError(!!r.error);
-      if (!r.error && r.data) setCounts(r.data as Counts);
+      const current = () => live && version === generation;
+      try {
+        const r = await (sport === "nba"
+          ? supabase.rpc("nba_editorial_records")
+          : supabase.rpc("sports_records", { p_sport: sport }));
+        if (!current()) return;
+        if (r.error) {
+          if (r.status !== 401 && r.status !== 403 && r.error.code !== "42501")
+            throw r.error;
+          setGate("private");
+          live = false;
+          setCounts(null);
+          return;
+        }
+        if (!Number.isSafeInteger(r.data?.selections) || r.data.selections < 0)
+          throw Error("Invalid record");
+        setGate(null);
+        setCounts(r.data as Counts);
+      } catch {
+        if (current()) {
+          setCounts(null);
+          setGate("error");
+        }
+      }
     }
     void load();
     const timer = setInterval(() => void load(), 60000);
-    const stop = onUserChange(() => {
-      setCounts(null);
-      void load();
-    });
     return () => {
       live = false;
       clearInterval(timer);
-      stop();
     };
-  }, [sport, admin]);
+  }, [sport, retry, admin]);
   const info = SPORTS[sport];
-  if (admin !== true)
+  if (admin !== true || gate === "private")
     return (
       <div className="sport-game">
         {compact ? null : <h1 className="sr-only">{info.name} record</h1>}
         <p className="vq-soft-notice" role="status">
           {admin === null ? "Checking access…" : "Records are private."}
         </p>
+        {admin !== null && (
+          <Link href="/membership">Sign in with a verified owner account →</Link>
+        )}
       </div>
     );
   return (
@@ -86,9 +106,19 @@ export function SportRecordsBody({
           </p>
         </section>
       )}
-      {error ? (
+      {gate === "error" ? (
         <p role="alert" className="vq-slate-empty">
-          The record could not load.
+          The record could not load.{" "}
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => {
+              setGate(null);
+              setRetry((n) => n + 1);
+            }}
+          >
+            Retry
+          </button>
         </p>
       ) : !counts ? (
         <p role="status" className="vq-slate-empty">

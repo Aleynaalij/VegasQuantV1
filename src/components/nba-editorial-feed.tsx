@@ -102,7 +102,7 @@ export default function NbaEditorialFeed() {
         )}
         {!loading && !error && !allowed && (
           <p>
-            <Link href="/account">Sign in to see NBA selections →</Link>
+            <Link href="/membership">Sign in to see NBA selections →</Link>
           </p>
         )}
         {!loading && !error && allowed && !picks.length && (

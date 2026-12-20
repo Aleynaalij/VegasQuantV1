@@ -13,6 +13,7 @@ const accountPaths = new Set([
   "/privacy",
   "/terms",
   "/support",
+  "/support/report",
   "/faq",
   "/responsible-play",
 ]);
@@ -155,7 +156,8 @@ function OrdinaryAgeAccessBoundary({
             </button>
             <p>
               <Link href="/account/verify-age">Age verification</Link> ·{" "}
-              <Link href="/support">Help & support</Link>
+              <Link href="/support">Help & support</Link> ·{" "}
+              <Link href="/support/report">Report a problem</Link>
             </p>
           </>
         ) : (
@@ -172,7 +174,8 @@ function OrdinaryAgeAccessBoundary({
               Manage account
             </Link>
             <p>
-              <Link href="/support">Help & support</Link>
+              <Link href="/support">Help & support</Link> ·{" "}
+              <Link href="/support/report">Report a problem</Link>
             </p>
           </>
         )}

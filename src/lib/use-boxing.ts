@@ -39,7 +39,7 @@ export function boxingCheckedAt(bouts: Pick<BoxingBout, "seen_at">[]): number | 
 
 /** True when the schedule has not been confirmed recently: the feed is behind or down. */
 export function boxingStale(checkedAt: number | null, now: number): boolean {
-  return checkedAt != null && now - checkedAt > BOXING_SEEN_MAX_AGE;
+  return checkedAt != null && (!Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt >= BOXING_SEEN_MAX_AGE);
 }
 
 /**
@@ -49,8 +49,10 @@ export function boxingStale(checkedAt: number | null, now: number): boolean {
  * once its start is well past.
  */
 export function boxingBoard(bouts: BoxingBout[], now: number): BoxingBout[] {
-  const latest = boxingCheckedAt(bouts) ?? now;
-  return bouts
+  const valid = bouts.filter(b => Number.isFinite(Date.parse(b.starts_at)) && Date.parse(b.seen_at) <= now);
+  const latest = boxingCheckedAt(valid) ?? now;
+  return valid
+    .map(b => b.live && boxingStale(Date.parse(b.seen_at), now) ? {...b, live: false} : b)
     .filter(
       (b) =>
         /^[0-9]{1,12}$/.test(b.id) &&
@@ -70,12 +72,11 @@ export function boxingBoard(bouts: BoxingBout[], now: number): BoxingBout[] {
 }
 
 export function useBoxing() {
-  const [bouts, setBouts] = useState<BoxingBout[]>([]),
+  const [schedule, setBouts] = useState<BoxingBout[]>([]),
     [state, setState] = useState<"loading" | "ready" | "error">("loading"),
     [quotes, setQuotes] = useState<FightQuoteRow[]>([]),
     [lines, setLines] = useState<LinesState>("loading"),
     [now, setNow] = useState(Date.now),
-    [checkedAt, setCheckedAt] = useState<number | null>(null),
     [retry, setRetry] = useState(0),
     [fighters, setFighters] = useState<Map<string, ApprovedFighter>>(
       () => new Map(),
@@ -110,8 +111,7 @@ export function useBoxing() {
         if (!live) return;
         if (r.error || !Array.isArray(r.data)) throw new Error("bouts");
         setNow(Date.now());
-        setCheckedAt(boxingCheckedAt(r.data as BoxingBout[]));
-        setBouts(boxingBoard(r.data as BoxingBout[], Date.now()));
+        setBouts((r.data as BoxingBout[]).filter(b => Date.parse(b.seen_at) <= Date.now()));
         setState("ready");
       } catch {
         if (live) setState((s) => (s === "ready" ? s : "error"));
@@ -119,6 +119,7 @@ export function useBoxing() {
     }
     void load();
     const t = setInterval(() => {
+      setNow(Date.now());
       if (document.visibilityState === "visible") void load();
     }, 30000);
     return () => {
@@ -127,8 +128,23 @@ export function useBoxing() {
     };
   }, [retry]);
 
+  // The clock must advance even when the feed fails or the tab was suspended.
+  const checkedAt = boxingCheckedAt(schedule);
+  const stale = boxingStale(checkedAt, now);
+  const bouts = boxingBoard(schedule, now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const expiry = Math.min(...schedule.map(b => Date.parse(b.seen_at) + BOXING_SEEN_MAX_AGE).filter(t => t > now));
+    const timer = Number.isFinite(expiry) ? setTimeout(tick, Math.max(0, expiry - Date.now())) : undefined;
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [schedule, now]);
+
   const ids = bouts
-    .filter((b) => !b.live && boxingPricesAllowed(b.id))
+    .filter((b) => !stale && !b.live && Date.parse(b.starts_at) > now && boxingPricesAllowed(b.id))
     .map((b) => b.id)
     .join();
   useEffect(() => {
@@ -189,7 +205,6 @@ export function useBoxing() {
     };
   }, [ids, retry]);
 
-  const stale = boxingStale(checkedAt, now);
   return {
     bouts,
     state,

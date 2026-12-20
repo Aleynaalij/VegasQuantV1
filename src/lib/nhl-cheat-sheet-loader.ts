@@ -1,3 +1,4 @@
+import { gameHubPath } from "./game-hub-path";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nhlBuilderMarkets, nhlPregameGames } from "./builder-markets";
@@ -241,7 +242,7 @@ export async function loadNhlCheatSheet(
         .update(JSON.stringify(["nhl", l.athleteId, row]))
         .digest("base64url")
         .slice(0, 24);
-      rows.push({ ...row, id, href: `/nhl/games/${l.slug}` });
+      rows.push({ ...row, id, href: gameHubPath("nhl", l.slug) });
     }
   }
   rows.sort(

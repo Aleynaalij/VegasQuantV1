@@ -358,6 +358,8 @@ for (const width of [390, 1280]) {
     // the owner's view, including the one-minute refresh.
     await p.goto(base + "/nba/records", { waitUntil: "networkidle" });
     await p.getByText("Records are private.", { exact: true }).waitFor();
+    assert.equal(await p.locator(".sport-record").count(), 0);
+    assert.doesNotMatch(await p.locator("body").innerText(), /No NBA selections have been published yet/);
     if (signedIn) {
       await ctx.route("**/rest/v1/rpc/is_admin", (r) =>
         r.fulfill({ json: true }),

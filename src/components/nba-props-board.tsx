@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
-import { combinedViewer } from "@/lib/viewer-auth";
+import { combinedViewer, viewerAuth } from "@/lib/viewer-auth";
 import { noAccess, type Access } from "@/lib/membership";
 import { nbaNickname, nbaWhen } from "@/lib/nba-home";
 import { loadSlate, type Slate } from "@/lib/nba-tonight";
@@ -741,12 +741,13 @@ export function NbaPropsBoardView({
         let t: Teaser | null = null,
           sum: typeof summary = null;
         if (!status.allowed) {
-          const row = await supabase
+          const { data: { session } } = await viewerAuth.getSession();
+          const row = session ? await supabase
             .from("nba_prop_teaser")
             .select("computed_at,total,rows")
             .eq("id", 1)
-            .maybeSingle();
-          if (!row.error && row.data)
+            .maybeSingle() : null;
+          if (row && !row.error && row.data)
             t = {
               computedAt: row.data.computed_at,
               total: row.data.total,
@@ -806,6 +807,15 @@ export function NbaPropsBoardView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Back/forward can change filters without remounting this board.
+  useEffect(() => {
+    const stat = params.get("stat");
+    setMarket(stat === "reb" ? "player_rebounds" : stat === "pts" ? "player_points" : "all");
+    setGame(params.get("game") || "all");
+    setSort(SORTS.find(s => s.key === params.get("sort"))?.key ?? "gap");
+    setQuery(current => current.trim() === (params.get("q") || "") ? current : params.get("q") || "");
+  }, [params]);
+
   // Keep the view in the address bar, so a filtered board can be shared or reopened.
   useEffect(() => {
     const u = new URL(window.location.href);
@@ -823,7 +833,8 @@ export function NbaPropsBoardView({
     );
     set("sort", sort, "gap");
     set("game", game, "all");
-    window.history.replaceState(null, "", u.toString());
+    if (u.href !== window.location.href)
+      window.history.replaceState(null, "", u.toString());
   }, [query, market, sort, game]);
 
   const rows = useMemo(

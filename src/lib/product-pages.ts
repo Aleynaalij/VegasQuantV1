@@ -108,26 +108,26 @@ export const productPages = {
       ],
       [
         "Retention and choices",
-        "Account-linked information remains while your account and associated features are in use. Account deletion removes your login, profile/photo, community content, saved selections, personal tracking, notification and phone records, and in-app billing records. Linked recurring memberships are canceled immediately; no refund is issued. Published Vegas Quant research and official results remain. Stripe receipts, provider security logs and backups follow provider retention policies. A reviewed retention schedule and data-export flow remain launch requirements.",
+        "Account-linked information remains while your account and associated features are in use. Account deletion removes your login, profile/photo, community content, saved selections, personal tracking, notification and phone records, and in-app billing records. Linked recurring memberships are canceled immediately; no refund is issued. Published Vegas Quant research and official results remain. Stripe receipts, provider security logs and backups follow provider retention policies. Account data export is not available.",
       ],
       [
         "Privacy requests",
-        "Help & Support shows the current contact status; a monitored JourneyBuilt support contact is still being prepared. Signed-in members can permanently delete their account in Account after password verification. Administrator accounts must transfer access first. Signing out, uninstalling or removing a home-screen shortcut does not delete server-side account information.",
+        "See Help & Support for account and privacy assistance. Signed-in members can permanently delete their account in Account after password verification. Administrator accounts must transfer access first. Signing out, uninstalling or removing a home-screen shortcut does not delete server-side account information.",
       ],
       [
         "Independent age verification",
-        "Vegas Quant is preparing Stripe Identity age verification for new and existing accounts. When activated, users continue to Stripe to capture a government-issued photo ID and matching selfie. Stripe processes identity and facial information; the server uses the verified birth date to check 21+. Vegas Quant stores the outcome, provider reference, policy/consent version and timestamps, without storing ID photos, selfies or full birth dates. An incomplete, failed or unknown result cannot grant verified access. Account deletion requests provider redaction where supported; processing must finish first, and Stripe redaction can take up to four days. Billing cancellation, account deletion and policy/support pages remain available during the age gate. Provider consent and retention rules also apply.",
+        "When independent age verification is required, users continue to Stripe Identity to capture a government-issued photo ID and matching selfie. Stripe processes identity and facial information; the server uses the verified birth date to check 21+. Vegas Quant stores the outcome, provider reference, policy/consent version and timestamps, without storing ID photos, selfies or full birth dates. An incomplete, failed or unknown result cannot grant verified access. Account deletion requests provider redaction where supported; processing must finish first, and Stripe redaction can take up to four days. Billing cancellation, account deletion and policy/support pages remain available during the age gate. Provider consent and retention rules also apply.",
       ],
       [
         "Audience and changes",
-        "Vegas Quant is intended for adults 21 and older. The signup declaration is self-attestation. Independent ID-and-selfie age verification is being prepared for all new and existing accounts; it is not active until provider setup and activation are complete. We will update this notice when practices change. The native app will require a separate review of all SDKs and Apple privacy declarations before release.",
+        "Vegas Quant is intended for adults 21 and older. The signup declaration is self-attestation. Accounts may also require an independent ID and selfie check. We will update this notice when practices change.",
       ],
     ],
   },
   terms: {
     title: "Terms of use",
     intro:
-      "Vegas Quant · JourneyBuilt, LLC · Version 2026-10-14. These terms describe the current service. Native-app purchase terms will be reviewed before release.",
+      "Vegas Quant · JourneyBuilt, LLC · Version 2026-10-14. These terms describe the current service.",
     sections: [
       [
         "Using the service",
@@ -159,7 +159,7 @@ export const productPages = {
       ],
       [
         "Questions and closure",
-        "See Help & Support for current contact status. Account includes permanent deletion after password verification. Deletion ends access and cancels linked recurring memberships without a refund. Uninstalling alone does not cancel a subscription or delete an account. These terms and the final contact, retention and purchase policies need a legal review before App Store submission.",
+        "For account, billing or privacy questions, email us through Help & Support. Account includes permanent deletion after password verification. Deletion ends access and cancels linked recurring memberships without a refund. Uninstalling alone does not cancel a subscription or delete an account.",
       ],
     ],
   },
@@ -214,10 +214,6 @@ export const productPages = {
       [
         "Privacy and account deletion",
         "Signed-in members can permanently delete their account in Account using their current password and typed DELETE confirmation. Successful deletion removes account data and cancels linked recurring memberships without a refund. Save any personal records first; a dedicated data-export flow is not available. If deletion fails after billing cancellation, your account remains and the form explains how to retry.",
-      ],
-      [
-        "Contacting us (not available yet)",
-        "Direct contact isn’t available yet: a monitored support address hasn’t been set up for this product, so there is no email, form or response time to offer today. It will be added here once it is. Until then, the help above covers account access, billing and safety. Please don’t post private requests in The Zone.",
       ],
     ],
   },

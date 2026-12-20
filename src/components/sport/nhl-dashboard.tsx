@@ -1,4 +1,5 @@
 "use client";
+import { gameHubPath } from "@/lib/game-hub-path";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -120,7 +121,7 @@ function Prop({
   const { game, team, player, leg, quote, projection: p, scorer: r } = row;
   const picked = active.find((l) => l.key === row.key);
   const full =
-    slipFull(slip.legs) &&
+    slipFull(slip.legs.filter(l => !legClosed(l, Date.now()))) &&
     !slip.legs.some(
       (l) =>
         l.sport === "nhl" &&
@@ -297,7 +298,7 @@ function Finder({
           </button>
         </nav>
       )}
-      {slipFull(slip.legs) && (
+      {slipFull(slip.legs.filter(l => !legClosed(l, Date.now()))) && (
         <p>Slip full · Remove a leg to add another.</p>
       )}
       {matches.length > 0 && (
@@ -356,7 +357,7 @@ function Match({
           {g.slug && (
             <Link
               prefetch={false}
-              href={"/nhl/games/" + encodeURIComponent(g.slug)}
+              href={gameHubPath("nhl", g.slug)}
             >
               Open matchup →
             </Link>

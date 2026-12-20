@@ -19,8 +19,6 @@ import AutomaticResultCard, {
 } from "./automatic-result-card";
 import BillsWinningSlip from "./bills-winning-slip";
 import ParlayWorkshop from "./parlay-workshop";
-import dynamic from "next/dynamic";
-const WeekendMoneylineCard = dynamic(() => import("./weekend-moneyline-card"));
 import PublishedLegBoard from "./published-leg-board";
 import CandidateTracker, { type CandidateRelease } from "./candidate-tracker";
 import { feedTimeline } from "@/lib/feed-timeline";
@@ -111,23 +109,17 @@ export default function ResearchFeed() {
       if (legs.error) failures.push("Selections could not refresh.");
       else {
         let list = (legs.data || []) as CandidateRelease[];
-        if (zoneView === "Parlays" || zoneView === "Wins") {
+        // Render historical recaps only when their release is actually in the archive.
+        if (zoneView === "Parlays") {
           const extra = await Promise.all(
-            zoneView === "Parlays"
-              ? [{ parlay: true }, { fun_play: true }].map((match) =>
-                  supabase
-                    .from("candidate_releases")
-                    .select("id,title,candidates,created_at,expires_at")
-                    .contains("candidates", JSON.stringify([match]))
-                    .order("created_at", { ascending: false })
-                    .limit(limit + 1),
-                )
-              : [
-                  supabase
-                    .from("candidate_releases")
-                    .select("id,title,candidates,created_at,expires_at")
-                    .in("id", BILLS_WIN_IDS),
-                ],
+            [{ parlay: true }, { fun_play: true }].map((match) =>
+              supabase
+                .from("candidate_releases")
+                .select("id,title,candidates,created_at,expires_at")
+                .contains("candidates", JSON.stringify([match]))
+                .order("created_at", { ascending: false })
+                .limit(limit + 1),
+            ),
           );
           if (n !== epoch.current) return;
           const seen = new Set(list.map((r) => r.id));
@@ -338,7 +330,6 @@ export default function ResearchFeed() {
           </Link>
         </header>
         <HowItWorks />
-        {zoneView === "Parlays" && <WeekendMoneylineCard />}
         {(zoneView === "Legs" || zoneView === "Parlays") && (
           <ParlayWorkshop
             key={zoneView}

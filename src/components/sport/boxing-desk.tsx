@@ -97,7 +97,8 @@ export default function BoxingDesk() {
     [bouts, fighters, now],
   );
   const live = cards.filter((c) => c.bout.live);
-  const upcoming = cards.filter((c) => !c.bout.live);
+  const upcoming = cards.filter((c) => !c.bout.live && Date.parse(c.bout.starts_at) > now);
+  const unconfirmed = cards.filter((c) => !c.bout.live && Date.parse(c.bout.starts_at) <= now);
   const nextDay = upcoming[0]
     ? day.format(new Date(upcoming[0].bout.starts_at))
     : null;
@@ -145,6 +146,9 @@ export default function BoxingDesk() {
           These fights are scheduled, but we don’t have current sportsbook prices.
         </p>
       ) : null}
+      {unconfirmed.length > 0 && (
+        <p className="ufc-note">Status unconfirmed: {unconfirmed.map(({a,b}) => a.name + " vs " + b.name).join("; ")}.</p>
+      )}
       <DeskTabs
         sport="boxing"
         label="Boxing desk"
@@ -153,7 +157,7 @@ export default function BoxingDesk() {
             id: "tonight",
             label: live.length ? "Live" : "Fight night",
             icon: Flame,
-            count: live.length + tonight.length,
+            count: live.length || tonight.length,
             panel: (
               <FightNight
                 live={live}
@@ -184,7 +188,7 @@ export default function BoxingDesk() {
             label: "Fighters",
             icon: Users,
             count: profiled.length,
-            panel: <FighterList rows={profiled} />,
+            panel: <FighterList now={now} rows={profiled} />,
           },
         ]}
       />
@@ -371,7 +375,7 @@ function Schedule({
   );
 }
 
-function FighterList({ rows }: { rows: { f: Fighter; next: Card }[] }) {
+function FighterList({ rows, now }: { now: number; rows: { f: Fighter; next: Card }[] }) {
   const [q, setQ] = useState("");
   const want = foldName(q);
   const shown = rows.filter((r) => !want || foldName(r.f.name).includes(want));
@@ -404,7 +408,7 @@ function FighterList({ rows }: { rows: { f: Fighter; next: Card }[] }) {
                   {[f.record, f.weight, f.stance].filter(Boolean).join(" · ")}
                 </small>
                 <small>
-                  {next.bout.live ? "Fighting now" : "Next"} vs {opp.name} ·{" "}
+                  {next.bout.live ? "Fighting now" : Date.parse(next.bout.starts_at) > now ? "Next" : "Status unconfirmed"} vs {opp.name} ·{" "}
                   {short.format(new Date(next.bout.starts_at))} ET
                 </small>
                 <Form f={f} />

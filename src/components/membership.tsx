@@ -33,7 +33,7 @@ type Quote = {
 };
 export default function Membership() {
   return combinedViewer ? (
-    <Shell active="membership">
+    <Shell active="account">
       <CombinedAccountContent />
     </Shell>
   ) : (
@@ -361,6 +361,12 @@ function OrdinaryMembership() {
       setBusy(false);
     }
   }
+  const supportLink = (
+    <p className="muted">
+      For account access, billing or refund questions,{" "}
+      <Link className="text-link" href="/support">contact support</Link>.
+    </p>
+  );
   if (session && !age)
     return (
       <Shell active="account">
@@ -401,6 +407,7 @@ function OrdinaryMembership() {
           </button>
         </Panel>
         {/* Renewals and deletion are checked server-side and never wait on the age read. */}
+        {ageError && supportLink}
         {ageError && <BillingAccount token={session.access_token} />}
         {ageError && <AccountDeletion uid={session.user.id} />}
       </Shell>
@@ -426,6 +433,7 @@ function OrdinaryMembership() {
             Sign out
           </button>
         </Panel>
+        {supportLink}
         <BillingAccount token={session.access_token} />
         <AccountDeletion uid={session.user.id} />
       </Shell>
@@ -468,6 +476,7 @@ function OrdinaryMembership() {
           {notice}
         </p>
       )}
+      {supportLink}
       {access.admin && <AdminMembers />}
       {session ? (
         <Panel
@@ -875,9 +884,7 @@ function OrdinaryMembership() {
             </p>
             <p>
               You are buying sports analysis and tracking, not a wager or entry
-              into a prize pool. No outcome is guaranteed. See Help & Support
-              for the current billing and refund contact status; a monitored
-              request destination has not yet been confirmed. Cancellation stops
+              into a prize pool. No outcome is guaranteed. Cancellation stops
               future monthly renewals; it is separate from a refund request.
             </p>
           </div>

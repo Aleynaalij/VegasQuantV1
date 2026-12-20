@@ -1,3 +1,4 @@
+import { matchupSlug } from "@/lib/matchup-slug";
 import SportGame from "@/components/sport/sport-game";
 export const metadata = {
   title: "NHL matchup | Vegas Quant",
@@ -8,6 +9,6 @@ export default async function Page({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
-  return <SportGame sport="nhl" slug={slug} />;
+  const slug = await matchupSlug("nhl", (await params).slug);
+  return <SportGame key={slug} sport="nhl" slug={slug} />;
 }

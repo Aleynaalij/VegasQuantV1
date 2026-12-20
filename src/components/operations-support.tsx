@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SupportContact from "./support-contact";
 import { NbaPublicationIntelligence } from "./nba-publication-intelligence";
 import { NbaPublicationMonitor } from "./nba-publication-monitor";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -373,7 +374,7 @@ export function OperationsQueue() {
           </section>
           <section aria-label="Operational sources">
             <h2>Other operational sources</h2>
-            <p>Traffic metrics unavailable. Support email not connected.</p>
+            <p>Traffic metrics unavailable. Malfunction reports are not forwarded by email.</p>
           </section>
         </>
       )}
@@ -436,9 +437,15 @@ export function MalfunctionReport() {
   return (
     <article className="vq-policy">
       <h1>Report a malfunction</h1>
+      <SupportContact />
+      <p>
+        <Link href="/membership">Open Account</Link> to reset your password
+        or manage a subscription.
+      </p>
+      <h2>Technical issues only</h2>
       <p>
         Choose the feature and symptom. A signed-in, eligible session is
-        required. Reports do not send email.
+        required for this form. Reports do not send email.
       </p>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy}>

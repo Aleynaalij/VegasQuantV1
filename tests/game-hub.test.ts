@@ -10,7 +10,7 @@ test("one address per game: sport + slug + optional tab, malformed input falls b
   assert.equal(gameHubPath("nba", "den-tor-401910057"), "/nba/games/den-tor-401910057");
   assert.equal(gameHubPath("nfl", "car-tb-2026-12-1", "reads"), "/matchups/car-tb-2026-12-1#game-reads");
   assert.equal(gameHubPath("nhl", "a-b-1", "x;alert(1)"), "/nhl/games/a-b-1");
-  assert.equal(gameHubPath("ncaab", "../etc"), "/ncaab/games");
+  assert.equal(gameHubPath("ncaab", "../etc"), "/ncaab");
   assert.equal(gamePicksPath("ne-chi-2026-2-7"), "/matchups/ne-chi-2026-2-7#game-picks");
   // The Prop Finder links NBA games by id; /game/nba/<id> resolves the slug.
   assert.equal(

@@ -319,7 +319,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
     <>
       <FilterBar filter={filter} clear={() => choose("All")} />
       <div hidden={filter === "Upcoming" || filter === "Today"}>
-        <LiveNow sport="soccer" showPicks={false} onScores={setScores} liveOnly={filter === "Live"} />
+        <LiveNow sport="soccer" league="eng.1" showPicks={false} onScores={setScores} liveOnly={filter === "Live"} />
       </div>
       {filter === "Live" && liveCount === 0 && <p role="status">No matches live right now.</p>}
       {filter === "Live" && liveCount === null && !sets.Live.length && <p role="status">Live scores unavailable.</p>}
@@ -461,17 +461,12 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
         abbreviation: game[side].abbreviation || game[side].short_name || game[side].name,
         logo: crestUrl(game[side].provider_id), score: game[`${side}_score`],
       });
-      return [{ id: game.id, state: state === "live" ? "in" : "post",
+      return [{ id: game.provider_id, state: state === "live" ? "in" : "post",
         start: game.start_time, detail: game.detail ?? "", home: team("home"), away: team("away") }];
     });
   }, [board]);
   const feed = useCompetitionFeed(picker ? board : null);
   const research = useCompetitionReport(league);
-  // The matchday finds a live score by ESPN event id, as the Premier League's Live now board keys it.
-  const matchdayScores = useMemo(
-    () => scoreboard.map((s) => ({ ...s, id: s.id.slice(league.length + 1) })),
-    [scoreboard, league],
-  );
   const reset = () => { setWeek(0); choose("All"); };
   const fixtures = <>
     {/* The same matchday as the Premier League: match strip, outlook, props, lineups, books. */}
@@ -485,7 +480,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
         access={feed.access}
         propState={feed.propState}
         now={feed.now}
-        scores={matchdayScores}
+        scores={scoreboard}
         league={league}
         leagueName={name}
       />
@@ -495,7 +490,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
     <FilterBar filter={filter} clear={reset} />
     {!picker && board && week === 0 && filter === "All" && <CompetitionBooks key={league} board={board} />}
     {week === 0 && (filter === "All" || filter === "Live") && known &&
-      <LiveNow sport="soccer" scoreboard={scoreboard} liveOnly={filter === "Live"} showPicks={false} />}
+      <LiveNow sport="soccer" league={league} scoreboard={scoreboard} liveOnly={filter === "Live"} showPicks={false} />}
     {filter === "All" && <nav className="soccer-weeks" aria-label="Fixture weeks">
       <button disabled={week === -1} onClick={() => setWeek(week - 1)}>← Previous</button>
       <button aria-pressed={week === 0} onClick={reset}>Today</button>

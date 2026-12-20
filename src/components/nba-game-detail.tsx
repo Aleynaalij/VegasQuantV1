@@ -4,7 +4,7 @@ import { NbaLineupsProvider } from "./nba-lineups";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
-import { nbaHasScore, nbaPhase, type NbaGame } from "@/lib/nba-board";
+import { NBA_GAME_COLUMNS, nbaHasScore, nbaPhase, type NbaGame } from "@/lib/nba-board";
 import { nbaIsLive, nbaNickname } from "@/lib/nba-home";
 import NbaTeamLogo from "./nba-team-logo";
 import { NbaGameDetails } from "./nba-game-board";
@@ -15,8 +15,9 @@ import GameHub from "./game-hub/game-hub";
 import { Shell } from "./ui";
 import "@/app/sport.css";
 import "@/app/nba-game-detail.css";
-function NbaGameDetailContent({ slug }: { slug: string }) {
-  const [game, setGame] = useState<NbaGame | null>(null),
+function NbaGameDetailContent({ initial }: { initial: NbaGame }) {
+  const slug = initial.slug;
+  const [game, setGame] = useState<NbaGame | null>(initial),
     [allowed, setAllowed] = useState(false),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -25,19 +26,19 @@ function NbaGameDetailContent({ slug }: { slug: string }) {
   useEffect(() => {
     let live = true,
       busy = false;
-    setGame(null);
+    setGame(epoch === 0 ? initial : null);
     setAllowed(false);
     setLoading(true);
     setError("");
-    async function load() {
+    async function load(first = false) {
       if (busy) return;
       busy = true;
       try {
         const [g, a] = await Promise.all([
-          supabase
+          first ? Promise.resolve({data: initial, error: null}) : supabase
             .from("nba_games")
             .select(
-              "id,provider_id,slug,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,venue,season,season_type,status,away_score,home_score,source,updated_at",
+              NBA_GAME_COLUMNS,
             )
             .eq("slug", slug)
             .maybeSingle(),
@@ -65,7 +66,7 @@ function NbaGameDetailContent({ slug }: { slug: string }) {
         if (live) setLoading(false);
       }
     }
-    void load();
+    void load(epoch === 0);
     const stop = onUserChange(() => {
       live = false;
       setAllowed(false);
@@ -84,7 +85,7 @@ function NbaGameDetailContent({ slug }: { slug: string }) {
       stop();
       window.removeEventListener("focus", refresh);
     };
-  }, [slug, epoch]);
+  }, [initial, slug, epoch]);
   const score =
     game &&
     nbaHasScore(game) &&
@@ -226,7 +227,7 @@ function NbaGameDetailContent({ slug }: { slug: string }) {
   );
 }
 
-export default function NbaGameDetail(props: { slug: string }) {
+export default function NbaGameDetail(props: { initial: NbaGame }) {
   return (
     <NbaLineupsProvider>
       <NbaGameDetailContent {...props} />

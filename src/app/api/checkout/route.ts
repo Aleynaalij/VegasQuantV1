@@ -44,7 +44,12 @@ export async function POST(req: Request) {
         { error: "The 2026 season has ended." },
         { status: 409 },
       );
-    const { data: access } = await auth.db.rpc("membership_status");
+    const { data: access, error: accessError } = await auth.db.rpc("membership_status");
+    if (accessError || typeof access?.allowed !== "boolean" || typeof access.admin_account !== "boolean")
+      return Response.json(
+        { error: "We couldn't verify your membership. Please retry before starting checkout." },
+        { status: 503 },
+      );
     if (access?.allowed || access?.admin_account)
       return Response.json(
         { error: "You already have access; no purchase is needed." },

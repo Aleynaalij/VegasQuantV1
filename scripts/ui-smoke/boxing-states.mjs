@@ -42,6 +42,12 @@ await desk("stale", [bout("101", 5 * H, -3 * H), bout("102", 30 * H, -3 * H)], a
   assert.match(await page.locator('[data-boxing-state="stale"]').innerText(), /Schedule last checked .* ET/);
   await page.getByText("Fixture Away 101", { exact: false }).first().waitFor();
 });
+await desk("stale live flag", [{ ...bout("103", -4 * H, -3 * H), live: true }], async (page) => {
+  await page.locator('[data-boxing-state="stale"]').waitFor();
+  assert.match(await page.locator("body").innerText(), /Status unconfirmed/i);
+  assert.equal(await page.locator(".live-pill").count(), 0);
+  assert.doesNotMatch(await page.locator("body").innerText(), /In the ring|Fighting now/i);
+});
 // Fresh schedule, no book has priced it yet.
 await desk("unpriced", [bout("201", 5 * H, -60000)], async (page) => {
   await page.locator('[data-boxing-state="unpriced"]').waitFor({ timeout: 15000 });

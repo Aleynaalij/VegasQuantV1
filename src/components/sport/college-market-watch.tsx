@@ -1,5 +1,6 @@
 "use client";
 
+import { gameHubPath } from "@/lib/game-hub-path";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { collegeMarketWatch } from "@/lib/college-market-watch";
@@ -47,7 +48,7 @@ export default function CollegeMarketWatch({
               <li key={game.id}>
                 <Link
                   className="college-watch-link"
-                  href={`/ncaab/games/${encodeURIComponent(game.slug)}`}
+                  href={gameHubPath("ncaab", game.slug)}
                   prefetch={false}
                 >
                   <b>

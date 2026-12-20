@@ -65,7 +65,8 @@ test("Game Replays is for members, read-only, credited, and reachable from NFL a
   assert.match(hub, /found\.source\.license/);
   assert.match(hub, /not picks · no predictions/);
   const entry = source("components/game-sim/replays-entry.tsx");
-  assert.match(entry, /if \(!access\) return null/);
+  assert.match(entry, /Checking replay access/);
+  assert.match(entry, /href="\/membership">Sign in or check membership/);
   assert.match(source("components/desk.tsx"), /<ReplaysEntry sport="nfl" \/>/);
   assert.match(source("components/nba-home.tsx"), /<ReplaysEntry sport="nba" \/>/);
   // Home: the replay row sits between the sport chips and the tools, for members only.

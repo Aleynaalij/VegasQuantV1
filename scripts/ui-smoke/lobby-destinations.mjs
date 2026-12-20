@@ -1,5 +1,7 @@
 // Synthetic browser-only writes; no production accounts, access changes, posts or wagers.
 import assert from "node:assert/strict";
+import { seedSchedule } from "./seed-schedule.mjs";
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
@@ -32,6 +34,18 @@ function token(id) {
 }
 
 async function verifyCombinedRoutes() {
+  // The route resolves identity on the server before the browser reads the game.
+  const nba = {
+    id: "header-nba", slug: "sample-header-contract", provider_id: "123456",
+    away_team: "Sample Away", home_team: "Sample Home",
+    away_abbreviation: "AWY", home_abbreviation: "HME",
+    tipoff: new Date(Date.now() + 86400000).toISOString(),
+    tipoff_tbd: false, status: "STATUS_SCHEDULED",
+  };
+  await seedSchedule(nba);
+  const boards = Object.fromEntries(["nhl", "ncaab"].map(sport => [
+    sport, JSON.parse(readFileSync(`tests/fixtures/sports/${sport}/page.json`, "utf8")),
+  ]));
   for (const width of [360, 390, 1280]) {
     const ctx = await browser.newContext({
       viewport: { width, height: 844 },
@@ -47,6 +61,12 @@ async function verifyCombinedRoutes() {
       )
         privateRequests.push(path);
       let data = [];
+      if (path.endsWith("/rpc/sports_game")) {
+        const { p_sport, p_slug } = route.request().postDataJSON();
+        const board = boards[p_sport];
+        assert.equal(p_slug, board.games[0].slug);
+        data = { ...board, games: board.games.slice(0, 1), access: false };
+      }
       if (/\/rpc\/desk_data(?:_compact)?$/.test(path))
         data = {
           games: [], challenges: [], stages: [], markets: [], analyses: [],
@@ -117,7 +137,8 @@ async function verifyCombinedRoutes() {
       );
     }
     for (const sport of ["nba", "nhl", "ncaab"]) {
-      await page.goto(base + `/${sport}/games/sample-header-contract`);
+      const slug = sport === "nba" ? nba.slug : boards[sport].games[0].slug;
+      await page.goto(base + `/${sport}/games/${slug}`);
       assert.equal(
         (await page.locator(".breadcrumb b").textContent())?.trim(),
         `${sport.toUpperCase()} games`,

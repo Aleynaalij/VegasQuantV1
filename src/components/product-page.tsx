@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SupportContact from "./support-contact";
 import { Shell } from "./ui";
 import BrandMark from "./brand-mark";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
@@ -19,11 +20,12 @@ export default function ProductPage({ kind }: { kind: ProductPageKey }) {
             <div className="burgundy-support-entry">
               <Link href="/support/report">Report a malfunction</Link>
               <span>
-                For app issues. Sign in is required to submit a report.
+                For app issues. Sign in is required to submit a report. Age verification may also be required.
               </span>
             </div>
           )}
         </header>
+        {kind === "support" && <SupportContact />}
         <nav aria-label="Help and policies">
           {Object.entries(productPages).map(([key, value]) => (
             <Link
@@ -68,6 +70,9 @@ export default function ProductPage({ kind }: { kind: ProductPageKey }) {
             </a>
           </div>
         ) : null}
+        {kind === "support" && !supportPreview && (
+          <p>For app issues, sign in to submit a malfunction report. Age verification may also be required.</p>
+        )}
         <div className="vq-help-actions">
           {kind === "support" && !supportPreview ? (
             <Link href="/support/report">Report a malfunction</Link>

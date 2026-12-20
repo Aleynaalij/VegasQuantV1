@@ -1,3 +1,4 @@
+import { seedSchedule } from "./seed-schedule.mjs";
 // Synthetic browser fixtures only: no production accounts, posts or data.
 // Zone posts tied to a game show on that game's matchup page in every sport; the Zone's NFL chip works.
 import assert from "node:assert/strict";
@@ -35,6 +36,7 @@ const nbaGame = {
   season: 2027, season_type: 2, status: "STATUS_SCHEDULED", away_score: null, home_score: null,
   source: "https://www.espn.com/nba/", updated_at: new Date().toISOString(),
 };
+await seedSchedule(nbaGame);
 const nhl = JSON.parse(fs.readFileSync("tests/fixtures/sports/nhl/page.json", "utf8"));
 nhl.games = nhl.games.slice(0, 1);
 nhl.games[0].start_time = new Date(Date.now() + 6 * 3600000).toISOString();

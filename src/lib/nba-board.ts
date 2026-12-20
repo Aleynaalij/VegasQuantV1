@@ -1,3 +1,4 @@
+export const NBA_GAME_COLUMNS = "id,provider_id,slug,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,venue,season,season_type,status,away_score,home_score,source,updated_at";
 export type NbaGame = {
   id: string;
   provider_id: string;

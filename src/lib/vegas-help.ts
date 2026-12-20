@@ -32,9 +32,9 @@ export const helpTopics: HelpTopic[] = [
     category: "App guide",
     phrases: ["nba", "basketball", "sport switch", "switch sports"],
     answer:
-      "NBA is coming soon. We're giving the season some time and collecting game data every day until it is a source we can reference, so we can see what players are doing this year before we publish NBA research. NFL is where our focus is for now.",
-    href: "/feed",
-    link: "Open the NFL Zone",
+      "Select NBA in the sport rail for today’s slate, Prop Finder and research. Earlier selections are available in the NBA record with research access.",
+    href: "/nba",
+    link: "Open the NBA desk",
   },
   {
     id: "pick-of-day",
@@ -111,7 +111,7 @@ export const helpTopics: HelpTopic[] = [
       "disclaimer",
     ],
     answer:
-      "Vegas Quant is a product of JourneyBuilt, LLC. Help and legal links are available in the footer: About, FAQs, Support, Privacy, Terms and Responsible play. Use Support for the currently available contact route; do not assume an email inbox or SMS support is active. Ask Vegas cannot inspect accounts or payments.",
+      "Vegas Quant is a product of JourneyBuilt, LLC. Help and legal links are available in the footer: About, FAQs, Support, Privacy, Terms and Responsible play. Open Support to email us about access, billing, refunds, privacy or safety without signing in. Ask Vegas cannot inspect accounts or payments.",
     href: "/support",
     link: "Open Help & Support",
   },
@@ -220,7 +220,7 @@ export const helpTopics: HelpTopic[] = [
       "comment",
     ],
     answer:
-      "Open Community to share an NFL slip, discuss a game, or post a member-reported result. Add a photo optionally, preview it and add a caption. JPG, PNG and WebP images under 5 MB are supported; cover private ticket details first. A slip photo can replace typed selections. Tap the published image to open it at full size. Sign in and complete your visible profile first. You can comment, react and follow members. Member posts are separate from Vegas Quant analyst picks; no social action records a wager. NBA is discussion-only during preparation.",
+      "Open Community to share an NFL slip, discuss a game, or post a member-reported result. Add a photo optionally, preview it and add a caption. JPG, PNG and WebP images under 5 MB are supported; cover private ticket details first. A slip photo can replace typed selections. Tap the published image to open it at full size. Sign in and complete your visible profile first. You can comment, react and follow members. Member posts are separate from Vegas Quant analyst picks; no social action records a wager.",
     href: "/community",
     link: "Join Community",
   },

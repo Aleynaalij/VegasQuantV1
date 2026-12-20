@@ -127,7 +127,7 @@ export default function PickCard({
       {!compact && (
         <p className="slip-why">
           <strong>The read</strong> {p.why_like.split(/\n\s*\n/)[0]}{" "}
-          <Link href={`/games/${g?.slug}`}>See the research →</Link>
+          {g?.slug && <Link href={`/matchups/${g.slug}`}>See the research →</Link>}
         </p>
       )}
       <p className="pick-publication">

@@ -55,6 +55,13 @@ async function shownCounts(page) {
 }
 for (const sport of ["nhl", "ncaab", "nba"]) {
   const path = `/${sport}/records`;
+  await open(`${path}: revoked owner access is private, not empty`, {
+    ...owner, routes: { ...ownerRoute, [recordRpc[sport]]: json({ code:"42501", message:"Denied" },403) },
+  }, async ({ page, fail }) => {
+    await page.goto(BASE + path, { waitUntil: "networkidle" });
+    await page.getByText("Records are private.",{exact:true}).waitFor();
+    if (/have been published yet/i.test(await text(page))) fail("permission error presented as empty");
+  });
   // Real contracts: the five grades partition every published selection; NBA also reports `review`,
   // a subset of pending (result conflict or manual review), which must be visible, not hidden.
   const counts = sport === "nba"
@@ -73,7 +80,7 @@ for (const sport of ["nhl", "ncaab", "nba"]) {
   await open(`${path}: empty, error and pending-only states`, {
     ...owner, routes: { ...ownerRoute, [recordRpc[sport]]: async (r) => {
       const n = (globalThis.__recCalls = (globalThis.__recCalls || 0) + 1);
-      return n === 1 ? r.fulfill({ json: { selections: 0, win: 0, loss: 0, push: 0, void: 0, pending: 0, review: 0 } }) : r.fulfill({ status: 500, json: { message: "synthetic" } });
+      return n !== 2 ? r.fulfill({ json: { selections: 0, win: 0, loss: 0, push: 0, void: 0, pending: 0, review: 0 } }) : r.fulfill({ status: 500, json: { message: "synthetic" } });
     } },
   }, async ({ page, fail }) => {
     globalThis.__recCalls = 0;
@@ -82,6 +89,8 @@ for (const sport of ["nhl", "ncaab", "nba"]) {
     await page.reload({ waitUntil: "networkidle" });
     if (!/could not load/i.test(await text(page))) fail("no error message when the record fails to load");
     if (await page.locator("dl.sport-record").count()) fail("counts shown alongside a load error");
+    await page.getByRole("button",{name:"Retry",exact:true}).click();
+    await page.getByText(/have been published yet/i).waitFor();
   });
 }
 await open("/nhl/records: pending-only record never shows a win/loss rate", {
@@ -151,14 +160,21 @@ for (const [name, signedIn, access, status] of [
     const t = await text(page);
     if (/public\s+official record/i.test(t)) fail("promises public official history");
     if (!/records are currently restricted to administrators/i.test(t)) fail("missing record access limitation");
-    if (!access.allowed && !/monitored\s+request destination has not yet been confirmed/i.test(t)) fail("missing honest support contact status");
+    const support = page.getByRole("link", { name: "contact support", exact: true });
+    if (!(await support.isVisible()) || (await support.getAttribute("href")) !== "/support")
+      fail("missing private account and billing support link");
     await page.screenshot({ path: `/tmp/trust-membership-${name.replaceAll(" ", "-")}.png`, fullPage: true });
   });
 
 for (const path of ["/history", "/performance", "/nba/records", "/nhl/records", "/ncaab/records"])
   for (const [name, signedIn, admin] of [["signed out", false, false], ["member", true, false], ["admin", true, true]])
     await open(`${path}: unchanged ${name} access`, { signedIn, routes: { "**/rest/v1/rpc/is_admin": json(admin) } }, async ({ page, fail }) => {
+      const reads = [];
+      page.on("request", r => {
+        if (/\/rpc\/(?:sports_records|nba_editorial_records)\b/.test(r.url())) reads.push(r.url());
+      });
       await page.goto(BASE + path, { waitUntil: "networkidle" });
+      if (!admin && reads.length) fail("requested owner-only counts");
       if (admin) {
         if (/Records are private/.test(await text(page))) fail("admin record access denied");
       } else if (!/Records are private/.test(await text(page))) fail("restricted record is exposed");

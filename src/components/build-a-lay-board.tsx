@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { soccerLeague } from "@/lib/soccer-match";
 import { onUserChange } from "@/lib/auth-user";
 import {
   fmtOdds,
@@ -87,7 +88,16 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [now, setNow] = useState(Date.now);
   const [search, setSearch] = useState("");
-  const [market, setMarket] = useState("all");
+  const params = useSearchParams();
+  const market = Object.values(PROP_MARKETS[sport]).find(
+    (label) => label === params.get("stat")?.toUpperCase(),
+  ) ?? "all";
+  function setMarket(value: string) {
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("stat");
+    else url.searchParams.set("stat", value.toLowerCase());
+    window.history.pushState(null, "", url);
+  }
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true,
@@ -216,7 +226,7 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
                           type="button"
                           key={side}
                           disabled={
-                            !hasLeg(slip.legs, l.key) && slipFull(slip.legs)
+                            !hasLeg(slip.legs, l.key) && slipFull(slip.legs.filter(l => !legClosed(l, Date.now())))
                           }
                           aria-pressed={selected?.side === side}
                           aria-label={`${l.player} ${side} ${l.line} ${l.stat}, ${fmtOdds(l[side])}`}
@@ -254,15 +264,23 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
   );
 }
 
-function sportParam(value: string | null): PropSport {
-  return value === "nfl" || value === "nhl" ? value : "nba";
+function sportParam(value: string | null): PropSport | null {
+  if (value === null || value === "nba") return "nba";
+  return value === "nfl" || value === "nhl" || value === "soccer" ? value : null;
 }
 
 export default function BuildALayBoard() {
   const params = useSearchParams();
-  const linkSport = sportParam(params.get("sport"));
-  const [sport, setSport] = useState<PropSport>(linkSport);
-  useEffect(() => setSport(linkSport), [linkSport]);
+  const league = params.get("league");
+  const sport = sportParam(params.get("sport") ?? (league ? "soccer" : null));
+  const soccer = league && soccerLeague(league);
+  const choose = (next: BookSport | "nba") => {
+    if (sport === next && !league) return;
+    const url = new URL(window.location.href);
+    for (const key of ["stat","league","game","sort","q"]) url.searchParams.delete(key);
+    url.searchParams.set("sport", next);
+    window.history.pushState(null, "", url);
+  };
   const slip = useLaySlip();
   return (
     <>
@@ -271,14 +289,22 @@ export default function BuildALayBoard() {
           <button
             key={s}
             type="button"
-            aria-pressed={sport === s}
-            onClick={() => setSport(s)}
+            aria-pressed={sport === s && !league}
+            onClick={() => choose(s)}
           >
             {s.toUpperCase()}
           </button>
         ))}
       </div>
-      {sport === "nba" ? (
+      {sport === "soccer" ? (
+        <p role="status">
+          Soccer props are on the Soccer desk.{" "}
+          {league && !soccer && "That competition isn't available. "}
+          <Link href={soccer ? `/soccer?league=${soccer}` : "/soccer"}>Open Soccer →</Link>
+        </p>
+      ) : !sport || league ? (
+        <p role="status">Unsupported sport or league. Choose a sport above.</p>
+      ) : sport === "nba" ? (
         <NbaPropsBoardView builder slip={slip} />
       ) : (
         <BookLines key={sport} sport={sport} slip={slip} />

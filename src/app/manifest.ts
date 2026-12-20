@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Vegas Quant",
     short_name: "Vegas Quant",
-    description: "NFL research, live scores and transparent picks",
+    description: "Multi-sport research, live scores and transparent picks",
     start_url: "/",
     scope: "/",
     display: "standalone",

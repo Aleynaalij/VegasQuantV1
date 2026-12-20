@@ -271,7 +271,7 @@ function Inputs({
 }
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null),
-    [authorized, setAuthorized] = useState(false),
+    [adminId, setAdminId] = useState<string | null>(null),
     [checking, setChecking] = useState(true),
     [d, setD] = useState<Desk>(emptyDesk),
     [action, setAction] = useState("analysis"),
@@ -317,13 +317,16 @@ export default function Admin() {
   }, []);
   useEffect(() => {
     let live = true;
-    setAuthorized(false);
-    if (!session) return;
+    setAdminId(null);
+    if (!session) {
+      setChecking(false);
+      return;
+    }
     setChecking(true);
     Promise.all([supabase.rpc("is_admin"), refresh()])
       .then(([admin]) => {
         if (live) {
-          setAuthorized(admin.data === true);
+          setAdminId(!admin.error && admin.data === true ? session.user.id : null);
           if (admin.error) setNotice(admin.error.message);
         }
       })
@@ -337,6 +340,7 @@ export default function Admin() {
       live = false;
     };
   }, [session?.user.id, refresh]);
+  const authorized = !!session && session.user.id === adminId;
   const ch = d.challenges.find((c) => c.id === challengeId),
     stages = d.stages.filter((s) => s.challenge_id === challengeId),
     current = stages.find((s) => s.stage_number === ch?.current_stage),
@@ -652,7 +656,7 @@ export default function Admin() {
       <div className="heading">
         <div>
           <span className="eyebrow">PRIVATE PUBLISHING DESK</span>
-          <a className="text-link" href="/admin/engagement">Member activation metrics →</a>
+          {session && authorized && !checking && <a className="text-link" href="/admin/engagement">Member activation metrics →</a>}
       <h1>Publish with intention.</h1>
           <p>Vegas Quant Ultra supplies the read. This desk preserves it.</p>
         </div>

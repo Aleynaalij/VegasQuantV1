@@ -11,9 +11,9 @@ test('one-time Sunday card contains all twelve distinct matchups and clean team-
  assert.ok(card.legs.every(l=>l.why && l.risk && Date.parse(l.quoteAt)<Date.parse(card.preparedAt)));
  assert.ok(Date.parse(card.preparedAt)<Date.parse(card.expiresAt));
 });
-test('the one-time card is scoped to Parlays and contains no approved/official release write',()=>{
+test('the expired one-time card is absent from the live feed and contains no approved/official release write',()=>{
  const feed=readFileSync('src/components/research-feed.tsx','utf8');
- assert.ok(feed.includes('zoneView === "Parlays" && <WeekendMoneylineCard />'));
+ assert.doesNotMatch(feed,/WeekendMoneylineCard|weekend-moneyline-card|\.in\("id", BILLS_WIN_IDS\)/);
  const ui=readFileSync('src/components/weekend-moneyline-card.tsx','utf8');
  assert.ok(!/\.insert\(|LegActions|worth_a_dollar|fun_play/.test(ui));
  assert.ok(ui.includes('Not a VQ Approved or official pick'));
