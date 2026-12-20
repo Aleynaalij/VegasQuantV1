@@ -278,3 +278,14 @@ test("stored FA Cup reports with impossible shot counts are corrected to unknown
   void execFileSync(process.execPath, ["tests/sql/cup-shots-unknown.mjs"], {
     stdio: "pipe",
   }));
+
+test("a cup report without lineups is unverified, never a crash", () => {
+  // ESPN sends some lower-tier cup ties with rosters that carry only the team, no players.
+  const raw = summary("ita.coppa_italia") as any;
+  assert.ok(appearances(raw, event, "ita.coppa_italia"), "the full report parses");
+  for (const r of raw.rosters) delete r.roster;
+  assert.equal(appearances(raw, event, "ita.coppa_italia"), null);
+  const noTeam = summary("ita.coppa_italia") as any;
+  delete noTeam.rosters[1].team;
+  assert.equal(appearances(noTeam, event, "ita.coppa_italia"), null);
+});

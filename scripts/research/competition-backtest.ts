@@ -45,7 +45,8 @@ async function get(url: string) {
 }
 
 async function history(league: string): Promise<ModelMatch[]> {
-  const file = cache && `${cache}/${league}.json`;
+  // Versioned: a cache written before box stats (scores only) must not be reused as if it had them.
+  const file = cache && `${cache}/${league}.box-stats.json`;
   if (file && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
   const days: string[] = [];
   for (let t = evalFrom - 3 * 365 * DAY; t < asOf; t += DAY)
