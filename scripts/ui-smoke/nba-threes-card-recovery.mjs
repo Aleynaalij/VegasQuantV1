@@ -60,7 +60,7 @@ try {
     assert.equal(new URL(requests[0]).search, "?v=2");
     assert.match(new URL(requests[1]).search, /^\?v=2&retry=/);
     assert.equal(
-      await page.locator("figure img").getAttribute("src"),
+      await page.locator("img").getAttribute("src"),
       new URL(requests[1]).pathname + new URL(requests[1]).search,
     );
     assert.equal(
