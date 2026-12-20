@@ -7,6 +7,7 @@ import { onUserChange } from "@/lib/auth-user";
 import {
   fmtOdds,
   hasLeg,
+  slipFull,
   legClosed,
   PROP_MARKETS,
   type PropSport,
@@ -215,7 +216,7 @@ function BookLines({ sport, slip }: { sport: BookSport; slip: LaySlipApi }) {
                           type="button"
                           key={side}
                           disabled={
-                            !hasLeg(slip.legs, l.key) && slip.legs.length >= 12
+                            !hasLeg(slip.legs, l.key) && slipFull(slip.legs)
                           }
                           aria-pressed={selected?.side === side}
                           aria-label={`${l.player} ${side} ${l.line} ${l.stat}, ${fmtOdds(l[side])}`}
