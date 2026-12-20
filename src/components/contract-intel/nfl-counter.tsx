@@ -4,13 +4,13 @@ import type { CreditBox } from "@/lib/nfl-credit";
 import { useEffect, useState } from "react";
 
 // Carry only public box scores across client navigation. No registry or
-// viewer data is cached, and the desk makes no extra provider requests.
+// viewer data is cached, and the desk uses the existing public Game Room route.
 const recent = new Map<string, CreditBox>();
-export function deskTotal(b: CounterInput, now: number) {
+export function deskTotal(b: CounterInput, now: number, box?: CreditBox) {
   return (
     counter(
       b,
-      recent.get([b.event, b.athlete, b.metric].join("/")),
+      box ?? recent.get([b.event, b.athlete, b.metric].join("/")),
       undefined,
       now,
       true,
@@ -53,7 +53,6 @@ export function Counter({
     const previous = recent.get(cacheKey);
     const time = Date.now();
     if (
-      !desk &&
       box &&
       box.observed > (previous?.observed ?? 0) &&
       counter(b, box, counter(b, previous, undefined, time).last, time).last
@@ -69,10 +68,10 @@ export function Counter({
         (old) =>
           counter(
             b,
-            desk ? recent.get(cacheKey) : box,
+            box ?? (desk ? recent.get(cacheKey) : undefined),
             old,
             time,
-            delayed || desk,
+            delayed || (desk && !box),
           ).last,
       );
     };
@@ -84,10 +83,10 @@ export function Counter({
   const status = b.final
     ? "NFL final"
     : last
-      ? stale
-        ? "Delayed"
-        : last.phase === "post"
-          ? "Provisional final"
+      ? last.phase === "post"
+        ? "Provisional final"
+        : stale
+          ? "Delayed"
           : "Live · ESPN"
       : now < b.start
         ? "Pregame"

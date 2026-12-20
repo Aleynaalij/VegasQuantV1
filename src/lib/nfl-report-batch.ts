@@ -465,6 +465,15 @@ const week15Groups: Group<keyof typeof week15Games>[] = [
     targets: [["receptions", 50, 44]],
   },
 ];
+// NFL gamebook ac414151-4feb-11f1-abca-2c54536568a9, Seattle rushing.
+// Timestamp is the review time, never backdate into a pregame replay.
+const week15Finals: typeof finals = {
+  "4887558": {
+    event: "401873125",
+    posted: "2026-12-20T13:07:00Z",
+    credits: { rushingYards: 49 },
+  },
+};
 export function reports(now: number) {
   const week = reportWeek(now);
   if (!week || nflContractSeason(now) !== 2026) return [];
@@ -477,9 +486,14 @@ export function reports(now: number) {
   return selected.flatMap(
     ({ player, slug, team, athlete, targets, room, condition }) =>
       targets.map(([metric, threshold, value, milestone]) => {
-        const done = week === 14 && athlete ? finals[athlete] : undefined;
+        const done = athlete
+          ? (week === 15 ? week15Finals : finals)[athlete]
+          : undefined;
         const final =
-          done && now >= Date.parse(done.posted)
+          done &&
+          room &&
+          done.event === rooms[room].event &&
+          now >= Date.parse(done.posted)
             ? done.credits[metric]
             : undefined;
         const match =
@@ -542,7 +556,11 @@ export function reports(now: number) {
               }
             : {}),
           throughWeek:
-            week === 15 || team === "MIN" || final !== undefined ? 14 : 13,
+            final !== undefined
+              ? week
+              : week === 15 || team === "MIN"
+                ? 14
+                : 13,
           publisher: batch.source,
           url: week === 15 ? week15Release.url : sources[release.source],
           checked: before,
