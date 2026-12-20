@@ -18,7 +18,7 @@
 
 /* A font shorthand on a control resets inherited tabular figures. */
 .shell :is(button, input, select, time, td, th, dd, output, b, strong, small, em, [role="timer"]) {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums !important;
 }
 .shell :is(.mobile-nav, .sports-rail, main) svg.lucide {
   stroke-width: 1.8;
@@ -45,7 +45,7 @@ html[data-theme] body .shell main :is(.builder-book, .pf-row, .ufc-bout, .soccer
 
 /* The shell, desk and builder share one sticky stack. Each rail scrolls
    independently without expanding its grid column or shrinking hit targets. */
-.shell :is(.sports-rail, .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .builder-book-filters, .pf-controls, .box-chips, .soccer-counts, .soccer-dates, .soccer-leagues) {
+.shell :is(.sports-rail, .home3.hr .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .builder-book-filters, .pf-controls, .box-chips, .soccer-counts, .soccer-dates, .soccer-leagues) {
   min-width: 0;
   max-width: 100%;
   display: flex;
@@ -57,17 +57,17 @@ html[data-theme] body .shell main :is(.builder-book, .pf-row, .ufc-bout, .soccer
   overscroll-behavior-inline: contain;
   scroll-padding-inline: 6px;
 }
-.shell :is(.sports-rail, .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .builder-book-filters, .pf-controls, .box-chips, .soccer-counts, .soccer-dates, .soccer-leagues)::-webkit-scrollbar {
+.shell :is(.sports-rail, .home3.hr .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .builder-book-filters, .pf-controls, .box-chips, .soccer-counts, .soccer-dates, .soccer-leagues)::-webkit-scrollbar {
   display: none;
 }
-html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .box-chips, .soccer-counts, .builder-book-filters, .pf-controls) {
+html[data-theme] body .shell :is(.sports-rail, .home3.hr .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .box-chips, .soccer-counts, .builder-book-filters, .pf-controls) {
   box-sizing: border-box;
   height: var(--desk-rail) !important;
   padding-block: 2px !important;
   border-block: none !important;
   background: var(--bg-raised, var(--bg)) !important;
 }
-html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .pf-chips, .box-chips, .soccer-counts) > :is(button, a) {
+html[data-theme] body .shell :is(.sports-rail, .home3.hr .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .pf-chips, .box-chips, .soccer-counts) > :is(button, a) {
   flex: none;
   white-space: nowrap;
   min-height: 44px !important;
@@ -77,11 +77,17 @@ html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .de
   font-size: 13px;
   box-shadow: none !important;
 }
-html[data-theme] body .shell :is(.sports-rail, .home3 .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .pf-chips, .box-chips, .soccer-counts) :focus-visible {
+html[data-theme] body .shell :is(.sports-rail, .home3.hr .h3-sports, .h3-chips, .desk-tabs-list, .desk-filters, .builder-sports, .pf-chips, .box-chips, .soccer-counts) :focus-visible {
   outline-offset: -3px;
 }
+@media (min-width: 1024px) {
+  html[data-theme] body .shell .home3.hr .h3-sports > a.h3-sport {
+    padding-inline: 7px !important;
+    letter-spacing: .025em;
+  }
+}
 html[data-theme] body .shell .main-wrap nav.sports-rail,
-.shell .home3 .h3-sports {
+.shell .home3.hr .h3-sports {
   position: sticky;
   top: var(--desk-header);
   z-index: 32;

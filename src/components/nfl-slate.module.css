@@ -135,7 +135,7 @@
 }
 /* Let the prop filters occupy the sticky slot on NBA and NHL. */
 .frame .strip:has(~ * :global(.desk-filters)) {
-  position: relative;
+  position: static;
   z-index: auto;
 }
 .strip > div {

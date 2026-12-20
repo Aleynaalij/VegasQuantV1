@@ -461,6 +461,10 @@ html[data-theme] body .lay-builder .pf-search input {
     bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
     font-size: 14px;
   }
+  /* Start Saved below the dock when the Finder has no rows to fill the fold. */
+  .shell.screen-lays:has(.lay-dock) .lay-builder .pf:has(.pf-empty) {
+    min-height: clamp(300px, 100svh - 22rem, 32rem);
+  }
   html[data-theme] body .shell.screen-lays:has(.lay-dock) main {
     padding-bottom: calc(192px + env(safe-area-inset-bottom, 0px)) !important;
   }
