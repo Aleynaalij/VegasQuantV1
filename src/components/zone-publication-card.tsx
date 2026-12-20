@@ -452,7 +452,7 @@ export default function ZonePublicationCard({
               {i > 0 && "\n"}
               {/^https:\/\/[^\s]+$/.test(line.trim()) ? (
                 <a href={line.trim()} target="_blank" rel="noopener noreferrer">
-                  {line.trim().split("/")[2]} ↗
+                  {line.trim()}
                 </a>
               ) : (
                 line
