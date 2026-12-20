@@ -9,6 +9,7 @@ import {
   CloudSun,
   Activity,
 } from "lucide-react";
+import { finalLine, storedFinal, pregameTotal } from "@/lib/nfl-finals";
 import { sameGame, type LiveGame } from "@/lib/live-scores";
 import {
   searchMatchup,
@@ -50,7 +51,7 @@ const kick = (g: MatchupGame) =>
 
 // Replaces HomeGameList's batched moneyline read in the framed view.
 // Pull only the desk fields and use a bounded lookback in the same request.
-function useBoard(ids: string) {
+function useBoard(ids: string, history = "") {
   const [rows, setRows] = useState<Stored[]>([]);
   useEffect(() => {
     setRows([]);
@@ -65,6 +66,17 @@ function useBoard(ids: string) {
         if (!live || n !== generation) return;
         if (!session) {
           setRows([]);
+          return;
+        }
+        if (history) {
+          const { data, error } = await supabase
+            .from("source_observations")
+            .select("game_id,kind,recorded_at,observed_at,payload")
+            .in("game_id", ids.split(","))
+            .or(history)
+            .order("recorded_at", { ascending: false })
+            .limit(1000);
+          if (live && n === generation) setRows(error ? [] : (data ?? []));
           return;
         }
         const { data, error } = await supabase
@@ -96,7 +108,7 @@ function useBoard(ids: string) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [ids]);
+  }, [ids, history]);
   return rows;
 }
 
@@ -124,11 +136,37 @@ export default function NflSlate({
           .join(",")
       : "",
   );
-  const games = slate.map((game) => ({
-    game,
-    board: snapshot(game, rows, now),
-    score: scores?.find((x) => sameGame(x, fixture(game))),
-  }));
+  // Separate budget so odds and injuries cannot push Thursday finals out.
+  const started = member
+    ? slate.filter(
+        (g) =>
+          !g.kickoff_tbd &&
+          Date.parse(g.kickoff) <= now &&
+          /^[a-f0-9-]{36}$/i.test(g.id),
+      )
+    : [];
+  const finalRows = useBoard(
+    started.map((g) => g.id).join(","),
+    [
+      "kind.eq.score",
+      ...started.map(
+        (g) =>
+          `and(game_id.eq.${g.id},kind.eq.odds,payload->>market.eq.totals,payload->>book.eq.FanDuel,recorded_at.gte.${new Date(Date.parse(g.kickoff) - 21600000).toISOString()},recorded_at.lt.${new Date(g.kickoff).toISOString()})`,
+      ),
+    ].join(","),
+  );
+  const games = slate.map((game) => {
+    const feed = scores?.find((x) => sameGame(x, fixture(game)));
+    const score = finalLine(feed)
+      ? feed
+      : (storedFinal(game, finalRows) ?? feed);
+    return {
+      game,
+      board: snapshot(game, rows, now),
+      score,
+      result: finalLine(score, pregameTotal(game, finalRows)),
+    };
+  });
   const filtered = games.filter(
     ({ game }) =>
       searchMatchup(game, query) ||
@@ -182,7 +220,7 @@ export default function NflSlate({
           <ChevronLeft />
         </button>
         <div ref={rail}>
-          {filtered.map(({ game, score, board }) => (
+          {filtered.map(({ game, score, board, result }) => (
             <button
               type="button"
               key={game.id}
@@ -211,7 +249,25 @@ export default function NflSlate({
                 {code(game.home_team)}
               </strong>
               <span>
-                {score && score.state !== "pre" ? score.detail : kick(game)}{" "}
+                {result ? (
+                  <b
+                    title="Away–home · last stored FanDuel pregame total"
+                    style={{
+                      color:
+                        result.grade === "Over"
+                          ? "#55e6a3"
+                          : result.grade === "Under"
+                            ? "#ff858d"
+                            : "#fff8f0",
+                    }}
+                  >
+                    {result.label}
+                  </b>
+                ) : score && score.state !== "pre" ? (
+                  score.detail
+                ) : (
+                  kick(game)
+                )}{" "}
                 {board.spreads && (!score || score.state === "pre") && (
                   <>
                     {" "}

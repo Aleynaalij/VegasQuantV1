@@ -13,6 +13,7 @@ import type { MatchupGame } from "@/lib/matchups";
 import { Counter, deskTotal } from "./nfl-counter";
 import { belongs, type Room } from "@/lib/nfl-counter";
 import type { CreditBox } from "@/lib/nfl-credit";
+import { acceptDeskBox, deskEvents } from "@/lib/nfl-desk-box";
 import { needsReports, reportsActive } from "@/lib/nfl-report-games";
 import type { Report } from "@/lib/nfl-report-batch";
 import { markets } from "@/lib/nfl-credit";
@@ -94,6 +95,66 @@ async function read(gameId?: string) {
   return [...verified, ...leads];
 }
 
+// Only after a successful member read. One shared Game Room fetch per event,
+// even if several players or thresholds use the same cumulative box.
+function useDeskBoxes(key: string) {
+  const [boxes, setBoxes] = useState<Record<string, CreditBox>>({});
+  useEffect(() => {
+    if (!key) {
+      setBoxes({});
+      return;
+    }
+    const controller = new AbortController();
+    const due = new Map<string, number>();
+    async function tick() {
+      if (document.hidden) return;
+      for (const event of key.split(",")) {
+        if ((due.get(event) ?? 0) > Date.now()) continue;
+        due.set(event, Date.now() + 25000);
+        void (async () => {
+          try {
+            const res = await fetch("/api/live/game?sport=nfl&id=" + event, {
+              signal: AbortSignal.any([
+                controller.signal,
+                AbortSignal.timeout(12000),
+              ]),
+            });
+            if (!res.ok) return;
+            const summary = (await res.json())?.summary;
+            const raw = summary?.nflCredits;
+            if (
+              controller.signal.aborted ||
+              summary?.sport !== "nfl" ||
+              summary.state !== raw?.phase
+            )
+              return;
+            const now = Date.now();
+            if (acceptDeskBox(event, raw, now)?.phase === "post")
+              due.set(event, now + 600000);
+            setBoxes((old) => {
+              const next = acceptDeskBox(event, raw, now, old[event]);
+              return next && next !== old[event]
+                ? { ...old, [event]: next }
+                : old;
+            });
+          } catch {
+            /* Existing readings age out as delayed. */
+          }
+        })();
+      }
+    }
+    void tick();
+    const timer = setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [key]);
+  return boxes;
+}
+
 export default function NflIncentives({
   selected,
   room,
@@ -144,6 +205,9 @@ export default function NflIncentives({
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [room?.id]);
+  const boxes = useDeskBoxes(
+    room || !all ? "" : deskEvents(all, Date.now()).join(","),
+  );
   const cards = room
     ? all?.filter((c) => {
         const at = c.baseline ?? ("settled" in c ? c.settled : undefined);
@@ -166,7 +230,7 @@ export default function NflIncentives({
   const at = Date.now();
   const value = (c: Card | Report) =>
     c.baseline
-      ? deskTotal(c.baseline, at)
+      ? deskTotal(c.baseline, at, room ? box : boxes[c.baseline.event])
       : "metric" in c
         ? c.value
         : (c.progress?.current ?? null);
@@ -208,7 +272,13 @@ export default function NflIncentives({
     .filter((c, i) => ordered.findIndex((x) => x.player === c.player) === i)
     .slice(0, selected ? 4 : 3);
   const render = (c: Card | Report) => (
-    <TrackerRow key={c.id} card={c} box={box} desk={!room} delayed={delayed} />
+    <TrackerRow
+      key={c.id}
+      card={c}
+      box={room ? box : c.baseline ? boxes[c.baseline.event] : undefined}
+      desk={!room}
+      delayed={delayed}
+    />
   );
   const title = room ? "Game tracker" : "NFL Player Incentive Tracker";
   return (
@@ -420,7 +490,12 @@ function TrackerRow({
       {line}
     </Counter>
   ) : reported ? (
-    line(c.value, "Through W" + c.throughWeek)
+    line(
+      c.value,
+      c.settled && c.athlete
+        ? "Final · W" + c.throughWeek
+        : "Through W" + c.throughWeek,
+    )
   ) : (
     line(
       c.progress?.current ?? null,
