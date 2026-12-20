@@ -15,7 +15,7 @@ import {
   openGame,
   type HockeyRow,
 } from "@/lib/nhl-desk";
-import { fmtOdds, legClosed, SLIP_MAX, type SlipLeg } from "@/lib/lay-slip";
+import { fmtOdds, legClosed, slipFull, type SlipLeg } from "@/lib/lay-slip";
 import { deskSlipState } from "@/lib/nba-desk-view";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
 import Builder from "../desk-builder";
@@ -120,7 +120,7 @@ function Prop({
   const { game, team, player, leg, quote, projection: p, scorer: r } = row;
   const picked = active.find((l) => l.key === row.key);
   const full =
-    slip.legs.length >= SLIP_MAX &&
+    slipFull(slip.legs) &&
     !slip.legs.some(
       (l) =>
         l.sport === "nhl" &&
@@ -297,7 +297,7 @@ function Finder({
           </button>
         </nav>
       )}
-      {slip.legs.length >= SLIP_MAX && (
+      {slipFull(slip.legs) && (
         <p>Slip full · Remove a leg to add another.</p>
       )}
       {matches.length > 0 && (

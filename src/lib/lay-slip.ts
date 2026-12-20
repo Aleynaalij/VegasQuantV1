@@ -60,6 +60,14 @@ export type SlipLeg = {
 };
 
 export const SLIP_MAX = 12;
+// Entertainment targets are device-only and never sent to the priced lay RPC.
+export const TICKET_MAX = 12;
+export function slipFull(legs: readonly SlipLeg[], ticket = false) {
+  return (
+    legs.filter((l) => !!l.inclusive === ticket).length >=
+    (ticket ? TICKET_MAX : SLIP_MAX)
+  );
+}
 
 /** Books a soccer leg may be priced from (sports_book_quotes). */
 export const SOCCER_BOOKS = [
@@ -89,7 +97,7 @@ export function hasLeg(slip: SlipLeg[], key: string) {
 export function toggleLeg(slip: SlipLeg[], leg: SlipLeg): SlipLeg[] {
   if (hasLeg(slip, leg.key)) return slip.filter((l) => l.key !== leg.key);
   const rest = slip.filter((l) => slipFamily(l) !== slipFamily(leg));
-  if (rest.length >= SLIP_MAX) return slip;
+  if (slipFull(rest, !!leg.inclusive)) return slip;
   return [...rest, leg];
 }
 
@@ -218,7 +226,7 @@ export function parseSlip(raw: string | null): SlipLeg[] {
   }
   if (!Array.isArray(data)) return [];
   const out: SlipLeg[] = [];
-  for (const v of data.slice(0, SLIP_MAX)) {
+  for (const v of data.slice(0, SLIP_MAX + TICKET_MAX)) {
     if (!v || typeof v !== "object") continue;
     const l = v as Record<string, unknown>;
     const sport = l.sport ?? "nba";
@@ -241,6 +249,7 @@ export function parseSlip(raw: string | null): SlipLeg[] {
     const market = typeof l.key === "string" ? l.key.split("|")[1] : "";
     const expiry = l.expiresAt;
     const inclusive = l.inclusive === true;
+    if (slipFull(out, inclusive)) continue;
     if (
       inclusive &&
       (sport !== "nfl" ||

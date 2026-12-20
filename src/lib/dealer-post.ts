@@ -6,7 +6,7 @@ import {
 } from "./zone-publication-card";
 import {
   sleeperMarkets,
-  SLIP_MAX,
+  slipFull,
   slipFamily,
   legClosed,
   layLineCurrent,
@@ -381,7 +381,9 @@ export function planAddition(
   items: TicketItem[],
   now: number,
 ) {
-  const legs = [...current];
+  // The drawer counts open legs; expired entries must not reserve a spot or a player.
+  const legs = current.filter((l) => !legClosed(l, now));
+  const initial = legs.length;
   let duplicate = 0,
     unavailable = 0,
     conflict = 0,
@@ -395,12 +397,12 @@ export function planAddition(
       unavailable++;
     else if (queued(legs, l)) duplicate++;
     else if (legs.some((x) => slipFamily(x) === slipFamily(l))) conflict++;
-    else if (legs.length >= SLIP_MAX) full++;
+    else if (slipFull(legs, !!l.inclusive)) full++;
     else legs.push({ ...l, addedAt: new Date(now).toISOString() });
   }
   return {
     legs,
-    added: legs.length - current.length,
+    added: legs.length - initial,
     duplicate,
     unavailable,
     conflict,

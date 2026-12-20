@@ -46,7 +46,7 @@ import type { Competition } from "@/lib/soccer-competitions";
 import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
 import { PlayerAvatar } from "./soccer-player-rail";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
-import { SLIP_MAX, hasLeg } from "@/lib/lay-slip";
+import { SLIP_MAX, slipFull, hasLeg } from "@/lib/lay-slip";
 import { showSoccerSlip, soccerSlipLeg } from "@/lib/soccer-slip";
 import "./soccer-matchday.css";
 
@@ -1068,7 +1068,7 @@ function AddToSlip({
 }) {
   const leg = soccerSlipLeg(c, row, Date.now());
   const on = leg ? hasLeg(slip.legs, leg.key) : false;
-  const full = !on && slip.legs.length >= SLIP_MAX;
+  const full = !on && slipFull(slip.legs);
   return (
     <button
       type="button"
@@ -1079,7 +1079,7 @@ function AddToSlip({
         !leg
           ? "This price can no longer be added"
           : full
-            ? `Your slip holds ${SLIP_MAX} legs`
+            ? `Your slip holds ${SLIP_MAX} regular legs`
             : undefined
       }
       aria-label={`${on ? "Remove" : "Add"} ${c.player} ${label.toLowerCase()} at ${signed(row.best.price)} (${row.best.book}) ${on ? "from" : "to"} your slip`}

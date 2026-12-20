@@ -193,3 +193,32 @@ test("exact current editorial journal match enables the board key; unsupported m
     undefined,
   );
 });
+
+test("ten Dealer legs fit alongside six regular legs and survive reopening Lays", () => {
+  const regular = Array.from({ length: 6 }, (_, i) => ({
+    ...items[0].slipLeg!,
+    inclusive: undefined,
+    over: -110,
+    key: "game|player_rush_yds|" + i,
+    player: "Regular " + i,
+  }));
+  const ticket = Array.from({ length: 10 }, (_, i) => ({
+    ...items[0],
+    slipLeg: {
+      ...items[0].slipLeg!,
+      player: "Ticket " + i,
+      key: "game" + i + "|player_rush_yds|ticket",
+    },
+  }));
+  for (const expired of [false, true]) {
+    const previous = expired
+      ? regular.map((l) => ({ ...l, expiresAt: new Date(now).toISOString() }))
+      : regular;
+    const plan = planAddition(previous, ticket, now);
+    assert.deepEqual([plan.added, plan.full], [10, 0]);
+    const restored = parseSlip(JSON.stringify(plan.legs));
+    assert.equal(restored.length, expired ? 10 : 16);
+    assert.equal(planAddition(restored, ticket, now).duplicate, 10);
+    assert.deepEqual(saveRequest(restored, now), []);
+  }
+});
