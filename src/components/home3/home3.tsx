@@ -48,8 +48,8 @@ import {
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
-import HomeSportMark from "./home-sport-mark";
-import SportIcon from "@/components/sport-icon";
+import SportIcon from "./home-sport-mark";
+import OutlineSportIcon from "@/components/sport-icon";
 import { NhlChipHold } from "@/components/frank-anniversary-gate";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
@@ -786,7 +786,7 @@ function Headliner({
         />
       ) : (
         <span className="h3-hl-art" aria-hidden="true">
-          {game ? <SportIcon sport={game.sport} /> : <Sparkles />}
+          {game ? <OutlineSportIcon sport={game.sport} /> : <Sparkles />}
         </span>
       )}
       <div className="h3-hl-body">
@@ -936,7 +936,7 @@ function Ticker({ rows }: { rows: BoardRow[] }) {
           >
             <span className="h3-tick-top">
               <span className="h3-tick-sport">
-                <SportIcon sport={g.sport} />
+                <OutlineSportIcon sport={g.sport} />
                 {SPORTS[g.sport].label}
               </span>
               {g.phase === "live" ? (
@@ -995,7 +995,7 @@ function SportChips({ fearFirst = false }: { fearFirst?: boolean }) {
             className="h3-sport"
             data-sport={s}
           >
-            <HomeSportMark sport={s} />
+            <SportIcon sport={s} />
             <span>{SPORTS[s].label}</span>
           </Link>
         );
@@ -1004,17 +1004,17 @@ function SportChips({ fearFirst = false }: { fearFirst?: boolean }) {
       })}
       {/* Premier League desk: fixtures and FanDuel prices on the shared sports feed (Mike, Dec 8). */}
       <Link href="/soccer" className="h3-sport" data-sport="soccer">
-        <HomeSportMark sport="soccer" />
+        <SportIcon sport="soccer" />
         <span>Soccer</span>
       </Link>
       {/* UFC desk: cards, every book's lines and live fight odds (Mike, Dec 12: "the ufc tab is not on the home page"). */}
       <Link href="/ufc" className="h3-sport" data-sport="ufc">
-        <HomeSportMark sport="ufc" />
+        <SportIcon sport="ufc" />
         <span>UFC</span>
       </Link>
       {/* Boxing desk: every bout the books list, pregame and live fight odds (Mike, Dec 12). */}
       <Link href="/boxing" className="h3-sport" data-sport="boxing">
-        <HomeSportMark sport="boxing" />
+        <SportIcon sport="boxing" />
         <span>Boxing</span>
       </Link>
     </nav>
@@ -1114,7 +1114,7 @@ function Board({
               setAll(false);
             }}
           >
-            <HomeSportMark sport={s === "ncaab" ? "nba" : s} /> {SPORTS[s].label}{" "}
+            <SportIcon sport={s === "ncaab" ? "nba" : s} /> {SPORTS[s].label}{" "}
             <small>{counts[s] || 0}</small>
           </button>
         ))}

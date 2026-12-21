@@ -58,7 +58,7 @@ function artwork(sport: Sport | "soccer" | "ufc" | "boxing") {
   }
 }
 
-export default function HomeSportMark({ sport }: { sport: Parameters<typeof artwork>[0] }) {
+export default function SportIcon({ sport }: { sport: Parameters<typeof artwork>[0] }) {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" className="h3-mark">
       {artwork(sport)}
