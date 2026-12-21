@@ -265,9 +265,52 @@ function Art({ h }: { h: Headline }) {
         ))}
       </span>
     );
+  if (h.art === "cheat-sheet") return <SheetArt />;
   return h.player ? (
     <span className="hh-art hh-initials" aria-hidden="true">
       {faceInitials(h.player)}
     </span>
   ) : null;
+}
+
+/** Hit-rate grid per row: 1 is a hit, 0 a miss. Fixed so the art never shifts between renders. */
+const SHEET_ROWS = [
+  [1, 1, 0, 1, 1],
+  [1, 0, 1, 1, 1],
+  [0, 1, 1, 0, 1],
+  [1, 1, 1, 1, 0],
+];
+
+/** A cheat sheet drawn in the card's sport tint: a title bar, then rows of names and hit squares. */
+function SheetArt() {
+  return (
+    <span className="hh-art hh-sheet" aria-hidden="true">
+      <svg viewBox="0 0 140 160" width="140" height="160">
+        <g transform="rotate(-7 70 80)">
+          <rect x="18" y="14" width="104" height="132" rx="10" className="hh-sheet-paper" />
+          <rect x="28" y="26" width="56" height="9" rx="4.5" className="hh-sheet-ink" />
+          <rect x="90" y="26" width="22" height="9" rx="4.5" className="hh-sheet-dim" />
+          {SHEET_ROWS.map((row, r) => (
+            <g key={r} transform={`translate(28 ${50 + r * 22})`}>
+              <rect width="24" height="7" y="3.5" rx="3.5" className="hh-sheet-dim" />
+              {row.map((hit, c) => (
+                <rect
+                  key={c}
+                  x={32 + c * 11.5}
+                  width="9"
+                  height="14"
+                  rx="2.5"
+                  className={hit ? "hh-sheet-ink" : "hh-sheet-dim"}
+                />
+              ))}
+            </g>
+          ))}
+        </g>
+        <g className="hh-sheet-check" transform="translate(104 118)">
+          <circle r="17" />
+          <path d="M-7 0.5 -2 5.5 8 -5" />
+        </g>
+      </svg>
+    </span>
+  );
 }

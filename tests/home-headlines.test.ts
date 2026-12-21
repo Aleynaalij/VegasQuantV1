@@ -34,6 +34,13 @@ test("headlines: ESPN headshot by athlete id, team logos otherwise", () => {
   assert.equal(headshotUrl("soccer", "1"), null);
   assert.equal(headshotUrl("nba", "../x"), null);
   assert.equal(teamLogo("nba", "A/B", null), null);
+  assert.equal(teamLogo("nfl", "LAR", null), "https://a.espncdn.com/i/teamlogos/nfl/500/lar.png");
+  assert.equal(teamLogo("other", "LAR", null), null);
+  const cards = parseHeadlines([
+    { id: "00000000-0000-4000-8000-000000000001", kind: "custom", sport: "nba", headline: "Sample sheet builder is live", link: "/nba/cheat-sheet" },
+    { id: "00000000-0000-4000-8000-000000000002", kind: "custom", sport: "nba", headline: "Sample story without art", link: "/nba/cheat-sheets-archive" },
+  ]);
+  assert.deepEqual(cards.map((c) => c.art), ["cheat-sheet", null]);
 });
 
 test("headlines: malformed rows are dropped, links stay in-app, sources are https", () => {

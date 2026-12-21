@@ -20,6 +20,8 @@ export type Headline = {
   /** Teams in reading order (away then home for a matchup), each with its abbreviation so a
    * tile still says who it is before, or without, its logo. */
   teams: { abbr: string; logo: string | null }[];
+  /** Drawn artwork for a card with no player or teams: the cheat-sheet builder's own sheet. */
+  art: "cheat-sheet" | null;
 };
 
 const KINDS: HeadlineKind[] = ["big_game", "result", "matchup", "custom"];
@@ -27,6 +29,7 @@ const SPORTS: HeadlineSport[] = ["nba", "nhl", "ncaab", "soccer", "nfl", "other"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = /^\d{1,12}$/;
 const ABBR = /^[A-Za-z0-9]{1,6}$/;
+const CHEAT_SHEET = /^\/(nba|nhl|nfl|ncaab)\/cheat-sheet(\/|\?|$)/;
 const LINK = /^\/[A-Za-z0-9/_.?=&-]{0,120}$/;
 
 const text = (v: unknown, max: number) =>
@@ -37,9 +40,9 @@ export const headshotUrl = (sport: HeadlineSport, id: string) =>
     ? `https://a.espncdn.com/i/headshots/${sport}/players/full/${id}.png`
     : null;
 
-/** ESPN logos: NBA and NHL by abbreviation; college and soccer by ESPN team id. */
+/** ESPN logos: NBA, NHL and NFL by abbreviation; college and soccer by ESPN team id. */
 export function teamLogo(sport: HeadlineSport, abbr: unknown, id: unknown) {
-  if ((sport === "nba" || sport === "nhl") && typeof abbr === "string" && ABBR.test(abbr))
+  if ((sport === "nba" || sport === "nhl" || sport === "nfl") && typeof abbr === "string" && ABBR.test(abbr))
     return `https://a.espncdn.com/i/teamlogos/${sport}/500/${abbr.toLowerCase()}.png`;
   if (typeof id === "string" && ID.test(id)) {
     if (sport === "ncaab") return `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
@@ -101,6 +104,7 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
       photo: headshotUrl(sport, athlete),
       logos: logos.length === 2 ? logos : logos.slice(0, 1),
       teams,
+      art: typeof r.link === "string" && CHEAT_SHEET.test(r.link) ? "cheat-sheet" : null,
     });
     if (out.length >= max) break;
   }
