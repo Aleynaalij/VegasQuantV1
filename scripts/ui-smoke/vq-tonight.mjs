@@ -55,7 +55,7 @@ async function open(name, { width = 390, signedIn = false, draft = null, empty =
   await ctx.route("**/rest/v1/nba_games*", async (r) => {
     // nbaCalls: per-call [delay ms, status, rows] to deliver answers out of order.
     // Only Tonight's own schedule read follows the plan (Live now also reads nba_games on Home).
-    const tonightRead = new URL(r.request().url()).searchParams.get("select") === "id,slug,away_team,home_team,away_abbreviation,tipoff,tipoff_tbd,status";
+    const tonightRead = new URL(r.request().url()).searchParams.get("select") === "id,slug,away_team,home_team,tipoff,tipoff_tbd,status";
     const plan = tonightRead ? nbaCalls?.[nbaN++] : null;
     if (!plan) return r.fulfill({ json: empty ? [] : nba });
     await new Promise((res) => setTimeout(res, plan[0]));
