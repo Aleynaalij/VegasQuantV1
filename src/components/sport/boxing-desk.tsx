@@ -1,8 +1,8 @@
 "use client";
 
-import { gameStartLabel } from "@/components/game-start-label";
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronDown, Flame, Users } from "lucide-react";
+import { CombatUpdates, fightTime } from "./combat-updates";
+import { CalendarDays, ChevronDown, Flame } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import {
   Face,
@@ -14,6 +14,7 @@ import {
   Tape,
 } from "./ufc-desk";
 import { PriceCell } from "./live-now";
+import { withReviewedPortraits } from "@/lib/boxing-portraits";
 import { useBoxing, type BoxingBout } from "@/lib/use-boxing";
 import { useLiveLines } from "@/lib/use-live-lines";
 import {
@@ -56,6 +57,8 @@ const clock = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 const short = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
   timeZone: "America/New_York",
   weekday: "short",
   hour: "numeric",
@@ -93,9 +96,10 @@ export default function BoxingDesk() {
     now,
     checkedAt,
     stale,
-    fighters,
+    fighters: approved,
     retry,
   } = useBoxing();
+  const fighters = useMemo(() => withReviewedPortraits(approved), [approved]);
   const books = useMemo(
     () => new Set(quotes.map((q) => q.book)).size,
     [quotes],
@@ -123,13 +127,17 @@ export default function BoxingDesk() {
     (c) => day.format(new Date(c.bout.starts_at)) === nextDay,
   );
   const profiled = useMemo(() => {
-    const out = new Map<string, { f: Fighter; next: Card }>();
+    const out = new Map<string, { f: Fighter; next: Card | null }>();
     for (const c of cards)
       for (const f of [c.a, c.b])
         if ((f.record || f.headshot) && !out.has(f.id))
           out.set(f.id, { f, next: c });
+    for (const fighter of fighters.values()) {
+      const f = boxerCard(fighter.name, fighters, now);
+      if (!out.has(f.id)) out.set(f.id, { f, next: null });
+    }
     return [...out.values()].sort((x, y) => x.f.name.localeCompare(y.f.name));
-  }, [cards]);
+  }, [cards, fighters, now]);
   const next = upcoming[0]?.bout.starts_at;
 
   const body =
@@ -139,7 +147,7 @@ export default function BoxingDesk() {
       </p>
     ) : state === "error" ? (
       <p role="status" className="ufc-note">
-        Boxing is unavailable right now.{" "}
+        The sportsbook board is unavailable right now.{" "}
         <button type="button" className="ufc-retry" onClick={retry}>
           Try again
         </button>
@@ -152,7 +160,7 @@ export default function BoxingDesk() {
       >
         {stale && checkedAt
           ? `The fight schedule hasn’t updated since ${short.format(new Date(checkedAt))} ET. We’ll show fights again as soon as it does.`
-          : "No fights are scheduled right now. Fights show here as soon as they are announced with a date."}
+          : "No fights are scheduled right now on the sportsbook board. Check Calendar for announced fights."}
       </p>
     ) : (
       <>
@@ -213,13 +221,6 @@ export default function BoxingDesk() {
                 />
               ),
             },
-            {
-              id: "fighters",
-              label: "Fighters",
-              icon: Users,
-              count: profiled.length,
-              panel: <FighterList now={now} rows={profiled} />,
-            },
           ]}
         />
       </>
@@ -233,17 +234,22 @@ export default function BoxingDesk() {
       <DeskHero
         sport="boxing"
         headingId="boxing-desk-title"
+        cue="Fight calendar and coverage"
         stats={[
           {
-            label: "Fights",
+            label: "On board",
             value: state === "loading" ? null : cards.length,
           },
           {
-            label: live.length ? "In the ring" : "Next bell",
+            label: live.length
+              ? "In the ring"
+              : stale
+                ? "Last listed"
+                : "Next listed",
             value: live.length
               ? live.length
               : next
-                ? gameStartLabel(next, true)
+                ? fightTime(next)
                 : state === "loading"
                   ? null
                   : "–",
@@ -255,6 +261,10 @@ export default function BoxingDesk() {
           },
         ]}
       />
+      <CombatUpdates sport="boxing">
+        {(q) => <FighterList now={now} rows={profiled} q={q} />}
+      </CombatUpdates>
+      <h2 className="ufc-kicker">Sportsbook board</h2>
       {body}
       {cards.length ? (
         <>
@@ -265,9 +275,9 @@ export default function BoxingDesk() {
             Records and recent fights come from Wikipedia and show only for
             fighters we have matched; others show initials. 21+.
           </p>
-          <Credits cards={cards} fighters={fighters} />
         </>
       ) : null}
+      <Credits fighters={fighters} />
     </section>
   );
 }
@@ -406,15 +416,19 @@ function Schedule({
 }
 
 function FighterList({
+  q,
   rows,
   now,
 }: {
   now: number;
-  rows: { f: Fighter; next: Card }[];
+  q: string;
+  rows: { f: Fighter; next: Card | null }[];
 }) {
-  const [q, setQ] = useState("");
   const want = foldName(q);
-  const shown = rows.filter((r) => !want || foldName(r.f.name).includes(want));
+  const shown = rows.filter(
+    (r) =>
+      !want || foldName(r.f.name + " " + (r.f.nickname ?? "")).includes(want),
+  );
   if (!rows.length)
     return (
       <p className="ufc-note">
@@ -423,18 +437,13 @@ function FighterList({
     );
   return (
     <>
-      <label className="box-search">
-        <span className="sr-only">Find a fighter</span>
-        <input
-          type="search"
-          placeholder="Find a fighter"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </label>
+      <small>
+        Vegas Quant · {shown.length} matched profiles. Records reflect the
+        latest imported bouts.
+      </small>
       <ul className="box-fighters">
         {shown.map(({ f, next }) => {
-          const opp = next.a.id === f.id ? next.b : next.a;
+          const opp = !next ? null : next.a.id === f.id ? next.b : next.a;
           return (
             <li key={f.id} className="box-fighter">
               <Face f={f} fill />
@@ -443,23 +452,54 @@ function FighterList({
                 <small>
                   {[f.record, f.weight, f.stance].filter(Boolean).join(" · ")}
                 </small>
-                <small>
-                  {next.bout.live
-                    ? "Fighting now"
-                    : Date.parse(next.bout.starts_at) > now
-                      ? "Next"
-                      : "Status unconfirmed"}{" "}
-                  vs {opp.name} · {short.format(new Date(next.bout.starts_at))}{" "}
-                  ET
-                </small>
+                {next && opp && (
+                  <small>
+                    {next.bout.live
+                      ? "Fighting now"
+                      : Date.parse(next.bout.starts_at) > now
+                        ? "Next"
+                        : "Status unconfirmed"}{" "}
+                    vs {opp.name} ·{" "}
+                    {short.format(new Date(next.bout.starts_at))} ET
+                  </small>
+                )}
                 <Form f={f} />
+                <small>
+                  {[
+                    f.nickname,
+                    f.height,
+                    f.reach && "Reach " + f.reach,
+                    f.age && "Age " + f.age,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+                {f.history.length > 0 && (
+                  <details>
+                    <summary>
+                      Recorded bouts · {f.history[0].date || "History"}
+                    </summary>
+                    {f.history.map((h, i) => (
+                      <small key={i}>
+                        {[
+                          h.date,
+                          h.result + " vs " + h.opponent,
+                          h.methodText,
+                          h.round && "R" + h.round,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    ))}
+                  </details>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
       {!shown.length ? (
-        <p className="ufc-note">No fighter by that name.</p>
+        <p className="ufc-note">No matching in-app profile.</p>
       ) : null}
     </>
   );
@@ -493,7 +533,7 @@ function Headliner({
       </h2>
       <p className="ufc-kicker">
         Featured fight ·{" "}
-        <span className="game-phase">{gameStartLabel(bout.starts_at)}</span>
+        <span className="game-phase">{fightTime(bout.starts_at)}</span>
         {division ? ` · ${division}` : ""}
       </p>
       <div className="ufc-faceoff">
@@ -569,7 +609,11 @@ function BoutCard({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="box-pair">
-          {division && <small>{division}</small>}
+          <span className="box-lineup">
+            <Face key={a.id} f={a} fill />
+            <Face key={b.id} f={b} fill />
+            {division && <small>{division}</small>}
+          </span>
           <b>
             {a.name} vs {b.name}
           </b>
@@ -577,7 +621,7 @@ function BoutCard({
             {a.record || b.record
               ? (a.record || "–") + " / " + (b.record || "–") + " · "
               : ""}
-            {gameStartLabel(bout.starts_at)}
+            {fightTime(bout.starts_at)}
           </span>
         </span>
         <span className="box-quotes">
@@ -881,19 +925,10 @@ function BoxingLive({ cards }: { cards: Card[] }) {
 }
 
 /** Credit for every Wikipedia article and Commons photo the desk is showing. */
-function Credits({ cards, fighters }: { cards: Card[]; fighters: Fighters }) {
-  const shown = [
-    ...new Map(
-      cards
-        .flatMap((c) => [c.bout.away, c.bout.home])
-        .flatMap((n) => {
-          const f = fighters.get(foldName(n));
-          return f && (f.photo || f.wiki_url)
-            ? [[foldName(n), f] as const]
-            : [];
-        }),
-    ).values(),
-  ].sort((x, y) => x.name.localeCompare(y.name));
+function Credits({ fighters }: { fighters: Fighters }) {
+  const shown = [...fighters.values()]
+    .filter((f) => f.photo || f.wiki_url)
+    .sort((a, b) => a.name.localeCompare(b.name));
   if (!shown.length) return null;
   const ext = {
     target: "_blank",
@@ -907,7 +942,8 @@ function Credits({ cards, fighters }: { cards: Card[]; fighters: Fighters }) {
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...ext}>
           CC BY-SA 4.0
         </a>
-        . Photos are from Wikimedia Commons under the licence shown.
+        . Photos from Wikimedia Commons are framed in circles under the
+        respective licences shown.
       </p>
       <ul>
         {shown.map((f) => (

@@ -424,6 +424,21 @@ html
     gap: 4px;
     font-size: 13px;
   }
+  .box-lineup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .box-lineup .ufc-face {
+    width: clamp(30px, 7vw, 38px);
+    height: clamp(30px, 7vw, 38px);
+    border: var(--hair);
+    background: #36202a;
+  }
+  .box-lineup .ufc-initials {
+    font-size: 11px;
+  }
   .box-pair > span {
     font-size: 11px;
     color: var(--muted);
@@ -726,4 +741,36 @@ html
     width: 18px;
     height: 18px;
   }
+}
+
+.ufc-desk .combat-updates {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  padding: 12px;
+  gap: 8px;
+  border-radius: 14px;
+  border: 1px solid #ffffff21;
+  background: linear-gradient(145deg,#301622,#1b0f16);
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.combat-switch, .combat-directory {display:flex;flex-wrap:wrap;gap:5px}
+.combat-switch button, .combat-updates > button, .combat-directory a, .combat-updates summary {
+  color: #f1c474;
+  font: inherit;
+  font-weight: 650;
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  cursor:pointer;
+  min-height:44px;
+}
+.combat-switch button {flex:1;border-radius:9px;padding:6px 4px}
+.combat-switch button[aria-pressed=true] {background:#f1c474;color:#270f16}
+.combat-updates > input {font:inherit;min-width:0;width:100%;padding:10px;border-radius:8px;background:#170e13;border:1px solid #ffffff33;color:white}
+.combat-updates .combat-story {display:grid;gap:3px;border-top:1px solid #ffffff20;padding:8px 0;color:inherit;text-decoration:none}
+.combat-story:hover strong {text-decoration:underline}
+@media(min-width:760px){
+ .combat-updates:has(.combat-story) {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .combat-updates > :not(.combat-story) {grid-column:1/-1}
 }
