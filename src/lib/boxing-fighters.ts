@@ -58,7 +58,13 @@ export function fighterTodo(
   }
   const out: Todo = { lookup: [], refresh: [] };
   const keys = new Set<string>();
-  for (const n of arr(names)) {
+  // A result may arrive after the last price disappears. Keep the same review
+  // decision, identity and article. Active bouts still get first priority.
+  const archived = [...seen.entries()]
+    .filter(([, row]) => row.status === "approved")
+    .sort(([, a], [, b]) => Date.parse(String(a.checked_at)) - Date.parse(String(b.checked_at)))
+    .map(([key]) => key);
+  for (const n of [...arr(names), ...archived]) {
     const name = str(n);
     const key = name ? foldName(name) : "";
     if (!name || !key || name.length > 120 || keys.has(key)) continue;

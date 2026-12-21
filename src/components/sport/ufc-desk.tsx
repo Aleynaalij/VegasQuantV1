@@ -1,5 +1,7 @@
 "use client";
 
+import { foldName } from "@/lib/boxing-fighters";
+import { CombatUpdates, fightTime } from "./combat-updates";
 import { gameStartLabel } from "@/components/game-start-label";
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -84,7 +86,7 @@ export default function UfcDesk() {
           {
             label: "Main card",
             value: mainStart
-              ? gameStartLabel(mainStart)
+              ? fightTime(mainStart)
               : cardState === "loading"
                 ? null
                 : "–",
@@ -113,6 +115,57 @@ export default function UfcDesk() {
           </p>
         )}
       </DeskHero>
+      <CombatUpdates sport="ufc">
+        {(q) => {
+          const fighters = (card?.bouts ?? [])
+            .flatMap((b) => b.fighters)
+            .filter((f) =>
+              foldName(f.name + " " + (f.nickname ?? "")).includes(foldName(q)),
+            );
+          return (
+            <>
+              <a
+                href="https://www.ufc.com/athletes/all"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Full UFC roster ↗
+              </a>
+              {fighters.length ? (
+                <ul className="box-fighters">
+                  {fighters.map((f) => (
+                    <li className="box-fighter" key={f.id}>
+                      <Face f={f} />
+                      <div>
+                        <a
+                          href={"https://www.espn.com/mma/fighter/_/id/" + f.id}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <b>{f.name} ↗</b>
+                        </a>
+                        <small>
+                          {[f.record, f.nickname, f.weight, f.stance]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                        <small>
+                          {[f.height, f.reach && "Reach " + f.reach, f.team]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                        <Form f={f} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <small>No matching fighter on this card.</small>
+              )}
+            </>
+          );
+        }}
+      </CombatUpdates>
       {cardState === "loading" ? (
         <p role="status" className="ufc-note desk-loading desk-loading-fight">
           Loading the card…
@@ -126,7 +179,8 @@ export default function UfcDesk() {
         </p>
       ) : !card ? (
         <p role="status" className="ufc-note">
-          No UFC card is scheduled yet.
+          No detailed UFC card is available yet. Check Calendar for upcoming
+          events.
         </p>
       ) : (
         <>

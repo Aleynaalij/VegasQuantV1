@@ -98,10 +98,22 @@ async function lookup(name: string) {
   };
   const profile = m.wiki ? boxerProfile(await article(m.wiki)) : null;
   let photo = null;
-  if (m.file) {
+  // A matched biography may have a free lead image even without Wikidata P18.
+  // Require the same page, then check Commons licensing and queue for review.
+  let file = m.file;
+  if (!file && m.wiki && profile) {
+    const result = await wiki("en.wikipedia.org", {
+      action: "query", titles: m.wiki, prop: "pageimages", piprop: "name", pilicense: "free",
+    });
+    const pages = result?.query?.pages;
+    if (Array.isArray(pages) && pages.length === 1 && pages[0]?.title === m.wiki &&
+        typeof pages[0].pageimage === "string" && /^[^|\n]{1,240}\.(png|jpe?g|webp)$/i.test(pages[0].pageimage))
+      file = pages[0].pageimage;
+  }
+  if (file) {
     const info = await wiki("commons.wikimedia.org", {
       action: "query",
-      titles: `File:${m.file}`,
+      titles: `File:${file}`,
       prop: "imageinfo",
       iiprop: "url|extmetadata|mime",
       iiurlwidth: "256",
