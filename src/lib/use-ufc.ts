@@ -1,8 +1,8 @@
 "use client";
 /**
  * The UFC desk's reads: the card from /api/ufc/card (ESPN, public), then, for members only, every
- * book's lines on the card's upcoming bouts from fight_quotes. The card refreshes every two
- * minutes, the lines every minute and when the tab returns; an account switch clears the lines
+ * book's lines on the card's upcoming bouts from fight_quotes. The card refreshes every 30
+ * seconds, the lines every minute and when the tab returns; an account switch clears the lines
  * before the next viewer's read.
  */
 import { useEffect, useState } from "react";
@@ -25,25 +25,35 @@ export function useUfc() {
 
   useEffect(() => {
     let live = true;
+    let sequence = 0;
+    let confirmed = 0;
     async function load() {
+      const mine = ++sequence;
       try {
         const r = await fetch("/api/ufc/card", { cache: "no-store" });
         const body = await r.json();
-        if (!live) return;
+        if (!live || sequence !== mine) return;
         if (!r.ok) throw new Error("unavailable");
+        confirmed = Date.now();
         setCard(body.card ?? null);
         setCardState(body.card ? "ready" : "none");
       } catch {
-        if (live) setCardState((s) => (s === "ready" ? s : "error"));
+        if (!live || sequence !== mine) return;
+        if (Date.now() - confirmed < 90000) return;
+        setCard(null);
+        setCardState("error");
       }
     }
     void load();
     // Every 30 seconds while the page is in view, so a fight night reads live.
-    const t = setInterval(() => {
+    const refresh = () => {
       if (document.visibilityState === "visible") void load();
-    }, 30000);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    const t = setInterval(refresh, 30000);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", refresh);
       clearInterval(t);
     };
   }, [retry]);

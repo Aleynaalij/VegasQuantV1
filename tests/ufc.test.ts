@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  currentUfcCard,
   finishProfile,
   methodOf,
   nextCardDate,
@@ -478,4 +479,19 @@ test("mmaKeys: UFC/MMA fight markets only, no futures", () => {
     ]),
     ["mma_mixed_martial_arts", "ufc"],
   );
+});
+
+test("stalled UFC bouts cannot keep the old event on the desk", () => {
+  assert.ok(currentUfcCard(BOARD, Date.parse("2030-01-06T00:00Z")));
+  assert.equal(currentUfcCard(BOARD, Date.parse("2030-01-08T00:00Z")), null);
+  const final = structuredClone(BOARD);
+  for (const c of final.events[0].competitions) c.status.type.state = "post";
+  const last = Math.max(...final.events[0].competitions.map(c => Date.parse(c.date)));
+  assert.ok(currentUfcCard(final, last + 11 * 3600000));
+  assert.equal(currentUfcCard(final, last + 12 * 3600000), null);
+});
+
+test("summer UFC lookup uses Eastern daylight time around midnight", () => {
+  const calendar = [{startDate:"2030-07-07T04:30:00Z",endDate:"2030-07-07T08:00:00Z"}];
+  assert.equal(nextCardDate({leagues:[{calendar}]},Date.parse("2030-07-01")), "20300707");
 });
