@@ -1032,6 +1032,20 @@ function ReplayRail() {
   );
 }
 
+/** One tile for the Fear Index, at the top of the burgundy Home. */
+function FearIndexRail() {
+  return (
+    <nav className="h3-tools h3-fear g-rail" aria-label="Fear Index">
+      <Link href="/vegas-fear">
+        <span className="h3-tool-icon">
+          <Gauge size={20} aria-hidden="true" />
+        </span>
+        <span>Fear Index</span>
+      </Link>
+    </nav>
+  );
+}
+
 function ToolRail() {
   return (
     <nav className="h3-tools g-rail" aria-label="Tools">
@@ -1722,6 +1736,8 @@ export function Home3View({
         <div className="home3 hr">
           {hello}
           <SportChips />
+          {/* Fear Index sits at the top of Home; the "More VQ tools" drawer is gone (Mike, Dec 21). */}
+          <FearIndexRail />
           <div className="hr-grid">
             <div className="hr-spot">
               <HeadlineHero onShown={setHeadlines} />
@@ -1758,11 +1774,6 @@ export function Home3View({
             </NhlChipHold>
             <SoccerSection />
           </BelowFold>
-          <details className="h3-tool-drawer">
-            <summary>More VQ tools</summary>
-            <ReplayRail />
-            <ToolRail />
-          </details>
           <footer className="h3-foot">
             Research, not guarantees. Projections come from each player&rsquo;s
             game log on fresh lines only; they are not win chances or edges.
@@ -1814,16 +1825,7 @@ export function Home3View({
             <Board rows={rows} loading={loading} failed={failed} />
           </div>
         </div>
-        {burgundyPreview && (
-          <>
-            <Ticker rows={rows} />
-            <details className="h3-tool-drawer">
-              <summary>More VQ tools</summary>
-              <ReplayRail />
-              <ToolRail />
-            </details>
-          </>
-        )}
+        {burgundyPreview && <Ticker rows={rows} />}
         <footer className="h3-foot">
           Research, not guarantees. Projections come from each player&rsquo;s
           game log on fresh lines only; they are not win chances or edges.
