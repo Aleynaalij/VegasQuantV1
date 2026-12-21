@@ -48,7 +48,8 @@ import {
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
-import SportIcon from "@/components/sport-icon";
+import SportIcon from "./home-sport-mark";
+import OutlineSportIcon from "@/components/sport-icon";
 import { NhlChipHold } from "@/components/frank-anniversary-gate";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
@@ -785,7 +786,7 @@ function Headliner({
         />
       ) : (
         <span className="h3-hl-art" aria-hidden="true">
-          {game ? <SportIcon sport={game.sport} /> : <Sparkles />}
+          {game ? <OutlineSportIcon sport={game.sport} /> : <Sparkles />}
         </span>
       )}
       <div className="h3-hl-body">
@@ -935,7 +936,7 @@ function Ticker({ rows }: { rows: BoardRow[] }) {
           >
             <span className="h3-tick-top">
               <span className="h3-tick-sport">
-                <SportIcon sport={g.sport} />
+                <OutlineSportIcon sport={g.sport} />
                 {SPORTS[g.sport].label}
               </span>
               {g.phase === "live" ? (
@@ -977,9 +978,15 @@ const TOOLS: {
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
 ];
 
-function SportChips() {
+function SportChips({ fearFirst = false }: { fearFirst?: boolean }) {
   return (
     <nav className="h3-sports g-rail" aria-label="Sports">
+      {fearFirst && (
+        <Link href="/vegas-fear" className="h3-sport h3-fear">
+          <Gauge size={18} aria-hidden="true" />
+          <span>Fear Index</span>
+        </Link>
+      )}
       {liveSports().map((s) => {
         const link = (
           <Link
@@ -1028,20 +1035,6 @@ function ReplayRail() {
           <span>{SPORTS[s].label} replays</span>
         </Link>
       ))}
-    </nav>
-  );
-}
-
-/** One tile for the Fear Index, at the top of the burgundy Home. */
-function FearIndexRail() {
-  return (
-    <nav className="h3-tools h3-fear g-rail" aria-label="Fear Index">
-      <Link href="/vegas-fear">
-        <span className="h3-tool-icon">
-          <Gauge size={20} aria-hidden="true" />
-        </span>
-        <span>Fear Index</span>
-      </Link>
     </nav>
   );
 }
@@ -1121,7 +1114,7 @@ function Board({
               setAll(false);
             }}
           >
-            <SportIcon sport={s} /> {SPORTS[s].label}{" "}
+            <SportIcon sport={s === "ncaab" ? "nba" : s} /> {SPORTS[s].label}{" "}
             <small>{counts[s] || 0}</small>
           </button>
         ))}
@@ -1735,9 +1728,7 @@ export function Home3View({
       <div className="h3-layout">
         <div className="home3 hr">
           {hello}
-          <SportChips />
-          {/* Fear Index sits at the top of Home; the "More VQ tools" drawer is gone (Mike, Dec 21). */}
-          <FearIndexRail />
+          <SportChips fearFirst />
           <div className="hr-grid">
             <div className="hr-spot">
               <HeadlineHero onShown={setHeadlines} />

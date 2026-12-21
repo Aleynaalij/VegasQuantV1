@@ -113,6 +113,7 @@ export function fromNbaGames(rows: unknown): TonightGame[] {
   return (Array.isArray(rows) ? rows : []).flatMap((g: Record<string, unknown>) =>
     slugOk(g.slug) && str(g.id) && str(g.tipoff)
       ? [{ sport: "nba" as const, id: str(g.id), away: str(g.away_team), home: str(g.home_team), start: str(g.tipoff),
+          ...(str(g.away_abbreviation) && { awayAbbr: str(g.away_abbreviation) }),
           tbd: g.tipoff_tbd === true, status: str(g.status) || null, href: `/nba/games/${g.slug}` }]
       : []);
 }

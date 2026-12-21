@@ -144,6 +144,8 @@ try {
         if (shots) await hero.screenshot({ path: `${shots}/home-headlines-${width}.png` });
         if (width === 390) {
           const sports = p.locator("nav.h3-sports");
+          assert.equal(await sports.locator("a").first().getAttribute("href"), "/vegas-fear");
+          assert.equal(await sports.locator("a").nth(1).getAttribute("href"), "/nfl");
           await sports.locator('[data-sport="nhl"]').waitFor();
           await p.evaluate(() => document.fonts.ready);
           for (const size of [320, 360, 390, 430, 580, 768, 1280]) {
@@ -166,7 +168,7 @@ try {
               if (document.documentElement.scrollWidth > innerWidth + 1) throw Error("Home overflow");
               return [...rows.values()];
             });
-            assert.deepEqual(layout, [7], "Sports at " + size);
+            assert.deepEqual(layout, [8], "Sports at " + size);
             if (shots) await sports.screenshot({ path: `${shots}/home-sports-${size}.png` });
           }
           await p.setViewportSize({ width, height: 1000 });
