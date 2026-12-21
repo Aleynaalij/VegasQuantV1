@@ -384,7 +384,7 @@ export default function LiveNow({
             <span />
             <span>Spread</span>
             <span>Total</span>
-            <span>{soccer ? "Result" : "Money"}</span>
+            <span>{soccer ? "Result" : sport === "ncaab" ? "Moneyline" : "Money"}</span>
           </span>
         ) : null}
         {/* Soccer lists the home side first, as fixtures are written, and says which is which

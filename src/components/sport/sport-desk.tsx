@@ -1,5 +1,5 @@
 "use client";
-import { coverageNote, DATA_STATE, lineCoverage } from "@/lib/data-state";
+import { coverageNote, lineCoverage } from "@/lib/data-state";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -11,6 +11,8 @@ import NhlDashboard from "./nhl-dashboard";
 import SportBrief from "./sport-brief";
 import SportSlate from "./sport-slate";
 import SportMarkets from "./sport-markets";
+import "./ringside.css";
+import { collegeMarketWatch } from "@/lib/college-market-watch";
 import CollegeMarketWatch from "./college-market-watch";
 import LiveNow from "./live-now";
 import NhlGameReport from "./nhl-game-report";
@@ -22,7 +24,7 @@ import { useIsAdmin } from "@/lib/use-admin";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
 import { deskStats } from "@/lib/desk-stats";
-import type { LiveGame } from "@/lib/live-scores";
+import { sameGame, type LiveGame } from "@/lib/live-scores";
 import {
   BarChart3,
   CalendarDays,
@@ -89,18 +91,33 @@ export default function SportDesk({
   const info = SPORTS[sport];
   // The live feed "Live now" shows; null until it answers or when it is off.
   const [scores, setScores] = useState<LiveGame[] | null>(null);
-  const stats = useMemo(
-    () =>
-      deskStats(
-        games.map((g, i) => ({
-          ...g,
-          providerId: page?.games[i]?.provider_id,
-        })),
-        now,
-        scores,
-      ),
-    [games, page?.games, now, scores],
-  );
+  const stats = useMemo(() => {
+    const slate = games.map((g, i) => ({
+      ...g,
+      providerId: page?.games[i]?.provider_id,
+    }));
+    // A live ESPN event can precede its scheduled row. Count it once, without
+    // inventing a game hub, market link or alias for an unmatched feed ID.
+    const extra =
+      sport === "ncaab"
+        ? scores
+            ?.filter(
+              (event) =>
+                event.state === "in" &&
+                !slate.some(
+                  (g) =>
+                    g.providerId === event.id ||
+                    sameGame(event, {
+                      away: g.away.name,
+                      home: g.home.name,
+                      start: g.start,
+                    }),
+                ),
+            )
+            .map((event) => ({ start: event.start, providerId: event.id }))
+        : null;
+    return deskStats([...slate, ...(extra ?? [])], now, scores);
+  }, [games, page?.games, now, scores, sport]);
   // Coverage and freshness are separate numbers: a stored line is not a current one.
   const coverage = useMemo(
     () =>
@@ -113,6 +130,20 @@ export default function SportDesk({
           .map((g) => g.id),
       ),
     [quoteTimes, games],
+  );
+  const previews = useMemo(
+    () =>
+      new Map(
+        page?.access && sport === "ncaab"
+          ? collegeMarketWatch(page, now)
+              .filter(
+                ({ spread, total, moneyline }) =>
+                  spread?.current || total?.current || moneyline?.current,
+              )
+              .map((item) => [item.game.id, item])
+          : [],
+      ),
+    [page, sport, now],
   );
   if (framed) {
     const brief = (
@@ -133,6 +164,26 @@ export default function SportDesk({
     const slate = (
       <SportSlate
         games={games}
+        summaryExtra={
+          sport === "ncaab"
+            ? (g) => {
+                const item = previews.get(g.id);
+                if (!item) return null;
+                const { spread, total } = item;
+                const line = spread?.current ? spread.home.line : null;
+                const text = [
+                  line != null &&
+                    g.home.short + " " + (line > 0 ? "+" : "") + line,
+                  total?.current && "O/U " + total.over.line,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return text ? (
+                  <span className="college-preview">FanDuel · {text}</span>
+                ) : null;
+              }
+            : undefined
+        }
         faces={faces}
         quoteTimes={quoteTimes}
         loading={!page && !error}
@@ -195,6 +246,9 @@ export default function SportDesk({
               </button>
             </p>
           ) : null}
+          {sport === "ncaab" && games.length > 0 && (
+            <h2 className="slate-label">Upcoming slate</h2>
+          )}
           {slate}
           {page?.access ? (
             <p className="desk-fine">
@@ -270,7 +324,7 @@ export default function SportDesk({
               id: "lines",
               label: "Lines",
               icon: TrendingUp,
-              count: page?.access ? Object.keys(faces).length : null,
+              count: page?.access ? previews.size : null,
               panel: page ? (
                 page.access ? (
                   <>
@@ -314,19 +368,21 @@ export default function SportDesk({
         ) : (
           <DeskHero
             sport={sport}
+            title="College Hoops"
+            cue="NCAAB Desk · Division I men’s basketball"
             stats={[
-              { label: "Today", value: page ? stats.today : null },
+              { label: "Games today", value: page ? stats.today : null },
               {
-                label: "Live",
+                label: "Live now",
                 value: page ? stats.live : null,
                 live: stats.live > 0,
               },
               {
-                label: page && !page.access ? "This week" : DATA_STATE.current,
+                label: page && !page.access ? "This week" : "Priced lines",
                 value: !page
                   ? null
                   : page.access
-                    ? coverage.current
+                    ? previews.size
                     : games.length,
               },
             ]}

@@ -22,6 +22,7 @@ import {
 } from "@/lib/ufc-odds";
 import "./ufc-desk.css";
 import "./live-board.css";
+import "./ringside.css";
 import { PriceCell } from "./live-now";
 import { useLiveLines } from "@/lib/use-live-lines";
 import { liveLines } from "@/lib/live-lines";
@@ -70,6 +71,7 @@ export default function UfcDesk() {
         sport="ufc"
         headingId="ufc-desk-title"
         title={card?.name ?? "UFC"}
+        cue={card ? "" : "Fight card"}
         stats={[
           {
             label: "Bouts",
@@ -90,10 +92,24 @@ export default function UfcDesk() {
           },
           {
             label: "Books",
-            value: lines === "loading" ? null : lines === "ready" ? books : "–",
+            value:
+              lines === "loading"
+                ? null
+                : lines === "ready" && card
+                  ? books || "Pending"
+                  : "–",
           },
         ]}
-      />
+      >
+        {card && (
+          <p className="ufc-meta">
+            {eastern.format(new Date(card.date))} ET
+            {card.venue ? ` · ${card.venue}` : ""}
+            {card.city ? `, ${card.city}` : ""}
+            {card.broadcast ? ` · ${card.broadcast}` : ""}
+          </p>
+        )}
+      </DeskHero>
       {cardState === "loading" ? (
         <p role="status" className="ufc-note desk-loading desk-loading-fight">
           Loading the card…
@@ -111,12 +127,6 @@ export default function UfcDesk() {
         </p>
       ) : (
         <>
-          <p className="ufc-meta">
-            {eastern.format(new Date(card.date))} ET
-            {card.venue ? ` · ${card.venue}` : ""}
-            {card.city ? `, ${card.city}` : ""}
-            {card.broadcast ? ` · ${card.broadcast}` : ""}
-          </p>
           <UfcLive bouts={card.bouts} />
           <LinesNote state={lines} />
           {main ? (
@@ -255,7 +265,13 @@ export function Form({ f }: { f: Fighter }) {
   );
 }
 
-export function Price({ row, fallback }: { row: LineRow | null; fallback: string }) {
+export function Price({
+  row,
+  fallback,
+}: {
+  row: LineRow | null;
+  fallback: string;
+}) {
   if (!row) return <span className="ufc-price ufc-none">{fallback}</span>;
   return (
     <span className="ufc-price">
@@ -306,7 +322,11 @@ function UfcLive({ bouts }: { bouts: Bout[] }) {
           )}
         </h2>
       </header>
-      <ul className="live-board-list" tabIndex={0} aria-label="Live and recent fights">
+      <ul
+        className="live-board-list"
+        tabIndex={0}
+        aria-label="Live and recent fights"
+      >
         {[...live, ...done].map((b) => {
           const lines =
             b.state === "in" && quotes.at
@@ -435,7 +455,7 @@ function Headliner({
               {f.nickname ? <small>“{f.nickname}”</small> : null}
             </h3>
             <p className="ufc-record">{f.record}</p>
-            {lines === "ready" && !finished(bout) ? (
+            {lines === "ready" && !finished(bout) && boards.length > 0 ? (
               <Price
                 row={moneylineFor(boards, f.name)}
                 fallback="No line yet"
@@ -449,7 +469,11 @@ function Headliner({
         </span>
       </div>
       {bout.result ? <p className="ufc-result">{resultLine(bout)}</p> : null}
-      <Tape a={a} b={b} />
+      <Tape
+        a={a}
+        b={b}
+        pending={lines === "ready" && !finished(bout) && !boards.length}
+      />
       <HowItEnds a={a} b={b} />
       {lines === "ready" && !finished(bout) ? (
         <Markets boards={boards} open />
@@ -485,7 +509,8 @@ function BoutCard({
   // Coverage and capture time on the closed card, so a price is never shown without its time.
   const books = new Set(boards.flatMap((m) => m.books)).size;
   const newest = boards.reduce<string | null>(
-    (t, m) => (!t || Date.parse(m.observedAt) > Date.parse(t) ? m.observedAt : t),
+    (t, m) =>
+      !t || Date.parse(m.observedAt) > Date.parse(t) ? m.observedAt : t,
     null,
   );
   return (
@@ -522,14 +547,18 @@ function BoutCard({
             : priced && count
               ? `${count} market${count === 1 ? "" : "s"} · ${books} book${books === 1 ? "" : "s"}${newest ? ` · ${clock.format(new Date(newest))} ET` : ""}`
               : priced
-                ? "No lines yet · tale of the tape"
+                ? "Odds pending"
                 : "Tale of the tape"}
           <ChevronDown aria-hidden="true" size={16} />
         </span>
       </button>
       {open ? (
         <div className="ufc-bout-body">
-          <Tape a={a} b={b} />
+          <Tape
+            a={a}
+            b={b}
+            pending={lines === "ready" && !finished(bout) && !boards.length}
+          />
           <HowItEnds a={a} b={b} />
           {priced ? <Markets boards={boards} /> : null}
         </div>
@@ -543,9 +572,11 @@ export function Tape({
   a,
   b,
   boxing,
+  pending,
 }: {
   a: Fighter;
   b: Fighter;
+  pending?: boolean;
   /** Boxing: division instead of team, and "From" for the hometown. */
   boxing?: boolean;
 }) {
@@ -573,13 +604,23 @@ export function Tape({
           ["Division", (f: Fighter) => f.weight],
           ["From", (f: Fighter) => f.team],
         ] as [string, (f: Fighter) => string | null][])
-      : ([["Team", (f: Fighter) => f.team]] as [string, (f: Fighter) => string | null][])),
+      : ([["Team", (f: Fighter) => f.team]] as [
+          string,
+          (f: Fighter) => string | null,
+        ][])),
   ];
+  function measure(label: string, f: Fighter) {
+    if (label === "Age") return f.age;
+    if (label === "Reach") return f.reachIn;
+    if (label !== "Height") return null;
+    const match = f.height?.match(/^(\d+)[′']\s*(\d+(?:\.\d+)?)[″"]?$/);
+    return match ? Number(match[1]) * 12 + Number(match[2]) : null;
+  }
   const shown = rows.filter(([, get]) => get(a) || get(b));
   if (!shown.length) return null;
   return (
     <table className="ufc-tape">
-      <caption>Tale of the tape</caption>
+      <caption>{pending && "Odds pending · "}Tale of the tape</caption>
       <thead>
         <tr>
           <th scope="col">{a.short}</th>
@@ -590,13 +631,39 @@ export function Tape({
         </tr>
       </thead>
       <tbody>
-        {shown.map(([label, get]) => (
-          <tr key={label}>
-            <td>{get(a) ?? "–"}</td>
-            <th scope="row">{label}</th>
-            <td>{get(b) ?? "–"}</td>
-          </tr>
-        ))}
+        {shown.map(([label, get]) => {
+          const x = measure(label, a),
+            y = measure(label, b);
+          const cell = (f: Fighter, value: number | null) => {
+            if (boxing || !x || !y || !value) return <td>{get(f) ?? "–"}</td>;
+            return (
+              <td>
+                <span
+                  className="tape-scale"
+                  data-lead={
+                    x !== y &&
+                    value ===
+                      (label === "Age" ? Math.min(x, y) : Math.max(x, y))
+                  }
+                >
+                  {get(f)}
+                  <span aria-hidden="true">
+                    <i
+                      style={{ width: (value / Math.max(x, y)) * 100 + "%" }}
+                    />
+                  </span>
+                </span>
+              </td>
+            );
+          };
+          return (
+            <tr key={label}>
+              {cell(a, x)}
+              <th scope="row">{label}</th>
+              {cell(b, y)}
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -616,6 +683,52 @@ export function HowItEnds({
   /** Boxing has no submissions. */
   boxing?: boolean;
 }) {
+  if (!boxing) {
+    const profiles = [a, b].filter((f) => f.finish && f.finish.wins > 0);
+    if (!profiles.length) return null;
+    return (
+      <section className="finish-profile" aria-label="Career wins by method">
+        <h4>
+          How it ends <small>Career wins</small>
+        </h4>
+        {profiles.map((f) => {
+          const { winBy, wins } = f.finish!;
+          const split = METHODS.map((m) => ({
+            ...m,
+            fraction: winBy[m.id] / wins,
+          }));
+          if (winBy.other)
+            split.push({
+              id: "other",
+              label: "Other",
+              fraction: winBy.other / wins,
+            });
+          return (
+            <div key={f.id}>
+              <b>{f.short}</b>
+              <div className="finish-track" aria-hidden="true">
+                {split.map((m) => (
+                  <i
+                    key={m.id}
+                    data-method={m.id}
+                    style={{ width: m.fraction * 100 + "%" }}
+                  />
+                ))}
+              </div>
+              <div className="finish-labels">
+                {split.map((m) => (
+                  <span key={m.id}>
+                    <i data-method={m.id} />
+                    {m.label} {pct(m.fraction)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    );
+  }
   if (!a.finish || !b.finish) return null;
   const methods = boxing ? METHODS.filter((m) => m.id !== "sub") : METHODS;
   const line = (f: Fighter, o: Fighter) => (
@@ -668,7 +781,9 @@ export function Markets({
   open?: boolean;
 }) {
   if (!boards.length)
-    return <p className="ufc-note">No current sportsbook prices for this fight.</p>;
+    return (
+      <p className="ufc-note">No current sportsbook prices for this fight.</p>
+    );
   return (
     <div className="ufc-markets">
       {boards.map((m, i) => (
@@ -706,7 +821,13 @@ export function Markets({
                     <b>{american(r.best.price)}</b>
                     <small>{r.best.books.join(", ")}</small>
                     {r.value !== null && r.value > 0.005 ? (
-                      <span className="ufc-above">
+                      <span
+                        className="ufc-above"
+                        data-finish={[
+                          "player_knockout_win",
+                          "player_submission_win",
+                        ].includes(m.market)}
+                      >
                         Above market +{(r.value * 100).toFixed(1)}%
                       </span>
                     ) : null}
