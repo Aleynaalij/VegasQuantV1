@@ -65,7 +65,7 @@ test("headlines: Home reads approved headlines only, admin page needs MFA admin,
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
   // Approved headlines lead Home: first after the greeting (legacy) or as the spotlight (redesign).
   assert.match(home, /\{hello\}\s*\{\/\*[^*]*\*\/\}\s*<HeadlineHero onShown=\{setHeadlines\} \/>/);
-  assert.match(home, /\{hello\}\s*<SportChips \/>\s*\{\/\*[^*]*\*\/\}\s*<FearIndexRail \/>\s*<div className="hr-grid">\s*<div className="hr-spot">\s*<HeadlineHero onShown=\{setHeadlines\} \/>/);
+  assert.match(home, /\{hello\}\s*<SportChips fearFirst \/>\s*<div className="hr-grid">\s*<div className="hr-spot">\s*<HeadlineHero onShown=\{setHeadlines\} \/>/);
   // One lead story: the computed headliner steps aside while approved headlines show.
   assert.match(home, /\{headlines \? null : \(\s*<Headliner/);
   const hero = readFileSync("src/components/home3/headline-hero.tsx", "utf8");

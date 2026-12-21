@@ -567,6 +567,18 @@ html[data-theme] body .shell.screen-lobby main .home3.hr {
     text-transform: none;
     svg { width: 16px; height: 16px; color: inherit; }
   }
+  .g-rail.h3-sports > a.h3-sport.h3-fear {
+    background: #352129 !important;
+    border-color: #d4a24c66 !important;
+    color: #f4d695 !important;
+    font-weight: 650;
+  }
+  :is(.h3-sports, .h3-chips) svg.h3-mark {
+    width: 18px !important;
+    height: 18px !important;
+    flex: none;
+    filter: none;
+  }
   .g-rail.h3-sports > a.h3-sport[data-sport="nfl"] {
     background: rgb(16 185 129 / 14%) !important;
     color: #70e6bc !important;

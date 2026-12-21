@@ -48,6 +48,7 @@ import {
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
+import HomeSportMark from "./home-sport-mark";
 import SportIcon from "@/components/sport-icon";
 import { NhlChipHold } from "@/components/frank-anniversary-gate";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
@@ -977,9 +978,15 @@ const TOOLS: {
   { href: "/vegas-fear", label: "Fear Index", icon: Gauge },
 ];
 
-function SportChips() {
+function SportChips({ fearFirst = false }: { fearFirst?: boolean }) {
   return (
     <nav className="h3-sports g-rail" aria-label="Sports">
+      {fearFirst && (
+        <Link href="/vegas-fear" className="h3-sport h3-fear">
+          <Gauge size={18} aria-hidden="true" />
+          <span>Fear Index</span>
+        </Link>
+      )}
       {liveSports().map((s) => {
         const link = (
           <Link
@@ -988,7 +995,7 @@ function SportChips() {
             className="h3-sport"
             data-sport={s}
           >
-            <SportIcon sport={s} />
+            <HomeSportMark sport={s} />
             <span>{SPORTS[s].label}</span>
           </Link>
         );
@@ -997,17 +1004,17 @@ function SportChips() {
       })}
       {/* Premier League desk: fixtures and FanDuel prices on the shared sports feed (Mike, Dec 8). */}
       <Link href="/soccer" className="h3-sport" data-sport="soccer">
-        <SportIcon sport="soccer" />
+        <HomeSportMark sport="soccer" />
         <span>Soccer</span>
       </Link>
       {/* UFC desk: cards, every book's lines and live fight odds (Mike, Dec 12: "the ufc tab is not on the home page"). */}
       <Link href="/ufc" className="h3-sport" data-sport="ufc">
-        <SportIcon sport="ufc" />
+        <HomeSportMark sport="ufc" />
         <span>UFC</span>
       </Link>
       {/* Boxing desk: every bout the books list, pregame and live fight odds (Mike, Dec 12). */}
       <Link href="/boxing" className="h3-sport" data-sport="boxing">
-        <SportIcon sport="boxing" />
+        <HomeSportMark sport="boxing" />
         <span>Boxing</span>
       </Link>
     </nav>
@@ -1028,20 +1035,6 @@ function ReplayRail() {
           <span>{SPORTS[s].label} replays</span>
         </Link>
       ))}
-    </nav>
-  );
-}
-
-/** One tile for the Fear Index, at the top of the burgundy Home. */
-function FearIndexRail() {
-  return (
-    <nav className="h3-tools h3-fear g-rail" aria-label="Fear Index">
-      <Link href="/vegas-fear">
-        <span className="h3-tool-icon">
-          <Gauge size={20} aria-hidden="true" />
-        </span>
-        <span>Fear Index</span>
-      </Link>
     </nav>
   );
 }
@@ -1121,7 +1114,7 @@ function Board({
               setAll(false);
             }}
           >
-            <SportIcon sport={s} /> {SPORTS[s].label}{" "}
+            <HomeSportMark sport={s === "ncaab" ? "nba" : s} /> {SPORTS[s].label}{" "}
             <small>{counts[s] || 0}</small>
           </button>
         ))}
@@ -1735,9 +1728,7 @@ export function Home3View({
       <div className="h3-layout">
         <div className="home3 hr">
           {hello}
-          <SportChips />
-          {/* Fear Index sits at the top of Home; the "More VQ tools" drawer is gone (Mike, Dec 21). */}
-          <FearIndexRail />
+          <SportChips fearFirst />
           <div className="hr-grid">
             <div className="hr-spot">
               <HeadlineHero onShown={setHeadlines} />
