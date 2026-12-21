@@ -14,6 +14,7 @@ import {
   Tape,
 } from "./ufc-desk";
 import { PriceCell } from "./live-now";
+import { withReviewedPortraits } from "@/lib/boxing-portraits";
 import { useBoxing, type BoxingBout } from "@/lib/use-boxing";
 import { useLiveLines } from "@/lib/use-live-lines";
 import {
@@ -93,9 +94,10 @@ export default function BoxingDesk() {
     now,
     checkedAt,
     stale,
-    fighters,
+    fighters: approved,
     retry,
   } = useBoxing();
+  const fighters = useMemo(() => withReviewedPortraits(approved), [approved]);
   const books = useMemo(
     () => new Set(quotes.map((q) => q.book)).size,
     [quotes],
@@ -569,7 +571,11 @@ function BoutCard({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="box-pair">
-          {division && <small>{division}</small>}
+          <span className="box-lineup">
+            <Face key={a.id} f={a} fill />
+            <Face key={b.id} f={b} fill />
+            {division && <small>{division}</small>}
+          </span>
           <b>
             {a.name} vs {b.name}
           </b>
@@ -907,7 +913,7 @@ function Credits({ cards, fighters }: { cards: Card[]; fighters: Fighters }) {
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...ext}>
           CC BY-SA 4.0
         </a>
-        . Photos are from Wikimedia Commons under the licence shown.
+        . Photos from Wikimedia Commons are framed in circles under the respective licences shown.
       </p>
       <ul>
         {shown.map((f) => (
