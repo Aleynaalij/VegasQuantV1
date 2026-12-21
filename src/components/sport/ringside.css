@@ -424,6 +424,21 @@ html
     gap: 4px;
     font-size: 13px;
   }
+  .box-lineup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .box-lineup .ufc-face {
+    width: clamp(30px, 7vw, 38px);
+    height: clamp(30px, 7vw, 38px);
+    border: var(--hair);
+    background: #36202a;
+  }
+  .box-lineup .ufc-initials {
+    font-size: 11px;
+  }
   .box-pair > span {
     font-size: 11px;
     color: var(--muted);
