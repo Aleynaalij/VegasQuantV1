@@ -14,7 +14,7 @@ export default function Page() {
   const fixtures = (
     <Shell active="home" soccer>
       <Suspense fallback={<p role="status">Loading competitions…</p>}>
-        <SoccerDesk framed={framed} />
+        <SoccerDesk framed={burgundyPresentationEnabled()} />
       </Suspense>
     </Shell>
   );
