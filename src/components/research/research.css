@@ -685,8 +685,8 @@ html[data-theme] body .rd :is(.rd-strip, .rd-left) select {
 html[data-theme] body .rd :is(.rd-strip, .rd-left) [data-on="true"] select {
   background: var(--wine) !important;
 }
-html[data-theme] body .rd a {
-  color: var(--ink);
+html[data-theme] body .rd :is(.rd-command, .rd-caption, .rd-state, .rd-rail) a {
+  color: var(--ink) !important;
 }
 .rd .rd-strip label span {
   flex: none;

@@ -54,7 +54,7 @@ export default async function Home({
   // flashes first (Mike, 2026-11-28: "remove the old one entirely"). Signed-out visitors get it too;
   // member-only sections lock themselves. Unsetting HOME2_PRODUCTION restores the classic lobby.
   if (productionOwnerPreviewConfigured())
-    return <Home3Experience burgundyPreview schedule={schedule} />;
+    return <Home3Experience schedule={schedule} burgundyPreview />;
   // The glass redesign's own preview deployment (and VQ_GLASS_HOME=1 locally) shows the same Home as
   // production so it can be reviewed on a link. Staging, CI and every other preview keep the lobby.
   if (

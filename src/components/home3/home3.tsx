@@ -24,6 +24,7 @@ import { useReplayAccess } from "@/lib/use-replay-access";
 import { burgundyPropHref } from "@/lib/burgundy-preview";
 import { SPORTS, liveSports, type Sport } from "@/lib/sports";
 import SportLogo from "@/components/sport/sport-logo";
+import { useBoardPrices, type Price } from "./board-prices";
 import { homeMoneylines } from "@/lib/sport-page";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
@@ -1052,7 +1053,7 @@ function Board({
   loading,
   failed,
 }: {
-  prices?: Map<string, number>;
+  prices?: Map<string, Price>;
   rows: BoardRow[];
   loading: string[];
   failed: string[];
@@ -1205,9 +1206,12 @@ function Board({
                   !statusLabel(g.status) && (
                     <span
                       className="hr-price"
-                      title={`FanDuel · ${g.away} moneyline`}
+                      title={`FanDuel · ${g.away} moneyline · ${etClock(price.observed)} ET · Implied probability without vig`}
                     >
-                      FD · {g.awayAbbr || "Away"} {odds(price)}
+                      {g.awayAbbr || "Away"} {odds(price.price)}
+                      <small>
+                        FD implied {Math.round(price.probability * 100)}%
+                      </small>
                     </span>
                   )}
               </Link>
@@ -1550,12 +1554,15 @@ function PlayerLines({
       )}
       {edges.state === "ready" && edges.member && (
         <div className="hl-rail g-rail" aria-label="Player lines">
-          {top.map((r) => (
+          {top.slice(0, 1).map((r) => (
             <LineCard key={r.key} r={r} burgundyPreview={burgundyPreview} />
           ))}
           <NhlChipHold>
             <NhlLineCards />
           </NhlChipHold>
+          {top.slice(1).map((r) => (
+            <LineCard key={r.key} r={r} burgundyPreview={burgundyPreview} />
+          ))}
           {snapshots.map(({ row, observed }) => (
             <SnapshotCard
               key={row.key}
@@ -1627,7 +1634,7 @@ function StreakList({
 }
 
 export type Home3ViewProps = {
-  prices?: Map<string, number>;
+  prices?: Map<string, Price>;
   now: number;
   dayLabel: string;
   name: string;
@@ -1745,6 +1752,12 @@ export function Home3View({
             </div>
             <div className="hr-dealer">{dealerSection}</div>
           </div>
+          <BelowFold>
+            <NhlChipHold>
+              <NhlScorerSection />
+            </NhlChipHold>
+            <SoccerSection />
+          </BelowFold>
           <details className="h3-tool-drawer">
             <summary>More VQ tools</summary>
             <ReplayRail />
@@ -1849,11 +1862,15 @@ export default function Home3({
   const { live, retrievedAt } = useLiveScores();
   const edges = useEdges();
   const name = useName();
-  // Only the paired, current sportsbook prices returned with the schedule qualify.
+  const facesByGame = useBoardPrices(
+    tonight,
+    !!burgundyPreview && edges.member,
+  );
+  // Only paired, current sportsbook prices qualify.
   // An implied probability alone cannot establish a model edge.
   const prices = useMemo(() => {
-    const result = new Map<string, number>();
-    if (!edges.member) return result;
+    if (!edges.member) return new Map<string, Price>();
+    const result = new Map(facesByGame);
     for (const sport of ["nhl", "ncaab"] as const) {
       const load = loads[sport];
       if (load.state !== "ok" || load.stale || !load.moneylines) continue;
@@ -1863,11 +1880,14 @@ export default function Home3({
       );
       for (const [id, face] of Object.entries(faces)) {
         if (quoteTimes[id]?.stale === false)
-          result.set(`${sport}:${id}`, face.away.price);
+          result.set(`${sport}:${id}`, {
+            ...face.away,
+            observed: Date.parse(quoteTimes[id].observedAt),
+          });
       }
     }
     return result;
-  }, [loads, edges.member, edges.now]);
+  }, [loads, edges.member, edges.now, facesByGame]);
   const rows = useMemo(() => board(tonight, live), [tonight, live]);
   const clientSports = ["nba", "nhl", "ncaab"] as const;
   return (

@@ -11,6 +11,7 @@ export default function AccountLink() {
 }
 function OrdinaryAccountLink() {
   const [signedIn, setSignedIn] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const [me, setMe] = useState<Me>(null);
   useEffect(() => {
     let active = true;
@@ -52,9 +53,15 @@ function OrdinaryAccountLink() {
         aria-label={`Your profile, ${me.username}`}
         title="Your profile and activity"
       >
-        {me.avatar ? (
+        {me.avatar && me.avatar !== failedAvatar ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={me.avatar} alt="" width={36} height={36} />
+          <img
+            onError={() => setFailedAvatar(me.avatar)}
+            src={me.avatar}
+            alt=""
+            width={36}
+            height={36}
+          />
         ) : (
           <span aria-hidden="true">
             {me.username.slice(0, 2).toUpperCase()}

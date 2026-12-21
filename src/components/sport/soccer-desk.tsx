@@ -30,7 +30,7 @@ import Link from "next/link";
 import { soccerMatchHref } from "@/lib/soccer-match";
 import LiveNow from "./live-now";
 import { CalendarDays, ChevronDown, Sparkles } from "lucide-react";
-import { DeskHero, DeskTabs } from "./desk-frame";
+import { DeskHero, DeskLink, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import type { LiveGame } from "@/lib/live-scores";
 import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
@@ -409,6 +409,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
               label: "Research",
               icon: Sparkles,
               panel: <>
+                <DeskLink href="/soccer/research?sport=soccer&league=eng.1" title="Soccer Research Desk" icon={Sparkles} />
                 {active.map(r => <EplReport key={r.id} r={r} />)}
                 {page?.access && !active.length ? <p className="desk-fine">No pregame forecasts available right now.</p> : null}
                 {active[0]?.records?.length ? <details className="epl-report">
@@ -510,7 +511,10 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
     )}
     <DeskTabs sport="soccer" label={name + " desk"} tabs={[
       { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: fixtures },
-      { id: "research", label: "Research", icon: Sparkles, panel: <RecentResults league={league} /> },
+      { id: "research", label: "Research", icon: Sparkles, panel: <>
+        <DeskLink href={`/soccer/research?sport=soccer&league=${league}`} title="Soccer Research Desk" icon={Sparkles} />
+        <RecentResults league={league} />
+      </> },
     ]} />
   </section>;
 }

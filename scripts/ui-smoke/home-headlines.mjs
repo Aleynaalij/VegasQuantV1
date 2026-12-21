@@ -149,8 +149,12 @@ try {
           for (const size of [320, 360, 390, 430, 580, 768, 1280]) {
             await p.setViewportSize({ width: size, height: 900 });
             const layout = await sports.evaluate(nav => {
+              // Home keeps one scrollable strip. Every destination must scroll
+              // completely into the viewport while the document stays fixed.
               const rows = new Map();
+              nav.style.scrollBehavior = "auto";
               for (const tile of nav.querySelectorAll("a")) {
+                nav.scrollLeft += tile.getBoundingClientRect().left - nav.getBoundingClientRect().left;
                 const box = tile.getBoundingClientRect();
                 const label = tile.querySelector("span").getBoundingClientRect();
                 if (box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth + 1 ||
@@ -158,9 +162,11 @@ try {
                   throw Error("Crowded sport at " + innerWidth + ": " + tile.textContent);
                 rows.set(tile.offsetTop, (rows.get(tile.offsetTop) || 0) + 1);
               }
+              nav.scrollLeft = 0;
+              if (document.documentElement.scrollWidth > innerWidth + 1) throw Error("Home overflow");
               return [...rows.values()];
             });
-            assert.deepEqual(layout, size < 580 ? [4, 3] : [7], "Sports at " + size);
+            assert.deepEqual(layout, [7], "Sports at " + size);
             if (shots) await sports.screenshot({ path: `${shots}/home-sports-${size}.png` });
           }
           await p.setViewportSize({ width, height: 1000 });
