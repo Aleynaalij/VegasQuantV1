@@ -8,12 +8,22 @@ export default function SwipeTabs() {
   const pathname = usePathname();
   useEffect(() => {
     // Keep the selected sport visible without moving the page or resetting vertical scroll.
+    let observer: MutationObserver | undefined;
     if (["/ufc", "/boxing", "/ncaab"].includes(pathname)) {
       const rail = document.querySelector<HTMLElement>("nav.sports-rail");
       const current = rail?.querySelector<HTMLElement>('a[aria-current="page"]');
-      if (rail && current && rail.scrollWidth > rail.clientWidth) {
-        rail.scrollLeft += current.getBoundingClientRect().left - rail.getBoundingClientRect().left
-          - (rail.clientWidth - current.offsetWidth) / 2;
+      if (rail && current) {
+        const reveal = () => {
+          const bounds = rail.getBoundingClientRect();
+          const chip = current.getBoundingClientRect();
+          if (chip.left < bounds.left || chip.right > bounds.right) {
+            rail.scrollLeft += chip.left - bounds.left - (rail.clientWidth - chip.width) / 2;
+          }
+        };
+        // The NHL link can appear after the invitation check completes.
+        observer = new MutationObserver(reveal);
+        observer.observe(rail, { childList: true });
+        reveal();
       }
     }
     let start: { x: number; y: number; at: number; id: number; links: HTMLAnchorElement[]; index: number } | null = null;
@@ -68,6 +78,7 @@ export default function SwipeTabs() {
     document.addEventListener("touchend", end, { passive: true });
     document.addEventListener("touchcancel", cancel, { passive: true });
     return () => {
+      observer?.disconnect();
       document.removeEventListener("touchstart", begin);
       document.removeEventListener("touchmove", move);
       document.removeEventListener("touchend", end);
