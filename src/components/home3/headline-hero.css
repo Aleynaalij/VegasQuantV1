@@ -259,6 +259,35 @@
   font: 800 24px/1 var(--font-display, inherit);
   color: rgb(255 255 255 / 70%);
 }
+/* Cheat-sheet cards: a drawn sheet in the card's sport tint, no image to load. */
+.hh-sheet svg {
+  width: clamp(92px, 26vw, 150px);
+  height: auto;
+  filter: drop-shadow(0 12px 20px rgb(0 0 0 / 45%));
+}
+.hh-sheet-paper {
+  fill: rgb(255 255 255 / 9%);
+  stroke: rgb(255 255 255 / 22%);
+  stroke-width: 1.2;
+}
+.hh-sheet-ink {
+  fill: var(--hh-tint);
+}
+.hh-sheet-dim {
+  fill: rgb(255 255 255 / 16%);
+}
+.hh-sheet-check circle {
+  fill: var(--hh-tint);
+  stroke: #150c17;
+  stroke-width: 3;
+}
+.hh-sheet-check path {
+  fill: none;
+  stroke: #150c17;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 /* The card in view re-enters each time it becomes active: copy rises in order, art follows. */
 .hh-card[data-active] .hh-copy > * {
   animation: hh-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
