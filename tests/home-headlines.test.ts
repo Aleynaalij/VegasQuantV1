@@ -34,6 +34,8 @@ test("headlines: ESPN headshot by athlete id, team logos otherwise", () => {
   assert.equal(headshotUrl("soccer", "1"), null);
   assert.equal(headshotUrl("nba", "../x"), null);
   assert.equal(teamLogo("nba", "A/B", null), null);
+  assert.equal(teamLogo("nfl", "LAR", null), "https://a.espncdn.com/i/teamlogos/nfl/500/lar.png");
+  assert.equal(teamLogo("other", "LAR", null), null);
 });
 
 test("headlines: malformed rows are dropped, links stay in-app, sources are https", () => {

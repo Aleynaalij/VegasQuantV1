@@ -37,9 +37,9 @@ export const headshotUrl = (sport: HeadlineSport, id: string) =>
     ? `https://a.espncdn.com/i/headshots/${sport}/players/full/${id}.png`
     : null;
 
-/** ESPN logos: NBA and NHL by abbreviation; college and soccer by ESPN team id. */
+/** ESPN logos: NBA, NHL and NFL by abbreviation; college and soccer by ESPN team id. */
 export function teamLogo(sport: HeadlineSport, abbr: unknown, id: unknown) {
-  if ((sport === "nba" || sport === "nhl") && typeof abbr === "string" && ABBR.test(abbr))
+  if ((sport === "nba" || sport === "nhl" || sport === "nfl") && typeof abbr === "string" && ABBR.test(abbr))
     return `https://a.espncdn.com/i/teamlogos/${sport}/500/${abbr.toLowerCase()}.png`;
   if (typeof id === "string" && ID.test(id)) {
     if (sport === "ncaab") return `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
