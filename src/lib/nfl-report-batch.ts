@@ -5,6 +5,8 @@ import {
   reportWindow,
   week15Window,
   week15Games,
+  week16Window,
+  week16Games,
   reportWeek,
 } from "./nfl-report-games";
 import type { ReportedBaseline } from "./nfl-counter";
@@ -129,6 +131,99 @@ export const week15Release = {
   ...week15Window,
   source: "Action Network",
   url: "https://www.actionnetwork.com/nfl/2026-nfl-contract-incentives-milestones-tracker-player-props-odds",
+} as const;
+const matches16 = {
+  HOUPHI: {
+    event: "401873140",
+    slug: "hou-phi-2026-2-16",
+    kickoff: "2026-12-25T01:15:00.000Z",
+  },
+  GBCHI: {
+    event: "401873141",
+    slug: "gb-chi-2026-2-16",
+    kickoff: "2026-12-25T18:00:00.000Z",
+  },
+  BUFDEN: {
+    event: "401873142",
+    slug: "buf-den-2026-2-16",
+    kickoff: "2026-12-25T21:30:00.000Z",
+  },
+  LARSEA: {
+    event: "401873143",
+    slug: "lar-sea-2026-2-16",
+    kickoff: "2026-12-26T01:15:00.000Z",
+  },
+  CININD: {
+    event: "401873145",
+    slug: "cin-ind-2026-2-16",
+    kickoff: "2026-12-26T21:30:00.000Z",
+  },
+  WSHMIN: {
+    event: "401873147",
+    slug: "wsh-min-2026-2-16",
+    kickoff: "2026-12-27T01:00:00.000Z",
+  },
+  LACMIA: {
+    event: "401873150",
+    slug: "lac-mia-2026-2-16",
+    kickoff: "2026-12-27T18:00:00.000Z",
+  },
+  TBATL: {
+    event: "401873146",
+    slug: "tb-atl-2026-2-16",
+    kickoff: "2026-12-27T18:00:00.000Z",
+  },
+  CARPIT: {
+    event: "401873144",
+    slug: "car-pit-2026-2-16",
+    kickoff: "2026-12-27T18:00:00.000Z",
+  },
+  ARINO: {
+    event: "401873148",
+    slug: "ari-no-2026-2-16",
+    kickoff: "2026-12-27T18:00:00.000Z",
+  },
+  NENYJ: {
+    event: "401873151",
+    slug: "ne-nyj-2026-2-16",
+    kickoff: "2026-12-27T18:00:00.000Z",
+  },
+  CLEBAL: {
+    event: "401873149",
+    slug: "cle-bal-2026-2-16",
+    kickoff: "2026-12-27T18:00:00.000Z",
+  },
+  TENLV: {
+    event: "401873152",
+    slug: "ten-lv-2026-2-16",
+    kickoff: "2026-12-27T21:05:00.000Z",
+  },
+  SFKC: {
+    event: "401873153",
+    slug: "sf-kc-2026-2-16",
+    kickoff: "2026-12-27T21:25:00.000Z",
+  },
+  JAXDAL: {
+    event: "401873154",
+    slug: "jax-dal-2026-2-16",
+    kickoff: "2026-12-28T01:20:00.000Z",
+  },
+  NYGDET: {
+    event: "401873155",
+    slug: "nyg-det-2026-2-16",
+    kickoff: "2026-12-29T01:15:00.000Z",
+  },
+} as const;
+// Season milestones: Action Network record targets (through Week 14) with
+// totals advanced to Week 15 from ESPN box scores. Out players excluded;
+// NE and KC held back because their Week 15 game was not final at review.
+export const week16Release = {
+  task: "nfl-2026-w16-reported",
+  assigned: "Claude",
+  approved: "2026-12-21",
+  ...week16Window,
+  source: "Action Network",
+  url: week15Release.url,
 } as const;
 type Target = [ReportedBaseline["metric"], number, number, string?];
 type Group<T extends string = keyof typeof reportGames> = {
@@ -474,21 +569,228 @@ const week15Finals: typeof finals = {
     credits: { rushingYards: 49 },
   },
 };
+const week16Groups: Group<keyof typeof week16Games>[] = [
+  {
+    player: "Trey McBride",
+    slug: "trey-mcbride",
+    team: "ARI",
+    room: "ARINO",
+    athlete: "4361307",
+    targets: [["receptions", 103, 102, "Anquan Boldin (2005)"]],
+  },
+  {
+    player: "Derrick Henry",
+    slug: "derrick-henry",
+    team: "BAL",
+    room: "CLEBAL",
+    athlete: "3043078",
+    targets: [["rushingTouchdowns", 14, 13, "Gus Edwards (2023)"]],
+  },
+  {
+    player: "Zay Flowers",
+    slug: "zay-flowers",
+    team: "BAL",
+    room: "CLEBAL",
+    athlete: "4429615",
+    targets: [
+      ["receptions", 78, 72, "Zay Flowers (2023)"],
+      ["receivingYards", 1060, 1043, "Zay Flowers (2024)"],
+    ],
+  },
+  {
+    player: "James Cook",
+    slug: "james-cook",
+    team: "BUF",
+    room: "BUFDEN",
+    athlete: "4379399",
+    targets: [
+      ["rushingYards", 1488, 1441, "Thurman Thomas (1992)"],
+      ["rushingTouchdowns", 14, 13, "Travis Henry (2002)"],
+    ],
+  },
+  {
+    player: "Josh Allen",
+    slug: "josh-allen",
+    team: "BUF",
+    room: "BUFDEN",
+    athlete: "3918298",
+    targets: [["rushingTouchdowns", 13, 12, "O.J. Simpson (1973)"]],
+  },
+  {
+    player: "Bryce Young",
+    slug: "bryce-young",
+    team: "CAR",
+    room: "CARPIT",
+    athlete: "4685720",
+    targets: [["passingYards", 3870, 3862, "Cam Newton (2012)"]],
+  },
+  {
+    player: "Chuba Hubbard",
+    slug: "chuba-hubbard",
+    team: "CAR",
+    room: "CARPIT",
+    athlete: "4241416",
+    targets: [["rushingYards", 1388, 1354, "Christian McCaffrey (2019)"]],
+  },
+  {
+    player: "Tetairoa McMillan",
+    slug: "tetairoa-mcmillan",
+    team: "CAR",
+    room: "CARPIT",
+    athlete: "4685472",
+    targets: [["receivingYards", 1167, 1144, "Steve Smith Sr. (2006)"]],
+  },
+  {
+    player: "D'Andre Swift",
+    slug: "d-andre-swift",
+    team: "CHI",
+    room: "GBCHI",
+    athlete: "4259545",
+    targets: [["rushingTouchdowns", 13, 12, "Rick Casares (1956)"]],
+  },
+  {
+    player: "Ja'Marr Chase",
+    slug: "ja-marr-chase",
+    team: "CIN",
+    room: "CININD",
+    athlete: "4362628",
+    targets: [
+      ["receptions", 99, 98, "A.J. Green (2013)"],
+      ["receivingYards", 1298, 1297, "A.J. Green (2015)"],
+    ],
+  },
+  {
+    player: "Joe Burrow",
+    slug: "joe-burrow",
+    team: "CIN",
+    room: "CININD",
+    athlete: "3915511",
+    targets: [
+      ["passingYards", 4036, 4016, "Carson Palmer (2006)"],
+      ["passingTouchdowns", 33, 32, "Carson Palmer (2005)"],
+    ],
+  },
+  {
+    player: "CeeDee Lamb",
+    slug: "ceedee-lamb",
+    team: "DAL",
+    room: "JAXDAL",
+    athlete: "4241389",
+    targets: [
+      ["receptions", 108, 102, "CeeDee Lamb (2022)"],
+      ["receivingYards", 1383, 1362, "Dez Bryant (2012)"],
+    ],
+  },
+  {
+    player: "Dak Prescott",
+    slug: "dak-prescott",
+    team: "DAL",
+    room: "JAXDAL",
+    athlete: "2577417",
+    targets: [
+      ["passingYards", 3886, 3714, "Dak Prescott (2018)"],
+      ["passingTouchdowns", 29, 28, "Tony Romo (2012)"],
+    ],
+  },
+  {
+    player: "Javonte Williams",
+    slug: "javonte-williams",
+    team: "DAL",
+    room: "JAXDAL",
+    athlete: "4361579",
+    targets: [["rushingTouchdowns", 13, 12, "Emmitt Smith (1991)"]],
+  },
+  {
+    player: "Amon-Ra St. Brown",
+    slug: "amon-ra-st-brown",
+    team: "DET",
+    room: "NYGDET",
+    athlete: "4374302",
+    targets: [["receptions", 100, 96, "Golden Tate (2014)"]],
+  },
+  {
+    player: "Jahmyr Gibbs",
+    slug: "jahmyr-gibbs",
+    team: "DET",
+    room: "NYGDET",
+    athlete: "4429795",
+    targets: [["rushingYards", 1471, 1470, "Barry Sanders (1989)"]],
+  },
+  {
+    player: "C.J. Stroud",
+    slug: "c-j-stroud",
+    team: "HOU",
+    room: "HOUPHI",
+    athlete: "4432577",
+    targets: [["passingYards", 3853, 3729, "Deshaun Watson (2019)"]],
+  },
+  {
+    player: "Chris Olave",
+    slug: "chris-olave",
+    team: "NO",
+    room: "ARINO",
+    athlete: "4361370",
+    targets: [
+      ["receptions", 89, 86, "Reggie Bush (2006)"],
+      ["receivingYards", 1266, 1254, "Joe Horn (2001)"],
+    ],
+  },
+  {
+    player: "Malik Nabers",
+    slug: "malik-nabers",
+    team: "NYG",
+    room: "NYGDET",
+    athlete: "4595348",
+    targets: [["receptions", 87, 84, "Victor Cruz (2012)"]],
+  },
+  {
+    player: "Jaxon Smith-Njigba",
+    slug: "jaxon-smith-njigba",
+    team: "SEA",
+    room: "LARSEA",
+    athlete: "4430878",
+    targets: [
+      ["receptions", 101, 100, "Tyler Lockett (2020)"],
+      ["receivingYards", 1636, 1613, "Torry Holt (2000)"],
+      ["receivingTouchdowns", 16, 15, "Dwayne Bowe (2010)"],
+    ],
+  },
+  {
+    player: "Brock Purdy",
+    slug: "brock-purdy",
+    team: "SF",
+    room: "SFKC",
+    athlete: "4361741",
+    targets: [["passingTouchdowns", 33, 32, "Jeff Garcia (2001)"]],
+  },
+];
+const weeks = {
+  14: { batch: release, groups, finals, url: sources[release.source] },
+  15: {
+    batch: week15Release,
+    groups: week15Groups,
+    finals: week15Finals,
+    url: week15Release.url,
+  },
+  16: {
+    batch: week16Release,
+    groups: week16Groups,
+    finals: {} as typeof finals,
+    url: week16Release.url,
+  },
+} as const;
 export function reports(now: number) {
   const week = reportWeek(now);
   if (!week || nflContractSeason(now) !== 2026) return [];
-  const batch = week === 15 ? week15Release : release;
+  const { batch, url, ...picked } = weeks[week];
   const before = Date.parse(batch.checked);
-  const rooms = { ...matches, ...matches15 },
-    ids = { ...reportGames, ...week15Games };
-  const selected: Group<keyof typeof rooms>[] =
-    week === 15 ? week15Groups : groups;
+  const rooms = { ...matches, ...matches15, ...matches16 },
+    ids = { ...reportGames, ...week15Games, ...week16Games };
+  const selected: Group<keyof typeof rooms>[] = picked.groups;
   return selected.flatMap(
     ({ player, slug, team, athlete, targets, room, condition }) =>
       targets.map(([metric, threshold, value, milestone]) => {
-        const done = athlete
-          ? (week === 15 ? week15Finals : finals)[athlete]
-          : undefined;
+        const done = athlete ? picked.finals[athlete] : undefined;
         const final =
           done &&
           room &&
@@ -558,11 +860,11 @@ export function reports(now: number) {
           throughWeek:
             final !== undefined
               ? week
-              : week === 15 || team === "MIN"
+              : week === 14 && team === "MIN"
                 ? 14
-                : 13,
+                : week - 1,
           publisher: batch.source,
-          url: week === 15 ? week15Release.url : sources[release.source],
+          url,
           checked: before,
         };
       }),

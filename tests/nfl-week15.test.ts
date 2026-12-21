@@ -17,7 +17,12 @@ test("Week 15 • finite Eastern window, no Week 14 carryover or stale rooms", (
   assert.equal(new Set(rows.map((r) => r.id)).size, 10);
   assert.equal(new Set(rows.map((r) => r.player)).size, 9);
   assert.equal(reports(Date.parse("2026-12-22T23:59:59-05:00")).length, 10);
-  assert.deepEqual(reports(Date.parse("2026-12-23T00:00:00-05:00")), []);
+  // Week 16 takes over at the same instant; no Week 15 row carries over.
+  assert.ok(
+    reports(Date.parse("2026-12-23T00:00:00-05:00")).every(
+      (r) => !r.id.startsWith(week15Release.task),
+    ),
+  );
   assert.ok(!needsReports(reportGames.NYGSEA, now));
   assert.ok(!needsReports(week15Games.DETMIN, Date.parse("2026-12-13T15:00Z")));
   assert.deepEqual(
