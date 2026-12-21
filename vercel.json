@@ -4,6 +4,7 @@
     "deploymentEnabled": {
       "claude/threes-recovery-smoke": false,
       "claude/records-owner-only": false,
+      "claude/home-fear-index": false,
       "claude/coppa-form": false,
       "claude/odds-api-caps": false,
       "claude/goals-markets": false,

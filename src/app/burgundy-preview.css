@@ -159,24 +159,6 @@ html[data-vq-burgundy] .h3-score-hero-board b {
 html[data-vq-burgundy] .h3-score-hero-board > :last-child {
   text-align: right;
 }
-html[data-vq-burgundy] .h3-tool-drawer {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--panel);
-}
-html[data-vq-burgundy] .h3-tool-drawer summary {
-  display: list-item;
-  list-style: revert;
-  min-height: 44px;
-  align-content: center;
-  color: var(--text);
-  font-weight: 750;
-  cursor: pointer;
-}
-html[data-vq-burgundy] .h3-tool-drawer[open] nav {
-  margin-top: 8px;
-}
 html[data-vq-burgundy] .h3-live i,
 html[data-vq-burgundy] .home3 > :not(.h3-workspace),
 html[data-vq-burgundy] .h3-workspace :is(.h3-headliner, .h3-section) {
