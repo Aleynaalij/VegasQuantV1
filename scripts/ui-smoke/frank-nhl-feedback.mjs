@@ -113,76 +113,33 @@ try {
       });
       return { ctx, reviewReads: () => reviewReads };
     }
-    const { ctx } = await context("frank"),
-      p = await ctx.newPage(),
-      errors = [];
-    p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto(base + "/", { waitUntil: "networkidle" });
-    await p
-      .getByRole("heading", {
-        name: "Frank, help us build the NHL desk.",
-        exact: true,
-      })
-      .waitFor();
-    assert.equal(
-      await p.locator("dialog.frank-anniversary-dialog[open]").count(),
-      0,
-    );
-    await p
-      .getByRole("button", { name: "Share your NHL ideas", exact: true })
-      .click();
-    const form = p.locator(".frank-nhl-feedback form");
-    assert.equal(await form.locator("textarea").count(), 4);
-    await p
-      .getByText(
-        "Your answers are shared privately with the Vegas Quant dev team. Answer any or all questions.",
-        { exact: true },
-      )
-      .waitFor();
-    await p
-      .getByRole("button", { name: "Send to the VQ dev team", exact: true })
-      .click();
-    await p
-      .getByText("Please answer at least one question.", { exact: true })
-      .waitFor();
-    assert.equal(ids.length, 0);
+    // Mike, Dec 21: the NHL input request no longer shows on Frank's Home. His saved answers
+    // stay private and reviewable by an admin.
     const values = [
       "Ice time and confirmed goalies",
       "Fixture skater and power-play role",
       "Recent form and matchup reporting",
       "Source timestamps <script>throw Error('unsafe')</script>",
     ];
-    for (let i = 0; i < 4; i++)
-      await form.locator("textarea").nth(i).fill(values[i]);
-    await p
-      .getByRole("button", { name: "Send to the VQ dev team", exact: true })
-      .click();
-    await p.getByText(/Your answers could not be saved/).waitFor();
-    assert.equal(
-      await form.locator("textarea").first().inputValue(),
-      values[0],
-    );
-    await p
-      .getByRole("button", { name: "Send to the VQ dev team", exact: true })
-      .click();
-    await p.getByText(/Your NHL feedback is saved/).waitFor();
-    assert.equal(entries.length, 1);
-    assert.equal(ids.length, 2);
-    assert.equal(ids[0], ids[1]);
-    await p.reload({ waitUntil: "networkidle" });
-    await p
-      .getByRole("button", { name: "Update your NHL input", exact: true })
-      .click();
-    for (let i = 0; i < 4; i++)
-      assert.equal(
-        await p.locator(".frank-nhl-feedback textarea").nth(i).inputValue(),
-        values[i],
-      );
-    assert.ok(
-      await p.evaluate(
-        () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - innerWidth <= 1,
-      ),
-    );
+    entries.push({
+      id: "00000000-0000-4000-8000-0000000000aa",
+      answers: { track: values[0], players: values[1], expanded_report: values[2], notes: values[3] },
+      submitted_at: "2026-12-01T18:00:00Z",
+    });
+    const { ctx } = await context("frank"),
+      p = await ctx.newPage(),
+      errors = [],
+      feedbackCalls = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("request", (r) => {
+      if (r.url().includes("/rpc/frank_nhl_feedback")) feedbackCalls.push(r.url());
+    });
+    await p.goto(base + "/", { waitUntil: "networkidle" });
+    await p.locator("#main-content").waitFor({ state: "attached" });
+    assert.equal(await p.locator(".frank-nhl-feedback").count(), 0);
+    assert.equal(await p.getByText("Frank, help us build the NHL desk.").count(), 0);
+    assert.equal(await p.getByText("Update your NHL input").count(), 0);
+    assert.deepEqual(feedbackCalls, []);
     assert.deepEqual(errors, []);
     await ctx.close();
     for (const role of ["anon", "member"]) {
@@ -215,7 +172,7 @@ try {
     );
     await a.ctx.close();
     console.log(
-      `PASS Frank NHL feedback ${width}px: Home recipient, four questions, private consent, loss/retry idempotency, saved reload and admin-only plain-text review`,
+      `PASS Frank NHL feedback ${width}px: no Home request for Frank, members or visitors; saved answers stay admin-only plain-text review`,
     );
   }
 } finally {

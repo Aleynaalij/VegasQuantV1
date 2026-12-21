@@ -10,7 +10,6 @@ import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
-import FrankNhlFeedback from "./frank-nhl-feedback";
 import OutlineSportIcon from "./sport-icon";
 import ColorSportIcon from "./home3/home-sport-mark";
 import { liveSports, SPORTS, type Sport } from "@/lib/sports";
@@ -295,7 +294,6 @@ export function Shell({
           </nav>
         )}
         <main id="main-content" tabIndex={-1}>
-          {lobby || active === "home" ? <FrankNhlFeedback /> : null}
           {children}
           <footer className="vq-footer">
             <p>
