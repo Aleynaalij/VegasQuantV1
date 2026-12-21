@@ -1,4 +1,6 @@
 /** Tonight's NBA slate for the research tab and the Prop Finder: season lines, injuries, FanDuel prop trends, every book's quotes. Browser-side reads only. */
+import { defenseHistory, type DefenseGame, type DefenseHistory, type PointSample } from "./check-points";
+import { possessions } from "./nba-court";
 import { confirmedPace, type PlayedBox } from "./nba-desk-view";
 import { supabase } from "@/lib/supabase";
 import { lineMoves, type LineMove } from "./nba-line-moves";
@@ -29,6 +31,7 @@ import {
 } from "@/lib/nba-research-tab";
 
 export type SlateGame = {
+  status?: string | null;
   id: string;
   away_team: string;
   home_team: string;
@@ -46,6 +49,7 @@ type Observation = {
   payload: Record<string, unknown>;
 };
 export type Slate = {
+  check?: { history: DefenseHistory; samples: Map<string, PointSample[]> };
   pace?: ReturnType<typeof teamPace>;
   games: SlateGame[];
   lines: PlayerLine[];
@@ -113,20 +117,25 @@ export async function loadSlate(
    * holds only those rows, so line-history callers must leave this off.
    */
   latestBooksOnly = false,
+  checkPoints = false,
 ): Promise<Slate> {
   const now = upcomingOnlyAsOf ?? Date.now();
   const membership = Promise.resolve(member);
   // Settled below on every path that uses it; this only keeps an early return from leaving it unhandled.
   membership.catch(() => undefined);
+  // Preserve the existing stage bridge and non-checker projection exactly.
+  const scheduleColumns = checkPoints
+    ? "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season,status"
+    : "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season";
   const upcoming = await client
     .from("nba_games")
     .select(
-      "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season",
+      scheduleColumns,
     )
     .eq("season_type", 2)
     .gte("tipoff", new Date(now - 4 * HOUR).toISOString())
     .lte("tipoff", new Date(now + 36 * HOUR).toISOString())
-    .order("tipoff");
+    .order("tipoff").overrideTypes<SlateGame[], { merge: false }>();
   if (upcoming.error) throw upcoming.error;
   // Tonight's slate: every game on the Eastern date of the next game that has not finished. A
   // per-game link to a later day loads that game's day instead.
@@ -141,7 +150,7 @@ export async function loadSlate(
       const day = await client
         .from("nba_games")
         .select(
-          "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season",
+          scheduleColumns,
         )
         .eq("season_type", 2)
         .gte(
@@ -152,7 +161,7 @@ export async function loadSlate(
           "tipoff",
           new Date(Date.parse(one.data.tipoff) + 24 * HOUR).toISOString(),
         )
-        .order("tipoff");
+        .order("tipoff").overrideTypes<SlateGame[], { merge: false }>();
       if (day.error) throw day.error;
       pool = day.data || [];
     }
@@ -185,7 +194,9 @@ export async function loadSlate(
     };
   const teams = [...new Set(games.flatMap((g) => [g.away_team, g.home_team]))];
   // This season's finished games only, so "season" numbers reset at the season boundary.
-  type Played = PlayedBox & {
+  const checking = checkPoints && paceMember && first.season != null;
+  type Played = Omit<PlayedBox, "nba_game_results"> & {
+    nba_game_results?: { recorded_at:string; away_score:number; home_score:number; nba_team_box:(TeamBoxRow & { recorded_at:string })[] } | null;
     id: string;
     tipoff: string;
     away_team: string;
@@ -199,7 +210,9 @@ export async function loadSlate(
       const q = client
         .from("nba_games")
         .select(
-          paceMember && first.season != null
+          checking
+            ? "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation,nba_game_results(recorded_at,away_score,home_score,nba_team_box(game_id,side,periods,fga,fta,oreb,tov,recorded_at))"
+            : paceMember && first.season != null
             ? "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation,nba_game_results(nba_team_box(game_id,side,periods,fga,fta,oreb,tov))"
             : "id,tipoff,away_team,home_team,away_abbreviation,home_abbreviation",
         )
@@ -304,6 +317,35 @@ export async function loadSlate(
       points: Number(r.points),
       rebounds: Number(r.rebounds),
     }));
+  }
+  let check: Slate["check"];
+  if (checking) {
+    const history: DefenseGame[] = [];
+    const samples = new Map<string, PointSample[]>();
+    for (const g of played.values()) {
+      const r = g.nba_game_results;
+      const pair = r?.nba_team_box;
+      if (!r || pair?.length !== 2 || pair[0].side === pair[1].side ||
+          pair[0].periods !== pair[1].periods || !pair.every(b =>
+            b.game_id === g.id && [b.fga,b.fta,b.oreb,b.tov,b.periods].every(Number.isFinite))) continue;
+      const at = Math.max(...[r.recorded_at, ...pair.map(b => b.recorded_at)].map(t=>Date.parse(t)));
+      if (!(at <= now)) continue;
+      history.push({ id:g.id, tipoff:g.tipoff, away:g.away_team, home:g.home_team,
+        awayPoints:r.away_score, homePoints:r.home_score, available:new Date(at).toISOString(),
+        possessions:(possessions(pair[0])+possessions(pair[1]))/2 });
+    }
+    for (const b of box) {
+      const g = played.get(b.game_id);
+      const available = g?.nba_game_results?.recorded_at;
+      if (!b.played || !g || !available || !(Date.parse(available)<=now) ||
+          (b.team!==g.home_team && b.team!==g.away_team)) continue;
+      const id = String(b.athlete_id);
+      const list = samples.get(id) ?? [];
+      list.push({at:g.tipoff, available, pts:b.points, min:b.minutes,
+        opponentTeam:b.team===g.home_team ? g.away_team : g.home_team});
+      samples.set(id,list);
+    }
+    check = { samples, history:defenseHistory(history,games.map(g=>g.tipoff)) };
   }
   const lines = seasonLines(
     box
@@ -433,6 +475,7 @@ export async function loadSlate(
   }
   return {
     games,
+    check,
     pace: paceMember ? confirmedPace(played) : undefined,
     lines,
     injuries,

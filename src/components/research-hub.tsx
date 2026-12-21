@@ -416,7 +416,9 @@ export default function ResearchHub() {
           <p className="rh-scope">
             Soccer, UFC and boxing reads live on their desks:{" "}
             <Link href="/soccer">Soccer</Link> · <Link href="/ufc">UFC</Link> ·{" "}
-            <Link href="/boxing">Boxing</Link>
+            <Link href="/boxing?tab=schedule">Boxing schedule &amp; odds</Link> ·{" "}
+            <Link href="/boxing?tab=fighters">Fighter profiles</Link> ·{" "}
+            <Link href="/ncaab?tab=lines">College lines</Link>
           </p>
           <div className="rh-search-row">
             <form

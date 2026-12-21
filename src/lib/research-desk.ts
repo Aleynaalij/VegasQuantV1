@@ -21,6 +21,8 @@ export type Term = {
   note: string;
 };
 export type Row = {
+  room?: string | null;
+  sourceTime?: string | null;
   key: string;
   player: string;
   team?: string | null;

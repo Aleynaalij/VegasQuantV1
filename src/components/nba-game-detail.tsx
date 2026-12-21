@@ -11,6 +11,7 @@ import { NbaGameDetails } from "./nba-game-board";
 import NbaGameSelections from "./nba-game-selections";
 import GameZonePosts from "./game-zone-posts";
 import LiveNow from "./sport/live-now";
+import NbaPreview from "./research/nba-preview";
 import GameHub from "./game-hub/game-hub";
 import { Shell } from "./ui";
 import "@/app/sport.css";
@@ -173,6 +174,7 @@ function NbaGameDetailContent({ initial }: { initial: NbaGame }) {
                 </header>
               )}
             />
+            <NbaPreview key={game.id} game={game} />
             <GameHub
               sport="nba"
               members={allowed}

@@ -1,4 +1,5 @@
 "use client";
+import CheckLine from "./check-line";
 import { DashboardContext, NbaDashboard } from "./nba-dashboard";
 import {
   useContext,
@@ -716,6 +717,7 @@ export function NbaPropsBoardView({
   const [open, setOpen] = useState<string | null>(null);
   // The link that brought someone here (Home's prop cards), read once: the note below names the
   // exact line it points at, so the book, price and capture time are visible after the click.
+  const checker = finder && process.env.VQ_COMBINED_STAGE_BUILD !== "1";
   const [arrival] = useState(() => ({
     q: params.get("q"),
     game: params.get("game"),
@@ -730,12 +732,19 @@ export function NbaPropsBoardView({
       const current = gate.start();
       try {
         const a = await supabase.rpc("membership_status");
-        const status = a.error ? noAccess : (a.data as Access);
+        const status = a.error || !a.data ? noAccess : (a.data as Access);
+        if (!current()) return;
+        if (!status.allowed) {
+          setAccess(noAccess);
+          setSlate(null);
+          setOpen(null);
+        }
         const s = await loadSlate(
           status.allowed,
           params.get("game") || undefined,
           supabase,
-          !!dashboard,
+          !!dashboard || (checker && status.allowed),
+          undefined, false, checker && status.allowed,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,
@@ -956,6 +965,9 @@ export function NbaPropsBoardView({
         ) : null}
       </div>
 
+      {checker && slate && access.allowed && (
+        <CheckLine slate={slate} rows={rows} game={game} now={now} />
+      )}
       {news.length ? (
         <p className="pf-stale pf-news-note" role="status">
           <b>Lineup news.</b>{" "}
