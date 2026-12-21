@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import NbaPreview from "./nba-preview";
-import { gameHubPath } from "@/lib/game-hub-path";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -436,7 +435,9 @@ function Results({
           {data.rows.length ? (
             <button onClick={clear}>Clear filters</button>
           ) : (
-            <Link href={"/" + sport}>View the schedule →</Link>
+            <Link href={sport==="soccer" ? "/soccer?league="+league : "/"+sport+"?tab=research&view=reports"}>
+              {sport==="soccer" ? "Open league matchups" : "View reports and research tools"} →
+            </Link>
           )}
           {sport === "nba" && !data.rows.length && <NbaPreview />}
           {watch}
@@ -475,13 +476,14 @@ function Results({
                   </div>
                   <Controls row={row} slip={slip} />
                 </div>
-                {sport==="nba" && row.leg && (
-                  <div className="vq-answer">
-                    <p>FanDuel · {row.line} {row.stat} · {row.leg.observedAt && new Date(row.leg.observedAt).toLocaleString("en-US",{timeZone:"America/New_York"})} ET</p>
-                    <Link href={gameHubPath("nba",row.leg.key.split("|")[0])}>Game Room →</Link>
-                    <Link href={"/nba/props?"+new URLSearchParams({game:row.leg.key.split("|")[0],q:row.player,stat:"pts",check:row.leg.key.split("|")[0]+":"+row.leg.athleteId})}>Check points →</Link>
-                  </div>
-                )}
+                <div className="vq-answer">
+                  <p>{row.book} · {row.line} {row.stat} · {row.sourceTime
+                    ? new Date(row.sourceTime).toLocaleString("en-US",{timeZone:"America/New_York"})+" ET"
+                    : "Observation time unavailable"}</p>
+                  {row.room && <Link href={row.room}>{sport==="soccer"?"Match & prior meetings":"Game Room"} →</Link>}
+                  {sport==="nfl" && <><Link href="/nfl?tab=games#nfl-incentives">Incentives →</Link><p>Reported milestones do not confirm payment. Check availability in the matchup.</p></>}
+                  {sport==="nba" && row.leg && <Link href={"/nba/props?"+new URLSearchParams({game:row.leg.key.split("|")[0],q:row.player,stat:"pts",check:row.leg.key.split("|")[0]+":"+row.leg.athleteId})}>Check points →</Link>}
+                </div>
                 <Tiles entries={metrics} />
                 {row.term && <Progress term={row.term} />}
                 {sport !== "nhl" && chart}

@@ -348,7 +348,13 @@ export default function SportDesk({
               id: "research",
               label: "Research",
               icon: Sparkles,
-              panel: <DeskResearch sport="ncaab" />,
+              panel: <>
+                {error ? <p role="alert">College market feed unavailable.</p>
+                  : page?.access ? <CollegeMarketWatch page={page} now={now} />
+                  : page ? <Link href="/membership">Review college market access →</Link>
+                  : <p role="status">Checking market coverage…</p>}
+                <DeskResearch sport="ncaab" />
+              </>,
             },
             {
               id: "record",

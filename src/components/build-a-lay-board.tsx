@@ -29,7 +29,7 @@ import "@/app/builder-markets.css";
 type BookSport = Exclude<PropSport, "nba">;
 type State =
   | { kind: "loading" | "locked" | "error" }
-  | { kind: "ready"; legs: SlipLeg[]; observations?: NflBuilderObservation[] };
+  | { kind: "ready"; legs: SlipLeg[]; observations?: NflBuilderObservation[]; gameSlugs?: Map<string,string> };
 
 export async function loadBookMarkets(sport: BookSport): Promise<State> {
   const access = await supabase.rpc("membership_status");
@@ -48,7 +48,7 @@ export async function loadBookMarkets(sport: BookSport): Promise<State> {
   const now = Date.now();
   const s = await supabase
     .from("games")
-    .select("id,away_team,home_team,kickoff")
+    .select("id,slug,away_team,home_team,kickoff")
     .eq("sport", "nfl")
     .eq("kickoff_tbd", false)
     .gt("kickoff", new Date(now).toISOString())
@@ -76,6 +76,7 @@ export async function loadBookMarkets(sport: BookSport): Promise<State> {
   if (q.error) throw q.error;
   return {
     kind: "ready",
+    gameSlugs: new Map((s.data ?? []).map(g => [g.id, g.slug])),
     observations: (q.data ?? []) as NflBuilderObservation[],
     legs: nflBuilderMarkets(
       games,

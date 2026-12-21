@@ -37,15 +37,30 @@ try {
   for (const width of [390, 1440]) {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await ctx.newPage();
+    await page.addInitScript(() =>
+      sessionStorage.setItem("vq-prompt-shown", "fixture"),
+    );
     page.setDefaultTimeout(6000);
     let allowed = false,
       fail = false,
       empty = false,
+      ageHold = false,
+      teaserReads = 0,
       privateReads = 0;
     await page.route("**/rest/v1/**", (r) => {
       const u = new URL(r.request().url()),
         path = u.pathname.split("/").at(-1);
       const send = (json) => r.fulfill({ json });
+      if (path === "community_profiles")
+        return send([
+          { username: "FixtureMember", avatar: "ruby", visible: true },
+        ]);
+      if (path === "age_verification_status")
+        return send({ required: true, verified: !ageHold });
+      if (path === "nba_prop_teaser") {
+        teaserReads++;
+        return send(null);
+      }
       if (path === "membership_status")
         return fail
           ? r.fulfill({ status: 403, json: { message: "denied" } })
@@ -100,7 +115,35 @@ try {
     await open("/nba/props");
     assert.equal(await page.locator(".vq-fields").count(), 0);
     assert.equal(privateReads, 0);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "sb-127-auth-token",
+        JSON.stringify({
+          access_token: "smoke",
+          refresh_token: "smoke",
+          token_type: "bearer",
+          expires_in: 86400,
+          expires_at: Math.floor(Date.now() / 1000) + 86400,
+          user: {
+            id: "00000000-0000-4000-8000-000000000001",
+            aud: "authenticated",
+            role: "authenticated",
+            app_metadata: {},
+            user_metadata: { vq_welcome_version: 1 },
+          },
+        }),
+      ),
+    );
+    await open("/nba/props");
+    assert.ok(teaserReads > 0);
+    assert.equal(privateReads, 0);
+    assert.equal(await page.locator(".vq-fields").count(), 0);
     allowed = true;
+    ageHold = true;
+    await open("/nba/props");
+    await page.locator(".age-access-gate").waitFor();
+    assert.equal(privateReads, 0);
+    ageHold = false;
     await open("/nba/props?game=" + game.id);
     await page.locator(".vq-fields select").selectOption({ index: 1 });
     await page.locator(".vq-fields input").fill("20");
@@ -109,6 +152,10 @@ try {
       await page.locator(".vq-answer").innerText(),
       /Season baseline/,
     );
+    if (process.env.UI_ARTIFACT_DIR)
+      await page.locator(".vq-answer").screenshot({
+        path: process.env.UI_ARTIFACT_DIR + "/" + width + "-points.png",
+      });
     const url = page.url();
     assert.equal(new URL(url).searchParams.get("threshold"), "20");
     await page.reload();
@@ -125,13 +172,19 @@ try {
     empty = true;
     await open("/nba/props");
     await page.getByText(/No upcoming game/).waitFor();
+    await open("/nba/research");
+    await page.getByText(/No eligible pregame prices/).waitFor();
+    await page.getByText(/No verified final available/).waitFor();
+    empty = false;
+    await open("/nba/props?check=expired");
+    await page.getByText(/no longer available/).waitFor();
     fail = true;
     await open("/nba/research");
     await page.getByText(/Research could not load/).waitFor();
     assert.equal(await page.locator(".vq-fields").count(), 0);
     console.log(
       width,
-      "guest final, member baseline, shared URL, Back, reload, empty slate and failed access passed",
+      "guest final, regular teaser, age gate, member baseline, shared URL, Back, reload, empty slate and failed access passed",
     );
     await ctx.close();
   }

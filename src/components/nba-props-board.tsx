@@ -731,13 +731,19 @@ export function NbaPropsBoardView({
       const current = gate.start();
       try {
         const a = await supabase.rpc("membership_status");
-        const status = a.error ? noAccess : (a.data as Access);
+        const status = a.error || !a.data ? noAccess : (a.data as Access);
+        if (!current()) return;
+        if (!status.allowed) {
+          setAccess(noAccess);
+          setSlate(null);
+          setOpen(null);
+        }
         const s = await loadSlate(
           status.allowed,
           params.get("game") || undefined,
           supabase,
-          !!dashboard || status.allowed,
-          undefined, false, true,
+          !!dashboard || (finder && status.allowed),
+          undefined, false, finder,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,
@@ -958,7 +964,7 @@ export function NbaPropsBoardView({
         ) : null}
       </div>
 
-      {slate && access.allowed && (
+      {finder && slate && access.allowed && (
         <CheckLine slate={slate} rows={rows} game={game} now={now} />
       )}
       {news.length ? (

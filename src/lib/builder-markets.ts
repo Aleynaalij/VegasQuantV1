@@ -71,6 +71,7 @@ function pairs(outcomes: Outcome[], now: number): SlipLeg[] {
       under: null,
       game: o.game,
       tipoff: o.tipoff,
+      observedAt: new Date(o.observed).toISOString(),
       addedAt: new Date(now).toISOString(),
       expiresAt: new Date(expiry).toISOString(),
     };

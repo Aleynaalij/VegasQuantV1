@@ -9,7 +9,9 @@ import { loadBookMarkets } from "../build-a-lay-board";
 import { readIncentives } from "../contract-intel/nfl-incentives";
 import { code } from "@/lib/nfl-slate";
 import { nflBuilderMarkets } from "@/lib/builder-markets";
-import { finderRows, labels } from "@/lib/nhl-desk";
+import { gameHubPath } from "@/lib/game-hub-path";
+import { soccerMatchHref } from "@/lib/soccer-match";
+import { finderRows, labels, openGame } from "@/lib/nhl-desk";
 import { playerKey } from "@/lib/nhl-projection";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
@@ -129,6 +131,8 @@ async function nba(): Promise<Board> {
         const matchup = r.matchup;
         return {
           ...leg,
+          room: gameHubPath("nba", r.game.id),
+          sourceTime: r.trend.observedAt,
           leg,
           market: leg.stat === "PTS" ? "Points" : "Rebounds",
           time: leg.tipoff,
@@ -230,6 +234,8 @@ async function nfl(): Promise<Board | "locked"> {
       ...leg,
       leg,
       team: term?.team,
+      room: state.gameSlugs?.get(id) ? gameHubPath("nfl",state.gameSlugs.get(id)!) : null,
+      sourceTime: leg.observedAt,
       teams,
       game: teams.join(" @ "),
       time: leg.tipoff,
@@ -269,8 +275,13 @@ function Hockey({ children }: { children: Render }) {
   if ("error" in state) return children("error");
   const page = state.value;
   if (page.access !== true) return children("locked");
-  const rows = finderRows(page, page.games, board, model, Date.now())
+  const now = Date.now();
+  const current = finderRows(page, page.games, board, model, now)
     .filter((r) => !r.recordedAt)
+    .sort((a,b)=>Number(["SOG","Anytime"].includes(b.stat))-Number(["SOG","Anytime"].includes(a.stat)));
+  const covered = new Set(current.map(r=>r.game.id)).size;
+  const scheduled = page.games.filter(g=>openGame(g,now)).length;
+  const rows = current
     .map((r): Row => {
       const g = r.game,
         team = r.team;
@@ -301,6 +312,8 @@ function Hockey({ children }: { children: Render }) {
         ]);
       return {
         key: r.key,
+        room: gameHubPath("nhl",g.slug),
+        sourceTime: r.scorer?.observed_at ?? r.leg?.observedAt,
         player: r.player,
         team,
         teams: team ? [team] : [g.away.abbreviation, g.home.abbreviation],
@@ -326,15 +339,15 @@ function Hockey({ children }: { children: Render }) {
     });
   return children({
     rows,
-    note: model.failed
-      ? "Skater projections unavailable."
-      : board.failed
-        ? "Goal scorer feed unavailable."
-        : undefined,
+    note: [
+      scheduled ? covered+" of "+scheduled+" upcoming games with usable prop prices." : "No upcoming games.",
+      board.failed ? "Scorer feed failed. Coverage is partial." : !board.rows ? "Checking scorer coverage…" : "",
+      model.failed ? "Skater projections unavailable." : "",
+    ].filter(Boolean).join(" "),
   });
 }
 
-function soccer(games: SportGame[], quotes: QuoteRow[], now: number): Board {
+function soccer(games: SportGame[], quotes: QuoteRow[], now: number, league: Competition): Board {
   const upcoming = games.filter(
     (g) => !g.start_time_tbd && matchState(g, now) === "upcoming",
   );
@@ -363,6 +376,8 @@ function soccer(games: SportGame[], quotes: QuoteRow[], now: number): Board {
         teams: [game.home.abbreviation, game.away.abbreviation],
         photo: card.photo ?? card.crest,
         book: prop.best.book,
+        room: soccerMatchHref(league, game.provider_id),
+        sourceTime: prop.best.observedAt,
         soccer: { game, field },
         books: prop.quotes.map((q) => ({
           book: q.book,
@@ -385,7 +400,7 @@ function Premier({ children }: { children: Render }) {
           ? "locked"
           : propState === "loading"
             ? "loading"
-            : soccer(page.games, quotes, now),
+            : soccer(page.games, quotes, now, "eng.1"),
   );
 }
 function CompetitionFeed({
@@ -407,7 +422,7 @@ function CompetitionFeed({
           : soccer(
               feed.matches.map((m) => m.game),
               feed.quotes,
-              feed.now,
+              feed.now, league,
             ),
   );
 }
