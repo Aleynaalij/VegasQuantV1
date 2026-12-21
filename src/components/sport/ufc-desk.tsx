@@ -96,7 +96,10 @@ export default function UfcDesk() {
               lines === "loading"
                 ? null
                 : lines === "ready" && card
-                  ? books || "Pending"
+                  ? books ||
+                    (card.bouts.some((b) => b.state === "pre")
+                      ? "Pending"
+                      : "–")
                   : "–",
           },
         ]}
@@ -684,7 +687,13 @@ export function HowItEnds({
   boxing?: boolean;
 }) {
   if (!boxing) {
-    const profiles = [a, b].filter((f) => f.finish && f.finish.wins > 0);
+    const profiles = [a, b].filter(
+      ({ finish }) =>
+        finish &&
+        finish.wins > 0 &&
+        Object.values(finish.winBy).reduce((sum, n) => sum + n, 0) ===
+          finish.wins,
+    );
     if (!profiles.length) return null;
     return (
       <section className="finish-profile" aria-label="Career wins by method">
@@ -726,11 +735,30 @@ export function HowItEnds({
             </div>
           );
         })}
+        <details>
+          <summary>Career losses by method</summary>
+          {[a, b].map(
+            (f) =>
+              f.finish && (
+                <p key={f.id}>
+                  {f.short} ·{" "}
+                  {f.finish.losses
+                    ? METHODS.map(
+                        (m) =>
+                          m.label +
+                          " " +
+                          pct(share(f.finish!.lossBy[m.id], f.finish!.losses)),
+                      ).join(" · ")
+                    : "Unbeaten"}
+                </p>
+              ),
+          )}
+        </details>
       </section>
     );
   }
   if (!a.finish || !b.finish) return null;
-  const methods = boxing ? METHODS.filter((m) => m.id !== "sub") : METHODS;
+  const methods = METHODS.filter((m) => m.id !== "sub");
   const line = (f: Fighter, o: Fighter) => (
     <div className="ufc-ends-side">
       <p>

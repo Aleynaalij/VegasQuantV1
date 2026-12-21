@@ -7,6 +7,15 @@ import { swipeStep } from "@/lib/tab-swipe";
 export default function SwipeTabs() {
   const pathname = usePathname();
   useEffect(() => {
+    // Keep the selected sport visible without moving the page or resetting vertical scroll.
+    if (["/ufc", "/boxing", "/ncaab"].includes(pathname)) {
+      const rail = document.querySelector<HTMLElement>("nav.sports-rail");
+      const current = rail?.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (rail && current && rail.scrollWidth > rail.clientWidth) {
+        rail.scrollLeft += current.getBoundingClientRect().left - rail.getBoundingClientRect().left
+          - (rail.clientWidth - current.offsetWidth) / 2;
+      }
+    }
     let start: { x: number; y: number; at: number; id: number; links: HTMLAnchorElement[]; index: number } | null = null;
     const begin = (event: TouchEvent) => {
       start = null;

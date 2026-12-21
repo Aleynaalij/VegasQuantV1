@@ -525,7 +525,12 @@ function Headliner({
       <Read a={a} b={b} boards={boards} lines={lines} now={now} />
       <Tape a={a} b={b} boxing />
       <HowItEnds a={a} b={b} boxing />
-      <Recent a={a} b={b} />
+      {a.history.length || b.history.length ? (
+        <details>
+          <summary>Recent fights</summary>
+          <Recent a={a} b={b} />
+        </details>
+      ) : null}
       {!pricesAllowed ? (
         <p className="ufc-note">{BOXING_PRICES_HELD}</p>
       ) : lines === "ready" ? (
@@ -594,7 +599,9 @@ function BoutCard({
               ? "Prices unavailable"
               : priced
                 ? count
-                  ? count + " markets"
+                  ? count === 1
+                    ? "1 market"
+                    : count + " markets"
                   : "No lines yet"
                 : lines === "members"
                   ? "Lines for members"
