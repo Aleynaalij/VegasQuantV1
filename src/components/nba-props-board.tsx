@@ -717,6 +717,7 @@ export function NbaPropsBoardView({
   const [open, setOpen] = useState<string | null>(null);
   // The link that brought someone here (Home's prop cards), read once: the note below names the
   // exact line it points at, so the book, price and capture time are visible after the click.
+  const checker = finder && process.env.VQ_COMBINED_STAGE_BUILD !== "1";
   const [arrival] = useState(() => ({
     q: params.get("q"),
     game: params.get("game"),
@@ -742,8 +743,8 @@ export function NbaPropsBoardView({
           status.allowed,
           params.get("game") || undefined,
           supabase,
-          !!dashboard || (finder && status.allowed),
-          undefined, false, finder,
+          !!dashboard || (checker && status.allowed),
+          undefined, false, checker && status.allowed,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,
@@ -964,7 +965,7 @@ export function NbaPropsBoardView({
         ) : null}
       </div>
 
-      {finder && slate && access.allowed && (
+      {checker && slate && access.allowed && (
         <CheckLine slate={slate} rows={rows} game={game} now={now} />
       )}
       {news.length ? (

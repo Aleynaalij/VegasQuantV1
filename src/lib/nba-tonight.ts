@@ -123,15 +123,19 @@ export async function loadSlate(
   const membership = Promise.resolve(member);
   // Settled below on every path that uses it; this only keeps an early return from leaving it unhandled.
   membership.catch(() => undefined);
+  // Preserve the existing stage bridge and non-checker projection exactly.
+  const scheduleColumns = checkPoints
+    ? "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season,status"
+    : "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season";
   const upcoming = await client
     .from("nba_games")
     .select(
-      "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season,status",
+      scheduleColumns,
     )
     .eq("season_type", 2)
     .gte("tipoff", new Date(now - 4 * HOUR).toISOString())
     .lte("tipoff", new Date(now + 36 * HOUR).toISOString())
-    .order("tipoff");
+    .order("tipoff").overrideTypes<SlateGame[], { merge: false }>();
   if (upcoming.error) throw upcoming.error;
   // Tonight's slate: every game on the Eastern date of the next game that has not finished. A
   // per-game link to a later day loads that game's day instead.
@@ -146,7 +150,7 @@ export async function loadSlate(
       const day = await client
         .from("nba_games")
         .select(
-          "id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,season,status",
+          scheduleColumns,
         )
         .eq("season_type", 2)
         .gte(
@@ -157,7 +161,7 @@ export async function loadSlate(
           "tipoff",
           new Date(Date.parse(one.data.tipoff) + 24 * HOUR).toISOString(),
         )
-        .order("tipoff");
+        .order("tipoff").overrideTypes<SlateGame[], { merge: false }>();
       if (day.error) throw day.error;
       pool = day.data || [];
     }
