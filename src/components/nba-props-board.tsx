@@ -1,4 +1,5 @@
 "use client";
+import CheckLine from "./check-line";
 import { DashboardContext, NbaDashboard } from "./nba-dashboard";
 import {
   useContext,
@@ -735,7 +736,8 @@ export function NbaPropsBoardView({
           status.allowed,
           params.get("game") || undefined,
           supabase,
-          !!dashboard,
+          !!dashboard || status.allowed,
+          undefined, false, true,
         );
         // Non-members: the free teaser (signed in) or its counts-only summary (visitors).
         let t: Teaser | null = null,
@@ -956,6 +958,9 @@ export function NbaPropsBoardView({
         ) : null}
       </div>
 
+      {slate && access.allowed && (
+        <CheckLine slate={slate} rows={rows} game={game} now={now} />
+      )}
       {news.length ? (
         <p className="pf-stale pf-news-note" role="status">
           <b>Lineup news.</b>{" "}

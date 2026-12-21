@@ -1,0 +1,60 @@
+.vq-answer {
+  background: linear-gradient(120deg, #301621, #1c1016 85%);
+  border: 1px solid #ffffff21;
+  border-radius: 16px;
+  color: #fbf4f5;
+  font-variant-numeric: tabular-nums;
+  margin: 14px 0;
+  padding: clamp(12px, 2vw, 20px);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.vq-answer h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.vq-answer p,
+.vq-answer details {
+  margin: 6px 0;
+  color: #dbc7ce;
+}
+.vq-answer a {
+  color: #f5cf87;
+  display: inline-block;
+  margin: 6px 14px 0 0;
+}
+.vq-answer summary {
+  cursor: pointer;
+}
+.vq-fields,
+.vq-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.vq-compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vq-compare div,
+.vq-fields :is(select, input) {
+  background: #180d13;
+  color: #eddde2;
+  border: 1px solid #ffffff21;
+  padding: 9px;
+  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.vq-fields :is(select, input) {
+  display: block;
+  min-height: 44px;
+  font-size: 16px;
+}
+.vq-compare strong {
+  display: block;
+  color: #fff6f9;
+  font-size: 17px;
+}

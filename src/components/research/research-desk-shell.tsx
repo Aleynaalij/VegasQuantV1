@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import NbaPreview from "./nba-preview";
+import { gameHubPath } from "@/lib/game-hub-path";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -164,6 +166,7 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
             >
               Reports
             </Link>
+            {sport === "nba" && <Link href="/nba/props?stat=pts">Check a line</Link>}
             {sport === "nba" && <Link href="/nba/analysis">Season stats</Link>}
             <Link href="/research">
               Lounge <ArrowUpRight size={13} />
@@ -314,6 +317,7 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
                             ? "Research access required"
                             : "Research could not load"}
                       </h2>
+                      {sport === "nba" && data !== "loading" && <NbaPreview />}
                       {data === "loading" ? (
                         <div className="rd-skeleton" />
                       ) : data === "locked" ? (
@@ -434,6 +438,7 @@ function Results({
           ) : (
             <Link href={"/" + sport}>View the schedule →</Link>
           )}
+          {sport === "nba" && !data.rows.length && <NbaPreview />}
           {watch}
         </section>
       ) : (
@@ -470,6 +475,13 @@ function Results({
                   </div>
                   <Controls row={row} slip={slip} />
                 </div>
+                {sport==="nba" && row.leg && (
+                  <div className="vq-answer">
+                    <p>FanDuel · {row.line} {row.stat} · {row.leg.observedAt && new Date(row.leg.observedAt).toLocaleString("en-US",{timeZone:"America/New_York"})} ET</p>
+                    <Link href={gameHubPath("nba",row.leg.key.split("|")[0])}>Game Room →</Link>
+                    <Link href={"/nba/props?"+new URLSearchParams({game:row.leg.key.split("|")[0],q:row.player,stat:"pts",check:row.leg.key.split("|")[0]+":"+row.leg.athleteId})}>Check points →</Link>
+                  </div>
+                )}
                 <Tiles entries={metrics} />
                 {row.term && <Progress term={row.term} />}
                 {sport !== "nhl" && chart}
