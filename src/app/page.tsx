@@ -54,7 +54,7 @@ export default async function Home({
   // flashes first (Mike, 2026-11-28: "remove the old one entirely"). Signed-out visitors get it too;
   // member-only sections lock themselves. Unsetting HOME2_PRODUCTION restores the classic lobby.
   if (productionOwnerPreviewConfigured())
-    return <Home3Experience schedule={schedule} />;
+    return <Home3Experience burgundyPreview schedule={schedule} />;
   // The glass redesign's own preview deployment (and VQ_GLASS_HOME=1 locally) shows the same Home as
   // production so it can be reviewed on a link. Staging, CI and every other preview keep the lobby.
   if (
@@ -62,7 +62,7 @@ export default async function Home({
       process.env.VERCEL_GIT_COMMIT_REF === "claude/glass-redesign") ||
     process.env.VQ_GLASS_HOME === "1"
   )
-    return <Home3Experience schedule={schedule} />;
+    return <Home3Experience burgundyPreview schedule={schedule} />;
   const desk = await schedule;
   return (
     <VqLobby nflGames={desk.games} nflUnavailable={Boolean(desk.unavailable)} />

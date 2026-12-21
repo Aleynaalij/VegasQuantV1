@@ -23,6 +23,8 @@ import { createHomeReadGate } from "@/lib/home3-read-gate";
 import { useReplayAccess } from "@/lib/use-replay-access";
 import { burgundyPropHref } from "@/lib/burgundy-preview";
 import { SPORTS, liveSports, type Sport } from "@/lib/sports";
+import SportLogo from "@/components/sport/sport-logo";
+import { homeMoneylines } from "@/lib/sport-page";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
 import { isLiveSport, type LiveGame, type LiveSport } from "@/lib/live-scores";
@@ -1045,10 +1047,12 @@ function ToolRail() {
 }
 
 function Board({
+  prices,
   rows,
   loading,
   failed,
 }: {
+  prices?: Map<string, number>;
   rows: BoardRow[];
   loading: string[];
   failed: string[];
@@ -1075,7 +1079,7 @@ function Board({
           .join(" · ")} · Eastern time`}
         title={
           <>
-            <span>Tonight&rsquo;s</span> board
+            <span>Tonight&rsquo;s</span> Board
           </>
         }
       />
@@ -1102,7 +1106,8 @@ function Board({
               setAll(false);
             }}
           >
-            {SPORTS[s].label} <small>{counts[s] || 0}</small>
+            <SportIcon sport={s} /> {SPORTS[s].label}{" "}
+            <small>{counts[s] || 0}</small>
           </button>
         ))}
       </div>
@@ -1128,13 +1133,20 @@ function Board({
       )}
       <ul className="h3-board">
         {visible.map((g) => {
+          const price = prices?.get(`${g.sport}:${g.id}`);
           const a = score(g, "away"),
             h = score(g, "home");
           return (
             <li key={`${g.sport}:${g.id}`}>
               <Link href={g.href} className={`h3-game ${g.phase}`}>
                 <span className="h3-game-sport" aria-hidden="true">
-                  <SportIcon sport={g.sport} />
+                  <SportLogo
+                    sport={g.sport}
+                    team={g.away}
+                    abbreviation={g.awayAbbr}
+                    espnId={g.awayId}
+                    size={36}
+                  />
                 </span>
                 <span className="h3-teams">
                   <span
@@ -1167,7 +1179,7 @@ function Board({
                     ) : g.phase === "off" ? (
                       statusLabel(g.status)
                     ) : (
-                      boardStart(g)
+                      startLabel(g)
                     )}{" "}
                     · {SPORTS[g.sport].label}
                   </small>
@@ -1182,10 +1194,22 @@ function Board({
                   ) : g.phase === "off" ? (
                     <span className="h3-off">{statusLabel(g.status)}</span>
                   ) : (
-                    boardStart(g)
+                    startLabel(g)
                   )}
                   <small>{SPORTS[g.sport].label}</small>
                 </span>
+                {price != null &&
+                  g.phase === "upcoming" &&
+                  !g.tbd &&
+                  Date.parse(g.start) > Date.now() &&
+                  !statusLabel(g.status) && (
+                    <span
+                      className="hr-price"
+                      title={`FanDuel · ${g.away} moneyline`}
+                    >
+                      FD · {g.awayAbbr || "Away"} {odds(price)}
+                    </span>
+                  )}
               </Link>
             </li>
           );
@@ -1286,7 +1310,7 @@ function LineCard({
         </span>
         {s.projection != null && (
           <span className="hl-badge">
-            VQ projection {s.projection} {SHORT[r.trend.market]}
+            VQ Projection: {s.projection} {SHORT[r.trend.market]}
             {s.hits != null && s.n
               ? ` · ${s.hits}/${s.n} ${s.over ? "over" : "under"}`
               : ""}
@@ -1482,9 +1506,11 @@ function PlayerLines({
           <Sparkles size={14} aria-hidden="true" /> Top player lines
           <span> · Projections</span>
         </h2>
-        <Link href="/parlays">
-          {bookCount ? `${bookCount} book lines` : "All player props"}{" "}
-          <ArrowUpRight size={14} aria-hidden="true" />
+        <Link
+          href="/parlays"
+          title={bookCount ? `${bookCount} book lines` : undefined}
+        >
+          All Player Props <ArrowUpRight size={14} aria-hidden="true" />
         </Link>
       </div>
       {edges.state === "loading" && (
@@ -1572,7 +1598,7 @@ function StreakList({
   burgundyPreview: boolean;
 }) {
   const hot = useMemo(
-    () => (edges.member ? hotStreaks(edges.rows, now, 3) : []),
+    () => (edges.member ? hotStreaks(edges.rows, now, 1) : []),
     [edges.member, edges.rows, now],
   );
   if (!hot.length) return null;
@@ -1601,6 +1627,7 @@ function StreakList({
 }
 
 export type Home3ViewProps = {
+  prices?: Map<string, number>;
   now: number;
   dayLabel: string;
   name: string;
@@ -1631,6 +1658,7 @@ export function Home3View({
   dealer,
   burgundyPreview = false,
   scoreTimes = {},
+  prices,
 }: Home3ViewProps) {
   // Rails filter on the later of the page clock and when the edge rows were last rebuilt.
   const clock = Math.max(now, edges.now);
@@ -1708,7 +1736,12 @@ export function Home3View({
               <StreakList edges={edges} now={clock} burgundyPreview />
             </div>
             <div className="hr-board">
-              <Board rows={rows} loading={loading} failed={failed} />
+              <Board
+                prices={prices}
+                rows={rows}
+                loading={loading}
+                failed={failed}
+              />
             </div>
             <div className="hr-dealer">{dealerSection}</div>
           </div>
@@ -1812,15 +1845,35 @@ export default function Home3({
     day,
     rows: tonight,
     loads,
-  } = useTonightSchedules(nfl.games, nfl.failed);
+  } = useTonightSchedules(nfl.games, nfl.failed, true, burgundyPreview);
   const { live, retrievedAt } = useLiveScores();
   const edges = useEdges();
   const name = useName();
+  // Only the paired, current sportsbook prices returned with the schedule qualify.
+  // An implied probability alone cannot establish a model edge.
+  const prices = useMemo(() => {
+    const result = new Map<string, number>();
+    if (!edges.member) return result;
+    for (const sport of ["nhl", "ncaab"] as const) {
+      const load = loads[sport];
+      if (load.state !== "ok" || load.stale || !load.moneylines) continue;
+      const { faces, quoteTimes } = homeMoneylines(
+        load.moneylines,
+        Math.max(edges.now, Date.now()),
+      );
+      for (const [id, face] of Object.entries(faces)) {
+        if (quoteTimes[id]?.stale === false)
+          result.set(`${sport}:${id}`, face.away.price);
+      }
+    }
+    return result;
+  }, [loads, edges.member, edges.now]);
   const rows = useMemo(() => board(tonight, live), [tonight, live]);
   const clientSports = ["nba", "nhl", "ncaab"] as const;
   return (
     <Home3View
       now={now}
+      prices={prices}
       dayLabel={day.label}
       name={name}
       burgundyPreview={burgundyPreview}

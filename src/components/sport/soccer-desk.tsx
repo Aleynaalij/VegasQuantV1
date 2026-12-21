@@ -1,5 +1,6 @@
 "use client";
 
+import { useBoard } from "@/lib/use-competition-board";
 import { gameStartLabel } from "@/components/game-start-label";
 import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
 import type { Market } from "@/lib/epl-player-form";
@@ -545,61 +546,6 @@ function RecentResults({league}: {league: Competition}) {
       </li>)}</ul>
     </> : <p>No verified results in this period.</p>}
   </section>;
-}
-
-function useBoard(league: Competition, week: number) {
-  const [board, setBoard] = useState<Board | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const control = new AbortController();
-    let busy = false;
-    async function refresh() {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        const res = await fetch(
-          `/api/soccer/fixtures?league=${league}&week=${week}`,
-          {
-            signal: AbortSignal.any([
-              control.signal,
-              AbortSignal.timeout(12000),
-            ]),
-            cache: "no-store",
-          },
-        );
-        if (!res.ok) throw Error();
-        const data: Board = await res.json();
-        if (
-          data.league !== league ||
-          !Array.isArray(data.games) ||
-          data.days?.length !== 7 ||
-          !Array.isArray(data.missing)
-        )
-          throw Error();
-        if (!control.signal.aborted) {
-          setBoard(data);
-          setFailed(false);
-        }
-      } catch {
-        if (!control.signal.aborted) {
-          setBoard(null);
-          setFailed(true);
-        }
-      } finally {
-        busy = false;
-      }
-    }
-    void refresh();
-    const timer = window.setInterval(refresh, week === 0 ? 60000 : 3600000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      control.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [league, week, retry]);
-  return { board, failed, retry, setRetry, setFailed };
 }
 
 function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter: Filter}) {

@@ -1,3 +1,4 @@
+import { ResearchEntry } from "@/components/research/entry";
 import { Suspense } from "react";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { Shell } from "@/components/ui";
@@ -10,10 +11,12 @@ export const metadata = {
 };
 export default function Page() {
   return (
-    <Shell active="home" soccer>
-      <Suspense fallback={<p role="status">Loading competitions…</p>}>
-        <SoccerDesk framed={burgundyPresentationEnabled()} />
-      </Suspense>
-    </Shell>
+    <ResearchEntry sport="soccer">
+      <Shell active="home" soccer>
+        <Suspense fallback={<p role="status">Loading competitions…</p>}>
+          <SoccerDesk framed={burgundyPresentationEnabled()} />
+        </Suspense>
+      </Shell>
+    </ResearchEntry>
   );
 }

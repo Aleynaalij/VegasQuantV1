@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import {
   fearEvidence,
+  pressureActivity,
   type FearEvent,
   type FearRow,
 } from "../src/lib/vegas-fear";
@@ -223,7 +224,8 @@ test("quote pages retain tied rows across the old 500-row limit and freeze the r
   }));
   const requests: URL[] = [];
   let fail = false;
-  let cancel: AbortController | undefined;
+  const cancel = new AbortController();
+  let shouldCancel = false;
   const client = createClient("https://fixture.example", "fixture", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -245,7 +247,7 @@ test("quote pages retain tied rows across the old 500-row limit and freeze the r
             rows.filter((row) => row.id > (id || "")).slice(0, 251),
           );
         }
-        cancel?.abort();
+        if (shouldCancel) cancel.abort();
         return Response.json(rows.slice(0, 251));
       },
     },
@@ -271,7 +273,7 @@ test("quote pages retain tied rows across the old 500-row limit and freeze the r
   assert.equal(partial.marketCoverage.rows, 250);
   assert.ok(partial.evidence.tapes.length);
 
-  cancel = new AbortController();
+  shouldCancel = true;
   const before = requests.length;
   await assert.rejects(fearDetail(event, now, client, cancel.signal), {
     name: "AbortError",
@@ -312,4 +314,32 @@ test("tester Fear paginates the projected API and never reads raw observations",
   assert.ok(
     calls.every((c) => c.p_feature === "fear" && c.p_game === event.id),
   );
+});
+
+test("steam requires recent coordinated line changes on a complete feed", () => {
+  const rows = [
+    row(20, -2, -110),
+    row(10, -3, -112),
+    row(18, -2, -105, "DraftKings"),
+    row(3, -2.5, -110, "DraftKings"),
+  ];
+  const read = (rows: FearRow[], partial = false) =>
+    pressureActivity(
+      fearEvidence(event, rows, now).tapes,
+      event.home,
+      now,
+      partial,
+    );
+  const result = read(rows);
+  assert.equal(result.books, 2);
+  assert.equal(result.signals.size, 1);
+  assert.equal(result.average, -0.75);
+  assert.equal(result.moves.length, 2);
+  assert.equal(read(rows, true).signals.size, 0);
+  assert.equal(read([...rows, row(1, -1, -115, "DraftKings")]).signals.size, 0);
+  assert.equal(read([row(45, -2, -100), row(1, -3, -102)]).moves.length, 0);
+  const prices = read([row(10, -2, -110), row(4, -2, -115), row(1, -2, -115)]);
+  assert.equal(prices.moves[0].to.observed, Date.parse(at(4)));
+  assert.equal(prices.average, null);
+  assert.equal(prices.signals.size, 0);
 });

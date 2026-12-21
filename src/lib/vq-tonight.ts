@@ -7,6 +7,8 @@ export type TonightGame = {
   sport: Sport;
   id: string;
   away: string;
+  awayAbbr?: string;
+  awayId?: string;
   home: string;
   start: string; // scheduled start, ISO
   tbd: boolean;
@@ -99,6 +101,8 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
     if (!slugOk(g.slug) || !str(g.id) || !str(g.start_time) || !away || !home) return [];
     return [{
       sport, id: str(g.id), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
+      ...(str(away.abbreviation) && { awayAbbr: str(away.abbreviation) }),
+      ...(str(away.provider_id) && { awayId: str(away.provider_id) }),
       start: str(g.start_time), tbd: g.start_time_tbd === true, status: str(g.status) || null, href: gameHubPath(sport, g.slug),
     }];
   });

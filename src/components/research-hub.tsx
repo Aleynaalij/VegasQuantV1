@@ -392,6 +392,13 @@ export default function ResearchHub() {
         {filters.sport === "all" || filters.sport === "nba" ? (
           <PropFinderLink />
         ) : null}
+        <nav className="rd-links" aria-label="Player research desks">
+          {(["nfl", "nba", "soccer", "nhl"] as const).map(sport => (
+            <Link key={sport} href={`/${sport}/research?sport=${sport}`}>
+              {sport === "soccer" ? "Soccer" : sport.toUpperCase()} props
+            </Link>
+          ))}
+        </nav>
         <section className="rh-controls" aria-label="Research filters">
           <div className="rh-sports" aria-label="Filter by sport">
             {(["all", ...SPORT_ORDER] as const).map((s) => (

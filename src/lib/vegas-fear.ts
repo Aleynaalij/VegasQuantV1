@@ -189,6 +189,7 @@ export function fearEvidence(event: FearEvent, rows: FearRow[], now: number) {
       tapes.push({
         first,
         latest: quote,
+        history,
         observations: history.length,
         stale: now - quote.observed > quoteAgeMinutes * minute,
       });
@@ -216,4 +217,83 @@ export function fearEvidence(event: FearEvent, rows: FearRow[], now: number) {
       : [];
   });
   return { tapes, dispersion, excluded, ambiguous: false };
+}
+
+type Tape = ReturnType<typeof fearEvidence>["tapes"][number];
+
+/** One latest change per selection. Require both endpoints inside the recency
+ * window. A repeated unchanged quote must not revive yesterday's move. */
+export function pressureActivity(
+  tapes: Tape[],
+  home: string,
+  now: number,
+  partial: boolean,
+) {
+  const recent = tapes.filter(
+    (t) => !t.stale && now - t.latest.observed <= quoteAgeMinutes * minute,
+  );
+  const moves = recent
+    .flatMap(({ history }) => {
+      const points = history.filter(
+        (p) => now - p.observed <= quoteAgeMinutes * minute,
+      );
+      for (let i = points.length - 1; i > 0; i--) {
+        const to = points[i],
+          from = points[i - 1];
+        if (to.line === from.line && to.odds === from.odds) continue;
+        const shift =
+          to.line !== null && from.line !== null ? to.line - from.line : 0;
+        const group = key(
+          to.provider,
+          to.providerEvent,
+          to.market,
+          to.player,
+          to.selection,
+          Math.sign(shift),
+        );
+        return [{ to, from, shift, group, points: points.slice(0, i + 1) }];
+      }
+      return [];
+    })
+    .sort((a, b) => b.to.observed - a.to.observed);
+  // Coordinated line moves are descriptive only. Never infer stake flow from a price.
+  const signals = new Set<string>();
+  if (!partial)
+    for (const move of moves) {
+      if (
+        move.shift &&
+        moves.some(
+          (m) =>
+            m.group === move.group &&
+            m.to.book !== move.to.book &&
+            Math.abs(m.to.observed - move.to.observed) <=
+              bookWindowMinutes * minute,
+        )
+      )
+        signals.add(move.group);
+    }
+  // Orient spreads to the home side and count a shared total only once per book/player.
+  const changes = new Map<string, number>();
+  for (const { to, shift } of moves) {
+    if (!shift) continue;
+    const k = key(to.book, to.market, to.player);
+    if (!changes.has(k) || to.selection === home || to.selection === "Over")
+      changes.set(
+        k,
+        to.market === "spreads" && to.selection !== home ? -shift : shift,
+      );
+  }
+  const units = new Set(moves.filter((m) => m.shift).map((m) => m.to.market));
+  const average =
+    changes.size && units.size === 1
+      ? [...changes.values()].reduce((a, b) => a + b, 0) / changes.size
+      : null;
+  return {
+    moves,
+    signals,
+    average,
+    unit: [...units][0],
+    books: new Set(recent.map((t) => t.latest.book)).size,
+    latest: tapes.reduce((n, t) => Math.max(t.latest.observed, n), 0),
+  };
 }

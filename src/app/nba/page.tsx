@@ -1,3 +1,4 @@
+import { ResearchEntry } from "@/components/research/entry";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import NbaDesk from "@/components/nba-desk";
 export const metadata = {
@@ -5,5 +6,9 @@ export const metadata = {
   description: "NBA games, observed FanDuel lines and Vegas Quant selections.",
 };
 export default function Page() {
-  return <NbaDesk view="home" burgundyPreview={burgundyPresentationEnabled()} />;
+  return (
+    <ResearchEntry sport="nba">
+      <NbaDesk view="home" burgundyPreview={burgundyPresentationEnabled()} />
+    </ResearchEntry>
+  );
 }

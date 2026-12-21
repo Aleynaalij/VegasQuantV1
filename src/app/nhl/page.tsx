@@ -1,3 +1,4 @@
+import { ResearchEntry } from "@/components/research/entry";
 import "@/app/lay-slip.css";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import SportDesk from "@/components/sport/sport-desk";
@@ -12,25 +13,27 @@ export const metadata = {
 export default function Page() {
   const framed = burgundyPresentationEnabled();
   return (
-    <div
-      className={
-        framed ? [shared.frame, desk.frame, style.frame].join(" ") : undefined
-      }
-    >
-      <Shell
-        active="home"
-        sport="nhl"
-        deskSearch={framed && <div id="nhl-search" className={desk.search} />}
-        deskContext={
-          framed && <span id="nhl-date" className={shared.context} />
+    <ResearchEntry sport="nhl">
+      <div
+        className={
+          framed ? [shared.frame, desk.frame, style.frame].join(" ") : undefined
         }
       >
-        <SportDesk
+        <Shell
+          active="home"
           sport="nhl"
-          burgundyShortcuts={framed}
-          framed={burgundyPresentationEnabled()}
-        />
-      </Shell>
-    </div>
+          deskSearch={framed && <div id="nhl-search" className={desk.search} />}
+          deskContext={
+            framed && <span id="nhl-date" className={shared.context} />
+          }
+        >
+          <SportDesk
+            sport="nhl"
+            burgundyShortcuts={framed}
+            framed={burgundyPresentationEnabled()}
+          />
+        </Shell>
+      </div>
+    </ResearchEntry>
   );
 }

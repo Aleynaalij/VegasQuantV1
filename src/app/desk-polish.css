@@ -340,3 +340,51 @@ html[data-theme] body .shell .sport-home .vq-hero-title {
 @media (max-width: 600px) {
   .shell .sport-home .vq-hero-title { min-height: 3.6em; }
 }
+
+/* Keep the consumer desks on the same surface scale without touching dialogs,
+   the shared navigation, or the access/loading decisions in each route. */
+html[data-theme="dark"] body .shell:is(.screen-lobby, .screen-lays, .screen-account, .screen-methodology, .screen-history, .screen-home:has(.boxing-desk, .box-chips)) {
+  --desk-hairline: #49303b;
+  --desk-ring: #8f3047;
+  --desk-surface: #1c1016;
+  background: linear-gradient(#10070d, #0b060a);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] body .shell:is(.screen-lobby, .screen-lays, .screen-account, .screen-methodology, .screen-history, .screen-home:has(.box-chips)) main :is(.panel, .empty, .stat, .desk-loading, .pf-skeleton) {
+  background: linear-gradient(135deg, #1c1016, #150b10) !important;
+  border-color: var(--desk-hairline) !important;
+}
+.rd-wait, .rd-links {
+  font-variant-numeric: tabular-nums;
+  color: #fff7f4;
+  background: #150b10;
+  padding: 16px;
+}
+.rd-wait { min-height: 100svh; }
+.rd-links {
+  display: flex;
+  overflow-x: auto;
+  gap: 8px;
+  border: 1px solid #49303b;
+  border-radius: var(--desk-card);
+}
+.rd-links a {
+  flex: none;
+  padding: 9px 14px;
+  border: 1px solid #99334b;
+  border-radius: 20px;
+  background: #701229;
+}
+html[data-theme] body :is(.rd, .shell.screen-lays) .lay-dock {
+  background: #24141d;
+  color: #fff7f4;
+  border: 1px solid #8f3047;
+  border-radius: var(--desk-card);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] body :is(.rd, .shell.screen-lays) .lay-dock-go {
+  color: #fff7f4;
+  background: #961834;
+  border-radius: var(--desk-control);
+}
+.rd .lay-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
