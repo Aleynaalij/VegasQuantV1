@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Coverage, Item } from "@/lib/combat-coverage";
+import {
+  boxingGroups,
+  relatedCoverage,
+  researchQuery,
+} from "@/lib/fight-research";
 import { foldName } from "@/lib/boxing-fighters";
 
 export function fightTime(s: string) {
@@ -47,23 +52,29 @@ export function CombatUpdates({
   const [limit, more] = useState(3);
   useEffect(() => {
     let active = true;
+    let sequence = 0;
     async function load() {
+      const mine = ++sequence;
       try {
         const r = await fetch("/api/combat?sport=" + sport);
         if (!r.ok) throw Error();
         const d = await r.json();
-        if (active) set(d);
+        if (active && mine === sequence) set(d);
       } catch {
-        if (active) set({ calendar: [], news: [], profiles: [], results: [] });
+        if (active && mine === sequence)
+          set({ calendar: [], news: [], profiles: [], results: [] });
       }
     }
     void load();
-    const timer = setInterval(() => {
+    const refresh = () => {
       if (!document.hidden) void load();
-    }, 300000);
+    };
+    const timer = setInterval(refresh, 300000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, [sport]);
   const boxing = sport === "boxing";
@@ -73,21 +84,30 @@ export function CombatUpdates({
       : tab === "Results"
         ? data?.results
         : data?.news) ?? [];
-  const visible = rows.filter((r) =>
-    foldName(
-      r.title +
-        " " +
-        r.detail +
-        " " +
-        (tab === "News" ? (r.url.split("/").at(-1) ?? "") : ""),
-    ).includes(foldName(q)),
-  );
+  const query = researchQuery(q, boxing);
+  const related =
+    tab === "Fighters" && data ? relatedCoverage(data, query) : [];
+  const groups =
+    boxing && tab === "Calendar" ? boxingGroups(rows, query) : null;
+  const visible = groups
+    ? groups.map((group) => group[0])
+    : rows.filter((r) =>
+        foldName(
+          r.title +
+            " " +
+            r.detail +
+            " " +
+            (tab === "News" ? (r.url.split("/").at(-1) ?? "") : ""),
+        ).includes(foldName(query)),
+      );
   const profiles =
-    data?.profiles.filter((p) =>
-      foldName(
-        p.title + (p.title === "Gervonta Davis" ? " Tank" : ""),
-      ).includes(foldName(q)),
-    ) ?? [];
+    data?.profiles.filter((p) => foldName(p.title).includes(foldName(query))) ??
+    [];
+  function inspect(name: string) {
+    select("Fighters");
+    search(name);
+    more(3);
+  }
   const fallback = boxing
     ? "https://www.boxingscene.com/"
     : "https://www.ufc.com/";
@@ -120,7 +140,25 @@ export function CombatUpdates({
             value={q}
             onChange={(e) => search(e.target.value)}
           />
-          {children?.(q)}
+          {children?.(query)}
+          {related.length > 0 && (
+            <section className="fight-related" aria-label="Matching coverage">
+              <b>Matching coverage</b>
+              {related.map((r) => (
+                <a
+                  key={r.url + r.title}
+                  href={r.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <small>
+                    {label(r, r.detail === "ESPN · UFC")} · {r.detail}
+                  </small>
+                  {r.title} ↗
+                </a>
+              ))}
+            </section>
+          )}
           {profiles.length ? (
             <details key={q} open={!!q}>
               <summary>ESPN profiles ({profiles.length})</summary>
@@ -143,14 +181,14 @@ export function CombatUpdates({
         <>
           {tab === "Calendar" && boxing ? (
             <small>
-              ESPN schedule · Local event dates. See the odds board below for
-              listed times.
+              ESPN · {groups?.length} listings by date and location · Local
+              event dates. Select a boxer to research them.
             </small>
           ) : null}
           {tab === "Results" && boxing ? (
             <small>BoxingScene result reports · Publication dates</small>
           ) : null}
-          {rows.length > 3 ? (
+          {rows.length > 3 || q ? (
             <input
               type="search"
               aria-label={"Search " + tab}
@@ -162,20 +200,52 @@ export function CombatUpdates({
               }}
             />
           ) : null}
-          {visible.slice(0, limit).map((row) => (
-            <a
-              className="combat-story"
-              key={row.url + row.date + row.title}
-              href={row.url}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <small>
-                {label(row, tab === "Calendar")} · {row.detail}
-              </small>
-              <strong>{row.title} ↗</strong>
-            </a>
-          ))}
+          {visible.slice(0, limit).map((row, i) =>
+            groups ? (
+              <article
+                className="combat-story fight-group"
+                key={row.date + row.detail}
+              >
+                <small>{label(row, true)}</small>
+                <strong>{row.detail}</strong>
+                <details open={!!q} key={q}>
+                  <summary>
+                    {groups[i].length}{" "}
+                    {groups[i].length === 1 ? "fight" : "fights"} · {row.title}
+                  </summary>
+                  {groups[i].map((fight) => (
+                    <div key={fight.title} className="fight-pair">
+                      {fight.title.split(" vs. ").map((name, index) => (
+                        <button
+                          type="button"
+                          key={index}
+                          onClick={() => inspect(name)}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                  <a href={row.url} target="_blank" rel="noopener noreferrer">
+                    ESPN schedule ↗
+                  </a>
+                </details>
+              </article>
+            ) : (
+              <a
+                className="combat-story"
+                key={row.url + row.date + row.title}
+                href={row.url}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <small>
+                  {label(row, tab === "Calendar")} · {row.detail}
+                </small>
+                <strong>{row.title} ↗</strong>
+              </a>
+            ),
+          )}
           {!visible.length ? (
             <p role="status">
               {!data ? (

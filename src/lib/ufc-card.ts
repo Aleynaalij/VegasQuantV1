@@ -216,8 +216,19 @@ export function nextCardDate(body: unknown, now: number): string | null {
     .sort((a, b) => a.start - b.start)[0];
   if (!next) return null;
   // ESPN's scoreboard takes the US Eastern calendar day of the card.
-  const d = new Date(next.start - 5 * 3600000);
-  return d.toISOString().slice(0, 10).replace(/-/g, "");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(next.start);
+  return ["year", "month", "day"].map(k => parts.find(p => p.type === k)?.value).join("");
+}
+
+// A stalled prelim or stale live flag must not keep an old card on the desk indefinitely.
+export function currentUfcCard(board: unknown, now: number): FightCard | null {
+  const card = parseCard(board);
+  if (!card || !Number.isFinite(Date.parse(card.date))) return null;
+  const last = Math.max(...card.bouts.map(b => Date.parse(b.start)).filter(Number.isFinite));
+  const hours = card.bouts.every(b => b.state === "post") ? 12 : 24;
+  return now - last < hours * 3600000 ? card : null;
 }
 
 const reachInches = (s: string | null) => {

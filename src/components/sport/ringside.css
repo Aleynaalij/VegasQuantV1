@@ -774,3 +774,44 @@ html
  .combat-updates:has(.combat-story) {grid-template-columns:repeat(3,minmax(0,1fr))}
  .combat-updates > :not(.combat-story) {grid-column:1/-1}
 }
+
+.combat-updates .fight-group {
+  align-content: start;
+  min-width: 0;
+}
+.combat-updates .fight-group summary {
+  padding-inline: 0;
+}
+.fight-group a, .fight-related a {
+  display: grid;
+  gap: 4px;
+  padding-block: 10px;
+  color: inherit;
+  border-top: 1px solid #ffffff21;
+}
+.fight-related, .fight-group details {
+  min-width: 0;
+}
+.fight-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  border-top: 1px solid #ffffff21;
+}
+.fight-pair::before {
+  content: "vs";
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--muted);
+}
+.fight-pair button {
+  background: transparent;
+  color: #f1c474;
+  border: none;
+  font: inherit;
+  overflow-wrap: anywhere;
+  padding: 6px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.fight-pair button:hover {text-decoration: underline}

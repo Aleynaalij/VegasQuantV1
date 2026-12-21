@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   nextCardDate,
-  parseCard,
+  currentUfcCard,
   withProfile,
   type FightCard,
 } from "@/lib/ufc-card";
@@ -23,22 +23,16 @@ export async function GET() {
   try {
     const now = Date.now();
     const board = await get(`${BASE}/site/v2/sports/mma/ufc/scoreboard`, 30);
-    let card = parseCard(board);
-    const done =
-      !card ||
-      (card.bouts.every((b) => b.state === "post") &&
-        Math.max(...card.bouts.map((b) => Date.parse(b.start))) + 12 * 3600000 <
-          now);
-    if (done) {
+    let card = currentUfcCard(board, now);
+    if (!card) {
       const day = nextCardDate(board, now);
-      if (day)
-        card =
-          parseCard(
-            await get(
-              `${BASE}/site/v2/sports/mma/ufc/scoreboard?dates=${day}`,
-              600,
-            ),
-          ) ?? card;
+      if (day) {
+        const next = await get(
+          `${BASE}/site/v2/sports/mma/ufc/scoreboard?dates=${day}`,
+          600,
+        );
+        card = currentUfcCard(next, now);
+      }
     }
     if (!card) return NextResponse.json({ card: null, source: "ESPN" });
     const filled: FightCard = { ...card, bouts: [] };
