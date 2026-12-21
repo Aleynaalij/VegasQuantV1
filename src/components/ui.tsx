@@ -10,7 +10,8 @@ import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
-import SportIcon from "./sport-icon";
+import OutlineSportIcon from "./sport-icon";
+import ColorSportIcon from "./home3/home-sport-mark";
 import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
@@ -119,9 +120,12 @@ export function Shell({
   const pageSport =
     requested && SPORTS[requested]?.live ? requested : undefined;
   const sport = pageSport ?? "nfl";
+  const SportIcon =
+    boxing || ufc || (active === "home" && sport === "ncaab")
+      ? ColorSportIcon
+      : OutlineSportIcon;
   // The neutral lobby (/) belongs to no sport: no chip is selected and no sport-only claims show.
   const lobby = active === "lobby";
-  const home = SPORTS[sport].home;
   const community =
     sport === "nfl" ? "/community" : `/community?sport=${sport}`;
   const records =
@@ -241,7 +245,7 @@ export function Shell({
                   className={pageSport === key ? "selected" : ""}
                   data-sport={key}
                 >
-                  <SportIcon sport={key} className="sports-rail-icon" />
+                  <SportIcon sport={key === "ncaab" && SportIcon === ColorSportIcon ? "nba" : key} className="sports-rail-icon" />
                   {SPORTS[key].label}
                 </Link>
               );
