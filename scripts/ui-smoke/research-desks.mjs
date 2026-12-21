@@ -1,0 +1,126 @@
+// Run with the local UI smoke stub and a build pointed at 127.0.0.1:54321.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const base = process.env.UI_SMOKE_URL || "http://127.0.0.1:3100";
+assert.equal(new URL(base).hostname, "127.0.0.1");
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_EXECUTABLE,
+});
+try {
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      reducedMotion: "reduce",
+    });
+    page.setDefaultTimeout(6000);
+    const failures = [];
+    page.on("pageerror", (e) => failures.push(e.message));
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).hostname === "127.0.0.1"
+        ? route.continue()
+        : route.abort(),
+    );
+    async function open(path) {
+      const response = await page.goto(base + path);
+      assert.equal(response.status(), 200, path);
+      await page.locator("main").first().waitFor();
+      await page.evaluate(() => document.fonts.ready);
+    }
+    async function check(path) {
+      const size = await page.evaluate(() => {
+        const roots = [document.documentElement, document.body];
+        const previous = roots.map((e) => e.style.overflowX);
+        roots.forEach((e) => (e.style.overflowX = "visible"));
+        const w = document.documentElement.scrollWidth;
+        roots.forEach((e, i) => (e.style.overflowX = previous[i]));
+        return w;
+      });
+      assert.ok(size <= width, path + " overflows " + width + " at " + size);
+      console.log("PASS", width, path);
+    }
+    for (const sport of ["nfl", "nba", "soccer", "nhl"]) {
+      const path =
+        "/" +
+        sport +
+        "/research?sport=" +
+        sport +
+        "&market=PTS&team=BOS&sort=line&split=l5&q=test";
+      await open(path);
+      const input = page.getByRole("searchbox");
+      assert.equal(await input.inputValue(), "test");
+      await input.fill("");
+      await page.waitForURL((url) => !url.searchParams.has("q"));
+      await input.pressSequentially("player");
+      await page.waitForFunction(
+        () => new URL(location.href).searchParams.get("q") === "player",
+      );
+      assert.equal(new URL(page.url()).searchParams.get("q"), "player");
+      const sort = page.getByLabel("Sort", { exact: true });
+      await sort.selectOption("book");
+      await page.waitForURL((url) => url.searchParams.get("sort") === "book");
+      await page.goBack();
+      await page.waitForURL((url) => url.searchParams.get("sort") === "line");
+      await page.reload();
+      assert.equal(await input.inputValue(), "player");
+      for (const [name, value] of Object.entries({
+        market: "PTS",
+        sport,
+        team: "BOS",
+        split: "l5",
+        sort: "line",
+      }))
+        assert.equal(new URL(page.url()).searchParams.get(name), value);
+      assert.equal(await sort.inputValue(), "line");
+      const height = await page
+        .locator(".rd-strip")
+        .evaluate((e) => e.offsetHeight);
+      assert.ok(height >= 44 && height <= 48, String(height));
+      await check(path);
+      if (process.env.UI_ARTIFACT_DIR)
+        await page.screenshot({
+          path:
+            process.env.UI_ARTIFACT_DIR + "/" + width + "-" + sport + ".png",
+        });
+    }
+    for (const path of [
+      "/",
+      "/parlays?sport=soccer",
+      "/boxing",
+      "/nba/records",
+      "/nhl/records",
+      "/ncaab/records",
+      "/support",
+      "/support/report",
+      "/account",
+      "/vegas-fear",
+    ]) {
+      await open(path);
+      if (path.startsWith("/parlays")) {
+        await page.reload();
+        assert.match(
+          await page.locator(".builder-sports [aria-pressed=true]").innerText(),
+          /soccer/i,
+        );
+        assert.equal(new URL(page.url()).searchParams.get("sport"), "soccer");
+      }
+      if (path === "/support/report")
+        await page
+          .getByText(/Reports do not send email/)
+          .first()
+          .waitFor();
+      if (path === "/vegas-fear" && width === 390) {
+        const nav = page.locator(".mobile-nav").first();
+        assert.equal(
+          await nav.evaluate((e) => getComputedStyle(e).position),
+          "fixed",
+        );
+      }
+      await check(path);
+    }
+    assert.deepEqual(failures, []);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

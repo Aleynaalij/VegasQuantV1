@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { onUserChange } from "@/lib/auth-user";
+import type { SportMarket } from "@/lib/sport-contract";
 import type { Sport } from "@/lib/sports";
 import type { Game } from "@/lib/domain";
 import {
@@ -20,7 +22,7 @@ import type { FaceState } from "@/lib/skybox-spin";
 export type Load =
   | { state: "loading" }
   | { state: "error" }
-  | { state: "ok"; games: TonightGame[]; checkedAt: number; stale: boolean };
+  | { state: "ok"; games: TonightGame[]; moneylines?: SportMarket[]; checkedAt: number; stale: boolean };
 export type ClientSport = Exclude<Sport, "nfl">;
 export const CLIENT_SPORTS = ["nba", "nhl", "ncaab"] as const;
 /** Re-read schedules every 5 minutes while the page is visible: 3 small reads, no provider credits. */
@@ -31,7 +33,7 @@ const REFRESH = 5 * 60000;
  * server-rendered desk, the rest from the readers VQ Tonight already used. The overview and each
  * Skybox face derive from this one set of reads, so turning the box never fetches.
  */
-export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, enabled = true) {
+export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, enabled = true, showPrices = false) {
   const [now, setNow] = useState(() => Date.now());
   const day = useMemo(() => tonightWindow(now), [now]);
   const [loads, setLoads] = useState<Record<ClientSport, Load>>({
@@ -51,6 +53,7 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
     setLoads((l) => (l[sport].state === "ok" ? l : { ...l, [sport]: { state: "loading" } }));
     try {
       let games: TonightGame[];
+      let moneylines: SportMarket[] | undefined;
       if (sport === "nba") {
         const r = await supabase
           .from("nba_games")
@@ -67,18 +70,24 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
         const parsed = fromSportsHome(sport, r.data);
         if (!parsed) throw Error("Unexpected schedule response");
         games = parsed;
+        // Never request additional lines or place protected quotes on the public schedule.
+        if (showPrices && r.data.access === true && Array.isArray(r.data.markets)) {
+          moneylines = r.data.markets.filter((m: SportMarket) =>
+            m?.sport === sport && m.market === "h2h" && m.period === "full_game" && m.book === "FanDuel"
+          );
+        }
       }
       if (!current()) return;
-      setLoads((l) => ({ ...l, [sport]: { state: "ok", games, checkedAt: Date.now(), stale: false } }));
+      setLoads((l) => ({ ...l, [sport]: { state: "ok", games, moneylines, checkedAt: Date.now(), stale: false } }));
     } catch {
       if (!current()) return;
       // A failed refresh keeps the earlier games, marked stale; a failed first load is an error.
       setLoads((l) => {
         const prev = l[sport];
-        return { ...l, [sport]: prev.state === "ok" ? { ...prev, stale: true } : { state: "error" } };
+        return { ...l, [sport]: prev.state === "ok" ? { ...prev, moneylines: undefined, stale: true } : { state: "error" } };
       });
     }
-  }, [day, enabled]);
+  }, [day, enabled, showPrices]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -90,8 +99,19 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") all();
     }, REFRESH);
-    return () => clearInterval(timer);
-  }, [load, enabled]);
+    let refresh: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = showPrices && onUserChange(() => {
+      for (const s of CLIENT_SPORTS) latest.current[s]++;
+      setLoads({ nba: { state: "loading" }, nhl: { state: "loading" }, ncaab: { state: "loading" } });
+      clearTimeout(refresh);
+      refresh = setTimeout(all, 0);
+    });
+    return () => {
+      clearInterval(timer);
+      clearTimeout(refresh);
+      if (unsubscribe) unsubscribe();
+    };
+  }, [load, enabled, showPrices]);
 
   // Roll over at ET midnight, and catch up when the tab wakes.
   useEffect(() => {

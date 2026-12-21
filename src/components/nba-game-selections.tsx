@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
+import { viewerAuth } from "@/lib/viewer-auth";
 import type { NbaGame } from "@/lib/nba-board";
 import type { NbaEditorialPick } from "@/lib/nba-editorial";
 import {
@@ -44,6 +45,11 @@ export default function NbaGameSelections({
       const result = await loadGameSelections(
         game.id,
         async () => {
+          // A sign-out can invalidate this view before the parent finishes
+          // its access refresh. Never query selections for an absent viewer.
+          const viewer = await viewerAuth.getSession();
+          if (viewer.error) throw viewer.error;
+          if (!live || !viewer.data.session) return false;
           const access = await supabase
             .rpc("membership_status")
             .abortSignal(signal);

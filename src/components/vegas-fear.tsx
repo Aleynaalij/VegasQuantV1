@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ChevronsUpDown, RefreshCw } from "lucide-react";
+import SportIcon from "./sport-icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Shell } from "./ui";
 import { onUserChange } from "@/lib/auth-user";
@@ -13,6 +15,7 @@ import {
 } from "@/lib/vegas-fear-reader";
 import {
   bookWindowMinutes,
+  pressureActivity,
   fearSports,
   historyHours,
   marketKeys,
@@ -65,6 +68,26 @@ function Quote({ label, quote }: { label: string; quote: FearQuote }) {
   );
 }
 
+function ObservationAge({ latest }: { latest: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, 1000);
+    return () => clearInterval(tick);
+  }, []);
+  const age = Math.max(0, Math.floor((now - latest) / 1000));
+  return (
+    <>
+      {age < 60
+        ? age + "s ago"
+        : age < 3600
+          ? Math.floor(age / 60) + "m ago"
+          : Math.floor(age / 3600) + "h ago"}
+    </>
+  );
+}
+
 export default function VegasFear() {
   const params = useSearchParams(),
     router = useRouter();
@@ -73,6 +96,9 @@ export default function VegasFear() {
   const eventId = params.get("event") || "",
     market = params.get("market") || "";
   const request = JSON.stringify([sport, eventId]);
+  const [now, setNow] = useState(Date.now);
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(0);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{
     request: string;
@@ -86,12 +112,19 @@ export default function VegasFear() {
     let live = true,
       generation = 0;
     let activeRead: AbortController | undefined;
-    async function load() {
+    let pending = false;
+    async function load(quiet = false) {
+      if (quiet && (pending || document.hidden)) return;
+      pending = true;
+      setBusy(true);
       const ticket = ++generation;
       activeRead?.abort();
       const controller = new AbortController();
       activeRead = controller;
-      setResult(null);
+      if (!quiet) {
+        setResult(null);
+        setChecked(0);
+      }
       try {
         if (!supportedFearSport(sport)) return;
         const now = Date.now();
@@ -113,18 +146,37 @@ export default function VegasFear() {
                 access === "tester",
               )
             : null;
-        if (live && ticket === generation)
+        if (live && ticket === generation) {
+          setNow(Date.now());
+          setChecked(Date.now());
           setResult({ request, data: { ...schedule, access, detail } });
+        }
       } catch {
         if (live && ticket === generation) setResult({ request, error: true });
+      } finally {
+        if (live && ticket === generation) {
+          pending = false;
+          setBusy(false);
+        }
       }
     }
     void load();
+    const poll = () => {
+      if (supportedFearSport(sport)) void load(true);
+    };
+    const timer = setInterval(poll, 15000);
+    const clock = setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, 15000);
+    document.addEventListener("visibilitychange", poll);
     const stop = onUserChange(() => {
       void load();
     });
     return () => {
       live = false;
+      clearInterval(timer);
+      clearInterval(clock);
+      document.removeEventListener("visibilitychange", poll);
       activeRead?.abort();
       stop();
     };
@@ -152,16 +204,113 @@ export default function VegasFear() {
     router.push(`/vegas-fear?${next}`);
   };
 
+  const active =
+    tapes.length > 0 &&
+    !!detail &&
+    !detail.evidence.ambiguous &&
+    !!event &&
+    Date.parse(event.start) > now;
+  const activity = pressureActivity(
+    active ? tapes : [],
+    event?.home ?? "",
+    now,
+    !!incompleteMarket,
+  );
+  const tracked = [
+    ...new Set(
+      tapes
+        .filter(
+          (t) => !t.stale && now - t.latest.observed <= quoteAgeMinutes * 60000,
+        )
+        .map((t) => t.latest.book),
+    ),
+  ];
+  const unit =
+    (
+      {
+        player_rebounds: "REB",
+        player_assists: "AST",
+        player_threes: "3PM",
+        player_points_rebounds_assists: "PRA",
+      } as Record<string, string>
+    )[activity.unit] ?? "PTS";
+  const status = !supportedFearSport(sport)
+    ? "Unavailable"
+    : error
+      ? "Offline"
+      : !data
+        ? "Connecting"
+        : !detail
+          ? "Schedule"
+          : !active
+            ? "Awaiting history"
+            : incompleteMarket
+              ? "Partial feed"
+              : activity.moves.length
+                ? "Active"
+                : "Monitoring";
   return (
     <Shell active="intelligence">
       <div className="fear-page">
         <header className="fear-hero">
-          <p className="fear-kicker">Vegas Fear</p>
+          <p className="fear-kicker">
+            Vegas Fear • Real-time line steam &amp; pressure
+          </p>
+          <div className="fear-grid-wave" aria-hidden="true">
+            <svg viewBox="0 0 320 112" preserveAspectRatio="none">
+              <path
+                d="M0 91 Q24 90 42 72 T92 74 T148 56 T204 49 T257 36 T320 14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+              />
+            </svg>
+          </div>
           <h1>Market pressure</h1>
+          <span className="fear-pulse" data-moving={activity.moves.length > 0}>
+            {status}
+            {active &&
+              ` • ${activity.moves.length} selection change${activity.moves.length === 1 ? "" : "s"}`}
+          </span>
           <p>
             Compare collected prices and line changes for upcoming games. Every
             observation keeps its book, source and timestamp.
           </p>
+          <dl className="fear-stats">
+            <div>
+              <dt>Steam alerts</dt>
+              <dd>
+                {active && !incompleteMarket ? activity.signals.size : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Avg shift</dt>
+              <dd>
+                {activity.average == null ? (
+                  "—"
+                ) : (
+                  <>
+                    {activity.average > 0 ? "+" : ""}
+                    {activity.average.toFixed(2)} <small>{unit}</small>
+                  </>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Books tracked</dt>
+              <dd>{active ? activity.books : "—"}</dd>
+            </div>
+            <div>
+              <dt>Updated</dt>
+              <dd title={activity.latest ? when(activity.latest) : undefined}>
+                {activity.latest ? (
+                  <ObservationAge latest={activity.latest} />
+                ) : (
+                  "—"
+                )}
+              </dd>
+            </div>
+          </dl>
         </header>
         <section
           className="fear-panel fear-controls"
@@ -169,6 +318,7 @@ export default function VegasFear() {
         >
           <label>
             <span id="fear-sport-label">Sport</span>
+            <SportIcon sport={sport} className="fear-ball" />
             <select
               aria-labelledby="fear-sport-label"
               value={sport}
@@ -177,14 +327,20 @@ export default function VegasFear() {
               {fearSports.map((value) => (
                 <option key={value} value={value}>
                   {names[value]}
+                  {value === sport && data
+                    ? ` · ${data.events.length}${data.truncated ? "+" : ""} upcoming`
+                    : ""}
                 </option>
               ))}
             </select>
+            <ChevronsUpDown size={16} aria-hidden="true" />
           </label>
           {supportedFearSport(sport) && (
             <>
               <label>
-                <span id="fear-event-label">Event</span>
+                <span id="fear-event-label">
+                  Event<span aria-hidden="true"> / Matchup</span>
+                </span>
                 <select
                   aria-labelledby="fear-event-label"
                   value={eventId}
@@ -201,31 +357,63 @@ export default function VegasFear() {
                     </option>
                   ))}
                 </select>
+                <ChevronsUpDown size={16} aria-hidden="true" />
               </label>
               <label>
-                <span id="fear-market-label">Market</span>
+                <span id="fear-market-label">
+                  Market
+                  {active && (
+                    <small aria-hidden="true" className="fear-coverage">
+                      {activity.books} recent{" "}
+                      {activity.books === 1 ? "book" : "books"}
+                    </small>
+                  )}
+                </span>
                 <select
                   aria-labelledby="fear-market-label"
                   value={market}
                   onChange={(e) => update("market", e.target.value)}
                 >
-                  <option value="">All supported markets</option>
+                  <option value="">
+                    All supported markets
+                    {!market && tracked.length
+                      ? ` · ${tracked.length} books`
+                      : ""}
+                  </option>
                   {marketKeys(sport).map((value) => (
                     <option key={value} value={value}>
                       {markets[value]}
+                      {market === value && tracked.length
+                        ? ` · ${tracked.join(", ")}`
+                        : ""}
                     </option>
                   ))}
                   {market && !marketKeys(sport).includes(market) && (
                     <option value={market}>Unavailable market</option>
                   )}
                 </select>
+                <ChevronsUpDown size={16} aria-hidden="true" />
               </label>
               <button
                 type="button"
                 onClick={() => setRetry((x) => x + 1)}
-                disabled={!data && !error}
+                disabled={busy || (!data && !error)}
+                aria-busy={busy}
               >
-                {error ? "Retry" : "Refresh sources"}
+                <span>
+                  <RefreshCw size={17} aria-hidden="true" />
+                  {error ? "Retry" : "Refresh Live Sources"}
+                </span>
+                <small>
+                  Auto-refresh 15s
+                  {checked && data
+                    ? " • Last refresh " +
+                      new Date(checked).toLocaleTimeString("en-US", {
+                        timeZone: "America/New_York",
+                      }) +
+                      " ET"
+                    : ""}
+                </small>
               </button>
             </>
           )}
@@ -278,6 +466,109 @@ export default function VegasFear() {
             )}
           </>
         )}
+        {supportedFearSport(sport) &&
+          data &&
+          (data.access === "allowed" || data.access === "tester") && (
+            <section
+              className="fear-panel fear-feed"
+              aria-label="Active pressure alerts"
+            >
+              <h2>🔥 Active pressure alerts ({names[sport]})</h2>
+              {incompleteMarket && (
+                <p>Partial history. Steam alerts are withheld.</p>
+              )}
+              {!activity.moves.length ? (
+                <p role="status">
+                  {!event
+                    ? "Listening for market steam… Select an event to view book changes."
+                    : !active
+                      ? "Waiting for verified market history."
+                      : "No recent changes for this selection. Listening for market steam…"}
+                </p>
+              ) : (
+                <div className="fear-scroll">
+                  {activity.moves.map(({ to, from, points, shift, group }) => {
+                    const values = shift
+                      ? points.map((p) => p.line!)
+                      : points
+                          .filter((p) => p.line === to.line)
+                          .map((p) => p.odds);
+                    const low = Math.min(...values),
+                      range = Math.max(...values) - low;
+                    return (
+                      <details key={group + to.book}>
+                        <summary>
+                          <span>
+                            {event?.away} @ {event?.home} · {markets[to.market]}
+                            <strong>
+                              {to.book} · {selection(to)}{" "}
+                              {shift ? `${from.line} → ${to.line}` : to.line}
+                            </strong>
+                          </span>
+                          <svg viewBox="0 0 100 32" aria-hidden="true">
+                            <path
+                              d="M0 16 H100"
+                              stroke="currentColor"
+                              strokeDasharray="3 3"
+                              opacity=".35"
+                            />
+                            <polyline
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              points={values
+                                .map(
+                                  (v, i) =>
+                                    `${(i * 100) / (values.length - 1)},${29 - (26 * (v - low)) / range}`,
+                                )
+                                .join(" ")}
+                            />
+                          </svg>
+                          <span>
+                            <strong>
+                              {shift ? (
+                                <>
+                                  {shift > 0 ? "+" : ""}
+                                  {Number(shift.toFixed(3))} line
+                                </>
+                              ) : null}
+                              {(!shift || from.odds !== to.odds) && (
+                                <span className="fear-price">
+                                  {price(from.odds)} → {price(to.odds)}
+                                </span>
+                              )}
+                            </strong>
+                            {activity.signals.has(group) ? "Steam · " : ""}
+                            {new Date(to.observed).toLocaleTimeString("en-US", {
+                              timeZone: "America/New_York",
+                            })}{" "}
+                            ET
+                          </span>
+                        </summary>
+                        <dl>
+                          <Quote label="Previous" quote={from} />
+                          <Quote label="Changed" quote={to} />
+                        </dl>
+                      </details>
+                    );
+                  })}
+                </div>
+              )}
+              <details className="fear-method">
+                <summary>How activity is counted</summary>
+                <p>
+                  Selected event and market, last 30 minutes by source time.
+                  Each selection shows its latest change per book. Steam
+                  requires two books moving the same selection’s line in the
+                  same direction within 15 minutes. The average uses one line
+                  change per book, market and player, with spreads shown from
+                  the home side. Mixed markets and price-only moves have no
+                  combined line average. Updated shows the newest observation
+                  age.
+                </p>
+              </details>
+            </section>
+          )}
         {event && detail && (
           <>
             <section className="fear-panel" aria-labelledby="fear-tape">

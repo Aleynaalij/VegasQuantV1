@@ -46,7 +46,7 @@ async function reported(): Promise<Report[]> {
     return [];
   }
 }
-async function read(gameId?: string) {
+export async function readIncentives(gameId?: string) {
   const now = Date.now();
   const { data, error } = await supabase
     .from("contract_incentives")
@@ -185,7 +185,7 @@ export default function NflIncentives({
             setCards(null);
             return;
           }
-          const rows = await read(room?.id);
+          const rows = await readIncentives(room?.id);
           if (request === generation) setCards(rows);
         } catch {
           if (request === generation) setCards(null);

@@ -268,7 +268,7 @@ async function openFromLobby(page, width) {
 }
 
 async function selectFixtureEvent(page) {
-  const picker = page.getByLabel("Event", { exact: true });
+  const picker = page.getByRole("combobox", { name: "Event", exact: true });
   await picker
     .locator('option[value="fear-event"]')
     .waitFor({ state: "attached" });
@@ -317,7 +317,7 @@ async function inspect(page) {
 
 try {
   if (!negative)
-    for (const width of [360, 390, 1280]) {
+    for (const width of [360, 390, 1280, 1440]) {
       const { page, ctx } = await fixture(width);
       await openFromLobby(page, width);
       await page.goBack();
@@ -334,7 +334,7 @@ try {
       );
     }
   if (negative !== "nba-identity")
-    for (const width of [360, 390, 1280]) {
+    for (const width of [360, 390, 1280, 1440]) {
       const { page, ctx } = await fixture(width);
       await page.goto(base + path);
       await inspect(page);
@@ -348,7 +348,7 @@ try {
               response.ok()
             );
           }),
-          page.getByRole("button", { name: "Refresh sources" }).tap(),
+          page.getByRole("button", { name: /Refresh Live Sources/ }).tap(),
         ]);
         await inspect(page);
       }
@@ -359,8 +359,8 @@ try {
       );
       await page.getByRole("heading", { name: "Market pressure" }).waitFor();
       await page.getByLabel("Sport", { exact: true }).waitFor();
-      await page.getByLabel("Event", { exact: true }).waitFor();
-      await page.getByLabel("Market", { exact: true }).waitFor();
+      await page.getByRole("combobox", { name: "Event", exact: true }).waitFor();
+      await page.getByRole("combobox", { name: "Market", exact: true }).waitFor();
       assert.ok(
         await page
           .getByRole("heading", { name: "Market pressure" })
@@ -370,12 +370,12 @@ try {
         path: `${out}/${width}-dark.png`,
         fullPage: true,
       });
-      const filter = page.getByLabel("Market", { exact: true });
+      const filter = page.getByRole("combobox", { name: "Market", exact: true });
       await filter.focus();
       await filter.press("Tab");
       assert.equal(
-        await page.evaluate(() => document.activeElement.textContent),
-        "Refresh sources",
+        await page.evaluate(() => document.activeElement.querySelector("span").textContent),
+        "Refresh Live Sources",
       );
       await filter.selectOption("h2h");
       await page
@@ -399,7 +399,7 @@ try {
     const { page, ctx, setMode } = await fixture(390);
     await page.goto(base + "/vegas-fear");
     await page.getByLabel("Sport", { exact: true }).selectOption("nba");
-    const picker = page.getByLabel("Event", { exact: true });
+    const picker = page.getByRole("combobox", { name: "Event", exact: true });
     await picker
       .locator('option[value="nba-event"]')
       .waitFor({ state: "attached" });
@@ -425,13 +425,13 @@ try {
       /Unrelated Injury|Multiple provider event identities/,
     );
     setMode("partial");
-    await page.getByRole("button", { name: "Refresh sources" }).click();
+    await page.getByRole("button", { name: /Refresh Live Sources/ }).click();
     await page
       .getByText("Availability source could not load.", { exact: false })
       .waitFor();
     await page.getByRole("heading", { name: "Fixture Guard · Over" }).waitFor();
     setMode("truncated");
-    await page.getByRole("button", { name: "Refresh sources" }).click();
+    await page.getByRole("button", { name: /Refresh Live Sources/ }).click();
     await page
       .getByText("Dispersion unavailable with truncated book coverage.")
       .waitFor();
@@ -440,7 +440,7 @@ try {
       .getByText(/Loaded 1500 snapshots across 2 markets and 2 books/)
       .waitFor();
     setMode("page-error");
-    await page.getByRole("button", { name: "Refresh sources" }).click();
+    await page.getByRole("button", { name: /Refresh Live Sources/ }).click();
     await page
       .getByText("Dispersion unavailable with incomplete quote coverage.")
       .waitFor();
@@ -536,7 +536,7 @@ try {
       .waitFor();
     const before = reads();
     setMode("empty");
-    await page.getByRole("button", { name: "Refresh sources" }).click();
+    await page.getByRole("button", { name: /Refresh Live Sources/ }).click();
     await page
       .getByText(
         "Movement unavailable. No eligible quote history for this selection.",
@@ -544,7 +544,7 @@ try {
       .waitFor();
     assert.ok(reads() > before);
     setMode("ready");
-    await page.getByRole("button", { name: "Refresh sources" }).click();
+    await page.getByRole("button", { name: /Refresh Live Sources/ }).click();
     await inspect(page);
     deny();
     await page.evaluate(() => {

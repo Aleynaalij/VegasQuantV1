@@ -101,7 +101,7 @@ export default function InstallApp() {
       {!installed && !update && (
         <>
           <button
-            className="text-link"
+            className="text-link install-trigger"
             onClick={async () => {
               if (prompt) {
                 await prompt.prompt();

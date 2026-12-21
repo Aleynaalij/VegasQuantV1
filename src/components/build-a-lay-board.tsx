@@ -29,9 +29,9 @@ import "@/app/builder-markets.css";
 type BookSport = Exclude<PropSport, "nba">;
 type State =
   | { kind: "loading" | "locked" | "error" }
-  | { kind: "ready"; legs: SlipLeg[] };
+  | { kind: "ready"; legs: SlipLeg[]; observations?: NflBuilderObservation[] };
 
-async function loadBookMarkets(sport: BookSport): Promise<State> {
+export async function loadBookMarkets(sport: BookSport): Promise<State> {
   const access = await supabase.rpc("membership_status");
   if (access.error) throw access.error;
   if (access.data?.allowed !== true) return { kind: "locked" };
@@ -76,6 +76,7 @@ async function loadBookMarkets(sport: BookSport): Promise<State> {
   if (q.error) throw q.error;
   return {
     kind: "ready",
+    observations: (q.data ?? []) as NflBuilderObservation[],
     legs: nflBuilderMarkets(
       games,
       (q.data ?? []) as NflBuilderObservation[],
@@ -274,7 +275,7 @@ export default function BuildALayBoard() {
   const league = params.get("league");
   const sport = sportParam(params.get("sport") ?? (league ? "soccer" : null));
   const soccer = league && soccerLeague(league);
-  const choose = (next: BookSport | "nba") => {
+  const choose = (next: PropSport) => {
     if (sport === next && !league) return;
     const url = new URL(window.location.href);
     for (const key of ["stat","league","game","sort","q"]) url.searchParams.delete(key);
@@ -285,14 +286,14 @@ export default function BuildALayBoard() {
   return (
     <>
       <div className="builder-sports" role="group" aria-label="Choose a sport">
-        {(["nba", "nhl", "nfl"] as const).map((s) => (
+        {(["nba", "nhl", "nfl", "soccer"] as const).map((s) => (
           <button
             key={s}
             type="button"
-            aria-pressed={sport === s && !league}
+            aria-pressed={sport === s && (!league || !!soccer)}
             onClick={() => choose(s)}
           >
-            {s.toUpperCase()}
+            {s === "soccer" ? "Soccer" : s.toUpperCase()}
           </button>
         ))}
       </div>

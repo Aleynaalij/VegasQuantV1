@@ -12,7 +12,7 @@
   padding: clamp(1rem, 3vw, 1.75rem);
 }
 .fear-hero {
-  background: #10342b;
+  background: #150b10;
   color: #f7eed9;
 }
 .fear-hero h1 {
@@ -69,4 +69,333 @@
 .fear-page li {
   margin-block: 0.5rem;
   overflow-wrap: anywhere;
+}
+
+html[data-theme] body:has(.fear-page),
+html[data-theme] body .shell:has(.fear-page) .main-wrap {
+  background: linear-gradient(#0b0508, #0d080b) !important;
+}
+.fear-page,
+.fear-page * {
+  font-variant-numeric: tabular-nums !important;
+  min-width: 0;
+}
+.fear-page {
+  --panel: #1c1016;
+  --line: #55303e;
+  --text: #fff6ef;
+  --muted: #d3bcc6;
+  padding-inline: clamp(0px, 1vw, 18px);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.fear-page :is(p, dt, small, summary, label) {
+  color: var(--muted);
+}
+.fear-page :is(strong, b, dd, h1, h2, h3) {
+  color: var(--text);
+}
+.fear-page .fear-panel,
+.fear-page .fear-quote {
+  background: linear-gradient(130deg, #1c1016, #150b10);
+  border-color: #42212e;
+  box-shadow: inset 0 1px #ffffff06;
+}
+html[data-theme] body .fear-page header.fear-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #93243e !important;
+  background:
+    radial-gradient(ellipse at right top, #451021aa, transparent 62%), #170b11 !important;
+  box-shadow:
+    inset 0 0 28px #a2152e22,
+    0 10px 35px #05010366 !important;
+  color: #fff6ef;
+  text-align: left;
+}
+.fear-hero h1 {
+  font:
+    800 clamp(28px, 3.6vw, 50px) / 1.15 var(--font-display),
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+.fear-hero p:not(.fear-kicker) {
+  max-width: 620px;
+  margin: 12px 0 18px;
+  line-height: 1.55;
+}
+.fear-page .fear-hero .fear-kicker {
+  font-size: clamp(10px, 1vw, 13px);
+  margin: 0 0 16px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #6730468a;
+  color: #e4cbd4;
+  letter-spacing: 0.085em;
+}
+.fear-grid-wave {
+  position: absolute;
+  right: 0;
+  top: 17%;
+  width: 40%;
+  height: 42%;
+  color: #e2254c;
+  background-image:
+    linear-gradient(#a529492b 1px, transparent 1px),
+    linear-gradient(90deg, #a529492b 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(90deg, transparent, black);
+  z-index: -1;
+}
+.fear-grid-wave svg {
+  height: 100%;
+  width: 100%;
+  filter: drop-shadow(0 0 7px #f22151);
+}
+.fear-pulse {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #963341;
+  border-radius: 18px;
+  padding: 4px 10px;
+  background: #3c101dda;
+  color: #ffac9e;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+.fear-pulse:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fe695d;
+  box-shadow: 0 0 8px #fd3547;
+}
+.fear-pulse[data-moving="true"]:before {
+  box-shadow: 0 0 12px 3px #f43552;
+}
+.fear-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #24141de0;
+  border: 1px solid #63334799;
+  border-radius: 12px;
+  box-shadow: inset 0 0 22px #a2152e20;
+}
+.fear-stats div {
+  padding: 14px 8%;
+  position: relative;
+}
+.fear-stats div + div:before {
+  content: "";
+  position: absolute;
+  inset: 20% auto 20% 0;
+  width: 1px;
+  background: #5e3745;
+}
+.fear-stats dt,
+.fear-feed h2 {
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.045em;
+  font-weight: 700;
+}
+.fear-stats dd {
+  margin: 3px 0 0;
+  font-size: clamp(20px, 2.1vw, 32px);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.fear-stats div:first-child dd {
+  color: #ffce78;
+  text-shadow: 0 0 12px #ffc25766;
+}
+.fear-stats small {
+  font-size: 0.56em;
+}
+.fear-page .fear-controls {
+  grid-template-columns: 1fr 1.6fr 1.2fr;
+  gap: 14px;
+}
+.fear-controls label {
+  position: relative;
+  font-weight: 600;
+  font-size: 14px;
+}
+.fear-controls label svg {
+  position: absolute;
+  bottom: 15px;
+  right: 10px;
+  pointer-events: none;
+  color: #e9c9d4;
+}
+.fear-controls label .fear-ball {
+  height: 22px;
+  width: 22px;
+  left: 13px;
+  bottom: 12px;
+  color: #ffb299;
+}
+html[data-theme] body .fear-controls select {
+  appearance: none;
+  height: 46px;
+  padding: 0 32px 0 12px;
+  text-overflow: ellipsis;
+  background: #24141d !important;
+  border: 1px solid #603341 !important;
+  color: #fff7f0 !important;
+  cursor: pointer;
+  font-size: 16px;
+}
+html[data-theme] body .fear-controls label:first-child select {
+  padding-left: 44px;
+}
+html[data-theme] body .fear-controls select:is(:focus, :hover) {
+  border-color: #d13253 !important;
+  box-shadow: 0 0 0 3px #a2152e33;
+}
+html[data-theme] body .fear-controls button {
+  grid-column: 1/-1;
+  border: 1px solid #bd2945 !important;
+  background: linear-gradient(110deg, #781127, #550e1f) !important;
+  color: #fff6ef !important;
+  box-shadow: inset 0 0 18px #ea28432b;
+  padding: 10px;
+  line-height: 1.4;
+}
+.fear-controls button span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 700;
+}
+.fear-controls button small {
+  font-size: 12px;
+  color: #ebc1ca;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fear-controls button[aria-busy="true"] svg {
+    animation: fear-spin 0.9s linear infinite;
+  }
+}
+@keyframes fear-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fear-page .fear-feed {
+  overflow: hidden;
+  padding: 0;
+}
+.fear-feed h2 {
+  background: #24141d;
+  margin: 0;
+  padding: 15px 18px;
+  color: #f6dce4;
+}
+.fear-scroll {
+  max-height: 410px;
+  overflow-y: auto;
+}
+.fear-feed summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 14px 18px;
+  border-top: 1px solid #442733;
+  font-size: 14px;
+}
+.fear-feed summary:hover {
+  background: #30131d;
+}
+.fear-scroll summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20% minmax(0, 0.58fr);
+  align-items: center;
+  gap: 10px;
+}
+.fear-scroll summary span:last-child {
+  text-align: right;
+}
+.fear-scroll summary strong {
+  display: block;
+}
+.fear-scroll summary svg {
+  width: 100%;
+  max-height: 45px;
+  color: #ff836f;
+}
+.fear-scroll details:nth-child(even) svg {
+  color: #ba89ef;
+}
+.fear-feed p,
+.fear-feed dl {
+  padding: 0 18px;
+  color: #d0b7c1;
+}
+.fear-feed dd {
+  margin: 0;
+}
+.fear-feed a,
+.fear-page .fear-panel a {
+  color: #ff9caf;
+}
+@media (max-width: 850px) {
+  .fear-page .fear-controls {
+    grid-template-columns: 1fr;
+  }
+  .fear-page {
+    font-size: 14px;
+    padding-inline: 0;
+  }
+  .fear-grid-wave {
+    width: 35%;
+    height: 26%;
+    top: 16%;
+    opacity: 0.64;
+  }
+  .fear-stats dt {
+    font-size: clamp(8px, 2.15vw, 11px);
+    letter-spacing: 0;
+  }
+  .fear-stats dd {
+    font-size: clamp(14px, 3.9vw, 20px);
+  }
+  .fear-stats div {
+    padding: 12px 4px;
+    text-align: center;
+  }
+  .fear-scroll summary {
+    font-size: 12px;
+    padding: 12px;
+    grid-template-columns: minmax(0, 1fr) 16% minmax(0, 0.62fr);
+    gap: 6px;
+  }
+  .fear-controls button small {
+    font-size: 11px;
+  }
+  .fear-page .fear-hero {
+    padding: 15px;
+  }
+}
+.fear-price {
+  display: block;
+}
+.fear-coverage {
+  float: right;
+  padding: 0 6px;
+  background: #381b28;
+  border: 1px solid #6e3548;
+  border-radius: 5px;
+}
+.fear-feed p[role="status"] {
+  padding: 12px 18px;
+  line-height: 1.6;
+  background: linear-gradient(100deg, #a2152e16, transparent);
 }
