@@ -9,6 +9,7 @@
       "claude/remove-frank-nhl-card": false,
       "codex/nfl-w16-incentives": false,
       "claude/nfl-week16-milestones": false,
+      "claude/nfl-week16-missing-incentives": false,
       "claude/coppa-form": false,
       "claude/odds-api-caps": false,
       "claude/goals-markets": false,

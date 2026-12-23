@@ -864,6 +864,69 @@ const incentives16: Group<keyof typeof week16Games>[] = [
     targets: [["rushingYards", 800, 611]],
     condition: "Highest tier only.",
   },
+  // Added Dec 23: terms from the Action Network Week 16 tracker, totals
+  // through Week 15 from ESPN game logs.
+  {
+    player: "Kenneth Walker III",
+    slug: "kenneth-walker-iii",
+    team: "KC",
+    room: "SFKC",
+    athlete: "4567048",
+    targets: [["scrimmageYards", 1350, 1337]],
+    condition: "Rushing plus receiving yards · highest tier only.",
+  },
+  {
+    player: "Jonathan Taylor",
+    slug: "jonathan-taylor",
+    team: "IND",
+    room: "CININD",
+    athlete: "4242335",
+    targets: [["scrimmageYards", 1500, 1366]],
+    condition:
+      "Rushing plus receiving yards · a playoff berth adds a second tier.",
+  },
+  {
+    player: "Khalil Shakir",
+    slug: "khalil-shakir",
+    team: "BUF",
+    room: "BUFDEN",
+    athlete: "4373678",
+    targets: [
+      ["receivingYards", 900, 860],
+      ["receivingTouchdowns", 5, 4],
+    ],
+    condition: "Salary escalator · highest tier per stat.",
+  },
+  {
+    player: "Noah Gray",
+    slug: "noah-gray",
+    team: "KC",
+    room: "SFKC",
+    athlete: "4240472",
+    targets: [["receptions", 30, 28]],
+    condition: "Highest tier only.",
+  },
+  {
+    player: "Tommy Tremble",
+    slug: "tommy-tremble",
+    team: "CAR",
+    room: "CARPIT",
+    athlete: "4372780",
+    targets: [
+      ["receivingYards", 500, 427],
+      ["receptions", 50, 42],
+    ],
+    condition: "Each tier pays on its own.",
+  },
+  {
+    player: "T.J. Hockenson",
+    slug: "t-j-hockenson",
+    team: "MIN",
+    room: "WSHMIN",
+    athlete: "4036133",
+    targets: [["totalTouchdowns", 6, 5]],
+    condition: "Rushing plus receiving TDs · highest tier only.",
+  },
   // Frozen Week 15 results never take an additional Week 16 box credit.
   {
     player: "Emanuel Wilson",

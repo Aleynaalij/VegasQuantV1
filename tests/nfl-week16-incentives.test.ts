@@ -148,13 +148,13 @@ test("Week 16 · milestones unchanged, no backdating or duplicate thresholds, 7a
     rows.filter((r) => r.milestone),
     reports(incentiveReview16 - 1),
   );
-  assert.equal(new Set(rows.map((r) => r.id)).size, 50);
+  assert.equal(new Set(rows.map((r) => r.id)).size, 58);
   assert.equal(
     new Set(rows.map((r) => [r.player, r.metric, r.threshold].join("/"))).size,
-    50,
+    58,
   );
-  assert.equal(new Set(targets.map((r) => r.player)).size, 9);
-  assert.equal(targets.length, 20);
+  assert.equal(new Set(targets.map((r) => r.player)).size, 14);
+  assert.equal(targets.length, 28);
   assert.equal(week16Release.expires, "2026-12-30T12:00:00Z");
   assert.deepEqual(reports(Date.parse(week16Release.expires) - 1), rows);
   assert.notEqual(reportWeek(Date.parse(week16Release.expires)), 16);
@@ -218,7 +218,7 @@ test("Week 15 · all prior thresholds reconciled, five frozen, Martin snapshot, 
       .length,
     2,
   );
-  assert.equal(targets.filter((r) => r.baseline).length, 14);
+  assert.equal(targets.filter((r) => r.baseline).length, 22);
 });
 test("Week 16 · a corrected final reverses a crossing and wrong events never count", () => {
   const b = targets.find((r) => r.team === "NE")!.baseline!;
@@ -241,4 +241,58 @@ test("Week 16 · a corrected final reverses a crossing and wrong events never co
   box.observed++;
   box.credits[0].stats.receptions = 0;
   assert.equal(counter(b, box, hit.last, box.observed).current, 49);
+});
+test("Week 16 · scrimmage yards and total TDs sum the rushing and receiving rows", () => {
+  const pick = (player: string, metric: string) =>
+    targets.find((r) => r.player === player && r.metric === metric)!;
+  const walker = pick("Kenneth Walker III", "scrimmageYards").baseline!;
+  const hock = pick("T.J. Hockenson", "totalTouchdowns").baseline!;
+  assert.equal(walker.threshold - walker.value, 13);
+  assert.equal(pick("Jonathan Taylor", "scrimmageYards").value, 1366);
+  assert.equal(hock.threshold - hock.value, 1);
+  const box = {
+    event: walker.event,
+    season: 2026,
+    start: walker.start,
+    observed: walker.start + 1000,
+    phase: "in" as const,
+    teams: ["SF", "KC"],
+    credits: [
+      {
+        team: "KC",
+        player: walker.athlete,
+        stats: { rushingYards: 9, rushingTouchdowns: 0 },
+      },
+      {
+        team: "KC",
+        player: walker.athlete,
+        stats: { receptions: 1, receivingYards: 4, receivingTouchdowns: 0 },
+      },
+    ],
+  };
+  assert.equal(counter(walker, box, undefined, box.observed).current, 1350);
+  // A rushing-only line still counts: ESPN omits empty receiving rows.
+  const rushOnly = { ...box, credits: box.credits.slice(0, 1) };
+  assert.equal(
+    counter(walker, rushOnly, undefined, box.observed).current,
+    1346,
+  );
+  // Two rushing rows for one athlete are ambiguous, so nothing counts.
+  const doubled = { ...box, credits: [box.credits[0], ...box.credits] };
+  assert.equal(counter(walker, doubled, undefined, box.observed).current, null);
+  const minBox = {
+    ...box,
+    event: hock.event,
+    start: hock.start,
+    observed: hock.start + 1000,
+    teams: ["WSH", "MIN"],
+    credits: [
+      {
+        team: "MIN",
+        player: hock.athlete,
+        stats: { receptions: 3, receivingYards: 30, receivingTouchdowns: 1 },
+      },
+    ],
+  };
+  assert.equal(counter(hock, minBox, undefined, minBox.observed).current, 6);
 });
