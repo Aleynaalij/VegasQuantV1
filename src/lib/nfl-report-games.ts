@@ -9,7 +9,7 @@ export const week15Window = {
 // Opens when Week 15 closes (midnight Eastern); totals are through Week 15.
 export const week16Window = {
   checked: "2026-12-23T05:00:00Z",
-  expires: "2026-12-30T05:00:00Z",
+  expires: "2026-12-30T12:00:00Z",
 } as const;
 export function reportWeek(now: number) {
   for (const [week, window] of [
