@@ -22,7 +22,7 @@ const firstGame = {
 for (const width of [390, 1280]) {
   let game = { ...firstGame };
   const ctx = await browser.newContext({ viewport: { width, height: 950 } });
-  await ctx.addInitScript(() => {
+  const initMember = () => {
     sessionStorage.setItem("vq-prompt-shown", "fixture");
     localStorage.setItem(
       "sb-127-auth-token",
@@ -41,7 +41,46 @@ for (const width of [390, 1280]) {
         },
       }),
     );
-  });
+  };
+  await ctx.addInitScript(initMember);
+  // Render the dated reader output against the existing local member fixture.
+  // Playwright's fixed time applies to every page in the context. Isolate it
+  // from Game Room, which compares quote freshness against the current clock.
+  if (new URL(base).hostname === "127.0.0.1") {
+    const { require: loadTS } = await import("tsx/cjs/api");
+    const { reports } = loadTS("../../src/lib/nfl-report-batch.ts", import.meta.url);
+    const at = new Date("2026-12-23T15:00:00Z");
+    const incentiveContext = await browser.newContext({ viewport: { width, height: 950 } });
+    await incentiveContext.addInitScript(initMember);
+    const page = await incentiveContext.newPage();
+    await page.clock.setFixedTime(at);
+    await page.route("**/api/nfl/incentives*", route =>
+      route.fulfill({ json: reports(at.getTime()) }));
+    await page.route("**/rest/v1/contract_incentives*", route =>
+      route.fulfill({ json: [] }));
+    await page.route("**/rest/v1/rpc/desk_data*", async route => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.games = [{ ...firstGame, season: 2026, week: 16,
+        kickoff: "2026-12-27T18:00:00Z", away_team: "New England Patriots",
+        home_team: "New York Jets", slug: "ne-nyj-2026-2-16",
+        id: "61540d6c-f8d0-4e74-9286-4c83b9e2d3f8" }];
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto(base + "/nfl?tab=games");
+    const tracker = page.locator("#nfl-incentives:visible").first();
+    const expand = tracker.getByRole("button", { name: "View all 20 incentives" });
+    await expand.waitFor({ state: "visible" });
+    await expand.evaluate(button => button.click());
+    const sheet = page.getByRole("dialog", { name: "All incentives" });
+    await sheet.waitFor({ state: "visible" });
+    assert.equal(await sheet.locator("progress").count(), 20);
+    assert.match((await sheet.textContent()) ?? "", /Dallas must also make the playoffs/);
+    assert.match((await sheet.textContent()) ?? "", /611 \/ 600/);
+    assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await incentiveContext.close();
+    console.log(`NFL Week 16 incentive sheet @${width}: all 20 targets passed.`);
+  }
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);
   p.on("pageerror", (e) => console.error("page error", e.message));

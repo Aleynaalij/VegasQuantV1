@@ -228,6 +228,7 @@ export const week16Release = {
 type Target = [ReportedBaseline["metric"], number, number, string?];
 type Group<T extends string = keyof typeof reportGames> = {
   condition?: string;
+  cleared?: boolean;
   player: string;
   slug: string;
   team: string;
@@ -764,6 +765,151 @@ const week16Groups: Group<keyof typeof week16Games>[] = [
     targets: [["passingTouchdowns", 33, 32, "Jeff Garcia (2001)"]],
   },
 ];
+// Owner assignment to Codex for the NFL Desk. Keep the earlier milestone
+// release reproducible. The review instant gates only these contract terms.
+export const incentiveReview16 = Date.parse("2026-12-23T12:02:30Z");
+const incentives16: Group<keyof typeof week16Games>[] = [
+  {
+    player: "Hunter Henry",
+    slug: "hunter-henry",
+    team: "NE",
+    room: "NENYJ",
+    athlete: "3046439",
+    targets: [["receptions", 50, 49]],
+    condition: "Separate reception tiers.",
+  },
+  {
+    player: "Christian Watson",
+    slug: "christian-watson",
+    team: "GB",
+    room: "GBCHI",
+    athlete: "4248528",
+    targets: [
+      ["receivingYards", 1200, 1188],
+      ["receptions", 75, 72],
+      ["receivingTouchdowns", 12, 11],
+    ],
+    condition: "Salary escalator · highest tier per stat.",
+  },
+  {
+    player: "Isaiah Likely",
+    slug: "isaiah-likely",
+    team: "NYG",
+    room: "NYGDET",
+    athlete: "4361050",
+    targets: [
+      ["receivingTouchdowns", 10, 9],
+      ["receivingYards", 850, 783],
+      ["receptions", 80, 73],
+    ],
+    condition: "Highest tier per stat.",
+  },
+  {
+    player: "Ryan Flournoy",
+    slug: "ryan-flournoy",
+    team: "DAL",
+    room: "JAXDAL",
+    athlete: "5083754",
+    targets: [
+      ["receivingYards", 550, 542],
+      ["receptions", 55, 48],
+    ],
+    condition:
+      "Dallas must also make the playoffs. Alternative thresholds do not stack.",
+  },
+  {
+    player: "Jacob Martin",
+    slug: "jake-martin",
+    team: "TEN",
+    room: "TENLV",
+    targets: [["sacks", 10, 9.5]],
+    condition: "Highest tier only · Dec 20 final, no live credit.",
+  },
+  {
+    player: "T.J. Hockenson",
+    slug: "t-j-hockenson",
+    team: "MIN",
+    room: "WSHMIN",
+    athlete: "4036133",
+    targets: [
+      ["receptions", 70, 61],
+      ["receivingYards", 725, 604],
+    ],
+    condition: "Highest tier per stat.",
+  },
+  {
+    player: "Tyler Allgeier",
+    slug: "tyler-allgeier",
+    team: "ARI",
+    room: "ARINO",
+    athlete: "4373626",
+    targets: [["rushingYards", 750, 678]],
+    condition: "Higher tier value requires a playoff berth.",
+  },
+  {
+    player: "Chris Olave",
+    slug: "chris-olave",
+    team: "NO",
+    room: "ARINO",
+    athlete: "4361370",
+    targets: [["receptions", 101, 86]],
+    condition: "Salary escalator · separate reception target.",
+  },
+  {
+    player: "Emanuel Wilson",
+    slug: "emanuel-wilson",
+    team: "SEA",
+    room: "LARSEA",
+    athlete: "4887558",
+    targets: [["rushingYards", 800, 611]],
+    condition: "Highest tier only.",
+  },
+  // Frozen Week 15 results never take an additional Week 16 box credit.
+  {
+    player: "Emanuel Wilson",
+    slug: "emanuel-wilson",
+    team: "SEA",
+    room: "LARSEA",
+    athlete: "4887558",
+    targets: [["rushingYards", 600, 611]],
+    cleared: true,
+    condition: "Reached Dec 19 · highest tier only.",
+  },
+  {
+    player: "Chris Olave",
+    slug: "chris-olave",
+    team: "NO",
+    room: "ARINO",
+    athlete: "4361370",
+    targets: [["receivingYards", 1200, 1254]],
+    cleared: true,
+    condition: "Reached Dec 20 · salary escalator.",
+  },
+  {
+    player: "Tyler Allgeier",
+    slug: "tyler-allgeier",
+    team: "ARI",
+    room: "ARINO",
+    athlete: "4373626",
+    targets: [["rushingYards", 650, 678]],
+    cleared: true,
+    condition: "Reached Dec 20 · higher value requires a playoff berth.",
+  },
+  {
+    player: "T.J. Hockenson",
+    slug: "t-j-hockenson",
+    team: "MIN",
+    room: "WSHMIN",
+    athlete: "4036133",
+    targets: [
+      ["receivingYards", 600, 604],
+      ["receptions", 60, 61],
+    ],
+    cleared: true,
+    condition: "Reached Dec 20 · highest tier per stat.",
+  },
+];
+
 const weeks = {
   14: { batch: release, groups, finals, url: sources[release.source] },
   15: {
@@ -783,13 +929,18 @@ export function reports(now: number) {
   const week = reportWeek(now);
   if (!week || nflContractSeason(now) !== 2026) return [];
   const { batch, url, ...picked } = weeks[week];
-  const before = Date.parse(batch.checked);
+
   const rooms = { ...matches, ...matches15, ...matches16 },
     ids = { ...reportGames, ...week15Games, ...week16Games };
-  const selected: Group<keyof typeof rooms>[] = picked.groups;
+  const selected: Group<keyof typeof rooms>[] = [...picked.groups];
+  if (week === 16 && now >= incentiveReview16) selected.push(...incentives16);
   return selected.flatMap(
-    ({ player, slug, team, athlete, targets, room, condition }) =>
+    ({ player, slug, team, athlete, targets, room, condition, cleared }) =>
       targets.map(([metric, threshold, value, milestone]) => {
+        const before =
+          week === 16 && !milestone
+            ? incentiveReview16
+            : Date.parse(batch.checked);
         const done = athlete ? picked.finals[athlete] : undefined;
         const final =
           done &&
@@ -799,7 +950,7 @@ export function reports(now: number) {
             ? done.credits[metric]
             : undefined;
         const match =
-          room && final === undefined
+          room && !cleared && final === undefined
             ? { ...rooms[room], game: ids[room] }
             : null;
         const source =
@@ -848,7 +999,7 @@ export function reports(now: number) {
           source,
           ...(milestone ? { milestone } : {}),
           // A final or snapshot-only row keeps its game room without a live counter.
-          ...(room && (final !== undefined || !athlete)
+          ...(room && (cleared || final !== undefined || !athlete)
             ? {
                 settled: {
                   team,
