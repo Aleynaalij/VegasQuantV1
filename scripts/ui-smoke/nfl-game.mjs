@@ -69,17 +69,19 @@ for (const width of [390, 1280]) {
     });
     await page.goto(base + "/nfl?tab=games");
     const tracker = page.locator("#nfl-incentives:visible").first();
-    const expand = tracker.getByRole("button", { name: "View all 20 incentives" });
+    const expand = tracker.getByRole("button", { name: "View all 28 incentives" });
     await expand.waitFor({ state: "visible" });
     await expand.evaluate(button => button.click());
     const sheet = page.getByRole("dialog", { name: "All incentives" });
     await sheet.waitFor({ state: "visible" });
-    assert.equal(await sheet.locator("progress").count(), 20);
+    assert.equal(await sheet.locator("progress").count(), 28);
     assert.match((await sheet.textContent()) ?? "", /Dallas must also make the playoffs/);
     assert.match((await sheet.textContent()) ?? "", /611 \/ 600/);
+    assert.match((await sheet.textContent()) ?? "", /Scrimmage yards/);
+    assert.match((await sheet.textContent()) ?? "", /Total TDs/);
     assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await incentiveContext.close();
-    console.log(`NFL Week 16 incentive sheet @${width}: all 20 targets passed.`);
+    console.log(`NFL Week 16 incentive sheet @${width}: all 28 targets passed.`);
   }
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);
