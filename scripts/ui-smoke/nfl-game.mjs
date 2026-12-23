@@ -22,7 +22,7 @@ const firstGame = {
 for (const width of [390, 1280]) {
   let game = { ...firstGame };
   const ctx = await browser.newContext({ viewport: { width, height: 950 } });
-  await ctx.addInitScript(() => {
+  const initMember = () => {
     sessionStorage.setItem("vq-prompt-shown", "fixture");
     localStorage.setItem(
       "sb-127-auth-token",
@@ -41,14 +41,18 @@ for (const width of [390, 1280]) {
         },
       }),
     );
-  });
+  };
+  await ctx.addInitScript(initMember);
   // Render the dated reader output against the existing local member fixture.
-  // Keep this page separate from the synthetic Game Room tests below.
+  // Playwright's fixed time applies to every page in the context. Isolate it
+  // from Game Room, which compares quote freshness against the current clock.
   if (new URL(base).hostname === "127.0.0.1") {
     const { require: loadTS } = await import("tsx/cjs/api");
     const { reports } = loadTS("../../src/lib/nfl-report-batch.ts", import.meta.url);
     const at = new Date("2026-12-23T15:00:00Z");
-    const page = await ctx.newPage();
+    const incentiveContext = await browser.newContext({ viewport: { width, height: 950 } });
+    await incentiveContext.addInitScript(initMember);
+    const page = await incentiveContext.newPage();
     await page.clock.setFixedTime(at);
     await page.route("**/api/nfl/incentives*", route =>
       route.fulfill({ json: reports(at.getTime()) }));
@@ -74,7 +78,8 @@ for (const width of [390, 1280]) {
     assert.match((await sheet.textContent()) ?? "", /Dallas must also make the playoffs/);
     assert.match((await sheet.textContent()) ?? "", /611 \/ 600/);
     assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-    await page.close();
+    await incentiveContext.close();
+    console.log(`NFL Week 16 incentive sheet @${width}: all 20 targets passed.`);
   }
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);
