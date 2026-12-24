@@ -1,6 +1,6 @@
 import { nflTeamCode } from "./nfl-teams";
 import { z } from "zod";
-import { markets, providerId, type CreditBox } from "./nfl-credit";
+import { derived, markets, providerId, type CreditBox } from "./nfl-credit";
 
 const count = z.number().int().nonnegative();
 const official = z
@@ -192,11 +192,17 @@ export function counter(
     !(last?.phase === "post" && box.phase === "in")
   ) {
     const entries = box.credits.filter((c) => c.player === b.athlete);
-    const values = entries.filter((c) => c.stats[b.metric] !== undefined);
-    const credit = values[0]?.stats[b.metric];
+    // Each part must come from at most one table row. A derived stat counts
+    // once any part is listed: ESPN omits a player from a table with no stats.
+    const parts = (derived[b.metric] ?? [b.metric]).map((m) =>
+      entries.filter((c) => c.stats[m] !== undefined).map((c) => c.stats[m]!),
+    );
+    const credit =
+      parts.every((v) => v.length <= 1) && parts.some((v) => v.length === 1)
+        ? parts.reduce((sum, v) => sum + (v[0] ?? 0), 0)
+        : undefined;
     if (
       entries.every((c) => c.team === b.team) &&
-      values.length === 1 &&
       credit !== undefined &&
       (last?.observed !== box.observed || last.credit === credit)
     ) {

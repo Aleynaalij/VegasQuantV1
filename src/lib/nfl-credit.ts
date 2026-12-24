@@ -11,8 +11,16 @@ export const markets = {
   receivingTouchdowns: "receiving_tds",
   soloTackles: "tackles",
   totalTackles: "tackles",
+  scrimmageYards: "scrimmage_yards",
+  totalTouchdowns: "total_tds",
 } as const;
 export type Metric = keyof typeof markets;
+// Contract stats that ESPN splits across the rushing and receiving tables.
+// The box never carries them directly; the counter sums their parts.
+export const derived: Partial<Record<Metric, Metric[]>> = {
+  scrimmageYards: ["rushingYards", "receivingYards"],
+  totalTouchdowns: ["rushingTouchdowns", "receivingTouchdowns"],
+};
 export const providerId = z.string().regex(/^[1-9]\d{0,14}$/);
 const team = z.object({
   id: providerId,

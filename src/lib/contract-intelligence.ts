@@ -66,6 +66,8 @@ export const CATEGORY_LABEL: Record<string, { label: string; unit: string }> = {
   receptions: { label: "Receptions", unit: "catches" },
   rushing_yards: { label: "Rushing yards", unit: "yards" },
   rushing_tds: { label: "Rushing touchdowns", unit: "TDs" },
+  scrimmage_yards: { label: "Scrimmage yards", unit: "yards" },
+  total_tds: { label: "Total touchdowns", unit: "TDs" },
   sacks: { label: "Sacks", unit: "sacks" },
   interceptions: { label: "Interceptions", unit: "INTs" },
   tackles: { label: "Tackles", unit: "tackles" },

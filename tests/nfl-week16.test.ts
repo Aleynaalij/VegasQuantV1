@@ -18,7 +18,7 @@ test("Week 16 • opens when Week 15 closes and ends after Monday night", () => 
   assert.equal(reportWeek(now), 16);
   const late = reports(Date.parse("2026-12-29T23:59:59-05:00"));
   assert.deepEqual(late.filter((r) => r.milestone), rows);
-  assert.equal(late.length, 50);
+  assert.equal(late.length, 58);
   assert.deepEqual(reports(Date.parse(week16Release.expires)), []);
   assert.ok(!needsReports(week15Games.DETMIN, now));
   assert.ok(needsReports(week16Games.NYGDET, now));
