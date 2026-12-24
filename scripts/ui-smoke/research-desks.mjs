@@ -53,27 +53,32 @@ try {
       const input = desk.getByRole("searchbox");
       assert.equal(await input.inputValue(), "test");
       await input.fill("");
-      await page.waitForURL((url) => !url.searchParams.has("q"));
+      await page.waitForURL((url) => !url.searchParams.has("r.q"));
       await input.pressSequentially("player");
       await page.waitForFunction(
-        () => new URL(location.href).searchParams.get("q") === "player",
+        () => new URL(location.href).searchParams.get("r.q") === "player",
       );
-      assert.equal(new URL(page.url()).searchParams.get("q"), "player");
+      assert.equal(new URL(page.url()).searchParams.get("r.q"), "player");
+      // The Prop Finder board keeps its own search: research typing stays out of it.
+      assert.equal(new URL(page.url()).searchParams.get("q"), null);
       const sort = desk.getByLabel("Sort", { exact: true });
       await sort.selectOption("book");
-      await page.waitForURL((url) => url.searchParams.get("sort") === "book");
+      await page.waitForURL((url) => url.searchParams.get("r.sort") === "book");
+      // The board on the same page syncs its own "sort"; research's must survive it.
+      await page.waitForTimeout(500);
+      assert.equal(await sort.inputValue(), "book");
+      assert.equal(new URL(page.url()).searchParams.get("r.sort"), "book");
       await page.goBack();
-      await page.waitForURL((url) => url.searchParams.get("sort") === "line");
+      await page.waitForURL((url) => url.searchParams.get("r.sort") === "line");
       await page.reload();
       assert.equal(await input.inputValue(), "player");
       for (const [name, value] of Object.entries({
         market: "PTS",
-        sport,
         team: "BOS",
         split: "l5",
         sort: "line",
       }))
-        assert.equal(new URL(page.url()).searchParams.get(name), value);
+        assert.equal(new URL(page.url()).searchParams.get("r." + name), value);
       assert.equal(await sort.inputValue(), "line");
       // The section streams in after the desk; wait until its strip has laid out.
       const height = await page

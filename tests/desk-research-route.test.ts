@@ -10,7 +10,7 @@ test("old research links land on each desk's research with their filters", () =>
   // NBA research sits in the Prop Finder tab.
   assert.equal(
     researchOnDesk("nba", { sport: "nba", q: "Example" }),
-    "/nba?tab=props&scope=all&q=Example#nba-research",
+    "/nba?tab=props&r.q=Example#nba-research",
   );
   assert.equal(
     researchOnDesk("soccer", { league: "esp.1", market: ["a", "b"] }),
