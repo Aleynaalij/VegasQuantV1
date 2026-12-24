@@ -1,5 +1,6 @@
 "use client";
 import PropFinderLink from "./prop-finder-link";
+import { researchOnDesk } from "@/lib/desk-research-route";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -394,7 +395,7 @@ export default function ResearchHub() {
         ) : null}
         <nav className="rd-links" aria-label="Player research desks">
           {(["nfl", "nba", "soccer", "nhl"] as const).map(sport => (
-            <Link key={sport} href={`/${sport}/research?sport=${sport}`}>
+            <Link key={sport} href={researchOnDesk(sport, {})}>
               {sport === "soccer" ? "Soccer" : sport.toUpperCase()} props
             </Link>
           ))}

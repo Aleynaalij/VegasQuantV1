@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import NbaPreview from "./nba-preview";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -27,6 +34,8 @@ import {
   desks,
   title,
   deskQuery,
+  researchParams,
+  researchPrefix,
   displayed,
   filters,
   sorts,
@@ -74,6 +83,12 @@ const names = {
 };
 type Patch = Record<string, string>;
 type Change = (patch: Patch) => void;
+// The research's own query (see researchPrefix), shared with its children.
+const Params = createContext<URLSearchParams | null>(null);
+function useResearchParams() {
+  const raw = useSearchParams();
+  return useContext(Params) ?? raw;
+}
 
 /** A game the embedded desk scopes to by default. NFL row keys lead with the game id. */
 type Scope = { id: string; label: string };
@@ -88,20 +103,26 @@ export default function ResearchDeskShell({
   embedded?: boolean;
   game?: Scope;
 }) {
-  const p = useSearchParams();
+  const raw = useSearchParams();
+  const prefix = researchPrefix(sport, embedded);
+  const p = useMemo(
+    () => researchParams(raw.toString(), prefix),
+    [raw, prefix],
+  );
   const league =
-    competitions.find(([id]) => id === p.get("league"))?.[0] ?? "eng.1";
+    competitions.find(([id]) => id === raw.get("league"))?.[0] ?? "eng.1";
   const search = useRef<HTMLInputElement>(null);
   // Native input retains rapid keystrokes while App Router commits URL transitions.
   const query = p.get("q") ?? "";
   useEffect(() => {
     if (
       search.current &&
-      query === (new URLSearchParams(location.search).get("q") ?? "") &&
+      query ===
+        (researchParams(location.search, prefix).get("q") ?? "") &&
       search.current.value !== query
     )
       search.current.value = query;
-  }, [query]);
+  }, [query, prefix]);
   const [retry, setRetry] = useState(0);
   // Old research links land on the desk with #<sport>-research; the section
   // mounts after the desk data, so the browser's own jump has already run.
@@ -112,6 +133,8 @@ export default function ResearchDeskShell({
         ?.scrollIntoView({ block: "start" });
   }, [embedded, sport]);
   useEffect(() => {
+    // The page-wide ⌘K belongs to the standalone desk, not a section of one.
+    if (embedded) return;
     function key(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -120,10 +143,10 @@ export default function ResearchDeskShell({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [embedded]);
   function change(patch: Patch, replace = false) {
     const url = new URL(location.href);
-    url.search = deskQuery(url.search, sport, patch).toString();
+    url.search = deskQuery(url.search, sport, patch, prefix).toString();
     if (replace) window.history.replaceState(null, "", url);
     else window.history.pushState(null, "", url);
   }
@@ -181,7 +204,9 @@ export default function ResearchDeskShell({
             const positions = unique(rows.map((r) => r.position));
             const filter = (
               <>
+                {/* On a desk the league is the desk's own: switching it here would switch the desk. */}
                 {sport === "soccer" &&
+                  !embedded &&
                   select("league", "League", competitions, "eng.1")}
                 {positions.length > 0 &&
                   select("position", "Position", positions)}
@@ -320,9 +345,11 @@ export default function ResearchDeskShell({
     </label>
   );
   const feed = (
-    <ResearchFeed key={retry} sport={sport} league={league}>
-      {(data) => body(data)}
-    </ResearchFeed>
+    <Params.Provider value={p}>
+      <ResearchFeed key={retry} sport={sport} league={league}>
+        {(data) => body(data)}
+      </ResearchFeed>
+    </Params.Provider>
   );
   if (embedded)
     return (
@@ -436,7 +463,7 @@ function Results({
   onAll?: () => void;
 }) {
   const slip = useLaySlip(),
-    p = useSearchParams(),
+    p = useResearchParams(),
     size = windowSize(p);
   const row = list.find((r) => r.key === p.get("player")) ?? list[0];
   const pick = (r: Row) => {
@@ -493,6 +520,134 @@ function Results({
       </Link>
     </section>
   ) : null;
+  const table = (
+    <section className="rd-box rd-table">
+      <h2>
+        {sport === "nba"
+          ? "Prop comparison & bookmaker odds"
+          : "Prop Finder"}{" "}
+        · {list.length}
+      </h2>
+      <div className="rd-scroll" data-no-tab-swipe>
+        <table>
+          <thead>
+            <tr>
+              {(
+                [
+                  "player",
+                  "market",
+                  "line",
+                  "book",
+                  "over",
+                  "under",
+                  "projection",
+                  "gap",
+                ] as const
+              )
+                .filter((k) => k !== "gap" || sport === "nba")
+                .filter(
+                  (k) =>
+                    k !== "projection" ||
+                    sport === "nba" ||
+                    sport === "nhl",
+                )
+                .map((k) => {
+                  const active = p.get("sort") === k,
+                    desc = p.get("order") === "desc";
+                  return (
+                    <th
+                      key={k}
+                      aria-sort={
+                        active
+                          ? desc
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        onClick={() =>
+                          change({
+                            sort: k,
+                            order: active && !desc ? "desc" : "asc",
+                          })
+                        }
+                      >
+                        {k === "gap" ? "Gap" : sorts[k]}{" "}
+                        {active ? (
+                          desc ? (
+                            "↓"
+                          ) : (
+                            "↑"
+                          )
+                        ) : (
+                          <ArrowUpDown size={11} />
+                        )}
+                      </button>
+                    </th>
+                  );
+                })}
+              <th>Add to slip</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.slice(0, limit).map((r) => (
+              <tr key={r.key} data-selected={r.key === row?.key}>
+                <td>
+                  <button onClick={() => pick(r)}>
+                    {r.player}
+                    <small>
+                      {r.game} · {time(r.time)}
+                    </small>
+                  </button>
+                </td>
+                <td>{r.market}</td>
+                <td>{r.line}</td>
+                <td>
+                  {r.books?.length ? (
+                    <details>
+                      <summary>
+                        {r.book} · {r.books.length}
+                      </summary>
+                      {r.books.map((b, i) => (
+                        <small key={i}>
+                          {b.book} · O {fmtOdds(b.over)}
+                          {b.under != null
+                            ? " / U " + fmtOdds(b.under)
+                            : ""}
+                        </small>
+                      ))}
+                    </details>
+                  ) : (
+                    r.book
+                  )}
+                </td>
+                <td>{fmtOdds(r.over)}</td>
+                <td>{fmtOdds(r.under)}</td>
+                {(sport === "nba" || sport === "nhl") && (
+                  <td>{r.projection ?? "—"}</td>
+                )}
+                {sport === "nba" && (
+                  <td>{r.gap != null ? signed(r.gap) : "—"}</td>
+                )}
+                <td>
+                  <Controls row={r} slip={slip} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {list.length > limit && (
+        <button
+          className="rd-reset"
+          onClick={() => more((n) => n + 25)}
+        >
+          Show more props
+        </button>
+      )}
+    </section>
+  );
   return (
     <div className="rd-results" id="rd-focus">
       {data.note && <p>{data.note}</p>}
@@ -518,6 +673,12 @@ function Results({
           {sport === "nba" && !data.rows.length && <NbaPreview />}
           {watch}
         </section>
+      ) : embedded && !p.get("player") ? (
+        // On a desk, list first: a player's history loads only once one is tapped.
+        <>
+          {focus}
+          {table}
+        </>
       ) : (
         <Details key={row.key} row={row} league={league} size={size}>
           {(detail) => {
@@ -572,134 +733,6 @@ function Results({
                   <p>
                     {row.game} · {time(row.time)}
                   </p>
-                )}
-              </section>
-            );
-            const table = (
-              <section className="rd-box rd-table">
-                <h2>
-                  {sport === "nba"
-                    ? "Prop comparison & bookmaker odds"
-                    : "Prop Finder"}{" "}
-                  · {list.length}
-                </h2>
-                <div className="rd-scroll" data-no-tab-swipe>
-                  <table>
-                    <thead>
-                      <tr>
-                        {(
-                          [
-                            "player",
-                            "market",
-                            "line",
-                            "book",
-                            "over",
-                            "under",
-                            "projection",
-                            "gap",
-                          ] as const
-                        )
-                          .filter((k) => k !== "gap" || sport === "nba")
-                          .filter(
-                            (k) =>
-                              k !== "projection" ||
-                              sport === "nba" ||
-                              sport === "nhl",
-                          )
-                          .map((k) => {
-                            const active = p.get("sort") === k,
-                              desc = p.get("order") === "desc";
-                            return (
-                              <th
-                                key={k}
-                                aria-sort={
-                                  active
-                                    ? desc
-                                      ? "descending"
-                                      : "ascending"
-                                    : "none"
-                                }
-                              >
-                                <button
-                                  onClick={() =>
-                                    change({
-                                      sort: k,
-                                      order: active && !desc ? "desc" : "asc",
-                                    })
-                                  }
-                                >
-                                  {k === "gap" ? "Gap" : sorts[k]}{" "}
-                                  {active ? (
-                                    desc ? (
-                                      "↓"
-                                    ) : (
-                                      "↑"
-                                    )
-                                  ) : (
-                                    <ArrowUpDown size={11} />
-                                  )}
-                                </button>
-                              </th>
-                            );
-                          })}
-                        <th>Add to slip</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.slice(0, limit).map((r) => (
-                        <tr key={r.key} data-selected={r.key === row.key}>
-                          <td>
-                            <button onClick={() => pick(r)}>
-                              {r.player}
-                              <small>
-                                {r.game} · {time(r.time)}
-                              </small>
-                            </button>
-                          </td>
-                          <td>{r.market}</td>
-                          <td>{r.line}</td>
-                          <td>
-                            {r.books?.length ? (
-                              <details>
-                                <summary>
-                                  {r.book} · {r.books.length}
-                                </summary>
-                                {r.books.map((b, i) => (
-                                  <small key={i}>
-                                    {b.book} · O {fmtOdds(b.over)}
-                                    {b.under != null
-                                      ? " / U " + fmtOdds(b.under)
-                                      : ""}
-                                  </small>
-                                ))}
-                              </details>
-                            ) : (
-                              r.book
-                            )}
-                          </td>
-                          <td>{fmtOdds(r.over)}</td>
-                          <td>{fmtOdds(r.under)}</td>
-                          {(sport === "nba" || sport === "nhl") && (
-                            <td>{r.projection ?? "—"}</td>
-                          )}
-                          {sport === "nba" && (
-                            <td>{r.gap != null ? signed(r.gap) : "—"}</td>
-                          )}
-                          <td>
-                            <Controls row={r} slip={slip} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {list.length > limit && (
-                  <button
-                    className="rd-reset"
-                    onClick={() => more((n) => n + 25)}
-                  >
-                    Show more props
-                  </button>
                 )}
               </section>
             );
@@ -918,7 +951,7 @@ function GameLog({
   row: Row;
   change: Change;
 }) {
-  const order = useSearchParams().get("log");
+  const order = useResearchParams().get("log");
   const copy = [...samples];
   if (order === "old") copy.reverse();
   if (order === "high" || order === "low")

@@ -29,8 +29,9 @@ import "./soccer-desk.css";
 import Link from "next/link";
 import { soccerMatchHref } from "@/lib/soccer-match";
 import LiveNow from "./live-now";
-import { CalendarDays, ChevronDown, Sparkles } from "lucide-react";
-import { DeskHero, DeskLink, DeskTabs } from "./desk-frame";
+import { CalendarDays, ChevronDown } from "lucide-react";
+import DeskResearchSection from "../research/desk-research-section";
+import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import type { LiveGame } from "@/lib/live-scores";
 import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
@@ -401,15 +402,9 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
                     Sportsbook prices, not picks · best price across books ·
                     Match odds % = books’ no-vig consensus · 90 min + stoppage
                   </p>
-                </>
-              ),
-            },
-            {
-              id: "research",
-              label: "Research",
-              icon: Sparkles,
-              panel: <>
-                <DeskLink href="/soccer/research?sport=soccer&league=eng.1" title="Soccer Research Desk" icon={Sparkles} />
+                  {/* Player research, forecasts and Dealer reports used to be the Research tab. */}
+                  {page?.access && <DeskResearchSection sport="soccer" />}
+                  <section id="soccer-reports" aria-label="Premier League reports">
                 {active.map(r => <EplReport key={r.id} r={r} />)}
                 {page?.access && !active.length ? <p className="desk-fine">No pregame forecasts available right now.</p> : null}
                 {active[0]?.records?.length ? <details className="epl-report">
@@ -420,7 +415,10 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
                   </div>)}
                 </details> : null}
                 <DeskResearch sport="soccer" />
-              </>,
+              
+                  </section>
+                </>
+              ),
             },
           ]}
         />
@@ -437,6 +435,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
           Everything settles on 90 minutes plus stoppage time.
         </p>
       {fixtures}
+      {page?.access && <DeskResearchSection sport="soccer" />}
     </section>
   );
 }
@@ -510,10 +509,13 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
         filter={filter} choose={pick} counts={counts} />
     )}
     <DeskTabs sport="soccer" label={name + " desk"} tabs={[
-      { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: fixtures },
-      { id: "research", label: "Research", icon: Sparkles, panel: <>
-        <DeskLink href={`/soccer/research?sport=soccer&league=${league}`} title="Soccer Research Desk" icon={Sparkles} />
-        <RecentResults league={league} />
+      { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: <>
+        {fixtures}
+        {/* Player research and recent results used to be the Research tab. */}
+        {feed.access && <DeskResearchSection sport="soccer" />}
+        <section id="soccer-reports" aria-label={name + " results"}>
+          <RecentResults league={league} />
+        </section>
       </> },
     ]} />
   </section>;
@@ -533,7 +535,8 @@ function OtherWeek({league, week}: {league: Competition; week: number}) {
 function RecentResults({league}: {league: Competition}) {
   const data = useBoard(league, -1);
   const { board } = data;
-  if (!board) return <FixtureList data={data} filter="All" />;
+  // Under the fixtures, the fixture list already reports loading and errors.
+  if (!board) return null;
   const finals = matchesFor(board).filter(m => m.state === "final" &&
     m.game.home_score !== null && m.game.away_score !== null);
   const both = finals.filter(({game}) => game.home_score && game.away_score).length;

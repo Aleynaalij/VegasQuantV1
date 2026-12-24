@@ -1,4 +1,5 @@
-import { ResearchEntry } from "@/components/research/entry";
+import { redirect } from "next/navigation";
+import { researchOnDesk } from "@/lib/desk-research-route";
 import "@/app/lay-slip.css";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import SportDesk from "@/components/sport/sport-desk";
@@ -10,10 +11,17 @@ export const metadata = {
   title: "NHL | Vegas Quant",
   description: "NHL games, FanDuel lines and Vegas Quant research.",
 };
-export default function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // The Research tab moved into the desk: forward old links there.
+  const query = await searchParams;
+  if (query.tab === "research") redirect(researchOnDesk("nhl", query));
   const framed = burgundyPresentationEnabled();
   return (
-    <ResearchEntry sport="nhl">
+    <>
       <div
         className={
           framed ? [shared.frame, desk.frame, style.frame].join(" ") : undefined
@@ -34,6 +42,6 @@ export default function Page() {
           />
         </Shell>
       </div>
-    </ResearchEntry>
+    </>
   );
 }

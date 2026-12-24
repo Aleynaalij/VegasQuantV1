@@ -17,6 +17,7 @@ import {
   Search,
 } from "lucide-react";
 import { DeskTabs, type DeskTab } from "./sport/desk-frame";
+import DeskResearchSection from "./research/desk-research-section";
 import { LaySlipDock, type LaySlipApi } from "./lay-slip";
 import Builder from "./desk-builder";
 import { nbaWhen, nbaIsLive, nbaAwaiting } from "@/lib/nba-home";
@@ -514,6 +515,9 @@ export function NbaDashboard(p: Props) {
           panel: (
             <>
               {p.full}
+              {/* Player research (search, filters, projection gaps, game logs) lives here now.
+                  Guests get its sign-in prompt and the public finals preview. */}
+              <DeskResearchSection sport="nba" />
               {visible && dock}
             </>
           ),

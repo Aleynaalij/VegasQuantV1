@@ -100,6 +100,7 @@ for (const width of [390, 1280]) {
       await page.goto(base + old);
       await page.waitForURL(u => u.pathname === "/nfl" && u.searchParams.get("q") === "Sample" && !u.searchParams.has("tab"));
       assert.equal(new URL(page.url()).hash, "#nfl-research");
+      assert.equal(new URL(page.url()).searchParams.get("scope"), "all", "old links searched every game");
       assert.equal(await page.locator("#nfl-research").getByRole("searchbox").inputValue(), "Sample");
     }
     await incentiveContext.close();

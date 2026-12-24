@@ -39,8 +39,9 @@ try {
       assert.ok(size <= width, path + " overflows " + width + " at " + size);
       console.log("PASS", width, path);
     }
-    // NFL research lives on the NFL desk (nfl-game.mjs covers it).
-    for (const sport of ["nba", "soccer", "nhl"]) {
+    // Research lives on each desk now; NBA's is the only one guests see
+    // (sign-in prompt and finals preview). nfl-game.mjs covers the member path.
+    for (const sport of ["nba"]) {
       const path =
         "/" +
         sport +
@@ -48,34 +49,47 @@ try {
         sport +
         "&market=PTS&team=BOS&sort=line&split=l5&q=test";
       await open(path);
-      const input = page.getByRole("searchbox");
+      const desk = page.locator("#" + sport + "-research");
+      const input = desk.getByRole("searchbox");
       assert.equal(await input.inputValue(), "test");
       await input.fill("");
-      await page.waitForURL((url) => !url.searchParams.has("q"));
+      await page.waitForURL((url) => !url.searchParams.has("r.q"));
       await input.pressSequentially("player");
       await page.waitForFunction(
-        () => new URL(location.href).searchParams.get("q") === "player",
+        () => new URL(location.href).searchParams.get("r.q") === "player",
       );
-      assert.equal(new URL(page.url()).searchParams.get("q"), "player");
-      const sort = page.getByLabel("Sort", { exact: true });
+      assert.equal(new URL(page.url()).searchParams.get("r.q"), "player");
+      // The Prop Finder board keeps its own search: research typing stays out of it.
+      assert.equal(new URL(page.url()).searchParams.get("q"), null);
+      const sort = desk.getByLabel("Sort", { exact: true });
       await sort.selectOption("book");
-      await page.waitForURL((url) => url.searchParams.get("sort") === "book");
+      await page.waitForURL((url) => url.searchParams.get("r.sort") === "book");
+      // The board on the same page syncs its own "sort"; research's must survive it.
+      await page.waitForTimeout(500);
+      assert.equal(await sort.inputValue(), "book");
+      assert.equal(new URL(page.url()).searchParams.get("r.sort"), "book");
       await page.goBack();
-      await page.waitForURL((url) => url.searchParams.get("sort") === "line");
+      await page.waitForURL((url) => url.searchParams.get("r.sort") === "line");
       await page.reload();
       assert.equal(await input.inputValue(), "player");
       for (const [name, value] of Object.entries({
         market: "PTS",
-        sport,
         team: "BOS",
         split: "l5",
         sort: "line",
       }))
-        assert.equal(new URL(page.url()).searchParams.get(name), value);
+        assert.equal(new URL(page.url()).searchParams.get("r." + name), value);
       assert.equal(await sort.inputValue(), "line");
+      // The section streams in after the desk; wait until its strip has laid out.
       const height = await page
-        .locator(".rd-strip")
-        .evaluate((e) => e.offsetHeight);
+        .waitForFunction(
+          (id) => {
+            const h = document.querySelector(id + " .rd-strip")?.offsetHeight;
+            return h ? h : false;
+          },
+          "#" + sport + "-research",
+        )
+        .then((h) => h.jsonValue());
       assert.ok(height >= 44 && height <= 48, String(height));
       await check(path);
       if (process.env.UI_ARTIFACT_DIR)

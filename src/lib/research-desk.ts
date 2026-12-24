@@ -71,13 +71,30 @@ export function deskQuery(
   current: string,
   sport: PropSport,
   patch: Record<string, string>,
+  prefix = "",
 ) {
   const p = new URLSearchParams(current);
-  p.set("sport", sport);
+  if (!prefix) p.set("sport", sport);
   for (const [k, v] of Object.entries(patch))
-    if (v) p.set(k, v);
-    else p.delete(k);
+    if (v) p.set(prefix + k, v);
+    else p.delete(prefix + k);
   return p;
+}
+/**
+ * Research embedded beside another board on the same page keeps its own
+ * query keys ("r.sort", "r.q") so neither rewrites the other's. NBA's Prop
+ * Finder board syncs q, sort, stat and game to the URL.
+ */
+export const researchPrefix = (sport: PropSport, embedded: boolean) =>
+  embedded && sport === "nba" ? "r." : "";
+/** The research view of a query: only its own keys, without the prefix. */
+export function researchParams(current: string, prefix: string) {
+  const all = new URLSearchParams(current);
+  if (!prefix) return all;
+  const own = new URLSearchParams();
+  for (const [k, v] of all)
+    if (k.startsWith(prefix)) own.append(k.slice(prefix.length), v);
+  return own;
 }
 export const windowSize = (params: Query) =>
   ({ l5: 5, l20: 20 })[params.get("split")?.toLowerCase() ?? ""] ?? 10;

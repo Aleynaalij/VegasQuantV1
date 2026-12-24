@@ -1,6 +1,7 @@
 "use client";
 
 import PropFinderLink from "./prop-finder-link";
+import DeskResearchSection from "./research/desk-research-section";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import {
@@ -10,7 +11,6 @@ import {
   Clapperboard,
   LineChart,
   ListChecks,
-  Sparkles,
   Target,
 } from "lucide-react";
 import NbaPropsBoard from "./nba-props-board";
@@ -430,6 +430,35 @@ export default function NbaHome({
             <LiveNow sport="nba" onScores={setScores} />
             {failed}
             {slate}
+            {/* The Research tab's Dealer reports and tools now close out Games. */}
+            <section id="nba-reports" aria-label="NBA reports">
+              <DeskResearch sport="nba">
+                <DeskLink
+                  href="/nba/cheat-sheet"
+                  icon={ListChecks}
+                  title="NBA cheat sheet"
+                  note="View the daily research sheet"
+                />
+                <DeskLink
+                  href="/parlays"
+                  icon={ListChecks}
+                  title="Build a Lay"
+                  note="Your slip and saved lays"
+                />
+                <DeskLink
+                  href="/nba/analysis"
+                  icon={LineChart}
+                  title="Trends & injuries"
+                  note="Season form and lines"
+                />
+                <DeskLink
+                  href="/nba/rules"
+                  icon={BookOpen}
+                  title="Rulebook"
+                  note="Minutes, role, opportunity"
+                />
+              </DeskResearch>
+            </section>
           </>
         ),
       },
@@ -438,39 +467,6 @@ export default function NbaHome({
         label: "Prop Finder",
         icon: Target,
         panel: null,
-      },
-      {
-        id: "research",
-        label: "Research",
-        icon: Sparkles,
-        panel: (
-          <DeskResearch sport="nba">
-            <DeskLink
-              href="/nba/cheat-sheet"
-              icon={ListChecks}
-              title="NBA cheat sheet"
-              note="View the daily research sheet"
-            />
-            <DeskLink
-              href="/parlays"
-              icon={ListChecks}
-              title="Build a Lay"
-              note="Your slip and saved lays"
-            />
-            <DeskLink
-              href="/nba/analysis"
-              icon={LineChart}
-              title="Trends & injuries"
-              note="Season form and lines"
-            />
-            <DeskLink
-              href="/nba/rules"
-              icon={BookOpen}
-              title="Rulebook"
-              note="Minutes, role, opportunity"
-            />
-          </DeskResearch>
-        ),
       },
       {
         id: "replays",
@@ -517,6 +513,7 @@ export default function NbaHome({
       <ReplaysEntry sport="nba" />
       {failed}
       {slate}
+      <DeskResearchSection sport="nba" />
       <Link className="sport-research-link" href="/parlays">
         NBA Prop Finder · every prop tonight, ranked →
       </Link>
