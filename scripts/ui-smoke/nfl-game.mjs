@@ -85,8 +85,26 @@ for (const width of [390, 1280]) {
     assert.equal(labels.filter(t => t.includes("Cleared")).length, 5);
     assert.ok(labels.slice(firstCleared).every(t => t.includes("Cleared")));
     assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await sheet.getByRole("button", { name: /close/i }).first().click().catch(() => page.keyboard.press("Escape"));
+    // Player research lives on the desk under the selected game; no Research tab.
+    const research = page.locator("#nfl-research");
+    await research.waitFor({ state: "visible" });
+    await research.getByRole("heading", { name: "Player research" }).waitFor();
+    // The framed desk scopes research to the selected game; the classic list covers every game.
+    if (await research.getByRole("group", { name: "Research scope" }).count())
+      assert.equal(await research.getByRole("button", { pressed: true }).innerText(), "NE @ NYJ");
+    await research.getByRole("searchbox").waitFor();
+    assert.equal(await page.getByRole("tab", { name: "Research", exact: true }).count(), 0);
+    // Old research links forward to that section and keep their filters.
+    for (const old of ["/nfl/research?sport=nfl&q=Sample", "/nfl?tab=research&q=Sample"]) {
+      await page.goto(base + old);
+      await page.waitForURL(u => u.pathname === "/nfl" && u.searchParams.get("q") === "Sample" && !u.searchParams.has("tab"));
+      assert.equal(new URL(page.url()).hash, "#nfl-research");
+      assert.equal(await page.locator("#nfl-research").getByRole("searchbox").inputValue(), "Sample");
+    }
     await incentiveContext.close();
     console.log(`NFL Week 16 incentive sheet @${width}: all 28 targets passed.`);
+    console.log(`NFL desk research @${width}: in the Games tab, game-scoped, old links forward.`);
   }
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);

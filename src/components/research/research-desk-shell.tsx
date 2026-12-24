@@ -75,7 +75,19 @@ const names = {
 type Patch = Record<string, string>;
 type Change = (patch: Patch) => void;
 
-export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
+/** A game the embedded desk scopes to by default. NFL row keys lead with the game id. */
+type Scope = { id: string; label: string };
+
+export default function ResearchDeskShell({
+  sport,
+  embedded = false,
+  game,
+}: {
+  sport: PropSport;
+  /** Inside a sport desk: no page header, and scoped to `game` unless ?scope=all. */
+  embedded?: boolean;
+  game?: Scope;
+}) {
   const p = useSearchParams();
   const league =
     competitions.find(([id]) => id === p.get("league"))?.[0] ?? "eng.1";
@@ -91,6 +103,14 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
       search.current.value = query;
   }, [query]);
   const [retry, setRetry] = useState(0);
+  // Old research links land on the desk with #<sport>-research; the section
+  // mounts after the desk data, so the browser's own jump has already run.
+  useEffect(() => {
+    if (embedded && location.hash === "#" + sport + "-research")
+      document
+        .getElementById(sport + "-research")
+        ?.scrollIntoView({ block: "start" });
+  }, [embedded, sport]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -108,74 +128,9 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
     else window.history.pushState(null, "", url);
   }
   const clear = () => change(Object.fromEntries(filters.map((f) => [f, ""])));
-  const label = title(sport);
-  return (
-    <div className="rd" data-sport={sport}>
-      <header className="rd-command">
-        <div>
-          <Link href="/" className="rd-brand">
-            <BrandMark />
-            <span>
-              VEGAS QUANT<small>{label} Research Desk</small>
-            </span>
-          </Link>
-          <nav aria-label="Research sport">
-            {desks.map((s) => (
-              <Link
-                key={s}
-                aria-current={sport === s ? "page" : undefined}
-                href={
-                  s === sport
-                    ? "?" + deskQuery(p.toString(), s, {})
-                    : `/${s}/research?sport=${s}`
-                }
-              >
-                {title(s)}
-              </Link>
-            ))}
-          </nav>
-          <label className="rd-search">
-            <Search size={17} />
-            <input
-              ref={search}
-              type="search"
-              aria-label="Search players, teams or props"
-              placeholder={`Search ${label} players, teams or props…`}
-              defaultValue={query}
-              onChange={(e) => change({ q: e.target.value, player: "" }, true)}
-            />
-            <kbd>⌘ K</kbd>
-          </label>
-          <Link className="rd-build" href={`/parlays?sport=${sport}`}>
-            <Layers size={17} /> Lays
-          </Link>
-        </div>
-      </header>
-      <main>
-        <div className="rd-caption">
-          <h1>{label} Research Desk</h1>
-          <nav>
-            <Link
-              href={`/${sport}?${sport === "soccer" ? "league=" + league : ""}`}
-            >
-              Games
-            </Link>
-            <Link
-              href={`/${sport}?tab=research&view=reports${sport === "soccer" ? "&league=" + league : ""}`}
-            >
-              Reports
-            </Link>
-            {sport === "nba" && <Link href="/nba/props?stat=pts">Check a line</Link>}
-            {sport === "nba" && <Link href="/nba/analysis">Season stats</Link>}
-            <Link href="/research">
-              Lounge <ArrowUpRight size={13} />
-            </Link>
-          </nav>
-        </div>
-        <ResearchFeed key={retry} sport={sport} league={league}>
-          {(data) => {
-            const all = typeof data === "string" ? [] : data.rows;
-            const list = displayed(all, p);
+  function body(data: Parameters<Parameters<typeof ResearchFeed>[0]["children"]>[0]) {
+            const rows = typeof data === "string" ? [] : data.rows;
+            const list = displayed(rows, p).filter(inGame);
             const select = (
               key: string,
               label: string,
@@ -221,9 +176,9 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
               );
             };
             const markets = Array.from(
-              new Map(all.map((r) => [r.stat, r.market])).entries(),
+              new Map(rows.map((r) => [r.stat, r.market])).entries(),
             );
-            const positions = unique(all.map((r) => r.position));
+            const positions = unique(rows.map((r) => r.position));
             const filter = (
               <>
                 {sport === "soccer" &&
@@ -231,7 +186,7 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
                 {positions.length > 0 &&
                   select("position", "Position", positions)}
                 {select("market", "Market", markets)}
-                {select("team", "Team", unique(all.flatMap((r) => r.teams)))}
+                {select("team", "Team", unique(rows.flatMap((r) => r.teams)))}
                 {sport === "nfl"
                   ? select("preset", "Quick presets", [
                       ["incentive", "Incentive matchups"],
@@ -258,7 +213,7 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
                     ["slow", "≤ 101.5"],
                   ])}
                 {sport === "soccer" &&
-                  select("book", "Best book", unique(all.map((r) => r.book)))}
+                  select("book", "Best book", unique(rows.map((r) => r.book)))}
               </>
             );
             const reset = (
@@ -337,13 +292,124 @@ export default function ResearchDeskShell({ sport }: { sport: PropSport }) {
                       league={league}
                       change={change}
                       clear={clear}
+                      embedded={embedded}
+                      onAll={
+                        all ? undefined : () => change({ scope: "all", player: "" })
+                      }
                     />
                   )}
                 </div>
               </>
             );
-          }}
-        </ResearchFeed>
+          }
+  const label = title(sport);
+  const all = !game || p.get("scope") === "all";
+  const inGame = (r: Row) => all || r.key.split("|")[0] === game.id;
+  const searchBox = (
+    <label className="rd-search">
+      <Search size={17} />
+      <input
+        ref={search}
+        type="search"
+        aria-label="Search players, teams or props"
+        placeholder={`Search ${label} players, teams or props…`}
+        defaultValue={query}
+        onChange={(e) => change({ q: e.target.value, player: "" }, true)}
+      />
+      {!embedded && <kbd>⌘ K</kbd>}
+    </label>
+  );
+  const feed = (
+    <ResearchFeed key={retry} sport={sport} league={league}>
+      {(data) => body(data)}
+    </ResearchFeed>
+  );
+  if (embedded)
+    return (
+      <section
+        className="rd rd-embedded"
+        data-sport={sport}
+        id={sport + "-research"}
+        aria-label={label + " player research"}
+      >
+        <header className="rd-embed-head">
+          <h2>
+            <Activity size={16} /> Player research
+          </h2>
+          {game && (
+            <div className="rd-scope" role="group" aria-label="Research scope">
+              <button
+                aria-pressed={!all}
+                onClick={() => change({ scope: "", player: "" })}
+              >
+                {game.label}
+              </button>
+              <button
+                aria-pressed={all}
+                onClick={() => change({ scope: "all", player: "" })}
+              >
+                All games
+              </button>
+            </div>
+          )}
+          {searchBox}
+        </header>
+        {feed}
+      </section>
+    );
+  return (
+    <div className="rd" data-sport={sport}>
+      <header className="rd-command">
+        <div>
+          <Link href="/" className="rd-brand">
+            <BrandMark />
+            <span>
+              VEGAS QUANT<small>{label} Research Desk</small>
+            </span>
+          </Link>
+          <nav aria-label="Research sport">
+            {desks.map((s) => (
+              <Link
+                key={s}
+                aria-current={sport === s ? "page" : undefined}
+                href={
+                  s === sport
+                    ? "?" + deskQuery(p.toString(), s, {})
+                    : `/${s}/research?sport=${s}`
+                }
+              >
+                {title(s)}
+              </Link>
+            ))}
+          </nav>
+          {searchBox}
+          <Link className="rd-build" href={`/parlays?sport=${sport}`}>
+            <Layers size={17} /> Lays
+          </Link>
+        </div>
+      </header>
+      <main>
+        <div className="rd-caption">
+          <h1>{label} Research Desk</h1>
+          <nav>
+            <Link
+              href={`/${sport}?${sport === "soccer" ? "league=" + league : ""}`}
+            >
+              Games
+            </Link>
+            <Link
+              href={`/${sport}?tab=research&view=reports${sport === "soccer" ? "&league=" + league : ""}`}
+            >
+              Reports
+            </Link>
+            {sport === "nba" && <Link href="/nba/props?stat=pts">Check a line</Link>}
+            {sport === "nba" && <Link href="/nba/analysis">Season stats</Link>}
+            <Link href="/research">
+              Lounge <ArrowUpRight size={13} />
+            </Link>
+          </nav>
+        </div>
+        {feed}
       </main>
     </div>
   );
@@ -356,6 +422,8 @@ function Results({
   league,
   change,
   clear,
+  embedded = false,
+  onAll,
 }: {
   sport: PropSport;
   list: Row[];
@@ -363,6 +431,9 @@ function Results({
   league: string;
   change: Change;
   clear: () => void;
+  embedded?: boolean;
+  /** Scoped to one game: widen to every game. */
+  onAll?: () => void;
 }) {
   const slip = useLaySlip(),
     p = useSearchParams(),
@@ -411,7 +482,7 @@ function Results({
       ))}
     </section>
   );
-  const watch = data.terms?.length ? (
+  const watch = !embedded && data.terms?.length ? (
     <section className="rd-box">
       <h2>Incentive sweat watch</h2>
       {data.terms.slice(0, 5).map((t, i) => (
@@ -428,12 +499,17 @@ function Results({
       {!row ? (
         <section className="rd-box rd-state">
           <h2>
-            {data.rows.length
+            {onAll
+              ? "No props for this game yet"
+              : data.rows.length
               ? "No props match these filters"
               : "No eligible pregame prices"}
           </h2>
+          {onAll && <button onClick={onAll}>Show all games</button>}
           {data.rows.length ? (
             <button onClick={clear}>Clear filters</button>
+          ) : embedded ? (
+            <p>Player props appear here once FanDuel posts lines.</p>
           ) : (
             <Link href={sport==="soccer" ? "/soccer?league="+league : "/"+sport+"?tab=research&view=reports"}>
               {sport==="soccer" ? "Open league matchups" : "View reports and research tools"} →

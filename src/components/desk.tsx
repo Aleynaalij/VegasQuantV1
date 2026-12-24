@@ -10,7 +10,6 @@ import {
   ArrowRight,
   CalendarDays,
   Clapperboard,
-  Sparkles,
   Check,
   Clock3,
   Download,
@@ -48,7 +47,6 @@ import GamePicksShortcut from "./game-picks-shortcut";
 import DecisionBoard from "./decision-board";
 import PickCard from "./pick-card";
 import PublishedLegBoard from "./published-leg-board";
-import { reportsActive } from "@/lib/nfl-report-games";
 import CandidateTracker from "./candidate-tracker";
 import HowItWorks from "./how-it-works";
 import SectionBoundary from "./section-boundary";
@@ -65,6 +63,7 @@ import DeskResearch from "./sport/desk-research";
 import NflSlate from "./nfl-slate";
 import nflStyles from "./nfl-slate.module.css";
 import { DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
+import DeskResearchSection from "./research/desk-research-section";
 import { deskStats } from "@/lib/desk-stats";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
@@ -332,12 +331,28 @@ export default function DeskApp({
     compact.addEventListener("change", clearHiddenSearch);
     return () => compact.removeEventListener("change", clearHiddenSearch);
   }, [framedHome]);
+  // Research lives inside the Games tab: player research under the selected
+  // game (in NflSlate), then the Dealer reports that used to be their own tab.
   const nflGamesPanel = (
-    <NflSlate
-      desk={d}
-      member={!checkingAccess && access.allowed}
-      query={teamSearch}
-    />
+    <>
+      <NflSlate
+        desk={d}
+        member={!checkingAccess && access.allowed}
+        query={teamSearch}
+      />
+      <section id="nfl-reports" aria-label="NFL reports">
+        <DeskResearch sport="nfl">
+          {access.admin ? (
+            <DeskLink
+              href="/admin/intelligence"
+              icon={ShieldCheck}
+              title="Data Intelligence"
+              note="Private · admin"
+            />
+          ) : null}
+        </DeskResearch>
+      </section>
+    </>
   );
   const nflTabs: DeskTab[] = [
     {
@@ -346,33 +361,6 @@ export default function DeskApp({
       icon: CalendarDays,
       count: nflStats.today,
       panel: nflGamesPanel,
-    },
-    {
-      id: "research",
-      label: "Research",
-      icon: Sparkles,
-      panel: (
-        <>
-          {access.allowed && reportsActive(Date.now()) && (
-            <DeskLink
-              href="/nfl?tab=games#nfl-incentives"
-              title="NFL tracker"
-              icon={Sparkles}
-              note="Incentives and milestones"
-            />
-          )}
-          <DeskResearch sport="nfl">
-            {access.admin ? (
-              <DeskLink
-                href="/admin/intelligence"
-                icon={ShieldCheck}
-                title="Data Intelligence"
-                note="Private · admin"
-              />
-            ) : null}
-          </DeskResearch>
-        </>
-      ),
     },
     {
       id: "replays",
@@ -538,6 +526,7 @@ export default function DeskApp({
             <SectionBoundary name="Game props">
               <HomeGameList games={d.games} />
             </SectionBoundary>
+            {!checkingAccess && access.allowed && <DeskResearchSection />}
           </>
         )}
         {page === "home" && !framedHome && access.admin && (
