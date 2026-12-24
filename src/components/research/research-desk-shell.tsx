@@ -497,6 +497,134 @@ function Results({
       </Link>
     </section>
   ) : null;
+  const table = (
+    <section className="rd-box rd-table">
+      <h2>
+        {sport === "nba"
+          ? "Prop comparison & bookmaker odds"
+          : "Prop Finder"}{" "}
+        · {list.length}
+      </h2>
+      <div className="rd-scroll" data-no-tab-swipe>
+        <table>
+          <thead>
+            <tr>
+              {(
+                [
+                  "player",
+                  "market",
+                  "line",
+                  "book",
+                  "over",
+                  "under",
+                  "projection",
+                  "gap",
+                ] as const
+              )
+                .filter((k) => k !== "gap" || sport === "nba")
+                .filter(
+                  (k) =>
+                    k !== "projection" ||
+                    sport === "nba" ||
+                    sport === "nhl",
+                )
+                .map((k) => {
+                  const active = p.get("sort") === k,
+                    desc = p.get("order") === "desc";
+                  return (
+                    <th
+                      key={k}
+                      aria-sort={
+                        active
+                          ? desc
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        onClick={() =>
+                          change({
+                            sort: k,
+                            order: active && !desc ? "desc" : "asc",
+                          })
+                        }
+                      >
+                        {k === "gap" ? "Gap" : sorts[k]}{" "}
+                        {active ? (
+                          desc ? (
+                            "↓"
+                          ) : (
+                            "↑"
+                          )
+                        ) : (
+                          <ArrowUpDown size={11} />
+                        )}
+                      </button>
+                    </th>
+                  );
+                })}
+              <th>Add to slip</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.slice(0, limit).map((r) => (
+              <tr key={r.key} data-selected={r.key === row?.key}>
+                <td>
+                  <button onClick={() => pick(r)}>
+                    {r.player}
+                    <small>
+                      {r.game} · {time(r.time)}
+                    </small>
+                  </button>
+                </td>
+                <td>{r.market}</td>
+                <td>{r.line}</td>
+                <td>
+                  {r.books?.length ? (
+                    <details>
+                      <summary>
+                        {r.book} · {r.books.length}
+                      </summary>
+                      {r.books.map((b, i) => (
+                        <small key={i}>
+                          {b.book} · O {fmtOdds(b.over)}
+                          {b.under != null
+                            ? " / U " + fmtOdds(b.under)
+                            : ""}
+                        </small>
+                      ))}
+                    </details>
+                  ) : (
+                    r.book
+                  )}
+                </td>
+                <td>{fmtOdds(r.over)}</td>
+                <td>{fmtOdds(r.under)}</td>
+                {(sport === "nba" || sport === "nhl") && (
+                  <td>{r.projection ?? "—"}</td>
+                )}
+                {sport === "nba" && (
+                  <td>{r.gap != null ? signed(r.gap) : "—"}</td>
+                )}
+                <td>
+                  <Controls row={r} slip={slip} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {list.length > limit && (
+        <button
+          className="rd-reset"
+          onClick={() => more((n) => n + 25)}
+        >
+          Show more props
+        </button>
+      )}
+    </section>
+  );
   return (
     <div className="rd-results" id="rd-focus">
       {data.note && <p>{data.note}</p>}
@@ -522,6 +650,12 @@ function Results({
           {sport === "nba" && !data.rows.length && <NbaPreview />}
           {watch}
         </section>
+      ) : embedded && !p.get("player") ? (
+        // On a desk, list first: a player's history loads only once one is tapped.
+        <>
+          {focus}
+          {table}
+        </>
       ) : (
         <Details key={row.key} row={row} league={league} size={size}>
           {(detail) => {
@@ -576,134 +710,6 @@ function Results({
                   <p>
                     {row.game} · {time(row.time)}
                   </p>
-                )}
-              </section>
-            );
-            const table = (
-              <section className="rd-box rd-table">
-                <h2>
-                  {sport === "nba"
-                    ? "Prop comparison & bookmaker odds"
-                    : "Prop Finder"}{" "}
-                  · {list.length}
-                </h2>
-                <div className="rd-scroll" data-no-tab-swipe>
-                  <table>
-                    <thead>
-                      <tr>
-                        {(
-                          [
-                            "player",
-                            "market",
-                            "line",
-                            "book",
-                            "over",
-                            "under",
-                            "projection",
-                            "gap",
-                          ] as const
-                        )
-                          .filter((k) => k !== "gap" || sport === "nba")
-                          .filter(
-                            (k) =>
-                              k !== "projection" ||
-                              sport === "nba" ||
-                              sport === "nhl",
-                          )
-                          .map((k) => {
-                            const active = p.get("sort") === k,
-                              desc = p.get("order") === "desc";
-                            return (
-                              <th
-                                key={k}
-                                aria-sort={
-                                  active
-                                    ? desc
-                                      ? "descending"
-                                      : "ascending"
-                                    : "none"
-                                }
-                              >
-                                <button
-                                  onClick={() =>
-                                    change({
-                                      sort: k,
-                                      order: active && !desc ? "desc" : "asc",
-                                    })
-                                  }
-                                >
-                                  {k === "gap" ? "Gap" : sorts[k]}{" "}
-                                  {active ? (
-                                    desc ? (
-                                      "↓"
-                                    ) : (
-                                      "↑"
-                                    )
-                                  ) : (
-                                    <ArrowUpDown size={11} />
-                                  )}
-                                </button>
-                              </th>
-                            );
-                          })}
-                        <th>Add to slip</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.slice(0, limit).map((r) => (
-                        <tr key={r.key} data-selected={r.key === row.key}>
-                          <td>
-                            <button onClick={() => pick(r)}>
-                              {r.player}
-                              <small>
-                                {r.game} · {time(r.time)}
-                              </small>
-                            </button>
-                          </td>
-                          <td>{r.market}</td>
-                          <td>{r.line}</td>
-                          <td>
-                            {r.books?.length ? (
-                              <details>
-                                <summary>
-                                  {r.book} · {r.books.length}
-                                </summary>
-                                {r.books.map((b, i) => (
-                                  <small key={i}>
-                                    {b.book} · O {fmtOdds(b.over)}
-                                    {b.under != null
-                                      ? " / U " + fmtOdds(b.under)
-                                      : ""}
-                                  </small>
-                                ))}
-                              </details>
-                            ) : (
-                              r.book
-                            )}
-                          </td>
-                          <td>{fmtOdds(r.over)}</td>
-                          <td>{fmtOdds(r.under)}</td>
-                          {(sport === "nba" || sport === "nhl") && (
-                            <td>{r.projection ?? "—"}</td>
-                          )}
-                          {sport === "nba" && (
-                            <td>{r.gap != null ? signed(r.gap) : "—"}</td>
-                          )}
-                          <td>
-                            <Controls row={r} slip={slip} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {list.length > limit && (
-                  <button
-                    className="rd-reset"
-                    onClick={() => more((n) => n + 25)}
-                  >
-                    Show more props
-                  </button>
                 )}
               </section>
             );
