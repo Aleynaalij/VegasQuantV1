@@ -6,7 +6,7 @@ import { nflContractSeason, nflIncentiveCard } from "@/lib/nfl-incentives";
 import TeamLogo from "../team-logo";
 import { ChevronDown } from "lucide-react";
 import { CONTRACT_DISCLAIMER } from "@/lib/contract-intelligence";
-import { Award } from "lucide-react";
+import { Award, CircleCheck } from "lucide-react";
 import NflSheet from "../nfl-sheet";
 import { code, fixture, matchup, near } from "@/lib/nfl-slate";
 import type { MatchupGame } from "@/lib/matchups";
@@ -262,8 +262,10 @@ export default function NflIncentives({
         : active === "Within reach"
           ? incentives.filter((c) => near(value(c), c.threshold))
           : incentives;
-  // Completed targets lead the list, then open ones, then those without a total.
+  // Completed targets lead the list, then open ones, then those without a
+  // total. Targets cleared in an earlier week sit last, checked off.
   const priority = (c: Card | Report) => {
+    if (cleared(c)) return 9;
     const v = value(c);
     return (v === null ? 6 : v >= c.threshold ? 0 : 2) + (matches(c) ? 0 : 1);
   };
@@ -340,6 +342,11 @@ export default function NflIncentives({
   );
 }
 
+// A frozen reported result already past its threshold: reached in an earlier
+// week, kept only to show it was tracked. Never one with a live counter.
+const cleared = (c: Card | Report) =>
+  "metric" in c && !c.baseline && c.value >= c.threshold;
+
 function TrackerRow({
   card: c,
   box,
@@ -374,8 +381,10 @@ function TrackerRow({
           ? "catch"
           : units.replace(/s$/, "")
         : units;
-    const gap =
-      left === null
+    const done = cleared(c);
+    const gap = done
+      ? "Cleared"
+      : left === null
         ? "No total"
         : left === 0
           ? !reported || !c.condition
@@ -383,7 +392,7 @@ function TrackerRow({
             : "Stat target reached"
           : num(left) + " " + unit + " away";
     return (
-      <article>
+      <article className={done ? styles.cleared : undefined}>
         <details>
           <summary>
             <span className={styles.name}>
@@ -401,6 +410,7 @@ function TrackerRow({
                   ${num(c.payout)}
                 </span>
               )}
+              {done && <CircleCheck aria-hidden size={15} />}
               {gap} <ChevronDown aria-hidden size={15} />
             </strong>
             {value !== null && (
