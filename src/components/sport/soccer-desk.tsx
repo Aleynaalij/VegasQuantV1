@@ -535,7 +535,8 @@ function OtherWeek({league, week}: {league: Competition; week: number}) {
 function RecentResults({league}: {league: Competition}) {
   const data = useBoard(league, -1);
   const { board } = data;
-  if (!board) return <FixtureList data={data} filter="All" />;
+  // Under the fixtures, the fixture list already reports loading and errors.
+  if (!board) return null;
   const finals = matchesFor(board).filter(m => m.state === "final" &&
     m.game.home_score !== null && m.game.away_score !== null);
   const both = finals.filter(({game}) => game.home_score && game.away_score).length;

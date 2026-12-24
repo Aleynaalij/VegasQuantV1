@@ -206,7 +206,7 @@ export async function checkSoccerDesk(browser, base, session) {
     await changeViewer("B");
     // The match's own prop list (the player cards above repeat the name).
     await page
-      .locator(".soccer-match")
+      .locator(".soccer-match:not(#soccer-reports *)")
       .getByText("Sample Player B", { exact: true })
       .waitFor({ state: "attached" });
     release.resolve();
@@ -235,9 +235,9 @@ export async function checkSoccerDesk(browser, base, session) {
     {
       await checkLabels();
       await filter("Upcoming").tap();
-      assert.equal(await page.locator(".soccer-match").count(), 1);
+      assert.equal(await page.locator(".soccer-match:not(#soccer-reports *)").count(), 1);
       await filter("Today").tap();
-      assert.equal(await page.locator(".soccer-match").count(), 6);
+      assert.equal(await page.locator(".soccer-match:not(#soccer-reports *)").count(), 6);
     }
     assert.equal(await picker.locator("option").count(), 15);
     const featured = [
@@ -271,21 +271,22 @@ export async function checkSoccerDesk(browser, base, session) {
       assert.equal(await tab.getAttribute("aria-selected"), "true");
       assert.equal(await picker.inputValue(), id);
       assert.equal(new URL(page.url()).searchParams.get("league"), id);
-      await page.locator(".soccer-club").filter({hasText: "Home " + id}).waitFor();
-      await page.getByText("2–1", {exact:true}).waitFor();
+      // Recent results sit under the fixtures now; check the fixture list itself.
+      await page.locator(".soccer-club:not(#soccer-reports *)").filter({hasText: "Home " + id}).waitFor();
+      await page.getByText("2–1", {exact:true}).and(page.locator(":not(#soccer-reports *)")).waitFor();
       await checkLabels();
       await page.locator(".live-clock").filter({hasText:"72'"}).waitFor();
       assert.equal(await page.locator(".live-books, .live-price").count(), 0);
       await filter("Live").tap();
       assert.equal(await page.locator(".live-card").count(), 1);
       assert.equal(await page.locator(".live-card a").getAttribute("href"), `/soccer/matches/${id}/401000004`);
-      assert.equal(await page.locator(".soccer-match").count(), 0);
+      assert.equal(await page.locator(".soccer-match:not(#soccer-reports *)").count(), 0);
       await filter("Upcoming").tap();
-      assert.equal(await page.locator(".soccer-match").count(), 1);
-      const history = page.locator(".soccer-match").getByRole("link", {name: /Head-to-head/});
+      assert.equal(await page.locator(".soccer-match:not(#soccer-reports *)").count(), 1);
+      const history = page.locator(".soccer-match:not(#soccer-reports *)").getByRole("link", {name: /Head-to-head/});
       assert.equal(await history.getAttribute("href"), `/soccer/matches/${id}/401000001`);
       await filter("Today").tap();
-      assert.equal(await page.locator(".soccer-match").count(), 3);
+      assert.equal(await page.locator(".soccer-match:not(#soccer-reports *)").count(), 3);
       await page.getByRole("button", {name:/All fixtures/}).tap();
       assert.equal(await page.locator(".epl-report[open], .soccer-props, .soccer-lines").count(), 0);
       await page.locator(".soccer-match .epl-report > summary").first().tap();
@@ -296,8 +297,8 @@ export async function checkSoccerDesk(browser, base, session) {
     const dates = page.getByRole("group", {name: "Match dates in Eastern time"}).getByRole("button");
     assert.equal(await dates.count(), 2);
     await dates.last().tap();
-    await page.getByText("3–0", {exact:true}).waitFor();
-    assert.equal(await page.locator(".soccer-match").count(), 1);
+    await page.getByText("3–0", {exact:true}).and(page.locator(":not(#soccer-reports *)")).waitFor();
+    assert.equal(await page.locator(".soccer-match:not(#soccer-reports *)").count(), 1);
     await page.setViewportSize({width:1280,height:900});
     // The Research tab's forecasts now close out the Fixtures tab.
     assert.equal(await page.getByRole("tab", {name:"Research",exact:true}).count(), 0);
@@ -318,7 +319,7 @@ export async function checkSoccerDesk(browser, base, session) {
     unavailable = true;
     await picker.selectOption("ger.1");
     await page.getByText(/Schedule unavailable/).waitFor();
-    assert.equal(await page.locator(".soccer-club").count(), 0);
+    assert.equal(await page.locator(".soccer-club:not(#soccer-reports *)").count(), 0);
     await picker.selectOption("eng.1");
     await page.getByText("Sign in as a member to see sportsbook prices.").waitFor();
     assert.deepEqual(errors, []);
