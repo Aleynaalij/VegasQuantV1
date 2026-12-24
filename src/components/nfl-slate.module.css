@@ -510,3 +510,37 @@
     font-size: 21px !important;
   }
 }
+
+.weatherBriefing {
+  background: linear-gradient(125deg,#2a1720,#21131a);
+  border: 1px solid #e5b85c38;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 12px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.weatherHeading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+.weatherHeading strong { display:flex; gap:6px; align-items:center; }
+.weatherHeading > span { font-size:11px; border:1px solid #ffffff22; border-radius:6px; padding:3px 7px; }
+.weatherHeading > span[data-state="forecast"] { color:#ead08f; border-color:#e5b85c55; }
+.weatherValue { font-size:15px; font-weight:650; margin:8px 0 4px; }
+.weatherSignal { color:#efc27b; font-size:12px; margin:6px 0; }
+.weatherBriefing details { margin:8px 0; }
+.weatherBriefing summary { cursor:pointer; font-size:12px; }
+.weatherHours { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:8px; }
+.weatherHours > div { display:grid; gap:2px; min-width:0; padding:8px; border:1px solid #ffffff15; border-radius:8px; background:#25151c; }
+.weatherHours b { font-size:19px; }
+.weatherHours span { font-size:12px; }
+.weatherBriefing small { color:#d6c8cf; }
+@media (min-width: 760px) { .weatherHours { grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); } }
+.weatherSlate { margin:8px 0; padding:10px 12px; background:#22131a; border:1px solid #ffffff18; border-radius:10px; font-variant-numeric:tabular-nums; }
+.weatherSlate summary { display:flex; flex-wrap:wrap; align-items:center; gap:6px; cursor:pointer; }
+.weatherSlate summary svg { color:#e5b85c; }
+.weatherSlate summary span { margin-left:auto; font-size:11px; color:#d6c8cf; }
+.weatherSlate p { font-size:12px; color:#d6c8cf; margin:8px 0; }
+.weatherSlateRows { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); gap:6px; }
+.weatherSlateRows button { display:grid; gap:3px; text-align:left; overflow-wrap:anywhere; min-width:0; background:#2a1720; border:1px solid #ffffff18; padding:9px; border-radius:8px; font-size:12px; color:inherit; }
+.weatherSlateRows button[aria-pressed="true"] { border-color:#e5b85c; }
+.weatherSlateRows small { color:#d6c8cf; }

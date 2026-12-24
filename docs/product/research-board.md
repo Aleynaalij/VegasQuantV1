@@ -81,3 +81,34 @@ No migration, model/official pick gate, or published identity is changed.
 
 Weather is published as sourced desk observations and context on new research legs,
 not as standalone Dealer Zone posts. Existing published legs remain immutable.
+
+### Phase 2: weather briefing and Zone operator preview
+The NFL desk adds a collapsible 36-hour coverage rollup (current forecast,
+listed indoor, and not verified), selecting the exact game from each row.
+The selected game shows the kickoff through four-hour forecast when available,
+with partial coverage called out. Wind >=20 mph or source precipitation/storm
+language is a descriptive exposure flag only; it is not an EV signal, projection
+or guarantee. Missing roof, mismatched venue/issuance, stale data and observations
+outside the kickoff window cannot produce a current signal.
+
+`scripts/operations/nfl-weather-zone.sql` is a **preview-first** server-origin
+operator block, not an installed publisher, new cron, or API. It selects one
+upcoming outdoor NFL game on the current Eastern day in the 20–120 minute
+window, verifies the exact stored collector source, game, venue, kickoff,
+issuance and hourly forecast, and prepares a native research-only card.
+It refuses an unverified Dealer or missing source. It uses the existing
+verified Dealer binding and profile/age checks, normal 35-second throttle,
+transaction-local claims, advisory locks, deterministic per-day/game post ID,
+empty legs and no stake. It verifies the resulting native marker, body and
+attribution before the transaction can commit. Existing posts are not modified.
+The source and canonical Game Room URLs appear in the body.
+
+Default execution only previews a single eligible report. Actual publication
+requires explicit owner-approved server execution in a transaction with
+`SET LOCAL vq.nfl_weather_publish = 'on'`; normal Zone triggers remain in force.
+No production SQL writes, migrations, schedules or notifications are part of this
+draft. Re-read the live guard definitions and independently verify the post after
+commit. To disable, simply stop invoking the operator block; no schema changes
+to roll back. The automatic schedule is a separate release decision. A no-ready
+result is not a successful publication, and unmapped or stale games are not
+silently fabricated.

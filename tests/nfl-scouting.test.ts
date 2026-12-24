@@ -172,3 +172,48 @@ test("adverse injury holds exclude candidate, missing inputs remain explicit", (
   assert.equal(missing.comparableSample, 0);
   assert.equal(missing.evidenceCount, 0);
 });
+
+test("forecast briefing rejects uncertain roof, mismatched issue and venue; excludes out-of-window signals", async () => {
+  const { weatherBriefing } = await import("../src/lib/nfl-weather");
+  assert.equal(
+    readWeather({ ...game, roof: "Retractable" }, [obs], now).state,
+    "missing",
+  );
+  assert.equal(
+    readWeather(game, [{ ...obs, observed_at: "2026-12-24T18:00:00Z" }], now)
+      .state,
+    "missing",
+  );
+  assert.equal(
+    readWeather(
+      game,
+      [{ ...obs, payload: { ...payload, venue: "Other" } }],
+      now,
+    ).state,
+    "missing",
+  );
+  const w = readWeather(game, [obs], now);
+  assert.equal(weatherBriefing(w, kickoff).complete, false);
+  assert.equal(weatherBriefing(w, kickoff).signals.length, 2);
+  assert.equal(
+    weatherBriefing({ ...w, state: "stale" }, kickoff).signals.length,
+    0,
+  );
+  const clear = { ...period, shortForecast: "Clear", windSpeed: "5 mph" };
+  const unrelated = {
+    ...period,
+    startTime: "2026-12-25T08:00:00Z",
+    endTime: "2026-12-25T09:00:00Z",
+  };
+  const good = readWeather(
+    game,
+    [
+      {
+        ...obs,
+        payload: { ...payload, forecast: clear, periods: [unrelated] },
+      },
+    ],
+    now,
+  );
+  assert.equal(weatherRisk(good), false);
+});

@@ -55,6 +55,11 @@ export function readWeather(
       state: "indoor",
       note: "Listed indoor venue; field conditions and roof changes are not inferred.",
     };
+  if (!/^outdoor$/i.test(game.roof || ""))
+    return {
+      state: "missing",
+      note: "Roof or outdoor exposure is not confirmed.",
+    };
   const kickoff = time(game.kickoff),
     cutoff = Math.min(now, kickoff);
   const latest = rows
@@ -83,10 +88,11 @@ export function readWeather(
   if (
     !p ||
     time(p.kickoff) !== kickoff ||
-    (p.venue && p.venue !== game.venue) ||
+    p.venue !== game.venue ||
     !period ||
     time(period.startTime) > kickoff ||
     time(period.endTime) <= kickoff ||
+    time(latest.observed_at) !== issued ||
     !(issued <= time(latest.recorded_at) && issued <= cutoff)
   )
     return {
@@ -103,7 +109,11 @@ export function readWeather(
     period,
     periods: (Array.isArray(p.periods) ? p.periods : []).flatMap((v) => {
       const x = weatherPeriod(v);
-      return x ? [x] : [];
+      return x &&
+        time(x.endTime) > kickoff &&
+        time(x.startTime) < kickoff + 4 * 3600000
+        ? [x]
+        : [];
     }),
     note: stale
       ? "Older forecast; do not use as current conditions."
@@ -123,4 +133,43 @@ export function weatherRisk(w: WeatherRead): boolean {
       /rain|snow|thunder|sleet|freezing/i.test(p.shortForecast) ||
       Math.max(...(p.windSpeed.match(/\d+/g) || []).map(Number)) >= 20,
   );
+}
+
+/** Exposure is a descriptive forecast flag, not a model adjustment. Only overlapping
+ * kickoff-to-four-hour periods are eligible. Stale forecasts never get current flags. */
+export function weatherBriefing(w: WeatherRead, kickoff: string) {
+  const start = time(kickoff),
+    end = start + 4 * 3600000;
+  if (w.state !== "forecast" || !w.period || !Number.isFinite(start))
+    return {
+      periods: [] as WeatherPeriod[],
+      signals: [] as string[],
+      complete: false,
+    };
+  const periods = [
+    ...new Map(
+      [w.period, ...(w.periods || [])]
+        .filter((p) => time(p.endTime) > start && time(p.startTime) < end)
+        .map((p) => [p.startTime, p]),
+    ).values(),
+  ].sort((a, b) => time(a.startTime) - time(b.startTime));
+  const signals: string[] = [];
+  if (
+    periods.some(
+      (p) => Math.max(...(p.windSpeed.match(/\d+/g) || []).map(Number)) >= 20,
+    )
+  )
+    signals.push("Forecast wind range reaches 20 mph");
+  if (
+    periods.some((p) =>
+      /rain|snow|thunder|sleet|freezing/i.test(p.shortForecast),
+    )
+  )
+    signals.push("Precipitation or storm wording");
+  let covered = start;
+  for (const p of periods) {
+    if (time(p.startTime) > covered) break;
+    covered = Math.max(covered, time(p.endTime));
+  }
+  return { periods, signals, complete: covered >= end };
 }

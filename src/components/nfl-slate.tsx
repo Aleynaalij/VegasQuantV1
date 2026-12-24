@@ -17,7 +17,7 @@ import {
   type MatchupAnalysis,
   type MatchupGame,
 } from "@/lib/matchups";
-import { readWeather, weatherText, type WeatherRead } from "@/lib/nfl-weather";
+import { readWeather, weatherText, weatherBriefing, type WeatherRead } from "@/lib/nfl-weather";
 import { researchFacts } from "@/lib/research-facts";
 import { memberResearchText } from "@/lib/game-research";
 import { supabase } from "@/lib/supabase";
@@ -209,8 +209,11 @@ export default function NflSlate({
     url.hash = "";
     window.history.replaceState(null, "", url);
   }
-  const weatherRows = useBoard(member && g ? g.id : "", "kind.eq.weather");
-  const kickoffWeather = g ? readWeather(g, weatherRows, now) : undefined;
+  const weatherSlate = slate.filter(game => !game.kickoff_tbd && Date.parse(game.kickoff)>now && Date.parse(game.kickoff)<=now+36*3600000);
+  const weatherRows = useBoard(member ? weatherSlate.map(game=>game.id).sort().join(",") : "", "kind.eq.weather");
+  const historicalWeatherRows = useBoard(member && g && !weatherSlate.some(game=>game.id===g.id) ? g.id : "", "kind.eq.weather");
+  const kickoffWeather = g ? readWeather(g, [...weatherRows,...historicalWeatherRows], now) : undefined;
+  const weatherCoverage = weatherSlate.map(game=>({game,weather:readWeather(game,weatherRows,now)}));
   const a: MatchupAnalysis | undefined = member
     ? desk.analyses.find((x) => x.game_id === g?.id)
     : undefined;
@@ -312,6 +315,11 @@ export default function NflSlate({
           <ChevronRight />
         </button>
       </section>
+      {member && weatherCoverage.length>0 && <details className={s.weatherSlate}>
+        <summary><CloudSun size={17} aria-hidden="true" /> <strong>Game-day weather</strong><span>{weatherCoverage.filter(x=>x.weather.state==="forecast").length} forecast · {weatherCoverage.filter(x=>x.weather.state==="indoor").length} indoor · {weatherCoverage.filter(x=>x.weather.state==="missing"||x.weather.state==="stale").length} unverified</span></summary>
+        <p>Next 36 hours · NWS kickoff forecasts, not actual field conditions. Missing or stale coverage is never treated as favorable.</p>
+        <div className={s.weatherSlateRows}>{weatherCoverage.map(({game,weather})=><button key={game.id} type="button" onClick={()=>select(game)} aria-pressed={g?.id===game.id}><strong>{matchup(game)}</strong><small>{kick(game)}</small><span>{weather.state==="forecast"?weatherText(weather):weather.state==="indoor"?"Listed indoor":weather.state==="stale"?"Stale forecast":"Not verified"}</span></button>)}</div>
+      </details>}
       {g && active && (
         <div className={s.grid}>
           <div className={s.hero}>
@@ -347,7 +355,7 @@ export default function NflSlate({
             !g.kickoff_tbd &&
             Date.parse(g.kickoff) > now ? (
               <div>
-                {kickoffWeather && <KickoffWeather weather={kickoffWeather} />}
+                {kickoffWeather && <KickoffWeather weather={kickoffWeather} kickoff={g.kickoff} />}
                 <p className={s.center}>Published research · historical form is not matchup confidence. Tap each player for the scouting case and risks.</p>
                 <HomeGameList key={"props" + g.id} games={[g]} focused embedded scoutingInjuries={active.board.injuries} />
               </div>
@@ -615,10 +623,12 @@ function Notes({ rows }: { rows: string[] }) {
     </>
   );
 }
-function KickoffWeather({weather:w}:{weather:WeatherRead}) {
-  return <section aria-label="Kickoff weather" style={{border:"1px solid rgba(229,184,92,.25)",borderRadius:12,padding:12, margin:"12px 0",fontVariantNumeric:"tabular-nums",overflowWrap:"anywhere"}}>
-    <strong><CloudSun size={16} style={{display:"inline",verticalAlign:"middle"}} /> Kickoff weather · {w.state==="forecast"?"Forecast":w.state==="stale"?"Stale":w.state==="indoor"?"Indoor":"Unavailable"}</strong>
-    {w.period && <p>{weatherText(w)}</p>}
+function KickoffWeather({weather:w,kickoff}:{weather:WeatherRead;kickoff:string}) {
+  const brief = weatherBriefing(w,kickoff);
+  return <section aria-label="Kickoff weather" className={s.weatherBriefing}>
+    <div className={s.weatherHeading}><strong><CloudSun size={16} aria-hidden="true" /> Kickoff weather</strong><span data-state={w.state}>{w.state==="forecast"?"Current forecast":w.state==="stale"?"Stale":w.state==="indoor"?"Indoor":"Unavailable"}</span></div>
+    {w.period && <p className={s.weatherValue}>{weatherText(w)}</p>}
+    {w.state === "forecast" && <><p className={s.weatherSignal}>{brief.signals.length ? brief.signals.join(" · ") : "No wind or precipitation flags in the available periods."}</p><details><summary>Kickoff to +4h · {brief.complete ? "Full forecast window" : "Partial coverage"}</summary><div className={s.weatherHours}>{brief.periods.map(p=><div key={p.startTime}><small>{date(p.startTime)}</small><b>{p.temperature}°{p.temperatureUnit}</b><span>{p.windSpeed}</span><small>{p.shortForecast}</small></div>)}</div></details></>}
     <small>{w.note}</small>
     {w.source && w.issuedAt && <p><a href={w.source} target="_blank" rel="noreferrer">NWS · issued {date(w.issuedAt)}</a></p>}
   </section>;
@@ -661,7 +671,7 @@ function Conditions({
     >
       <strong>{g.venue}</strong>
       <p>{[g.roof, g.surface].filter(Boolean).join(" · ")}</p>
-      {kickoffWeather && <KickoffWeather weather={kickoffWeather} />}
+      {kickoffWeather && <KickoffWeather weather={kickoffWeather} kickoff={g.kickoff} />}
       <Notes rows={weather} />
       {injuries.length ? (
         <>
