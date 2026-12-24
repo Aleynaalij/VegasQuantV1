@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/dubai-bout-reconcile-20261224": false,
       "claude/threes-recovery-smoke": false,
       "claude/records-owner-only": false,
       "claude/home-fear-index": false,

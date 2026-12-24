@@ -144,7 +144,7 @@ export function useBoxing() {
   }, [schedule, now]);
 
   const ids = bouts
-    .filter((b) => !stale && !b.live && Date.parse(b.starts_at) > now && boxingPricesAllowed(b.id))
+    .filter((b) => !stale && !b.live && Date.parse(b.starts_at) > now && boxingPricesAllowed(b))
     .map((b) => b.id)
     .join();
   useEffect(() => {
@@ -178,7 +178,7 @@ export function useBoxing() {
           .limit(2000);
         if (mine !== seq) return;
         if (r.error || !Array.isArray(r.data)) throw new Error("lines");
-        setQuotes(filterBoxingPrices(r.data as FightQuoteRow[]));
+        setQuotes(filterBoxingPrices(r.data as FightQuoteRow[], new Set(want)));
         setLines("ready");
       } catch {
         if (mine !== seq) return;
@@ -209,7 +209,7 @@ export function useBoxing() {
     bouts,
     state,
     // Prices are held while the schedule is stale: they come from the same feed.
-    quotes: stale ? [] : quotes,
+    quotes: stale ? [] : filterBoxingPrices(quotes, new Set(bouts.filter((b) => boxingPricesAllowed(b)).map((b) => b.id))),
     lines,
     now,
     checkedAt,

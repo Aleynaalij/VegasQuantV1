@@ -658,7 +658,7 @@ export function Tape({
     ["Stance", (f) => f.stance],
     ...(boxing
       ? ([
-          ["Division", (f: Fighter) => f.weight],
+          ["Profile division", (f: Fighter) => f.weight],
           ["From", (f: Fighter) => f.team],
         ] as [string, (f: Fighter) => string | null][])
       : ([["Team", (f: Fighter) => f.team]] as [

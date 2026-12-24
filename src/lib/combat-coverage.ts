@@ -1,5 +1,6 @@
 import { parseDocument, DomUtils as dom } from "htmlparser2";
 import { parseCard } from "./ufc-card";
+import { dubaiReplacement, DUBAI_PROMOTER_URL } from "./boxing-bout-identity";
 
 export const scheduleUrl =
   "https://www.espn.com/boxing/story/_/id/12508267/boxing-schedule";
@@ -125,7 +126,16 @@ export function boxingSchedule(html: string, now: number): Item[] {
       const title = line.replace(/^Title fight:\s*/i, "").split(",")[0];
       if (!/^.{2,55} vs\. .{2,55}$/.test(title) || /\b(TBA|TBD)\b/i.test(title))
         continue;
-      rows.push({ title, date, detail, url: scheduleUrl });
+      const [first, second] = title.split(" vs. ");
+      const replacement = /\bdubai\b/i.test(detail) && dubaiReplacement(first, second, date);
+      if (replacement) {
+        const correctedTitle = "Nelvie Tiafack vs. Sergio Sarabia";
+        if (!rows.some((r) => r.date === date && r.title === correctedTitle)) {
+          rows.push({ title: correctedTitle, date, detail: detail + " · Promoter-confirmed pairing", url: DUBAI_PROMOTER_URL });
+        }
+      } else {
+        rows.push({ title, date, detail, url: scheduleUrl });
+      }
     }
   }
   return rows.slice(0, 120);

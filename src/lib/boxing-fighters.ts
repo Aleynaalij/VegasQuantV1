@@ -456,8 +456,43 @@ export function boxerCard(
   };
 }
 
-/** The bout's division: the one both fighters share, else the one that is known. */
-export function boutDivision(a: Fighter, b: Fighter): string | null {
+/** Promoter-confirmed bout classes, scoped to the Christmas Eve card. A fighter's
+ * career/profile division is not evidence of a particular contracted class. The
+ * promoter's class text, not its unlabeled tale-of-the-tape weights, is used here.
+ */
+const DUBAI_DAY_START = Date.parse("2026-12-24T05:00:00Z");
+const DUBAI_DAY_END = Date.parse("2026-12-25T05:00:00Z");
+const DUBAI_PROMOTER_RELEASE = "https://www.mostvaluablepromotions.com/jake-paul-vs-cedric-doumbe-prime-video-dazn-pay-per-view/";
+const DUBAI_REVIEWED_CLASSES = [
+  { names: ["Yokasta Valle", "Brook Sibrian"], division: "Minimumweight", source: "https://www.mostvaluablepromotions.com/paul-vs-doumbe-dubai-four-world-title-fights-10-new-bouts/" },
+  { names: ["Jahmal Harvey", "Craig Morgan"], division: "Lightweight", source: DUBAI_PROMOTER_RELEASE },
+  { names: ["Chantelle Cameron", "Mikaela Mayer"], division: "Super welterweight", source: DUBAI_PROMOTER_RELEASE },
+];
+
+type BoutIdentity = { home: string; away: string; starts_at: string };
+const isDubaiDay = (bout: BoutIdentity) => {
+  const start = Date.parse(bout.starts_at);
+  return start >= DUBAI_DAY_START && start < DUBAI_DAY_END;
+};
+
+export function reviewedBoutDivision(bout: BoutIdentity) {
+  if (!isDubaiDay(bout)) return null;
+  const pair = [foldName(bout.home), foldName(bout.away)];
+  return DUBAI_REVIEWED_CLASSES.find((row) =>
+    row.names.every((name) => pair.includes(foldName(name))),
+  ) ?? null;
+}
+
+/** Keep other events' existing profile fallback; never assign a reviewed Dubai
+ * class to a substituted opponent. Date alone does not identify a Dubai event,
+ * so unrelated pairs retain their prior behavior. */
+export function boutDivision(a: Fighter, b: Fighter, bout?: BoutIdentity): string | null {
+  if (bout && isDubaiDay(bout)) {
+    const reviewed = reviewedBoutDivision(bout);
+    if (reviewed) return reviewed.division;
+    const pair = [foldName(bout.home), foldName(bout.away)];
+    if (DUBAI_REVIEWED_CLASSES.some((row) => row.names.some((name) => pair.includes(foldName(name))))) return null;
+  }
   if (a.weight && b.weight) return a.weight === b.weight ? a.weight : null;
   return a.weight ?? b.weight ?? null;
 }

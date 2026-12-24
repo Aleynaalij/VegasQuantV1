@@ -21,13 +21,15 @@ const bout = (id, start, seen) => ({
   seen_at: iso(seen),
 });
 
-async function desk(name, bouts, check) {
+async function desk(name, bouts, check, fixedTime, calendar = []) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  await ctx.route("**/api/combat*", (r) => r.fulfill({ json: { news: [], calendar, results: [], profiles: [] } }));
   await ctx.route("**/rest/v1/boxing_bouts*", (r) => r.fulfill({ json: bouts }));
   await ctx.route("**/rest/v1/rpc/boxing_fighters", (r) => r.fulfill({ json: [] }));
   await ctx.route("**/rest/v1/rpc/membership_status", (r) => r.fulfill({ json: { allowed: true } }));
   await ctx.route("**/rest/v1/fight_quotes*", (r) => r.fulfill({ json: [] }));
   const page = await ctx.newPage();
+  if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${base}/boxing`, { waitUntil: "networkidle" });
@@ -58,5 +60,40 @@ await desk("none", [], async (page) => {
   await page.locator('[data-boxing-state="none"]').waitFor({ timeout: 15000 });
   assert.match(await page.locator('[data-boxing-state="none"]').innerText(), /No fights are scheduled right now/);
 });
+
+// Dec. 24 fixture: both provider identities arrive in the same sync, while
+// the independently reviewed Calendar and class labels refer to actual bouts.
+const dubaiTime = "2026-12-24T11:00:00Z";
+const dubai = (id, away, home, start = "2026-12-24T19:00:00Z") => ({
+  id, away, home, starts_at: start, live: false, seen_at: "2026-12-24T10:59:00Z",
+});
+await desk("Dubai replacement and bout classes", [
+  dubai("880001", "Seun Salami", "Nelvie Tiafack", "2026-12-24T12:00:00Z"),
+  dubai("880002", "Sergio Sarabia", "Nelvie Tiafack", "2026-12-24T15:00:00Z"),
+  dubai("880003", "Yokasta Valle", "Brook Sibrian"),
+  dubai("880004", "Craig Morgan", "Jahmal Harvey"),
+  dubai("880005", "Mikaela Mayer", "Chantelle Cameron"),
+], async (page) => {
+  await page.getByRole("tab", { name: /Schedule/ }).waitFor({ timeout: 15000 });
+  await page.getByRole("tab", { name: /Schedule/ }).click();
+  const cards = page.locator("li.ufc-bout");
+  assert.equal(await cards.count(), 4);
+  assert.doesNotMatch(await page.locator("body").innerText(), /Seun Salami/);
+  const held = cards.filter({ hasText: "Sergio Sarabia" });
+  assert.match(await held.innerText(), /Prices unavailable/);
+  await held.locator("button.ufc-bout-head").click();
+  assert.match(await held.innerText(), /Prices unavailable while we verify the matchup/);
+  for (const [name, division] of [
+    ["Yokasta Valle", "Minimumweight"],
+    ["Craig Morgan", "Lightweight"],
+    ["Mikaela Mayer", "Super welterweight"],
+  ]) {
+    const card = cards.filter({ hasText: name });
+    assert.match(await card.innerText(), new RegExp(division));
+    await card.locator("button.ufc-bout-head").click();
+    assert.match(await card.getByRole("link", { name: "Bout division: promoter source" }).getAttribute("href"), /^https:\/\/www\.mostvaluablepromotions\.com\//);
+  }
+}, dubaiTime);
+
 await browser.close();
 console.log("Boxing desk: stale schedule kept and labelled, unpriced fights and an empty schedule each say what they are.");
