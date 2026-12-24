@@ -11,10 +11,12 @@ export default function LegActions({
   legKey,
   expired = false,
   parlay = false,
+  holdNewTail = false,
 }: {
   legKey: string;
   expired?: boolean;
   parlay?: boolean;
+  holdNewTail?: boolean;
 }) {
   const admin = useIsAdmin();
   const [uid, setUid] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export default function LegActions({
       setNotice("Sign in to save or tail a leg.");
       return;
     }
-    if (!ready || current.current.busy) return;
+    if (!ready || current.current.busy || (kind === "leg_tails" && (expired || (holdNewTail && !tail)))) return;
     const version = ++current.current.version;
     const on = kind === "saved_legs" ? saved : tail;
     current.current.busy = true;
@@ -214,7 +216,7 @@ export default function LegActions({
       </button>
       <button
         aria-pressed={tail}
-        disabled={busy || !ready || expired}
+        disabled={busy || !ready || expired || (holdNewTail && !tail)}
         onClick={() => void toggle("leg_tails")}
       >
         <Flame size={16} />
@@ -222,7 +224,7 @@ export default function LegActions({
           ? expired && admin
             ? "In your Records"
             : "Tailing"
-          : "I’m tailing"}
+          : holdNewTail ? "Tail paused · recheck" : "I’m tailing"}
         {count > 0 ? ` · ${count}` : ""}
       </button>
       <small>

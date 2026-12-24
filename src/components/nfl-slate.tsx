@@ -27,6 +27,7 @@ import {
   snapshot,
   fixture,
   weekly,
+  weatherWindow,
   code,
   matchup,
   type Stored,
@@ -209,11 +210,14 @@ export default function NflSlate({
     url.hash = "";
     window.history.replaceState(null, "", url);
   }
-  const weatherSlate = slate.filter(game => !game.kickoff_tbd && Date.parse(game.kickoff)>now && Date.parse(game.kickoff)<=now+36*3600000);
+  const weatherSlate = weatherWindow(slate, now);
   const weatherRows = useBoard(member ? weatherSlate.map(game=>game.id).sort().join(",") : "", "kind.eq.weather");
   const historicalWeatherRows = useBoard(member && g && !weatherSlate.some(game=>game.id===g.id) ? g.id : "", "kind.eq.weather");
   const kickoffWeather = g ? readWeather(g, [...weatherRows,...historicalWeatherRows], now) : undefined;
-  const weatherCoverage = weatherSlate.map(game=>({game,weather:readWeather(game,weatherRows,now)}));
+  // A weather row must be selectable in the same filtered slate as the matchup rail.
+  // Keep the full-slate weather read stable while users type in the search box.
+  const weatherCoverage = weatherWindow(filtered.map(({ game }) => game), now)
+    .map((game) => ({ game, weather: readWeather(game, weatherRows, now) }));
   const a: MatchupAnalysis | undefined = member
     ? desk.analyses.find((x) => x.game_id === g?.id)
     : undefined;
@@ -317,7 +321,7 @@ export default function NflSlate({
       </section>
       {member && weatherCoverage.length>0 && <details className={s.weatherSlate}>
         <summary><CloudSun size={17} aria-hidden="true" /> <strong>Game-day weather</strong><span>{weatherCoverage.filter(x=>x.weather.state==="forecast").length} forecast · {weatherCoverage.filter(x=>x.weather.state==="indoor").length} indoor · {weatherCoverage.filter(x=>x.weather.state==="missing"||x.weather.state==="stale").length} unverified</span></summary>
-        <p>Next 36 hours · NWS kickoff forecasts, not actual field conditions. Missing or stale coverage is never treated as favorable.</p>
+        <p>Next 36 hours{query.trim() ? " · matching games" : ""} · NWS kickoff forecasts, not actual field conditions. Missing or stale coverage is never treated as favorable.</p>
         <div className={s.weatherSlateRows}>{weatherCoverage.map(({game,weather})=><button key={game.id} type="button" onClick={()=>select(game)} aria-pressed={g?.id===game.id}><strong>{matchup(game)}</strong><small>{kick(game)}</small><span>{weather.state==="forecast"?weatherText(weather):weather.state==="indoor"?"Listed indoor":weather.state==="stale"?"Stale forecast":"Not verified"}</span></button>)}</div>
       </details>}
       {g && active && (

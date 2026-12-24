@@ -24,7 +24,7 @@ import {
   type PublishedLeg,
 } from "@/lib/parlay-builder";
 import { homeGameFrom } from "@/lib/journey";
-import type { Board } from "@/lib/nfl-slate";
+import { researchQuoteHold, type Board } from "@/lib/nfl-slate";
 import { faceKey } from "@/lib/zone-faces";
 import { onUserChange } from "@/lib/auth-user";
 type Leg = {
@@ -33,6 +33,8 @@ type Leg = {
   market: string;
   game_id: string;
   quote: string | null;
+  kind: string;
+  quote_observed_at: string | null;
   expires_at: string;
   result: string | null;
   copy_text: string | null;
@@ -58,6 +60,8 @@ export default function HomeGameList({ games, focused = false, embedded = false,
   const [copied, setCopied] = useState<Record<string, string>>({});
   // Same player + stat lines the Gambly copy uses, one per line, for the props on screen.
   async function copyAll(gameId: string, rows: Leg[]) {
+    rows = rows.filter(r => !holdReason(r));
+    if (!rows.length) return;
     const text = rows
       .map(
         (r) =>
@@ -108,6 +112,8 @@ export default function HomeGameList({ games, focused = false, embedded = false,
         ? draft.keys.filter((k: unknown) => typeof k === "string")
         : [];
       if (!keys.includes(key)) {
+        const hold = holdReason(leg);
+        if (hold) { setDraftNotice(hold); return; }
         // Same rules the lay builder applies when it restores this draft.
         const current = keys.flatMap((k) => {
           const row = legs.find((r) => r.leg_key === k);
@@ -244,7 +250,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
         const r = await supabase
           .from("published_legs")
           .select(
-            "leg_key,name,market,game_id,quote,expires_at,result,copy_text,gambly_url,why,risk",
+            "leg_key,name,market,game_id,quote,kind,quote_observed_at,expires_at,result,copy_text,gambly_url,why,risk",
           )
           .in("game_id", ids.split(","))
           .gt("expires_at", new Date().toISOString())
@@ -360,6 +366,10 @@ export default function HomeGameList({ games, focused = false, embedded = false,
     return matches.length === 1 ? matches[0] : undefined;
   };
   const held = (name: string) => /^(?:Q|O|D|IR|PUP)$|out|questionable|doubtful|injured reserve|inactive|suspend|physically unable/i.test(reported(name)?.status || "");
+  const holdReason = (r: Leg) => {
+    if (held(r.name)) return "Reported injury · availability needs confirmation";
+    return embedded ? researchQuoteHold(r, Date.now()) : null;
+  };
   const props = (g: Game) => (
   <div className="vq-game-props">
     {embedded ? null : research(g)}
@@ -396,7 +406,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
           active === "All" ||
           propLine(r.market, r.name)?.stat === active,
       );
-      const copyable = shown.filter(r=>!held(r.name));
+      const copyable = shown.filter(r=>!holdReason(r));
       return (
         <>
           {stats.length > 1 ? (
@@ -430,7 +440,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
               {copyable.length === shown.length ? "Copy all" : "Copy"} {copyable.length} leg
               {copyable.length === 1 ? "" : "s"}
             </button>
-            {copyable.length < shown.length && <span>Reported injury holds excluded from copy.</span>}
+            {copyable.length < shown.length && <span>Held or unverified research excluded from copy.</span>}
             {copied[g.id] ? (
               <span role="status">{copied[g.id]}</span>
             ) : null}
@@ -446,6 +456,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
               const line = propLine(r.market, r.name);
               const form = forms[r.leg_key];
               const open = openKey === r.leg_key;
+              const hold = holdReason(r);
               const [first, ...rest] = r.name.trim().split(/\s+/);
               return (
                 <article key={r.leg_key} className="vq-prop">
@@ -464,7 +475,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
                         {form?.position || "NFL"} ·{" "}
                         {shortDate(g.kickoff)}
                       </small>
-                      {embedded && held(r.name) && <small style={{color:"#f3bd77",fontWeight:700}}>HOLD · {reported(r.name)?.status}</small>}
+                      {embedded && hold && <small style={{color:"#f3bd77",fontWeight:700}}>RECHECK · {held(r.name) ? reported(r.name)?.status : hold}</small>}
                     </span>
                     <FormGauge
                       cleared={form?.cleared}
@@ -497,7 +508,9 @@ export default function HomeGameList({ games, focused = false, embedded = false,
                         </small>
                       </p>
                       {embedded && <p><small>{reported(r.name) ? `Reported status: ${reported(r.name)?.status}. Final availability requires confirmation.` : "No matched recent injury entry; availability is not confirmed."}</small></p>}
-                      {canBuildWith(r as unknown as PublishedLeg) ||
+                      {embedded && r.kind === "RESEARCH" && <p><small>{r.quote_observed_at ? `Published price observed ${new Date(r.quote_observed_at).toLocaleString("en-US", { timeZone: "America/New_York" })} ET · not a live quote.` : "Published quote has no verified observation time."}</small></p>}
+                      {embedded && hold && <p role="status">{hold}. Research only until rechecked.</p>}
+                      {(!hold && canBuildWith(r as unknown as PublishedLeg)) ||
                       chosen.includes(r.leg_key) ? (
                         <button
                           type="button"
@@ -539,12 +552,13 @@ export default function HomeGameList({ games, focused = false, embedded = false,
                       ) : null}
                       <LegActions
                         legKey={r.leg_key}
+                        holdNewTail={!!hold}
                         expired={
                           Date.parse(r.expires_at) <= Date.now() ||
                           Date.parse(g.kickoff) <= Date.now()
                         }
                       />
-                      {r.gambly_url &&
+                      {!hold && r.gambly_url &&
                       Date.parse(r.expires_at) > Date.now() ? (
                         <GamblyLink
                           url={r.gambly_url}
