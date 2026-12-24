@@ -38,7 +38,9 @@ type Leg = {
   why: string;
   risk: string;
 };
-export default function HomeGameList({ games, focused = false }: { games: Game[]; focused?: boolean }) {
+// embedded: props only, inside another game card. No game header or intro,
+// and the Game Room link sits below the props instead of above them.
+export default function HomeGameList({ games, focused = false, embedded = false }: { games: Game[]; focused?: boolean; embedded?: boolean }) {
   const [opened, setOpened] = useState(focused),
     [legs, setLegs] = useState<Leg[]>([]),
     [notice, setNotice] = useState(""),
@@ -341,13 +343,214 @@ export default function HomeGameList({ games, focused = false }: { games: Game[]
     // slate is derived from ids; the effect keys on the id list only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, focused]);
+  const research = (g: Game) => (
+    <Link
+      className="vq-game-research"
+      href={`/matchups/${g.slug}`}
+      // Back from research must return to this game, whichever row was opened last.
+      onClick={() => rememberGame(g.slug)}
+    >
+      Game research &amp; game room →
+    </Link>
+  );
+  const props = (g: Game) => (
+  <div className="vq-game-props">
+    {embedded ? null : research(g)}
+    {notice ? (
+      <p role="status">
+        {notice}
+        {notice.includes("retry") ? (
+          <button onClick={() => setRetry((n) => n + 1)}>
+            Retry
+          </button>
+        ) : null}
+        {notice.startsWith("Sign in") ? (
+          <>
+            {" "}
+            <Link href="/membership">Sign in →</Link>
+          </>
+        ) : null}
+      </p>
+    ) : null}
+    {!notice && !legs.some((r) => r.game_id === g.id) ? (
+      <p>No active published props for this game. <Link href={`/matchups/${g.slug}/picks`}>View publication history →</Link></p>
+    ) : null}
+    {(() => {
+      const rows = legs.filter((r) => r.game_id === g.id);
+      if (!rows.length) return null;
+      const stats = [
+        ...new Set(
+          rows.flatMap((r) => propLine(r.market, r.name)?.stat || []),
+        ),
+      ];
+      const active = statFilter[g.id] || "All";
+      const shown = rows.filter(
+        (r) =>
+          active === "All" ||
+          propLine(r.market, r.name)?.stat === active,
+      );
+      return (
+        <>
+          {stats.length > 1 ? (
+            <div
+              className="vq-prop-filters"
+              role="group"
+              aria-label="Filter by stat"
+            >
+              {["All", ...stats].map((stat) => (
+                <button
+                  key={stat}
+                  type="button"
+                  aria-pressed={active === stat}
+                  onClick={() => {
+                    setStatFilter((f) => ({ ...f, [g.id]: stat }));
+                    setCopied((c) => ({ ...c, [g.id]: "" }));
+                  }}
+                >
+                  {stat}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="vq-prop-copy">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void copyAll(g.id, shown)}
+            >
+              Copy all {shown.length} leg
+              {shown.length === 1 ? "" : "s"}
+            </button>
+            {copied[g.id] ? (
+              <span role="status">{copied[g.id]}</span>
+            ) : null}
+          </div>
+          <div className="vq-prop-table">
+            <div className="vq-prop-head" aria-hidden="true">
+              <span>Player</span>
+              <span>Form</span>
+              <span>Line</span>
+              <span>Stat</span>
+            </div>
+            {shown.map((r) => {
+              const line = propLine(r.market, r.name);
+              const form = forms[r.leg_key];
+              const open = openKey === r.leg_key;
+              const [first, ...rest] = r.name.trim().split(/\s+/);
+              return (
+                <article key={r.leg_key} className="vq-prop">
+                  <button
+                    type="button"
+                    className="vq-prop-row"
+                    aria-expanded={open}
+                    aria-label={`${r.name}, ${line ? `${line.direction} ${line.line} ${line.stat}` : r.market}${form?.sample ? `, cleared ${form.cleared} of last ${form.sample}` : ", no recent form"}. Show details`}
+                    onClick={() => setOpenKey(open ? "" : r.leg_key)}
+                  >
+                    <PlayerPortrait name={r.name} />
+                    <span className="vq-prop-name">
+                      <b>{rest.length ? rest.join(" ") : first}</b>
+                      <small>
+                        {rest.length ? `${first[0]}. · ` : ""}
+                        {form?.position || "NFL"} ·{" "}
+                        {shortDate(g.kickoff)}
+                      </small>
+                    </span>
+                    <FormGauge
+                      cleared={form?.cleared}
+                      sample={form?.sample}
+                    />
+                    <span className="vq-prop-line">
+                      {line ? (
+                        <>
+                          <small>{line.direction}</small> {line.line}
+                        </>
+                      ) : (
+                        "Target"
+                      )}
+                    </span>
+                    <span className="vq-prop-stat">
+                      {line?.stat || r.market}
+                    </span>
+                  </button>
+                  {open ? (
+                    <div className="vq-prop-detail">
+                      <p>
+                        {r.name} · {r.market}
+                        <br />
+                        <small>
+                          {r.quote ||
+                            "Analyst target · price not verified"}
+                          {form
+                            ? ` · cleared ${form.cleared} of last ${form.sample}${form.median === null ? "" : `, median ${Math.round(form.median)}`}`
+                            : ""}
+                        </small>
+                      </p>
+                      {canBuildWith(r as unknown as PublishedLeg) ||
+                      chosen.includes(r.leg_key) ? (
+                        <button
+                          type="button"
+                          className="secondary"
+                          aria-pressed={chosen.includes(r.leg_key)}
+                          onClick={() => void toggleLeg(r.leg_key)}
+                        >
+                          {chosen.includes(r.leg_key)
+                            ? "✓ Added to your lay"
+                            : "Add to your lay"}
+                        </button>
+                      ) : null}
+                      {draftNotice ? (
+                        <p role="status">{draftNotice}</p>
+                      ) : chosen.includes(r.leg_key) ? (
+                        <Link className="vq-prop-next" href="/parlays">
+                          Build your lay · {chosen.length} selected →
+                        </Link>
+                      ) : null}
+                      <LegActions
+                        legKey={r.leg_key}
+                        expired={
+                          Date.parse(r.expires_at) <= Date.now() ||
+                          Date.parse(g.kickoff) <= Date.now()
+                        }
+                      />
+                      {r.gambly_url &&
+                      Date.parse(r.expires_at) > Date.now() ? (
+                        <GamblyLink
+                          url={r.gambly_url}
+                          selection={
+                            r.copy_text || `${r.name} ${r.market}`
+                          }
+                          kalshiLegKeys={[r.leg_key]}
+                        />
+                      ) : null}
+                      <details>
+                        <summary>Why this prop · risks</summary>
+                        <p>{r.why}</p>
+                        <p>{r.risk}</p>
+                      </details>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+          <p className="vq-prop-note">
+            Form is how often the player cleared this line in recent
+            games, not a model probability. Tap a player for the case,
+            price and actions.
+          </p>
+        </>
+      );
+    })()}
+    {embedded ? research(g) : null}
+  </div>
+  );
   return (
     <section
       id="home-games"
       className="vq-game-list"
       aria-label={focused ? "Published player research for this game" : "This week's games"}
     >
-      {focused && <><h2>Player props &amp; recent form</h2><p>Published player research for this game. Recent form is historical, not a model probability. Refreshes every minute while this page is visible.</p></>}
+      {focused && !embedded && <><h2>Player props &amp; recent form</h2><p>Published player research for this game. Recent form is historical, not a model probability. Refreshes every minute while this page is visible.</p></>}
       {draftNotice && !openKey ? <p role="status">{draftNotice}</p> : null}
       {chosen.length ? (
         <Link className="vq-btn" href="/parlays">
@@ -357,7 +560,12 @@ export default function HomeGameList({ games, focused = false }: { games: Game[]
       {!slate.length ? (
         <p>No upcoming games are available yet.</p>
       ) : (
-        slate.map((g) => (
+        slate.map((g) =>
+          embedded ? (
+            <div key={g.id} id={`home-game-${g.slug}`} className="vq-game-row">
+              {props(g)}
+            </div>
+          ) : (
           <details
             key={g.id}
             id={`home-game-${g.slug}`}
@@ -396,203 +604,10 @@ export default function HomeGameList({ games, focused = false }: { games: Game[]
                 />
               ) : null}
             </summary>
-            <div className="vq-game-props">
-              <Link
-                className="vq-game-research"
-                href={`/matchups/${g.slug}`}
-                // Back from research must return to this game, whichever row was opened last.
-                onClick={() => rememberGame(g.slug)}
-              >
-                Game research &amp; game room →
-              </Link>
-              {notice ? (
-                <p role="status">
-                  {notice}
-                  {notice.includes("retry") ? (
-                    <button onClick={() => setRetry((n) => n + 1)}>
-                      Retry
-                    </button>
-                  ) : null}
-                  {notice.startsWith("Sign in") ? (
-                    <>
-                      {" "}
-                      <Link href="/membership">Sign in →</Link>
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
-              {!notice && !legs.some((r) => r.game_id === g.id) ? (
-                <p>No active published props for this game. <Link href={`/matchups/${g.slug}/picks`}>View publication history →</Link></p>
-              ) : null}
-              {(() => {
-                const rows = legs.filter((r) => r.game_id === g.id);
-                if (!rows.length) return null;
-                const stats = [
-                  ...new Set(
-                    rows.flatMap((r) => propLine(r.market, r.name)?.stat || []),
-                  ),
-                ];
-                const active = statFilter[g.id] || "All";
-                const shown = rows.filter(
-                  (r) =>
-                    active === "All" ||
-                    propLine(r.market, r.name)?.stat === active,
-                );
-                return (
-                  <>
-                    {stats.length > 1 ? (
-                      <div
-                        className="vq-prop-filters"
-                        role="group"
-                        aria-label="Filter by stat"
-                      >
-                        {["All", ...stats].map((stat) => (
-                          <button
-                            key={stat}
-                            type="button"
-                            aria-pressed={active === stat}
-                            onClick={() => {
-                              setStatFilter((f) => ({ ...f, [g.id]: stat }));
-                              setCopied((c) => ({ ...c, [g.id]: "" }));
-                            }}
-                          >
-                            {stat}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className="vq-prop-copy">
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => void copyAll(g.id, shown)}
-                      >
-                        Copy all {shown.length} leg
-                        {shown.length === 1 ? "" : "s"}
-                      </button>
-                      {copied[g.id] ? (
-                        <span role="status">{copied[g.id]}</span>
-                      ) : null}
-                    </div>
-                    <div className="vq-prop-table">
-                      <div className="vq-prop-head" aria-hidden="true">
-                        <span>Player</span>
-                        <span>Form</span>
-                        <span>Line</span>
-                        <span>Stat</span>
-                      </div>
-                      {shown.map((r) => {
-                        const line = propLine(r.market, r.name);
-                        const form = forms[r.leg_key];
-                        const open = openKey === r.leg_key;
-                        const [first, ...rest] = r.name.trim().split(/\s+/);
-                        return (
-                          <article key={r.leg_key} className="vq-prop">
-                            <button
-                              type="button"
-                              className="vq-prop-row"
-                              aria-expanded={open}
-                              aria-label={`${r.name}, ${line ? `${line.direction} ${line.line} ${line.stat}` : r.market}${form?.sample ? `, cleared ${form.cleared} of last ${form.sample}` : ", no recent form"}. Show details`}
-                              onClick={() => setOpenKey(open ? "" : r.leg_key)}
-                            >
-                              <PlayerPortrait name={r.name} />
-                              <span className="vq-prop-name">
-                                <b>{rest.length ? rest.join(" ") : first}</b>
-                                <small>
-                                  {rest.length ? `${first[0]}. · ` : ""}
-                                  {form?.position || "NFL"} ·{" "}
-                                  {shortDate(g.kickoff)}
-                                </small>
-                              </span>
-                              <FormGauge
-                                cleared={form?.cleared}
-                                sample={form?.sample}
-                              />
-                              <span className="vq-prop-line">
-                                {line ? (
-                                  <>
-                                    <small>{line.direction}</small> {line.line}
-                                  </>
-                                ) : (
-                                  "Target"
-                                )}
-                              </span>
-                              <span className="vq-prop-stat">
-                                {line?.stat || r.market}
-                              </span>
-                            </button>
-                            {open ? (
-                              <div className="vq-prop-detail">
-                                <p>
-                                  {r.name} · {r.market}
-                                  <br />
-                                  <small>
-                                    {r.quote ||
-                                      "Analyst target · price not verified"}
-                                    {form
-                                      ? ` · cleared ${form.cleared} of last ${form.sample}${form.median === null ? "" : `, median ${Math.round(form.median)}`}`
-                                      : ""}
-                                  </small>
-                                </p>
-                                {canBuildWith(r as unknown as PublishedLeg) ||
-                                chosen.includes(r.leg_key) ? (
-                                  <button
-                                    type="button"
-                                    className="secondary"
-                                    aria-pressed={chosen.includes(r.leg_key)}
-                                    onClick={() => void toggleLeg(r.leg_key)}
-                                  >
-                                    {chosen.includes(r.leg_key)
-                                      ? "✓ Added to your lay"
-                                      : "Add to your lay"}
-                                  </button>
-                                ) : null}
-                                {draftNotice ? (
-                                  <p role="status">{draftNotice}</p>
-                                ) : chosen.includes(r.leg_key) ? (
-                                  <Link className="vq-prop-next" href="/parlays">
-                                    Build your lay · {chosen.length} selected →
-                                  </Link>
-                                ) : null}
-                                <LegActions
-                                  legKey={r.leg_key}
-                                  expired={
-                                    Date.parse(r.expires_at) <= Date.now() ||
-                                    Date.parse(g.kickoff) <= Date.now()
-                                  }
-                                />
-                                {r.gambly_url &&
-                                Date.parse(r.expires_at) > Date.now() ? (
-                                  <GamblyLink
-                                    url={r.gambly_url}
-                                    selection={
-                                      r.copy_text || `${r.name} ${r.market}`
-                                    }
-                                    kalshiLegKeys={[r.leg_key]}
-                                  />
-                                ) : null}
-                                <details>
-                                  <summary>Why this prop · risks</summary>
-                                  <p>{r.why}</p>
-                                  <p>{r.risk}</p>
-                                </details>
-                              </div>
-                            ) : null}
-                          </article>
-                        );
-                      })}
-                    </div>
-                    <p className="vq-prop-note">
-                      Form is how often the player cleared this line in recent
-                      games, not a model probability. Tap a player for the case,
-                      price and actions.
-                    </p>
-                  </>
-                );
-              })()}
-            </div>
+              {props(g)}
           </details>
-        ))
+          ),
+        )
       )}
     </section>
   );
