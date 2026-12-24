@@ -1,4 +1,5 @@
-import { ResearchEntry } from "@/components/research/entry";
+import { redirect } from "next/navigation";
+import { researchOnDesk } from "@/lib/nfl-research-route";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { getDeskOrEmpty } from "@/lib/data";
 import DeskApp from "@/components/desk";
@@ -8,20 +9,16 @@ export const metadata = { title: "NFL desk | Vegas Quant" };
 export default async function NflDesk({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; view?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  const framed = burgundyPresentationEnabled();
-  if (query.tab === "research" && query.view !== "reports")
-    return <ResearchEntry sport="nfl" />;
-  const games = (
+  // The Research tab moved into the Games tab: forward old links there.
+  if (query.tab === "research") redirect(researchOnDesk(query));
+  return (
     <DeskApp
       initial={await getDeskOrEmpty()}
       page="home"
-      burgundyPreview={framed}
+      burgundyPreview={burgundyPresentationEnabled()}
     />
   );
-  // The classic game list owns its open-game history. Only the tabbed version
-  // needs a live search-param subscriber when a member changes tabs in place.
-  return framed ? <ResearchEntry sport="nfl">{games}</ResearchEntry> : games;
 }

@@ -1,7 +1,12 @@
-import { ResearchEntry } from "@/components/research/entry";
+import { redirect } from "next/navigation";
+import { researchOnDesk } from "@/lib/nfl-research-route";
 
 export const metadata = { title: "NFL Research Desk | Vegas Quant" };
 
-export default function Page() {
-  return <ResearchEntry sport="nfl" />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(researchOnDesk(await searchParams));
 }

@@ -39,7 +39,8 @@ try {
       assert.ok(size <= width, path + " overflows " + width + " at " + size);
       console.log("PASS", width, path);
     }
-    for (const sport of ["nfl", "nba", "soccer", "nhl"]) {
+    // NFL research lives on the NFL desk (nfl-game.mjs covers it).
+    for (const sport of ["nba", "soccer", "nhl"]) {
       const path =
         "/" +
         sport +

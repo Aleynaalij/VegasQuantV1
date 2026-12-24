@@ -505,6 +505,26 @@ export default function HomeGameList({ games, focused = false, embedded = false 
                           Build your lay · {chosen.length} selected →
                         </Link>
                       ) : null}
+                      {embedded ? (
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            // Same page: point the desk's research at this player.
+                            const url = new URL(window.location.href);
+                            url.searchParams.set("q", r.name);
+                            url.searchParams.delete("player");
+                            url.searchParams.delete("scope");
+                            url.hash = "nfl-research";
+                            window.history.pushState(null, "", url);
+                            document
+                              .getElementById("nfl-research")
+                              ?.scrollIntoView({ block: "start" });
+                          }}
+                        >
+                          Player research
+                        </button>
+                      ) : null}
                       <LegActions
                         legKey={r.leg_key}
                         expired={

@@ -37,6 +37,7 @@ import HomeGameList from "./home-game-list";
 import NflIncentives from "./contract-intel/nfl-incentives";
 import SectionBoundary from "./section-boundary";
 import NflSheet from "./nfl-sheet";
+import DeskResearchSection from "./research/desk-research-section";
 import s from "./nfl-slate.module.css";
 
 const date = (at: number | string) =>
@@ -392,6 +393,9 @@ export default function NflSlate({
             </NflSheet>
           )}
         </div>
+      )}
+      {g && member && (
+        <DeskResearchSection game={{ id: g.id, label: matchup(g) }} />
       )}
       <SectionBoundary name="Live scores">
         <LiveNow
