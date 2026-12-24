@@ -8,6 +8,9 @@ import { createClient } from "@supabase/supabase-js";
 import { csvRows } from "../../supabase/functions/result-sync/grade.ts";
 import type { Observation } from "../../supabase/functions/result-sync/prices.ts";
 import { BOARD_MARKETS, candidate, gameLegs, pickBoard, selectionKey, type BoardGame } from "./select.ts";
+import { collectWeather } from "./weather";
+import { scoutFactory, type Injury } from "./scouting";
+import { readWeather } from "../../src/lib/nfl-weather";
 import { currentTeam, ngsContext, type NgsSnapshot, type ScheduleGame } from "./ngs.ts";
 
 const HORIZON = 7 * 86400000;
@@ -30,7 +33,8 @@ async function main() {
   };
   const limit = arg("limit", 8, 60), perGame = arg("per-game", 3, 12);
   const db = createClient(url, key, { auth: { persistSession: false } });
-  const now = Date.now();
+  let now = Date.now();
+  let skipBoard = false;
   // GitHub delays or drops scheduled runs under load, so the workflow tries hourly and a scheduled
   // run only publishes when no board has gone out for 2.5 hours: a dropped run is retried next hour.
   if (process.argv.includes("--scheduled")) {
@@ -42,20 +46,36 @@ async function main() {
       .limit(1);
     if (last.error) throw Error("Latest board query failed");
     const at = Date.parse(last.data?.[0]?.created_at || "");
-    if (Number.isFinite(at) && now - at < 150 * 60000) return report({ skipped_recent_board: true });
+    if (Number.isFinite(at) && now - at < 150 * 60000) skipBoard = true;
   }
   const games = await db
     .from("games")
-    .select("id,provider_id,away_team,home_team,away_abbreviation,home_abbreviation,kickoff,season,week,sport")
+    .select("id,provider_id,away_team,home_team,away_abbreviation,home_abbreviation,kickoff,season,week,sport,venue,roof")
     .ilike("sport", "nfl")
     .eq("kickoff_tbd", false)
-    .gt("kickoff", new Date(now + 30 * 60000).toISOString())
+    .gt("kickoff", new Date(now).toISOString())
     .lte("kickoff", new Date(now + HORIZON).toISOString())
     .order("kickoff");
   if (games.error) throw Error("Game query failed");
-  const slate = (games.data || []) as BoardGame[];
-  if (!slate.length) return report({ games: 0 });
+  const upcoming = (games.data || []) as (BoardGame & {venue:string; roof:string|null})[];
+  if (!upcoming.length) return report({ games: 0 });
 
+  // Weather is refreshed even when the selection board is throttled. No production writes in dry-run.
+  const weatherCounts = await collectWeather(db, upcoming, now, dry);
+  if (skipBoard) return report({ skipped_recent_board: true, ...weatherCounts });
+  now = Date.now();
+  const slate = upcoming.filter(g => Date.parse(g.kickoff) > now + 30 * 60000);
+  if (!slate.length) return report({ games: 0, ...weatherCounts });
+  const context: Injury[] = [];
+  for (const game of slate) {
+    for (const kind of ["injury","weather"]) {
+      const r=await db.from("source_observations").select("game_id,kind,source,observed_at,recorded_at,payload")
+        .eq("game_id",game.id).eq("kind",kind).order("recorded_at",{ascending:false}).limit(kind==="injury"?500:20);
+      if (r.error) throw Error("Scouting source query failed");
+      context.push(...((r.data||[]) as Injury[]));
+    }
+  }
+  const weather = new Map(slate.map(g=>[g.id,readWeather(g,context,now)]));
   const markets = Object.keys(BOARD_MARKETS).flatMap((m) => [m, `${m}_alternate`]);
   const observations: Observation[] = [];
   for (let from = 0; ; from += 1000) {
@@ -118,6 +138,8 @@ async function main() {
   }
 
   const legs = slate.flatMap((g) => gameLegs(g, observations, rows, now));
+  const scout = scoutFactory(rows,context,weather,now);
+  for (const leg of legs) leg.scouting = scout(leg);
   const board = pickBoard(legs, seen, limit, perGame);
   // Research boards bind each leg to its own game explicitly; the stage only satisfies the release's
   // foreign key. Use the latest release's stage, or any challenge stage before the first release.
@@ -157,7 +179,7 @@ async function main() {
       published_legs += mine.length;
     }
   }
-  report({ games: slate.length, quotes: observations.length, ngs_families: ngs.length, qualifying: legs.length, published_releases, published_legs, blocked, failed, dry_run: dry });
+  report({ games: slate.length, quotes: observations.length, ngs_families: ngs.length, qualifying: legs.length, injury_holds: legs.filter(l=>l.scouting?.hold).length, ...weatherCounts, published_releases, published_legs, blocked, failed, dry_run: dry });
   // Fail the run, so the workflow turns red, on any operational error or when nothing it tried publishes.
   if (failed || (attempted && !published_releases)) process.exit(1);
 }

@@ -54,3 +54,30 @@ Actions: read and write). Without the secret the timer does nothing.
 
 **Official picks are unchanged.** They still require the gate, including an approved model. When a
 model is approved, an automated lock-time submitter can use the same data path.
+
+### NFL scouting and kickoff weather
+The existing research board job refreshes verified NWS stadium-grid hourly forecasts
+within 36 hours of an upcoming confirmed NFL kickoff, including runs skipped by the
+board publication throttle. It writes through the existing `ingest_source` contract,
+records issuance time and kickoff/game identity, and uses no paid odds call. Only
+previously verified outdoor venue grids are enabled; unlisted, uncertain-roof and
+failed or stale forecasts remain explicitly unavailable. Forecasts are not field
+observations or quantitative performance adjustments. The six-hour expiry uses the
+earlier of now/kickoff for historical display. The NFL member desk exposes the source,
+issuance time, wind, temperature, precipitation (if supplied), and freshness.
+Dry-run does not persist forecasts or publish candidates.
+
+For new automated research candidates, prior-week nflverse position-group allowance
+ranks (minimum 24 defenses, each with 3 sampled weeks), last five appearances'
+opportunities (targets, carries, attempts), and comparable-defense results over up to
+ten appearances are available where backed. Historical quartiles are recomputed
+before each historical game, not using future results. An identifiable adverse injury
+report holds a candidate; absence of a report is never proof of healthy/active status.
+Coverage, forecast exposure and matchup context inform ordering, with the existing
+price/form rules still required. Thin samples are labeled, never converted into model
+probabilities. Player team comes from the most recent historical row, not a confirmed
+current roster. This is position-group context, not individual coverage assignments.
+No migration, model/official pick gate, or published identity is changed.
+
+Weather is published as sourced desk observations and context on new research legs,
+not as standalone Dealer Zone posts. Existing published legs remain immutable.

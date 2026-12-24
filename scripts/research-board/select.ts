@@ -6,6 +6,7 @@ import { legHistory } from "../../supabase/functions/result-sync/history.ts";
 import { playerName, type Contract, type Game } from "../../supabase/functions/result-sync/grade.ts";
 import { bookQuotes, type Observation } from "../../supabase/functions/result-sync/prices.ts";
 import { breakEven, checkLeg, verdict, bestPrices } from "../../src/lib/leg-rules.ts";
+import type { Scout } from "./scouting";
 import { NGS_SOURCE, type NgsContext } from "./ngs.ts";
 
 /** Provider market -> contract metric and the wording the grader parses. */
@@ -36,6 +37,7 @@ export type BoardLeg = {
   median: number;
   position: string | null;
   edge: number;
+  scouting?: Scout;
 };
 
 /** The published book; its exact line is what members can copy and what grading tracks. */
@@ -149,7 +151,16 @@ export function pickBoard(legs: BoardLeg[], published: Set<string>, limit = 8, p
   const out: BoardLeg[] = [];
   const perGameCount = new Map<string, number>();
   const players = new Set<string>();
-  for (const l of [...legs].sort((a, b) => b.edge - a.edge || a.price - b.price)) {
+  for (const l of [...legs].sort((a, b) => {
+    // Evidence coverage first, then matchup context, not a model score or win probability.
+    const x=a.scouting, y=b.scouting;
+    return (y?.evidenceCount??0)-(x?.evidenceCount??0) ||
+      Number(x?.risky??false)-Number(y?.risky??false) ||
+      (y?.matchup?.tier??-1)-(x?.matchup?.tier??-1) ||
+      (y&&y.comparableSample>=3?y.comparableCleared/y.comparableSample:-1)-(x&&x.comparableSample>=3?x.comparableCleared/x.comparableSample:-1) ||
+      b.edge-a.edge || a.price-b.price;
+  })) {
+    if (l.scouting?.hold) continue;
     if (out.length >= limit) break;
     if (published.has(selectionKey(l.game.id, l.player, l.market))) continue;
     if ((perGameCount.get(l.game.id) || 0) >= perGame) continue;
@@ -175,6 +186,7 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
   const be = Math.round(breakEven(l.price));
   const rate = Math.round((l.cleared / l.sample) * 100);
   const matchup = `${l.game.away_team} @ ${l.game.home_team}`;
+  const scout = l.scouting;
   return {
     research: true,
     name: l.player,
@@ -187,8 +199,8 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
     quote_observed_at: l.observedAt,
     copy_text: `${l.player} ${l.threshold}+ ${l.market.replace(/^Full game · \d+\+ /, "")}`,
     gambly_url: "https://gambly.com/",
-    why: `Cleared ${l.threshold}+ in ${l.cleared} of the last ${l.sample} games (median ${Math.round(l.median * 10) / 10}${unit(l.metric)}): ${rate}% against the ${be}% this price needs.${l.best ? ` Best price: ${l.best.book} ${signed(l.best.price)}.` : ""}${ngs?.why ? ` ${ngs.why}` : ""}`,
-    risk: BASE_RISK,
+    why: `Cleared ${l.threshold}+ in ${l.cleared} of the last ${l.sample} games (median ${Math.round(l.median * 10) / 10}${unit(l.metric)}): ${rate}% against the ${be}% this price needs.${l.best ? ` Best price: ${l.best.book} ${signed(l.best.price)}.` : ""}${ngs?.why ? ` ${ngs.why}` : ""}${scout ? ` Scouting research: ${scout.notes.join(" ")}` : ""}`,
+    risk: scout ? scout.risk : BASE_RISK,
     analysis_kind: "RESEARCH_BOARD",
     pick_of_day: false,
     fun_play: false,
@@ -196,6 +208,8 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
       { url: `https://www.espn.com/nfl/game/_/gameId/${l.game.provider_id}`, label: "ESPN game page" },
       { url: `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${l.game.season}.csv`, label: "nflverse weekly player stats" },
       ...(ngs?.evidence ? [NGS_SOURCE] : []),
+      ...(scout?.weatherSource ? [{url:scout.weatherSource,label:"NWS kickoff forecast"}] : []),
+      ...(scout?.injurySource?.startsWith("https://") ? [{url:scout.injurySource,label:"Reported availability"}] : []),
     ],
     research_evidence: {
       cleared: l.cleared,
@@ -208,6 +222,7 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
       best_price: l.best?.price ?? null,
       source: "nflverse weekly player stats; The Odds API prop snapshots",
       ngs: ngs?.evidence ?? null,
+      ...(scout ? {scouting:scout} : {}),
     },
   };
 }
