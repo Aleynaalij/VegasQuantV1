@@ -108,6 +108,49 @@ await scenario("signed out", { expiresIn: null, setup: (ctx) => membership(ctx, 
   if (!(await has("to see your notifications"))) fail("/notifications has no sign-in prompt");
 });
 
+await scenario("signup starts free and retry shows only current quote prices", {
+  expiresIn: null,
+  setup: async (ctx, state) => {
+    await membership(ctx, denied);
+    await ctx.route("**/api/billing/quote", (r) => {
+      state.quoteReads = (state.quoteReads || 0) + 1;
+      if (state.quoteReads === 1) return r.fulfill({ status: 503, json: { error: "Synthetic failure" } });
+      return r.fulfill({ json: {
+        enabled: true, mode: "live",
+        quotes: [{ plan: "monthly", amount: 799, recurring: true, expires_at: null }],
+      } });
+    });
+    await ctx.route("**/auth/v1/signup**", (r) => {
+      state.registrations = (state.registrations || 0) + 1;
+      state.consent = r.request().postDataJSON().data?.vq_age_21_self_attested;
+      return r.fulfill({ json: { ...user, email: "new-signup@example.invalid", identities: [{ id: "signup-smoke" }] } });
+    });
+    await ctx.route("**/api/checkout", (r) => {
+      state.checkoutCalls = (state.checkoutCalls || 0) + 1;
+      return r.fulfill({ status: 500, json: { error: "Signup must not start checkout" } });
+    });
+  },
+}, async ({ go, page, has, fail, state }) => {
+  await go("/membership?signup=1");
+  await page.getByRole("heading", { name: "Create your free account" }).waitFor();
+  if (!(await has("No card required")) || !(await has("never converts to a paid plan automatically"))) fail("missing free signup terms");
+  if (!(await has("Current prices couldn’t be loaded"))) fail("cannot tell that pricing failed");
+  if (await has("$5") || await has("$20")) fail("invented prices while the quote was unavailable");
+  await page.getByRole("button", { name: "Retry prices" }).click();
+  const prices = page.getByRole("region", { name: "Current Premium prices" });
+  await prices.getByText("$7.99", { exact: true }).waitFor();
+  if (!(await prices.getByRole("button", { name: "Sign in to continue" }).isDisabled())) fail("a guest can start checkout");
+  await page.locator('input[name="email"]').fill("new-signup@example.invalid");
+  await page.locator('input[name="password"]').fill("no-real-password-123");
+  const register = page.getByRole("button", { name: "Register", exact: true });
+  await register.click();
+  if (state.registrations) fail("signup sent without 21+ and terms consent");
+  await page.locator('input[name="legal_consent"]').check();
+  await register.click();
+  await page.getByRole("status").filter({ hasText: /check your email/i }).waitFor();
+  if (state.registrations !== 1 || state.consent !== true || state.checkoutCalls) fail("unexpected signup or checkout requests");
+});
+
 await scenario("slow access check (loading)", { setup: (ctx) => membership(ctx, allowed, { delay: 4000 }) }, async ({ page, has, fail }) => {
   await page.goto(BASE + FEED, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
