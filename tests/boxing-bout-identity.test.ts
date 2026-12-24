@@ -22,3 +22,24 @@ test("held pregame quotes stay out even if the feed corrects the name or the bou
   const safe = { bout_id: "697362" };
   assert.deepEqual(filterBoxingPrices([{ bout_id: row.id }, safe]), [safe]);
 });
+
+const oldDubai = { id: "880001", home: "Nelvie Tiafack", away: "Seun Salami", starts_at: "2026-12-24T12:00:00Z" };
+const newDubai = { ...oldDubai, id: "880002", away: "Sergio Sarabia", starts_at: "2026-12-24T15:00:00Z" };
+test("Dubai old identity never receives a replacement name or price; new name alone cannot authorize prices", () => {
+  assert.equal(verifyBoxingBout(oldDubai), null);
+  assert.equal(verifyBoxingBout(newDubai), newDubai);
+  assert.equal(boxingPricesAllowed(oldDubai), false);
+  assert.equal(boxingPricesAllowed(newDubai), false);
+  assert.equal(boxingPricesAllowed({ ...newDubai, away: newDubai.home, home: newDubai.away }), false);
+  assert.equal(boxingPricesAllowed({ ...newDubai, id: oldDubai.id }), false);
+  // A nearby revised listed start must not silently reopen the held matchup.
+  assert.equal(boxingPricesAllowed({ ...newDubai, starts_at: "2026-12-24T23:30:00Z" }), false);
+  assert.equal(verifyBoxingBout({ ...oldDubai, starts_at: "2026-12-24T23:30:00Z" }), null);
+  const other = { ...oldDubai, starts_at: "2027-02-14T12:00:00Z" };
+  assert.equal(verifyBoxingBout(other), other);
+  assert.equal(boxingPricesAllowed(other), true);
+  const unrelated = { bout_id: "880003" };
+  assert.deepEqual(filterBoxingPrices([
+    { bout_id: oldDubai.id }, { bout_id: newDubai.id }, unrelated
+  ], new Set([unrelated.bout_id])), [unrelated]);
+});

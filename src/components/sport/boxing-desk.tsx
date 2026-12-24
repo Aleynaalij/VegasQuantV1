@@ -32,6 +32,7 @@ import type { LinesState } from "@/lib/use-ufc";
 import type { Fighter } from "@/lib/ufc-card";
 import {
   boutDivision,
+  reviewedBoutDivision,
   boxerCard,
   foldName,
   type ApprovedFighter,
@@ -79,6 +80,7 @@ type Card = {
   a: Fighter;
   b: Fighter;
   division: string | null;
+  divisionSource: string | null;
 };
 
 /**
@@ -109,7 +111,7 @@ export default function BoxingDesk() {
       bouts.map((bout) => {
         const a = boxerCard(bout.away, fighters, now);
         const b = boxerCard(bout.home, fighters, now);
-        return { bout, a, b, division: boutDivision(a, b) };
+        return { bout, a, b, division: boutDivision(a, b, bout), divisionSource: reviewedBoutDivision(bout)?.source ?? null };
       }),
     [bouts, fighters, now],
   );
@@ -518,7 +520,7 @@ function Headliner({
   lines: LinesState;
 }) {
   const { bout, a, b, division } = card;
-  const pricesAllowed = boxingPricesAllowed(bout.id);
+  const pricesAllowed = boxingPricesAllowed(bout);
   const boards = useMemo(
     () => (pricesAllowed ? fightBoard(quotes, bout.id, now) : []),
     [quotes, bout.id, now, pricesAllowed],
@@ -535,6 +537,7 @@ function Headliner({
         Featured fight ·{" "}
         <span className="game-phase">{fightTime(bout.starts_at)}</span>
         {division ? ` · ${division}` : ""}
+        {card.divisionSource && <> · <a href={card.divisionSource} target="_blank" rel="noreferrer">Promoter source</a></>}
       </p>
       <div className="ufc-faceoff">
         {[a, b].map((f, i) => (
@@ -593,7 +596,7 @@ function BoutCard({
 }) {
   const { bout, a, b, division } = card;
   const [open, setOpen] = useState(false);
-  const pricesAllowed = boxingPricesAllowed(bout.id);
+  const pricesAllowed = boxingPricesAllowed(bout);
   const boards = useMemo(
     () => (pricesAllowed ? fightBoard(quotes, bout.id, now) : []),
     [quotes, bout.id, now, pricesAllowed],
@@ -656,6 +659,7 @@ function BoutCard({
       </button>
       {open ? (
         <div className="ufc-bout-body">
+          {card.divisionSource && <p className="ufc-note"><a href={card.divisionSource} target="_blank" rel="noreferrer">Bout division: promoter source</a></p>}
           <Read a={a} b={b} boards={boards} lines={lines} now={now} />
           <Tape a={a} b={b} boxing />
           <HowItEnds a={a} b={b} boxing />
@@ -831,7 +835,7 @@ function Recent({ a, b }: { a: Fighter; b: Fighter }) {
 function BoxingLive({ cards }: { cards: Card[] }) {
   const quotes = useLiveLines(
     "boxing",
-    cards.filter((c) => boxingPricesAllowed(c.bout.id)).map((c) => c.bout.id),
+    cards.filter((c) => boxingPricesAllowed(c.bout)).map((c) => c.bout.id),
   );
   if (!cards.length) return null;
   return (
@@ -847,7 +851,7 @@ function BoxingLive({ cards }: { cards: Card[] }) {
       </header>
       <ul className="live-board-list" tabIndex={0} aria-label="Live fights">
         {cards.map(({ bout: b, a, b: h }) => {
-          const pricesAllowed = boxingPricesAllowed(b.id);
+          const pricesAllowed = boxingPricesAllowed(b);
           const l =
             pricesAllowed && quotes.at
               ? liveLines(quotes.rows, b.id, quotes.at)

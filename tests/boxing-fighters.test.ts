@@ -4,6 +4,7 @@ import {
   BOXER,
   BOXING,
   boutDivision,
+  reviewedBoutDivision,
   boxerCard,
   commonsPhoto,
   fighterIndex,
@@ -414,6 +415,34 @@ test("fighterIndex + boxerCard: an approved profile becomes the UFC-style fighte
   const u = boxerCard("Nobody Known", idx, NOW);
   assert.deepEqual([u.record, u.headshot, u.history.length, u.finish], ["", null, 0, null]);
   assert.equal(boutDivision(f, u), "Super featherweight");
+});
+
+
+test("Dubai reviewed bout class overrides the career division only for the exact pair and event", () => {
+  const unprofiled = boxerCard("Unknown", new Map(), NOW);
+  const wrong = { ...unprofiled, weight: "Light flyweight" };
+  const at = "2026-12-24T19:00:00Z";
+  const pairs = [
+    ["Yokasta Valle", "Brook Sibrian", "Minimumweight"],
+    ["Craig Morgan", "Jahmal Harvey", "Lightweight"],
+    ["Mikaela Mayer", "Chantelle Cameron", "Super welterweight"],
+  ];
+  const divisions = pairs.map(([home, away, expected]) => {
+    const bout = { home, away, starts_at: at };
+    assert.equal(boutDivision(wrong, unprofiled, bout), expected);
+    assert.equal(boutDivision(unprofiled, wrong, { ...bout, home: away.toUpperCase(), away: home }), expected);
+    assert.match(reviewedBoutDivision(bout)?.source ?? "", /^https:\/\/www\.mostvaluablepromotions\.com\//);
+    assert.equal(boutDivision(wrong, wrong, { ...bout, away: "Replacement Fighter" }), null);
+    assert.equal(reviewedBoutDivision({ ...bout, starts_at: "2026-12-25T05:00:00Z" }), null);
+    return boutDivision(wrong, wrong, bout);
+  });
+  assert.deepEqual(divisionChips(divisions), ["Minimumweight", "Lightweight", "Super welterweight"]);
+  assert.equal(wrong.weight, "Light flyweight");
+  const unrelated = { home: "Other A", away: "Other B", starts_at: at };
+  // Date alone does not identify a Dubai event; retain unrelated behavior.
+  assert.equal(boutDivision(wrong, unprofiled, unrelated), "Light flyweight");
+  assert.equal(boutDivision(wrong, wrong, unrelated), "Light flyweight");
+  assert.equal(boutDivision(wrong, unprofiled, { ...unrelated, starts_at: "2027-01-01T00:00:00Z" }), "Light flyweight");
 });
 
 const board = (market: string, rows: { label: string; point?: number; fair: number | null }[]): MarketBoard => ({

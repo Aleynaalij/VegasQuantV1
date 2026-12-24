@@ -256,3 +256,16 @@ test("boxing board: a feed outage keeps the last schedule and marks it stale", (
   assert.equal(boxingStale(NOW - 60000, NOW), false);
   assert.equal(boxingStale(null, NOW), false);
 });
+
+test("Dubai board rejects replaced opponent even when both provider rows arrive in one fresh sync", () => {
+  const now = Date.parse("2026-12-24T11:00:00Z");
+  const old: BoxingBout = {
+    id: "880001", home: "Nelvie Tiafack", away: "Seun Salami",
+    starts_at: "2026-12-24T12:00:00Z", seen_at: "2026-12-24T10:59:00Z", live: false,
+  };
+  const current: BoxingBout = { ...old, id: "880002", away: "Sergio Sarabia", starts_at: "2026-12-24T15:00:00Z" };
+  const unrelated: BoxingBout = { ...old, id: "880003", home: "Unrelated A", away: "Unrelated B" };
+  assert.deepEqual(boxingBoard([old], now), []);
+  assert.deepEqual(boxingBoard([current], now), [current]);
+  assert.deepEqual(boxingBoard([old, current, unrelated], now), [unrelated, current]);
+});

@@ -127,3 +127,20 @@ test("Davis and Haney credits require exact approved articles", () => {
   assert.equal(fighters.get("gervonta davis")?.photo?.author, "SlothyHiggins");
   assert.equal(fighters.get("devin haney")?.photo?.license, "CC BY 3.0");
 });
+
+test("Dubai calendar reflects the promoter replacement, deduplicates both names and keeps other dates", () => {
+  const prefix = '"dateModified":"2026-12-23T22:00Z"<h2>Full schedule:</h2><h3>Dec. 24: Dubai, UAE</h3>';
+  const old = "<li>Nelvie Tiafack vs. Seun Salami, 8 rounds</li>";
+  const current = "<li>Nelvie Tiafack vs. Sergio Sarabia, 8 rounds</li>";
+  const other = "<li>Errol Zimmerman vs. Alistair Overeem</li>";
+  const future = "<h3>Jan. 2: Tokyo</h3>" + old;
+  for (const body of [old, current, old + current, current + old]) {
+    const items = boxingSchedule(prefix + body + other + future, Date.parse("2026-12-24T11:00Z"));
+    assert.deepEqual(items.map((i) => [i.title, i.date]), [
+      ["Nelvie Tiafack vs. Sergio Sarabia", "2026-12-24"],
+      ["Errol Zimmerman vs. Alistair Overeem", "2026-12-24"],
+      ["Nelvie Tiafack vs. Seun Salami", "2027-01-02"],
+    ]);
+    assert.equal(items[0].url, "https://www.mostvaluablepromotions.com/event/paul-vs-doumbe/");
+  }
+});
