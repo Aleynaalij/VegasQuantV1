@@ -48,6 +48,14 @@ export function weekly(games: MatchupGame[], now: number, slug: string | null) {
   );
 }
 
+/** Upcoming weather coverage is scoped to the input slate (full or visible). */
+export function weatherWindow(games: MatchupGame[], now: number) {
+  return games.filter((game) => {
+    const kickoff = Date.parse(game.kickoff);
+    return !game.kickoff_tbd && kickoff > now && kickoff <= now + 36 * 3600000;
+  });
+}
+
 type Outcome = { name: string; price: number; point?: number };
 export type Stored = {
   game_id: string;
@@ -164,4 +172,13 @@ export function snapshot(g: MatchupGame, rows: Stored[], now: number) {
     }
   }
   return result;
+}
+
+// A published research quote is historical; the eight-hour publication window
+// is an upper bound for desk actions, not a representation of current pricing.
+export function researchQuoteHold(row: { kind: string; quote: string | null; quote_observed_at: string | null }, now: number): string | null {
+  if (row.kind !== "RESEARCH") return null;
+  const observed = Date.parse(row.quote_observed_at || "");
+  if (!row.quote || !Number.isFinite(observed) || observed > now) return "Unverified quote";
+  return now - observed > 8 * 3600000 ? "Stale quote" : null;
 }
