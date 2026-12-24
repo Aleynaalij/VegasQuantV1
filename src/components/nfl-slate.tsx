@@ -190,13 +190,17 @@ export default function NflSlate({
   useEffect(() => {
     if (slug && g?.slug === slug && window.location.hash === "#home-games")
       // Pregame member props sit in the game card; otherwise the sheet
-      // carries the full board and the Game Room link.
+      // carries the full board and the Game Room link. Membership resolves
+      // after the first render, so decide again then: the props replace a
+      // sheet opened while access was still loading.
       requestAnimationFrame(() => {
         const props = document.getElementById("home-game-" + slug);
-        if (props) props.scrollIntoView({ block: "start" });
-        else setExpanded(true);
+        if (props) {
+          setExpanded(false);
+          props.scrollIntoView({ block: "start" });
+        } else setExpanded(true);
       });
-  }, [slug, g?.slug]);
+  }, [slug, g?.slug, member]);
   function select(game: MatchupGame) {
     const url = new URL(window.location.href);
     url.searchParams.set("game", game.slug);
