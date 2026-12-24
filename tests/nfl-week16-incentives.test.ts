@@ -148,10 +148,10 @@ test("Week 16 · milestones unchanged, no backdating or duplicate thresholds, 7a
     rows.filter((r) => r.milestone),
     reports(incentiveReview16 - 1),
   );
-  assert.equal(new Set(rows.map((r) => r.id)).size, 58);
+  assert.equal(new Set(rows.map((r) => r.id)).size, 61);
   assert.equal(
     new Set(rows.map((r) => [r.player, r.metric, r.threshold].join("/"))).size,
-    58,
+    61,
   );
   assert.equal(new Set(targets.map((r) => r.player)).size, 14);
   assert.equal(targets.length, 28);

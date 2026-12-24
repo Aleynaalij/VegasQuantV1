@@ -615,7 +615,10 @@ const week16Groups: Group<keyof typeof week16Games>[] = [
     team: "BUF",
     room: "BUFDEN",
     athlete: "3918298",
-    targets: [["rushingTouchdowns", 13, 12, "O.J. Simpson (1973)"]],
+    targets: [
+      ["rushingTouchdowns", 13, 12, "O.J. Simpson (1973)"],
+      ["passingTouchdowns", 26, 24, "Josh Allen (2025)"],
+    ],
   },
   {
     player: "Bryce Young",
@@ -715,7 +718,18 @@ const week16Groups: Group<keyof typeof week16Games>[] = [
     team: "DET",
     room: "NYGDET",
     athlete: "4429795",
-    targets: [["rushingYards", 1471, 1470, "Barry Sanders (1989)"]],
+    targets: [
+      ["rushingYards", 1471, 1470, "Barry Sanders (1989)"],
+      ["rushingTouchdowns", 21, 19, "Larry Johnson (2005)"],
+    ],
+  },
+  {
+    player: "Trevor Lawrence",
+    slug: "trevor-lawrence",
+    team: "JAX",
+    room: "JAXDAL",
+    athlete: "4360310",
+    targets: [["passingTouchdowns", 24, 23, "Blake Bortles (2016)"]],
   },
   {
     player: "C.J. Stroud",
