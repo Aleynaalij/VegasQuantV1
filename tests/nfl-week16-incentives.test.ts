@@ -280,6 +280,28 @@ test("Week 16 · scrimmage yards and total TDs sum the rushing and receiving row
   // Two rushing rows for one athlete are ambiguous, so nothing counts.
   const doubled = { ...box, credits: [box.credits[0], ...box.credits] };
   assert.equal(counter(walker, doubled, undefined, box.observed).current, null);
+  // A receiving row whose yards could not be read is unknown, not zero.
+  const garbled = {
+    ...box,
+    credits: [
+      box.credits[0],
+      {
+        team: "KC",
+        player: walker.athlete,
+        stats: { receptions: 1, receivingTouchdowns: 0 },
+      },
+    ],
+  };
+  assert.equal(counter(walker, garbled, undefined, box.observed).current, null);
+  const blank = {
+    ...box,
+    credits: [box.credits[0], { team: "KC", player: walker.athlete, stats: {} }],
+  };
+  assert.equal(counter(walker, blank, undefined, box.observed).current, null);
+  // An earlier complete reading is kept rather than overwritten.
+  const good = counter(walker, box, undefined, box.observed);
+  const later = { ...garbled, observed: box.observed + 1 };
+  assert.equal(counter(walker, later, good.last, later.observed).current, 1350);
   const minBox = {
     ...box,
     event: hock.event,

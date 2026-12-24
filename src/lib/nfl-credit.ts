@@ -21,6 +21,12 @@ export const derived: Partial<Record<Metric, Metric[]>> = {
   scrimmageYards: ["rushingYards", "receivingYards"],
   totalTouchdowns: ["rushingTouchdowns", "receivingTouchdowns"],
 };
+// The box table each derived part is read from. A row that carries a sibling
+// but not the part had an unreadable value, which is unknown, never zero.
+export const tables: Metric[][] = [
+  ["rushingYards", "rushingTouchdowns"],
+  ["receptions", "receivingYards", "receivingTouchdowns"],
+];
 export const providerId = z.string().regex(/^[1-9]\d{0,14}$/);
 const team = z.object({
   id: providerId,

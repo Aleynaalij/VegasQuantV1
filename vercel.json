@@ -10,6 +10,7 @@
       "codex/nfl-w16-incentives": false,
       "claude/nfl-week16-milestones": false,
       "claude/nfl-week16-missing-incentives": false,
+      "claude/nfl-derived-unknown-parts": false,
       "claude/coppa-form": false,
       "claude/odds-api-caps": false,
       "claude/goals-markets": false,

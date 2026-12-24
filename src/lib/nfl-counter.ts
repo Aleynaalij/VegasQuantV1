@@ -1,6 +1,12 @@
 import { nflTeamCode } from "./nfl-teams";
 import { z } from "zod";
-import { derived, markets, providerId, type CreditBox } from "./nfl-credit";
+import {
+  derived,
+  markets,
+  providerId,
+  tables,
+  type CreditBox,
+} from "./nfl-credit";
 
 const count = z.number().int().nonnegative();
 const official = z
@@ -197,8 +203,25 @@ export function counter(
     const parts = (derived[b.metric] ?? [b.metric]).map((m) =>
       entries.filter((c) => c.stats[m] !== undefined).map((c) => c.stats[m]!),
     );
+    // A listed row with an unreadable part, or no readable stat at all, makes
+    // the combined value unknown instead of silently counting that part as 0.
+    const unreadable =
+      b.metric in derived &&
+      entries.some(
+        (c) =>
+          !Object.keys(c.stats).length ||
+          derived[b.metric]!.some(
+            (m) =>
+              c.stats[m] === undefined &&
+              tables
+                .find((t) => t.includes(m))!
+                .some((k) => c.stats[k] !== undefined),
+          ),
+      );
     const credit =
-      parts.every((v) => v.length <= 1) && parts.some((v) => v.length === 1)
+      !unreadable &&
+      parts.every((v) => v.length <= 1) &&
+      parts.some((v) => v.length === 1)
         ? parts.reduce((sum, v) => sum + (v[0] ?? 0), 0)
         : undefined;
     if (
