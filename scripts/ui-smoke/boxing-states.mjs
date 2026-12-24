@@ -76,9 +76,18 @@ await desk("Dubai replacement and bout classes", [
 ], async (page) => {
   await page.getByRole("tab", { name: /Schedule/ }).waitFor({ timeout: 15000 });
   await page.getByRole("tab", { name: /Schedule/ }).click();
-  const cards = page.locator("li.ufc-bout");
+  // DeskTabs retains previously visited panels in the DOM with the hidden attribute.
+  // Verify both views, but count only the active schedule (not its hidden duplicates).
+  const schedule = page.locator("#desk-panel-boxing-schedule");
+  await schedule.waitFor({ state: "visible" });
+  const cards = schedule.locator("li.ufc-bout");
   assert.equal(await cards.count(), 4);
-  assert.doesNotMatch(await page.locator("body").innerText(), /Seun Salami/);
+  assert.doesNotMatch(await schedule.innerText(), /Seun Salami/);
+  const night = page.locator("#desk-panel-boxing-tonight");
+  if (await night.count()) {
+    assert.doesNotMatch(await night.textContent(), /Seun Salami/);
+    assert.match(await night.textContent(), /Sergio Sarabia/);
+  }
   const held = cards.filter({ hasText: "Sergio Sarabia" });
   assert.match(await held.innerText(), /Prices unavailable/);
   await held.locator("button.ufc-bout-head").click();
