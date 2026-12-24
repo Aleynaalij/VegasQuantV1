@@ -74,6 +74,28 @@ jobs:
           node scripts/ui-smoke/auth-flows.mjs
           node scripts/ui-smoke/save-share-recovery.mjs
           node scripts/ui-smoke/records-membership.mjs
+      - name: Verify Burgundy NFL weather filters on phone and desktop
+        env:
+          VQ_BURGUNDY_PREVIEW: "1"
+          LIVE_SCORES_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NFL_WEATHER_SMOKE: "1"
+          UI_SMOKE_URL: http://127.0.0.1:3102
+        run: |
+          if ! curl -s -o /dev/null http://127.0.0.1:54321/; then
+            node scripts/ui-smoke/stub.mjs &
+            for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:54321/ && break; sleep 1; done
+          fi
+          npx next dev --webpack -H 127.0.0.1 -p 3102 &
+          DEV_PID=$!
+          trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 30); do
+            if curl --max-time 60 -fsS -o /dev/null "$UI_SMOKE_URL/nfl"; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = "1"
+          node scripts/ui-smoke/nfl-game.mjs
       - name: Verify production owner preview stays dark
         run: bash scripts/ui-smoke/production-owner-dark.sh
       - name: Save NHL chart phone and desktop previews

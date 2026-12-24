@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { weekly, near, snapshot, type Stored } from "../src/lib/nfl-slate";
+import { weekly, weatherWindow, researchQuoteHold, near, snapshot, type Stored } from "../src/lib/nfl-slate";
 import type { MatchupGame } from "../src/lib/matchups";
 const now = Date.parse("2026-12-13T13:00:00Z");
 const game: MatchupGame = {
@@ -41,6 +41,18 @@ test("weekly selector stays NFL only, includes Thursday and respects a valid nex
   const games: MatchupGame[] = [next, game, { ...game, sport: "nba" }, early];
   assert.deepEqual(weekly(games, now, null), [early, game]);
   assert.deepEqual(weekly(games, now, "next"), [next]);
+});
+test("weather window only includes selectable games from the given slate", () => {
+  const other = { ...game, id: "b", kickoff: new Date(now + 36 * 3600000).toISOString() };
+  const fullSlate = [
+    game, other,
+    { ...game, id: "past", kickoff: new Date(now).toISOString() },
+    { ...game, id: "late", kickoff: new Date(now + 36 * 3600000 + 1).toISOString() },
+    { ...game, id: "tbd", kickoff_tbd: true },
+  ];
+  assert.deepEqual(weatherWindow(fullSlate, now), [game, other]);
+  assert.deepEqual(weatherWindow(fullSlate.filter(g => g.id === "b"), now), [other]);
+  assert.deepEqual(weatherWindow([], now), []);
 });
 test("the no-vig split is team matched, pregame and never revives a withdrawn pair", () => {
   const read = snapshot(game, [row], now).h2h!;
@@ -136,4 +148,13 @@ test("postseason Week 1 excludes the same season's September Week 1", () => {
     ),
     [playoff, monday],
   );
+});
+
+test("published research quote hold fails closed on missing, future or stale evidence", () => {
+  const leg = { kind: "RESEARCH", quote: "-110", quote_observed_at: new Date(now - 8 * 3600000).toISOString() };
+  assert.equal(researchQuoteHold(leg, now), null);
+  assert.equal(researchQuoteHold(leg, now + 1), "Stale quote");
+  for (const bad of [null, "bad", new Date(now + 1).toISOString()]) assert.equal(researchQuoteHold({...leg, quote_observed_at: bad}, now), "Unverified quote");
+  assert.equal(researchQuoteHold({...leg, quote: null}, now), "Unverified quote");
+  assert.equal(researchQuoteHold({...leg, kind: "OFFICIAL"}, now + 1), null);
 });
