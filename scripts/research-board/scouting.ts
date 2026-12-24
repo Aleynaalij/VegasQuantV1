@@ -153,14 +153,31 @@ export function scoutFactory(
           ? "carries"
           : "targets";
     const activeGames = typeof h === "string" ? [] : h.games.slice(0, 5);
-    const volumes = activeGames.flatMap((x) => {
-      const r = ownRows.find(
-        (r) => Number(r.season) === x.season && Number(r.week) === x.week,
-      );
-      const n = number(r?.[volumeKey]);
-      return n === null ? [] : [n];
-    });
+    const previousGames = typeof h === "string" ? [] : h.games.slice(5, 10);
+    // Compare only unique, observed opportunities on the same team in this season.
+    // Missing weekly values, duplicate rows, trades and cross-season samples are not zeros.
+    const window = (games: typeof activeGames) => {
+      const seen = new Set<string>();
+      return games.flatMap((x) => {
+        const key = `${x.season}|${x.week}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        const matches = ownRows.filter(
+          (r) => Number(r.season) === x.season && Number(r.week) === x.week,
+        );
+        const r = matches[0];
+        if (matches.length !== 1 || x.season !== g.season || !team ||
+            teamCode(r.team || "") !== team) return [];
+        const n = number(r[volumeKey]);
+        return n === null || n < 0 || !Number.isInteger(n) ? [] : [n];
+      });
+    };
+    const volumes = window(activeGames);
+    const previousVolumes = window(previousGames);
     const volume = volumes.length === 5 ? rounded(mean(volumes)) : null;
+    const previousVolume = previousVolumes.length === 5 ? rounded(mean(previousVolumes)) : null;
+    const opportunityChange = volume !== null && previousVolume !== null
+      ? rounded(mean(volumes) - mean(previousVolumes)) : null;
     const matched = injuries
       .filter(
         (i) =>
@@ -212,7 +229,10 @@ export function scoutFactory(
         : "Defense comparison unavailable.",
       volume !== null
         ? `Recent opportunity: ${volume} ${volumeKey}/game over 5 appearances; not a usage forecast.`
-        : "Recent opportunity sample incomplete.",
+        : `Recent opportunity sample incomplete (${volumes.length}/5 same-team current-season appearances).`,
+      opportunityChange !== null
+        ? `Opportunity trend: previous five ${previousVolume} vs recent five ${volume} ${volumeKey}/game (${opportunityChange > 0 ? "+" : ""}${opportunityChange}); descriptive only.`
+        : `Opportunity trend unavailable (${previousVolumes.length}/5 prior same-team current-season appearances).`,
       comparable.length >= 3
         ? `Against defenses in the same pregame allowance quartile: ${comparableCleared}/${comparable.length} cleared this target.`
         : `Comparable-defense sample thin (${comparable.length}); no matchup hit-rate claim.`,
@@ -226,6 +246,7 @@ export function scoutFactory(
       evidenceCount,
       matchup,
       volume,
+      opportunity: { metric: volumeKey, recentSample: volumes.length, previousSample: previousVolumes.length, previousAverage: previousVolume, change: opportunityChange },
       comparableSample: comparable.length,
       comparableCleared,
       risky,

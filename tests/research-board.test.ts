@@ -103,3 +103,16 @@ test("targets too small to say anything about the read are skipped", () => {
   const markets = quotedLines(game, tiny).map((l) => `${l.player} ${l.market}`).sort();
   assert.deepEqual(markets, ["Some Back Full game · 15+ rushing yards", "Some Quarterback Full game · 150+ passing yards"]);
 });
+
+test("exact-line market watch is published as descriptive context without changing the selection", () => {
+  const earlier = snap("FanDuel","player_rush_yds_alternate",[{name:"Over",description:"James Cook",point:59.5,price:-150}],"2026-10-17T09:00:00Z");
+  const before = gameLegs(game,observations,merged,at).find(l=>l.metric==="rushing_yards")!;
+  const after = gameLegs(game,[...observations,earlier],merged,at).find(l=>l.metric==="rushing_yards")!;
+  assert.equal(after.price,before.price);
+  assert.equal(after.edge,before.edge);
+  const result = candidate(after);
+  assert.match(result.why,/same-line FanDuel price -150 → -200/);
+  assert.match(result.why,/Price movement is not model confidence/);
+  assert.equal(result.research_evidence.market_context?.direction,"shortened");
+  assert.equal(candidate(before).research_evidence.market_context,null);
+});

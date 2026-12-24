@@ -217,3 +217,22 @@ test("forecast briefing rejects uncertain roof, mismatched issue and venue; excl
   );
   assert.equal(weatherRisk(good), false);
 });
+
+test("opportunity trend requires two complete same-team windows and excludes duplicates", () => {
+  const earlier = Array.from({length:5},(_,j)=>({
+    ...rows[rows.length-1], week:String(j+6), targets:"4",
+  }));
+  const full = [...rows,...earlier];
+  const s = scoutFactory(full,[],new Map(),now)(leg);
+  assert.deepEqual(s.opportunity,{metric:"targets",recentSample:5,previousSample:5,previousAverage:4,change:3});
+  assert.match(s.notes.join(" "), /previous five 4 vs recent five 7/);
+  for(const bad of [
+    [...rows,...earlier.map((r,i)=>i===0?{...r,team:"NYJ"}:r)],
+    [...rows,...earlier.map((r,i)=>i===0?{...r,targets:""}:r)],
+    [...full,earlier[0]],
+  ]) {
+    const result = scoutFactory(bad,[],new Map(),now)(leg);
+    assert.equal(result.opportunity.change,null);
+    assert.match(result.notes.join(" "), /Opportunity trend unavailable/);
+  }
+});

@@ -47,7 +47,7 @@ export function wantedLine(c: Pick<Contract, "operator" | "threshold">) {
 }
 
 /** Exact-line prices for the contract in one snapshot, or null when the snapshot is ambiguous. */
-function snapshotPrice(
+export function snapshotPrice(
   c: Pick<Contract, "player" | "metric" | "operator" | "threshold">,
   o: Observation,
 ) {
