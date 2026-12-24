@@ -19,7 +19,11 @@ const firstGame = {
   slot: "Sunday International",
   week: 6,
 };
+// The production-like smoke server intentionally keeps the Burgundy preview off.
+// The separate local development server opts into that presentation, where the
+// selected-game weather rail and the embedded scouting controls actually exist.
 const weatherOnly = process.env.NFL_WEATHER_SMOKE === "1";
+if (weatherOnly) assert.equal(new URL(base).hostname, "127.0.0.1", "Weather fixtures require a local Burgundy server");
 for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
   let game = { ...firstGame };
   const ctx = await browser.newContext({ viewport: { width, height: 950 } });
@@ -93,8 +97,15 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
     await research.waitFor({ state: "visible" });
     await research.getByRole("heading", { name: "Player research" }).waitFor();
     // The framed desk scopes research to the selected game; the classic list covers every game.
-    if (await research.getByRole("group", { name: "Research scope" }).count())
-      assert.equal(await research.getByRole("button", { pressed: true }).innerText(), "NE @ NYJ");
+    const scope = research.getByRole("group", { name: "Research scope" });
+    if (weatherOnly) {
+      await page.getByRole("heading", { name: "NFL Desk", exact: true }).waitFor();
+      await scope.waitFor();
+      await scope.getByRole("button", { name: "NE @ NYJ", pressed: true }).waitFor();
+    } else {
+      assert.equal(await page.getByRole("heading", { name: "NFL Desk", exact: true }).count(), 0);
+      assert.equal(await scope.count(), 0);
+    }
     await research.getByRole("searchbox").waitFor();
     assert.equal(await page.getByRole("tab", { name: "Research", exact: true }).count(), 0);
     // Old research links forward to that section and keep their filters.
@@ -104,73 +115,82 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       assert.equal(new URL(page.url()).hash, "#nfl-research");
       assert.equal(await page.locator("#nfl-research").getByRole("searchbox").inputValue(), "Sample");
     }
-    // Two upcoming synthetic games with distinct weather states. Both must
-    // select the matching game; the framed desk's search must also scope the rollup.
-    deskGames = [
-      { ...deskGames[0], kickoff: "2026-12-24T18:00:00Z", roof: "Indoor" },
-      { ...deskGames[0], id: "61540d6c-f8d0-4e74-9286-4c83b9e2d3f9",
-        slug: "hou-jax-weather-fixture", kickoff: "2026-12-24T20:00:00Z",
-        away_team: "Houston Texans", home_team: "Jacksonville Jaguars", roof: "Outdoor" },
-    ];
-    await page.route("**/rest/v1/published_legs*", async route => {
-      if (!new URL(route.request().url()).searchParams.get("select")?.includes("quote_observed_at"))
-        return route.continue();
-      const event = deskGames[0];
-      return route.fulfill({json: [{
-        leg_key: "synthetic:stale-research", name: "Sample Receiver",
-        game_id: event.id, kind: "RESEARCH", market: "Over 19.5 receiving yards",
-        quote: "-150 FanDuel", quote_observed_at: new Date(at.getTime() - 9 * 3600000).toISOString(),
-        expires_at: event.kickoff, result: null, copy_text: "Sample Receiver Over 19.5 receiving yards",
-        gambly_url: "https://example.com/synthetic", why: "Synthetic fixture", risk: "Synthetic fixture"
-      }]});
-    });
-    await page.goto(base + "/nfl?tab=games");
-    const coverage = page.locator("details").filter({
-      has: page.getByText("Game-day weather", { exact: true }),
-    });
-    await coverage.locator("summary").click();
-    const indoor = coverage.getByRole("button", { name: /NE @ NYJ/ });
-    const outdoor = coverage.getByRole("button", { name: /HOU @ JAX/ });
-    await indoor.waitFor();
-    await outdoor.waitFor();
-    assert.match(await indoor.innerText(), /Listed indoor/);
-    assert.match(await outdoor.innerText(), /Not verified/);
-    const chooseWeather = async (button, game, heading) => {
-      await button.click();
-      await page.waitForURL(u => u.searchParams.get("game") === game.slug);
-      await page.getByRole("heading", { name: "Head-to-head · " + heading }).waitFor();
-      assert.equal(await button.getAttribute("aria-pressed"), "true");
-    };
-    await chooseWeather(outdoor, deskGames[1], "HOU @ JAX");
-    await chooseWeather(indoor, deskGames[0], "NE @ NYJ");
-    const stale = page.getByRole("button", {name: /Sample Receiver.*Show details/});
-    await stale.waitFor();
-    assert.match(await stale.innerText(), /RECHECK · Stale quote/);
-    assert.equal(await page.getByRole("button", {name: "Copy 0 legs"}).isDisabled(), true);
-    await stale.click();
-    const staleDetail = page.locator(".vq-prop-detail");
-    assert.equal(await staleDetail.getByRole("button", {name: "Add to your lay"}).count(), 0);
-    assert.equal(await staleDetail.getByRole("button", {name: "Tail paused · recheck"}).isDisabled(), true);
-    assert.equal(await staleDetail.getByRole("link", {name: /Gambly/i}).count(), 0);
-    const matchupSearch = page.getByRole("searchbox", { name: "Search NFL matchups" });
-    if (weatherOnly && width >= 1440)
-      await matchupSearch.waitFor({ state: "visible" });
-    if (await matchupSearch.isVisible()) {
-      await matchupSearch.fill("Houston");
-      await indoor.waitFor({ state: "detached" });
-      await outdoor.waitFor();
-      assert.match(await coverage.locator("summary").innerText(), /0 indoor/);
-      await chooseWeather(outdoor, deskGames[1], "HOU @ JAX");
-      await matchupSearch.fill("no matching fixture");
-      await coverage.waitFor({ state: "detached" });
-      await page.getByText("No matching games.", { exact: true }).waitFor();
-      await matchupSearch.fill("");
+    // Run the full weather and stale-quote regression only on its explicit
+    // Burgundy server. Missing UI there remains a hard failure at both widths.
+    if (weatherOnly) {
+      // Two upcoming synthetic games with distinct weather states. Both must
+      // select the matching game; the framed desk's search must also scope the rollup.
+      deskGames = [
+        { ...deskGames[0], kickoff: "2026-12-24T18:00:00Z", roof: "Indoor" },
+        { ...deskGames[0], id: "61540d6c-f8d0-4e74-9286-4c83b9e2d3f9",
+          slug: "hou-jax-weather-fixture", kickoff: "2026-12-24T20:00:00Z",
+          away_team: "Houston Texans", home_team: "Jacksonville Jaguars", roof: "Outdoor" },
+      ];
+      await page.route("**/rest/v1/published_legs*", async route => {
+        if (!new URL(route.request().url()).searchParams.get("select")?.includes("quote_observed_at"))
+          return route.continue();
+        const event = deskGames[0];
+        return route.fulfill({json: [{
+          leg_key: "synthetic:stale-research", name: "Sample Receiver",
+          game_id: event.id, kind: "RESEARCH", market: "Over 19.5 receiving yards",
+          quote: "-150 FanDuel", quote_observed_at: new Date(at.getTime() - 9 * 3600000).toISOString(),
+          expires_at: event.kickoff, result: null, copy_text: "Sample Receiver Over 19.5 receiving yards",
+          gambly_url: "https://example.com/synthetic", why: "Synthetic fixture", risk: "Synthetic fixture"
+        }]});
+      });
+      await page.goto(base + "/nfl?tab=games");
+      const coverage = page.locator("details").filter({
+        has: page.getByText("Game-day weather", { exact: true }),
+      });
       await coverage.locator("summary").click();
+      const indoor = coverage.getByRole("button", { name: /NE @ NYJ/ });
+      const outdoor = coverage.getByRole("button", { name: /HOU @ JAX/ });
       await indoor.waitFor();
+      await outdoor.waitFor();
+      assert.match(await indoor.innerText(), /Listed indoor/);
+      assert.match(await outdoor.innerText(), /Not verified/);
+      const chooseWeather = async (button, game, heading) => {
+        await button.click();
+        await page.waitForURL(u => u.searchParams.get("game") === game.slug);
+        await page.getByRole("heading", { name: "Head-to-head · " + heading }).waitFor();
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+      };
+      await chooseWeather(outdoor, deskGames[1], "HOU @ JAX");
       await chooseWeather(indoor, deskGames[0], "NE @ NYJ");
-      console.log(`NFL filtered weather selection @${width}: passed.`);
+      const stale = page.getByRole("button", {name: /Sample Receiver.*Show details/});
+      await stale.waitFor();
+      assert.match(await stale.innerText(), /RECHECK · Stale quote/);
+      assert.equal(await page.getByRole("button", {name: "Copy 0 legs"}).isDisabled(), true);
+      await stale.click();
+      const staleDetail = page.locator(".vq-prop-detail");
+      assert.equal(await staleDetail.getByRole("button", {name: "Add to your lay"}).count(), 0);
+      assert.equal(await staleDetail.getByRole("button", {name: "Tail paused · recheck"}).isDisabled(), true);
+      assert.equal(await staleDetail.getByRole("link", {name: /Gambly/i}).count(), 0);
+      const matchupSearch = page.getByRole("searchbox", { name: "Search NFL matchups" });
+      if (width >= 1440) {
+        await matchupSearch.waitFor({ state: "visible" });
+        await matchupSearch.fill("Houston");
+        await indoor.waitFor({ state: "detached" });
+        await outdoor.waitFor();
+        assert.match(await coverage.locator("summary").innerText(), /0 indoor/);
+        await chooseWeather(outdoor, deskGames[1], "HOU @ JAX");
+        await matchupSearch.fill("no matching fixture");
+        await coverage.waitFor({ state: "detached" });
+        await page.getByText("No matching games.", { exact: true }).waitFor();
+        await matchupSearch.fill("");
+        await coverage.locator("summary").click();
+        await indoor.waitFor();
+        await chooseWeather(indoor, deskGames[0], "NE @ NYJ");
+        console.log(`NFL filtered weather selection @${width}: passed.`);
+      }
+      assert.ok(await page.evaluate(() =>
+        document.documentElement.scrollWidth <= window.innerWidth + 1
+      ), `NFL weather desk overflows at ${width}px`);
+      console.log(`NFL weather row selection and viewport @${width}: passed.`);
+    } else {
+      assert.equal(await page.getByText("Game-day weather", { exact: true }).count(), 0);
+      console.log(`NFL classic desk @${width}: preview weather rail not mounted (expected).`);
     }
-    console.log(`NFL weather row selection @${width}: passed.`);
     await incentiveContext.close();
     console.log(`NFL Week 16 incentive sheet @${width}: all 28 targets passed.`);
     console.log(`NFL desk research @${width}: in the Games tab, game-scoped, old links forward.`);
