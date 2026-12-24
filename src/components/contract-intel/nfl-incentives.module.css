@@ -340,3 +340,13 @@ section.kick {
   border-radius: 0 0 12px 12px !important;
   color: #ffd87f !important;
 }
+.radar article.cleared {
+  opacity: 0.62;
+}
+.radar article.cleared summary strong {
+  color: #48df91;
+}
+.radar article.cleared summary strong svg:first-child {
+  vertical-align: -2px;
+  margin-right: 3px;
+}

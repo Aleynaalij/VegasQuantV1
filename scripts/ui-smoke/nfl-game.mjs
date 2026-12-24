@@ -79,6 +79,11 @@ for (const width of [390, 1280]) {
     assert.match((await sheet.textContent()) ?? "", /611 \/ 600/);
     assert.match((await sheet.textContent()) ?? "", /Scrimmage yards/);
     assert.match((await sheet.textContent()) ?? "", /Total TDs/);
+    // Targets cleared in Week 15 are checked off at the bottom.
+    const labels = await sheet.locator("article summary strong").allTextContents();
+    const firstCleared = labels.findIndex(t => t.includes("Cleared"));
+    assert.equal(labels.filter(t => t.includes("Cleared")).length, 5);
+    assert.ok(labels.slice(firstCleared).every(t => t.includes("Cleared")));
     assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await incentiveContext.close();
     console.log(`NFL Week 16 incentive sheet @${width}: all 28 targets passed.`);
