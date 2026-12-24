@@ -437,6 +437,9 @@
     font-size: clamp(30px, 2.6vw, 42px);
     text-transform: uppercase;
   }
+  .home3.hr .hh-card h2[data-long] {
+    font-size: clamp(24px, 2vw, 32px);
+  }
   .home3.hr .hr-dealer .h3-heading h2 {
     font-size: 22px;
   }

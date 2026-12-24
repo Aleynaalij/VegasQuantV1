@@ -29,7 +29,7 @@ const headlines = [
   {
     id: id(3), kind: "custom", sport: "other", headline: "Fixture boxer wins the title by decision",
     dek: "Scores 116-112 on all three cards.", player: null, athlete_id: null,
-    link: null, source_url: "https://example.com/fixture-fight",
+    link: "/boxing", source_url: "https://example.com/fixture-fight",
   },
 ];
 const queue = [
@@ -135,6 +135,11 @@ try {
         const source = custom.locator('a:has-text("Source")');
         assert.equal(await source.getAttribute("href"), "https://example.com/fixture-fight");
         assert.match(await source.getAttribute("rel"), /noopener/);
+        // A fight story has no licensed photo: it draws gloves instead, and loads no image.
+        assert.equal(await custom.locator(".hh-fight svg").count(), 1);
+        assert.equal(await custom.locator(".hh-art img").count(), 0);
+        assert.match(await custom.locator(".hh-eyebrow").innerText(), /Headline · Boxing/i);
+        assert.match(await custom.locator(".hh-action").innerText(), /Open Boxing desk/);
         // One lead story: while approved headlines show, Home's computed headliner steps aside.
         await p.waitForFunction(() => !document.querySelector(".h3-headliner"));
         await hero.locator(".hh-dots button").nth(2).click();

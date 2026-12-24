@@ -39,8 +39,12 @@ test("headlines: ESPN headshot by athlete id, team logos otherwise", () => {
   const cards = parseHeadlines([
     { id: "00000000-0000-4000-8000-000000000001", kind: "custom", sport: "nba", headline: "Sample sheet builder is live", link: "/nba/cheat-sheet" },
     { id: "00000000-0000-4000-8000-000000000002", kind: "custom", sport: "nba", headline: "Sample story without art", link: "/nba/cheat-sheets-archive" },
+    { id: "00000000-0000-4000-8000-000000000003", kind: "custom", sport: "other", headline: "Sample fighter wins", player: "Sample Fighter", link: "/boxing" },
+    { id: "00000000-0000-4000-8000-000000000004", kind: "custom", sport: "other", headline: "Sample card result", link: "/ufc?event=1" },
+    { id: "00000000-0000-4000-8000-000000000005", kind: "custom", sport: "other", headline: "Sample boxing archive", link: "/boxingarchive" },
   ]);
-  assert.deepEqual(cards.map((c) => c.art), ["cheat-sheet", null]);
+  assert.deepEqual(cards.map((c) => c.art), ["cheat-sheet", null, "fight", "fight", null]);
+  assert.deepEqual(cards.map((c) => c.label), ["NBA", "NBA", "Boxing", "UFC", "Sports"]);
 });
 
 test("headlines: malformed rows are dropped, links stay in-app, sources are https", () => {

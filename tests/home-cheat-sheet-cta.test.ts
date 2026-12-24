@@ -18,5 +18,5 @@ test("a headline linking to a cheat sheet builder says so instead of 'Open desk'
     hero,
     /\/\\\/cheat-sheet\\\/\?\$\/\.test\(h\.link\)\s*\?\s*"Build cheat sheet"/,
   );
-  assert.match(hero, /`Open \$\{SPORT_LABEL\[h\.sport\]\} desk`/);
+  assert.match(hero, /`Open \$\{h\.label\} desk`/);
 });

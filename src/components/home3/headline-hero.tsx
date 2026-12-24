@@ -17,7 +17,6 @@ import {
   KIND_LABEL,
   parseHeadlines,
   sized,
-  SPORT_LABEL,
   type Headline,
 } from "@/lib/home-headlines";
 import "./headline-hero.css";
@@ -27,6 +26,10 @@ const ADVANCE_MS = 7_000;
 const FIRST_ART_WAIT_MS = 1_200;
 const PHOTO = [420, 306] as const;
 const LOGO = 160;
+
+/** Characters past which desktop's uppercase headline steps down a size (Dec 24: four of seven
+ * live headlines were cut off mid-word at three lines). */
+const LONG_HEADLINE = 44;
 
 /** The art a card draws, at the size it draws it. */
 function artUrls(h: Headline) {
@@ -155,16 +158,19 @@ export default function HeadlineHero({
             <div className="hh-copy">
               <span className="hh-eyebrow">
                 <i aria-hidden="true" />
-                {KIND_LABEL[h.kind]} · {SPORT_LABEL[h.sport]}
+                {KIND_LABEL[h.kind]} · {h.label}
               </span>
-              <h2>{h.link ? <Link href={h.link}>{h.headline}</Link> : h.headline}</h2>
+              {/* A long headline steps down a size on desktop so all of it fits in three lines. */}
+              <h2 data-long={h.headline.length > LONG_HEADLINE ? "true" : undefined}>
+                {h.link ? <Link href={h.link}>{h.headline}</Link> : h.headline}
+              </h2>
               {h.dek ? <p>{h.dek}</p> : null}
               <div className="hh-foot">
                 {h.link ? (
                   <Link className="hh-action" href={h.link}>
                     {/\/cheat-sheet\/?$/.test(h.link)
                       ? "Build cheat sheet"
-                      : `Open ${SPORT_LABEL[h.sport]} desk`}
+                      : `Open ${h.label} desk`}
                     <span aria-hidden="true"> →</span>
                   </Link>
                 ) : null}
@@ -266,6 +272,7 @@ function Art({ h }: { h: Headline }) {
       </span>
     );
   if (h.art === "cheat-sheet") return <SheetArt />;
+  if (h.art === "fight") return <FightArt />;
   return h.player ? (
     <span className="hh-art hh-initials" aria-hidden="true">
       {faceInitials(h.player)}
@@ -310,6 +317,36 @@ function SheetArt() {
           <circle r="17" />
           <path d="M-7 0.5 -2 5.5 8 -5" />
         </g>
+      </svg>
+    </span>
+  );
+}
+
+/** One glove, fist up, drawn around its own origin: laced cuff, mitt, thumb, knuckle crease, sheen. */
+function Glove({ className, transform }: { className: string; transform: string }) {
+  return (
+    <g transform={transform} className={className}>
+      <rect x="-15" y="22" width="32" height="26" rx="5" className="hh-glove-cuff" />
+      <rect x="-15" y="31" width="32" height="5" className="hh-glove-lace" />
+      <path d="M-25 12C-32-20-20-44 2-44C25-44 33-20 28 6C26 20 19 28 8 29L-13 29C-21 28-24 21-25 12Z" className="hh-glove-mitt" />
+      <path d="M-20 14C-36 14-40-8-30-14C-22-19-12-12-12-2C-12 8-14 14-20 14Z" className="hh-glove-thumb" />
+      <path d="M-12-16C0-11 14-12 25-17" className="hh-glove-seam" />
+      <path d="M-10-32C0-38 12-36 18-26" className="hh-glove-sheen" />
+    </g>
+  );
+}
+
+/** Fight stories (boxing, UFC): two crossed gloves meeting at an impact star, in the card's tint. */
+function FightArt() {
+  return (
+    <span className="hh-art hh-fight" aria-hidden="true">
+      <svg viewBox="0 0 160 160" width="160" height="160">
+        <Glove className="hh-glove-b" transform="translate(108 100) rotate(34) scale(-1 1)" />
+        <Glove className="hh-glove-a" transform="translate(52 100) rotate(-34)" />
+        <path
+          d="M80 24 86 39 101 34 93 47 106 55 90 57 92 73 80 62 68 73 70 57 54 55 67 47 59 34 74 39Z"
+          className="hh-fight-star"
+        />
       </svg>
     </span>
   );
