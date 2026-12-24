@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { researchOnDesk } from "@/lib/nfl-research-route";
+import { researchOnDesk } from "@/lib/desk-research-route";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import { getDeskOrEmpty } from "@/lib/data";
 import DeskApp from "@/components/desk";
@@ -13,7 +13,7 @@ export default async function NflDesk({
 }) {
   const query = await searchParams;
   // The Research tab moved into the Games tab: forward old links there.
-  if (query.tab === "research") redirect(researchOnDesk(query));
+  if (query.tab === "research") redirect(researchOnDesk("nfl", query));
   return (
     <DeskApp
       initial={await getDeskOrEmpty()}

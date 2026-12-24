@@ -21,6 +21,7 @@ import NhlScorers from "./nhl-scorers";
 import NhlShots from "./nhl-shots";
 import { SportRecordsBody } from "./sport-records";
 import { useIsAdmin } from "@/lib/use-admin";
+import DeskResearchSection from "../research/desk-research-section";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
 import { deskStats } from "@/lib/desk-stats";
@@ -30,7 +31,6 @@ import {
   CalendarDays,
   Crosshair,
   Goal,
-  Sparkles,
   TrendingUp,
 } from "lucide-react";
 
@@ -256,6 +256,11 @@ export default function SportDesk({
               edge.
             </p>
           ) : null}
+          {sport === "ncaab" && (
+            <section id="ncaab-reports" aria-label="College basketball reports">
+              <DeskResearch sport="ncaab" />
+            </section>
+          )}
         </>
       ),
     };
@@ -269,12 +274,32 @@ export default function SportDesk({
               overview: true,
               icon: Crosshair,
               panel: (
-                <NhlDashboard
-                  page={page}
-                  now={now}
-                  error={error}
-                  retry={() => setRetry((n) => n + 1)}
-                />
+                <>
+                  <NhlDashboard
+                    page={page}
+                    now={now}
+                    error={error}
+                    retry={() => setRetry((n) => n + 1)}
+                  />
+                  {/* Player research and the Dealer reports used to be the Research tab. */}
+                  {page?.access && <DeskResearchSection sport="nhl" />}
+                  <section id="nhl-reports" aria-label="NHL reports">
+                    <DeskResearch sport="nhl">
+                  <DeskLink
+                    href="/nhl?tab=scorers"
+                    icon={Goal}
+                    title="Goal scorers"
+                    note="Price vs his season"
+                  />
+                  <DeskLink
+                    href="/nhl?tab=shots"
+                    icon={Crosshair}
+                    title="Shots on goal"
+                    note="Current lines beside VQ projected shots"
+                  />
+                </DeskResearch>
+                  </section>
+                </>
               ),
             },
             { ...games$, id: "schedule" },
@@ -289,27 +314,6 @@ export default function SportDesk({
               label: "Shots on goal",
               icon: Crosshair,
               panel: <NhlShots />,
-            },
-            {
-              id: "research",
-              label: "Research",
-              icon: Sparkles,
-              panel: (
-                <DeskResearch sport="nhl">
-                  <DeskLink
-                    href="/nhl?tab=scorers"
-                    icon={Goal}
-                    title="Goal scorers"
-                    note="Price vs his season"
-                  />
-                  <DeskLink
-                    href="/nhl?tab=shots"
-                    icon={Crosshair}
-                    title="Shots on goal"
-                    note="Current lines beside VQ projected shots"
-                  />
-                </DeskResearch>
-              ),
             },
             {
               id: "record",
@@ -343,18 +347,6 @@ export default function SportDesk({
                   Loading lines…
                 </p>
               ),
-            },
-            {
-              id: "research",
-              label: "Research",
-              icon: Sparkles,
-              panel: <>
-                {error ? <p role="alert">College market feed unavailable.</p>
-                  : page?.access ? <CollegeMarketWatch page={page} now={now} />
-                  : page ? <Link href="/membership">Review college market access →</Link>
-                  : <p role="status">Checking market coverage…</p>}
-                <DeskResearch sport="ncaab" />
-              </>,
             },
             {
               id: "record",
@@ -476,6 +468,9 @@ export default function SportDesk({
           </>
         )}
       </SportSlate>
+      {sport === "nhl" && page?.access ? (
+        <DeskResearchSection sport="nhl" />
+      ) : null}
     </div>
   );
 }

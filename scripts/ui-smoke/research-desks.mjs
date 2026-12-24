@@ -39,8 +39,9 @@ try {
       assert.ok(size <= width, path + " overflows " + width + " at " + size);
       console.log("PASS", width, path);
     }
-    // NFL research lives on the NFL desk (nfl-game.mjs covers it).
-    for (const sport of ["nba", "soccer", "nhl"]) {
+    // Research lives on each desk now; NBA's is the only one guests see
+    // (sign-in prompt and finals preview). nfl-game.mjs covers the member path.
+    for (const sport of ["nba"]) {
       const path =
         "/" +
         sport +
@@ -48,7 +49,8 @@ try {
         sport +
         "&market=PTS&team=BOS&sort=line&split=l5&q=test";
       await open(path);
-      const input = page.getByRole("searchbox");
+      const desk = page.locator("#" + sport + "-research");
+      const input = desk.getByRole("searchbox");
       assert.equal(await input.inputValue(), "test");
       await input.fill("");
       await page.waitForURL((url) => !url.searchParams.has("q"));
@@ -57,7 +59,7 @@ try {
         () => new URL(location.href).searchParams.get("q") === "player",
       );
       assert.equal(new URL(page.url()).searchParams.get("q"), "player");
-      const sort = page.getByLabel("Sort", { exact: true });
+      const sort = desk.getByLabel("Sort", { exact: true });
       await sort.selectOption("book");
       await page.waitForURL((url) => url.searchParams.get("sort") === "book");
       await page.goBack();
@@ -73,9 +75,16 @@ try {
       }))
         assert.equal(new URL(page.url()).searchParams.get(name), value);
       assert.equal(await sort.inputValue(), "line");
+      // The section streams in after the desk; wait until its strip has laid out.
       const height = await page
-        .locator(".rd-strip")
-        .evaluate((e) => e.offsetHeight);
+        .waitForFunction(
+          (id) => {
+            const h = document.querySelector(id + " .rd-strip")?.offsetHeight;
+            return h ? h : false;
+          },
+          "#" + sport + "-research",
+        )
+        .then((h) => h.jsonValue());
       assert.ok(height >= 44 && height <= 48, String(height));
       await check(path);
       if (process.env.UI_ARTIFACT_DIR)

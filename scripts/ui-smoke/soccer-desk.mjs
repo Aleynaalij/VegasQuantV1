@@ -299,9 +299,10 @@ export async function checkSoccerDesk(browser, base, session) {
     await page.getByText("3–0", {exact:true}).waitFor();
     assert.equal(await page.locator(".soccer-match").count(), 1);
     await page.setViewportSize({width:1280,height:900});
-    await page.getByRole("tab", {name:"Research",exact:true}).click();
-    await page.getByText(/Both teams scored in/).waitFor();
-    const researchPanel = page.getByRole("tabpanel", {name:"Research", exact:true});
+    // The Research tab's forecasts now close out the Fixtures tab.
+    assert.equal(await page.getByRole("tab", {name:"Research",exact:true}).count(), 0);
+    await page.getByText(/Both teams scored in/).first().waitFor();
+    const researchPanel = page.locator("#soccer-reports");
     await researchPanel.locator(".soccer-match .epl-report > summary").first().click();
     await researchPanel.getByText("Sign in with research access to see this report.").waitFor();
     await filter("Live").click();

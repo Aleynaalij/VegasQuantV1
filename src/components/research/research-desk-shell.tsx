@@ -112,6 +112,8 @@ export default function ResearchDeskShell({
         ?.scrollIntoView({ block: "start" });
   }, [embedded, sport]);
   useEffect(() => {
+    // The page-wide ⌘K belongs to the standalone desk, not a section of one.
+    if (embedded) return;
     function key(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -120,7 +122,7 @@ export default function ResearchDeskShell({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [embedded]);
   function change(patch: Patch, replace = false) {
     const url = new URL(location.href);
     url.search = deskQuery(url.search, sport, patch).toString();
@@ -181,7 +183,9 @@ export default function ResearchDeskShell({
             const positions = unique(rows.map((r) => r.position));
             const filter = (
               <>
+                {/* On a desk the league is the desk's own: switching it here would switch the desk. */}
                 {sport === "soccer" &&
+                  !embedded &&
                   select("league", "League", competitions, "eng.1")}
                 {positions.length > 0 &&
                   select("position", "Position", positions)}
