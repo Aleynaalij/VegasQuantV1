@@ -17,6 +17,7 @@ import {
   type MatchupAnalysis,
   type MatchupGame,
 } from "@/lib/matchups";
+import { readWeather, weatherText, type WeatherRead } from "@/lib/nfl-weather";
 import { researchFacts } from "@/lib/research-facts";
 import { memberResearchText } from "@/lib/game-research";
 import { supabase } from "@/lib/supabase";
@@ -73,7 +74,7 @@ function useBoard(ids: string, history = "") {
         if (history) {
           const { data, error } = await supabase
             .from("source_observations")
-            .select("game_id,kind,recorded_at,observed_at,payload")
+            .select("game_id,kind,source,recorded_at,observed_at,payload")
             .in("game_id", ids.split(","))
             .or(history)
             .order("recorded_at", { ascending: false })
@@ -83,7 +84,7 @@ function useBoard(ids: string, history = "") {
         }
         const { data, error } = await supabase
           .from("source_observations")
-          .select("game_id,kind,recorded_at,observed_at,payload")
+          .select("game_id,kind,source,recorded_at,observed_at,payload")
           .in("game_id", ids.split(","))
           .or(
             `kind.eq.injury,and(kind.eq.odds,recorded_at.gte.${new Date(Date.now() - 6 * 3600000).toISOString()},payload->>book.eq.FanDuel,payload->>market.in.(h2h,spreads,totals))`,
@@ -208,6 +209,8 @@ export default function NflSlate({
     url.hash = "";
     window.history.replaceState(null, "", url);
   }
+  const weatherRows = useBoard(member && g ? g.id : "", "kind.eq.weather");
+  const kickoffWeather = g ? readWeather(g, weatherRows, now) : undefined;
   const a: MatchupAnalysis | undefined = member
     ? desk.analyses.find((x) => x.game_id === g?.id)
     : undefined;
@@ -343,7 +346,11 @@ export default function NflSlate({
             !live &&
             !g.kickoff_tbd &&
             Date.parse(g.kickoff) > now ? (
-              <HomeGameList key={"props" + g.id} games={[g]} focused embedded />
+              <div>
+                {kickoffWeather && <KickoffWeather weather={kickoffWeather} />}
+                <p className={s.center}>Published research · historical form is not matchup confidence. Tap each player for the scouting case and risks.</p>
+                <HomeGameList key={"props" + g.id} games={[g]} focused embedded scoutingInjuries={active.board.injuries} />
+              </div>
             ) : (
               <Link href={"/matchups/" + g.slug}>
                 Game research &amp; Game Room →
@@ -367,7 +374,7 @@ export default function NflSlate({
             </button>
           </Card>
           <TeamFacts key={"teams" + g.id} game={g} analysis={a} />
-          <Conditions key={g.id} game={g} analysis={a} board={active.board} />
+          <Conditions key={g.id} game={g} analysis={a} board={active.board} kickoffWeather={member && (live || g.kickoff_tbd || Date.parse(g.kickoff) <= now) ? kickoffWeather : undefined} />
           {expanded && (
             <NflSheet
               title={matchup(g) + " · Markets"}
@@ -608,14 +615,24 @@ function Notes({ rows }: { rows: string[] }) {
     </>
   );
 }
+function KickoffWeather({weather:w}:{weather:WeatherRead}) {
+  return <section aria-label="Kickoff weather" style={{border:"1px solid rgba(229,184,92,.25)",borderRadius:12,padding:12, margin:"12px 0",fontVariantNumeric:"tabular-nums",overflowWrap:"anywhere"}}>
+    <strong><CloudSun size={16} style={{display:"inline",verticalAlign:"middle"}} /> Kickoff weather · {w.state==="forecast"?"Forecast":w.state==="stale"?"Stale":w.state==="indoor"?"Indoor":"Unavailable"}</strong>
+    {w.period && <p>{weatherText(w)}</p>}
+    <small>{w.note}</small>
+    {w.source && w.issuedAt && <p><a href={w.source} target="_blank" rel="noreferrer">NWS · issued {date(w.issuedAt)}</a></p>}
+  </section>;
+}
 function Conditions({
   game: g,
   analysis: a,
   board: b,
+  kickoffWeather,
 }: {
   game: MatchupGame;
   analysis?: MatchupAnalysis;
   board: Board;
+  kickoffWeather?: WeatherRead;
 }) {
   const weather = [
     ...facts(a?.intelligence?.weather),
@@ -644,6 +661,7 @@ function Conditions({
     >
       <strong>{g.venue}</strong>
       <p>{[g.roof, g.surface].filter(Boolean).join(" · ")}</p>
+      {kickoffWeather && <KickoffWeather weather={kickoffWeather} />}
       <Notes rows={weather} />
       {injuries.length ? (
         <>

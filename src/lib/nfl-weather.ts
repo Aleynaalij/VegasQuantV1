@@ -1,0 +1,126 @@
+// Forecasts are stadium-grid predictions, never observations of the playing field.
+export type WeatherPeriod = {
+  startTime: string;
+  endTime: string;
+  temperature: number;
+  temperatureUnit: string;
+  windSpeed: string;
+  windDirection?: string;
+  shortForecast: string;
+  probabilityOfPrecipitation?: { value?: number | null };
+};
+export type WeatherRead = {
+  state: "forecast" | "stale" | "missing" | "indoor";
+  source?: string;
+  issuedAt?: string;
+  period?: WeatherPeriod;
+  periods?: WeatherPeriod[];
+  note: string;
+};
+export const weatherSource = (url: unknown): url is string =>
+  typeof url === "string" &&
+  /^https:\/\/api\.weather\.gov\/gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast\/hourly$/.test(
+    url,
+  );
+const time = (s: unknown) => (typeof s === "string" ? Date.parse(s) : NaN);
+export const WEATHER_TTL = 6 * 3600000;
+export function weatherPeriod(raw: unknown): WeatherPeriod | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as WeatherPeriod;
+  return Number.isFinite(time(p.startTime)) &&
+    time(p.endTime) > time(p.startTime) &&
+    Number.isFinite(p.temperature) &&
+    ["F", "C"].includes(p.temperatureUnit) &&
+    typeof p.windSpeed === "string" &&
+    /^\d+(?: to \d+)? mph$/.test(p.windSpeed) &&
+    typeof p.shortForecast === "string" &&
+    p.shortForecast.trim()
+    ? p
+    : null;
+}
+export function readWeather(
+  game: { id: string; kickoff: string; roof?: string | null; venue?: string },
+  rows: {
+    game_id: string;
+    kind: string;
+    recorded_at: string;
+    observed_at: string | null;
+    source?: string;
+    payload: unknown;
+  }[],
+  now: number,
+): WeatherRead {
+  if (/^(indoor|dome)$/i.test(game.roof || ""))
+    return {
+      state: "indoor",
+      note: "Listed indoor venue; field conditions and roof changes are not inferred.",
+    };
+  const kickoff = time(game.kickoff),
+    cutoff = Math.min(now, kickoff);
+  const latest = rows
+    .filter(
+      (r) =>
+        r.game_id === game.id &&
+        r.kind === "weather" &&
+        weatherSource(r.source) &&
+        time(r.recorded_at) <= cutoff,
+    )
+    .sort((a, b) => time(b.recorded_at) - time(a.recorded_at))[0];
+  if (!latest)
+    return {
+      state: "missing",
+      note: "No verified kickoff forecast available.",
+    };
+  const p = latest.payload as {
+    kickoff?: string;
+    venue?: string;
+    forecast_issued_at?: string;
+    forecast?: unknown;
+    periods?: unknown[];
+  } | null;
+  const period = weatherPeriod(p?.forecast);
+  const issued = time(p?.forecast_issued_at);
+  if (
+    !p ||
+    time(p.kickoff) !== kickoff ||
+    (p.venue && p.venue !== game.venue) ||
+    !period ||
+    time(period.startTime) > kickoff ||
+    time(period.endTime) <= kickoff ||
+    !(issued <= time(latest.recorded_at) && issued <= cutoff)
+  )
+    return {
+      state: "missing",
+      note: "Latest forecast does not match the confirmed kickoff.",
+    };
+  const stale =
+    cutoff - issued > WEATHER_TTL ||
+    cutoff - time(latest.recorded_at) > WEATHER_TTL;
+  return {
+    state: stale ? "stale" : "forecast",
+    source: latest.source,
+    issuedAt: p.forecast_issued_at,
+    period,
+    periods: (Array.isArray(p.periods) ? p.periods : []).flatMap((v) => {
+      const x = weatherPeriod(v);
+      return x ? [x] : [];
+    }),
+    note: stale
+      ? "Older forecast; do not use as current conditions."
+      : "NWS stadium-grid forecast, not observed field conditions; gusts and roof state may differ.",
+  };
+}
+export function weatherText(w: WeatherRead) {
+  if (!w.period) return w.note;
+  const p = w.period,
+    rain = p.probabilityOfPrecipitation?.value;
+  return `${p.temperature}°${p.temperatureUnit} · ${p.shortForecast} · wind ${p.windSpeed}${Number.isFinite(rain) && rain! >= 0 && rain! <= 100 ? ` · ${rain}% precipitation` : ""}`;
+}
+export function weatherRisk(w: WeatherRead): boolean {
+  if (w.state !== "forecast" || !w.period) return false;
+  return [w.period, ...(w.periods || [])].some(
+    (p) =>
+      /rain|snow|thunder|sleet|freezing/i.test(p.shortForecast) ||
+      Math.max(...(p.windSpeed.match(/\d+/g) || []).map(Number)) >= 20,
+  );
+}

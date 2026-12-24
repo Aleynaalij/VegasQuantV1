@@ -52,6 +52,7 @@ type Outcome = { name: string; price: number; point?: number };
 export type Stored = {
   game_id: string;
   kind: string;
+  source?: string;
   recorded_at: string;
   observed_at: string | null;
   payload: {

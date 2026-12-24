@@ -24,6 +24,8 @@ import {
   type PublishedLeg,
 } from "@/lib/parlay-builder";
 import { homeGameFrom } from "@/lib/journey";
+import type { Board } from "@/lib/nfl-slate";
+import { faceKey } from "@/lib/zone-faces";
 import { onUserChange } from "@/lib/auth-user";
 type Leg = {
   leg_key: string;
@@ -40,7 +42,7 @@ type Leg = {
 };
 // embedded: props only, inside another game card. No game header or intro,
 // and the Game Room link sits below the props instead of above them.
-export default function HomeGameList({ games, focused = false, embedded = false }: { games: Game[]; focused?: boolean; embedded?: boolean }) {
+export default function HomeGameList({ games, focused = false, embedded = false, scoutingInjuries = [] }: { games: Game[]; focused?: boolean; embedded?: boolean; scoutingInjuries?: Board["injuries"] }) {
   const [opened, setOpened] = useState(focused),
     [legs, setLegs] = useState<Leg[]>([]),
     [notice, setNotice] = useState(""),
@@ -353,6 +355,11 @@ export default function HomeGameList({ games, focused = false, embedded = false 
       Game research &amp; game room →
     </Link>
   );
+  const reported = (name: string) => {
+    const matches = scoutingInjuries.filter(i=>faceKey(i.player) === faceKey(name));
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const held = (name: string) => /^(?:Q|O|D|IR|PUP)$|out|questionable|doubtful|injured reserve|inactive|suspend|physically unable/i.test(reported(name)?.status || "");
   const props = (g: Game) => (
   <div className="vq-game-props">
     {embedded ? null : research(g)}
@@ -389,6 +396,7 @@ export default function HomeGameList({ games, focused = false, embedded = false 
           active === "All" ||
           propLine(r.market, r.name)?.stat === active,
       );
+      const copyable = shown.filter(r=>!held(r.name));
       return (
         <>
           {stats.length > 1 ? (
@@ -416,11 +424,13 @@ export default function HomeGameList({ games, focused = false, embedded = false 
             <button
               type="button"
               className="secondary"
-              onClick={() => void copyAll(g.id, shown)}
+              disabled={!copyable.length}
+              onClick={() => void copyAll(g.id, copyable)}
             >
-              Copy all {shown.length} leg
-              {shown.length === 1 ? "" : "s"}
+              {copyable.length === shown.length ? "Copy all" : "Copy"} {copyable.length} leg
+              {copyable.length === 1 ? "" : "s"}
             </button>
+            {copyable.length < shown.length && <span>Reported injury holds excluded from copy.</span>}
             {copied[g.id] ? (
               <span role="status">{copied[g.id]}</span>
             ) : null}
@@ -454,6 +464,7 @@ export default function HomeGameList({ games, focused = false, embedded = false 
                         {form?.position || "NFL"} ·{" "}
                         {shortDate(g.kickoff)}
                       </small>
+                      {embedded && held(r.name) && <small style={{color:"#f3bd77",fontWeight:700}}>HOLD · {reported(r.name)?.status}</small>}
                     </span>
                     <FormGauge
                       cleared={form?.cleared}
@@ -485,6 +496,7 @@ export default function HomeGameList({ games, focused = false, embedded = false 
                             : ""}
                         </small>
                       </p>
+                      {embedded && <p><small>{reported(r.name) ? `Reported status: ${reported(r.name)?.status}. Final availability requires confirmation.` : "No matched recent injury entry; availability is not confirmed."}</small></p>}
                       {canBuildWith(r as unknown as PublishedLeg) ||
                       chosen.includes(r.leg_key) ? (
                         <button
@@ -555,7 +567,7 @@ export default function HomeGameList({ games, focused = false, embedded = false 
           </div>
           <p className="vq-prop-note">
             Form is how often the player cleared this line in recent
-            games, not a model probability. Tap a player for the case,
+            appearances, not a model probability or overall scouting confidence. Tap a player for the case,
             price and actions.
           </p>
         </>
