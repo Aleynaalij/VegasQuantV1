@@ -236,8 +236,14 @@ export default function VegasFear() {
     )[activity.unit] ?? "PTS";
   // Guests never load observations, so the live counters and the refresh control only showed
   // dashes and a button that did nothing for them (audit, Dec 25).
-  const guest =
-    !!data && data.access !== "allowed" && data.access !== "tester";
+  // A reload clears data for a moment; keep the last known access so a guest's controls don't
+  // flash back in between.
+  const [lastAccess, setLastAccess] = useState<Data["access"] | undefined>();
+  useEffect(() => {
+    if (data) setLastAccess(data.access);
+  }, [data]);
+  const access = data?.access ?? lastAccess;
+  const guest = !!access && access !== "allowed" && access !== "tester";
   const status = !supportedFearSport(sport)
     ? "Unavailable"
     : error

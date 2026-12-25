@@ -390,7 +390,7 @@ try {
       await inspect(page);
       await page.getByLabel("Sport", { exact: true }).selectOption("nhl");
       await page
-        .getByText("Market pressure for NHL is unavailable in this draft.")
+        .getByText("Market pressure isn’t tracked for NHL yet.")
         .waitFor();
       await ctx.close();
       console.log(`PASS market pressure ${width} dark`);
@@ -477,9 +477,7 @@ try {
       const channel = new BroadcastChannel(storage);
       channel.postMessage({ event: "SIGNED_IN", session });
     });
-    await page
-      .getByText("Research access is required.", { exact: false })
-      .waitFor();
+    await page.locator(".members-only", { hasText: "Market observations" }).waitFor();
     release();
     await stopped;
     await page.evaluate(
@@ -493,9 +491,7 @@ try {
       0,
       "pending A response cannot populate B",
     );
-    await page
-      .getByText("Research access is required.", { exact: false })
-      .waitFor();
+    await page.locator(".members-only", { hasText: "Market observations" }).waitFor();
     await ctx.close();
     console.log("PASS delayed A-to-B account switch");
   }
@@ -512,14 +508,11 @@ try {
     const { page, ctx, reads } = await fixture(390, access);
     await openFromLobby(page);
     await selectFixtureEvent(page);
-    await page
-      .getByText(
-        access === "denied"
-          ? "Research access is required."
-          : "Sign in to see market observations.",
-        { exact: false },
-      )
-      .waitFor();
+    // Signed-out and denied visitors get the one members-only card (launch cleanup, Dec 25),
+    // and none of the live controls that only work with access.
+    await page.locator(".members-only", { hasText: "Market observations" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /Refresh Live Sources/ }).count(), 0);
+    assert.equal(await page.locator(".fear-stats").count(), 0);
     assert.equal(reads(), 0);
     await ctx.close();
     console.log(`PASS lobby to Fear, ${access} without protected reads`);
@@ -552,9 +545,7 @@ try {
       const channel = new BroadcastChannel("sb-127-auth-token");
       channel.postMessage({ event: "SIGNED_OUT", session: null });
     });
-    await page
-      .getByText("Sign in to see market observations.", { exact: false })
-      .waitFor();
+    await page.locator(".members-only", { hasText: "Market observations" }).waitFor();
     assert.equal(await page.locator(".fear-quote").count(), 0);
     await ctx.close();
   }
