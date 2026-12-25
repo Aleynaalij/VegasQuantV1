@@ -6,7 +6,7 @@ export const burgundyDesks = {
     name: "NFL",
     cue: "See the schedule and read game breakdowns.",
     links: [
-      ["NFL matchups", "/matchups"],
+      ["NFL games", "/nfl"],
       ["Read research", "/feed"],
     ],
   },
@@ -14,8 +14,8 @@ export const burgundyDesks = {
     name: "NBA",
     cue: "Find tonight’s games, player props, and research.",
     links: [
-      ["NBA games", "/nba/analysis#nba-slate"],
-      ["Prop Finder", "/nba/props"],
+      ["NBA games", "/nba"],
+      ["Prop Finder", "/nba?tab=props"],
       ["NBA research", "/nba-research"],
     ],
   },

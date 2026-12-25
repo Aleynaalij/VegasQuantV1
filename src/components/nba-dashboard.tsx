@@ -32,6 +32,7 @@ import type { Slate } from "@/lib/nba-tonight";
 import NbaTeamLogo from "./nba-team-logo";
 import { NbaAvailabilitySummary } from "./nba-lineups";
 import shared from "./nfl-slate.module.css";
+import MembersOnly from "./members-only";
 import s from "./nba-dashboard.module.css";
 
 type Home = {
@@ -282,7 +283,7 @@ function MatchCard({ match: m, slate }: { match: Match; slate: Slate | null }) {
     </section>
   );
 }
-function Markets({ match: m }: { match: Match }) {
+function Markets({ match: m, allowed }: { match: Match; allowed: boolean }) {
   const { g, face, lines, quotes } = m;
   const stamp = (k: string) => {
     const t = quotes?.[k] && quoteTime(quotes[k]);
@@ -329,8 +330,13 @@ function Markets({ match: m }: { match: Match }) {
                   ),
               )}
           </>
+        ) : allowed ? (
+          <p>No pregame lines posted for this game yet.</p>
         ) : (
-          <p>Current pregame lines unavailable.</p>
+          // Guests never load quotes, so "unavailable" read as broken (audit, Dec 25).
+          <MembersOnly title="FanDuel lines for every game" compact>
+            Moneyline, spread and total, with the time each was seen.
+          </MembersOnly>
         )}
       </div>
     </section>
@@ -502,7 +508,7 @@ export function NbaDashboard(p: Props) {
         />
         {m && <MatchCard match={m} slate={p.member ? slate : null} />}
         {visible && <Builder active={active} now={h.clock} dock={dock} />}
-        {m && <Markets match={m} />}
+        {m && <Markets match={m} allowed={h.allowed} />}
       </div>
       {h.notice && <p role="status">{h.notice}</p>}
     </>

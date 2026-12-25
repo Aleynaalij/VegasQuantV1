@@ -145,7 +145,7 @@ export function Shell({
       // /community link from the Zone points at the page you are already on and does nothing.
       community: "/community?sport=nfl",
       home: SPORTS.nfl.home,
-      game: "/matchups",
+      game: "/nfl",
       feed: "/feed",
       history: "/history",
       performance: "/history",
@@ -155,10 +155,10 @@ export function Shell({
     {
       community: "/community?sport=nba",
       home: "/nba",
-      game: "/nba/analysis",
+      game: "/nba?tab=trends",
       feed: "/community?sport=nba",
-      history: "/nba/records",
-      performance: "/nba/records",
+      history: "/nba?tab=record",
+      performance: "/nba?tab=record",
     } as Record<string, string>
   )[sportSection];
   // Each sport's chip keeps you in the same section where that sport has one.
@@ -245,7 +245,14 @@ export function Shell({
                   className={pageSport === key ? "selected" : ""}
                   data-sport={key}
                 >
-                  <SportIcon sport={key === "ncaab" && SportIcon === ColorSportIcon ? "nba" : key} className="sports-rail-icon" />
+                  <SportIcon
+                    sport={
+                      key === "ncaab" && SportIcon === ColorSportIcon
+                        ? "nba"
+                        : key
+                    }
+                    className="sports-rail-icon"
+                  />
                   {SPORTS[key].label}
                 </Link>
               );

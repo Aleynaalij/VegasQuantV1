@@ -102,7 +102,7 @@ export function todaysResearchPins(
   }
   return [
     ...(volume ? [{ label: "3PT Volume", detail: "NBA · TheDealer", href: postHref("nba", volume.id) }] : []),
-    ...(sport !== "nba" ? [{ label: "NHL Cheat Sheet", detail: "Build your own", href: "/nhl/cheat-sheet" }] : []),
+    ...(sport !== "nba" ? [{ label: "NHL Cheat Sheet", detail: "Build your own", href: "/nhl?tab=cheat-sheet" }] : []),
     ...sheets.flatMap((p, i) => charts[i] ? [p, charts[i]] : [p]),
     ...charts.slice(sheets.length),
   ];

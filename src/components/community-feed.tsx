@@ -1684,7 +1684,7 @@ zoneSports.length > 1 ? (
               A free account lets you read posts. Complete your visible profile
               to publish and comment. Posting is always optional.
             </p>
-            <Link className="zone-entry-research" href="/matchups">
+            <Link className="zone-entry-research" href="/nfl">
               Browse game research, open to everyone →
             </Link>
           </section>

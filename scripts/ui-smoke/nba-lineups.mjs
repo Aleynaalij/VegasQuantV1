@@ -226,38 +226,6 @@ for (const width of [360, 390, 1280])
         fail("withdrawn confirmation remains visible");
     },
   );
-for (const width of [390, 1280])
-  await run(
-    `Analysis uses schedule identity and shows Out/confirmed starters; ${width}px`,
-    width,
-    async ({ page, fail, setMode }) => {
-      await page.goto(`${BASE}/nba/analysis`, { waitUntil: "networkidle" });
-      const panel = page.getByRole("region", {
-        name: "Starting lineups and availability",
-      });
-      await panel.waitFor();
-      if (!(await panel.innerText()).includes("Sample BOS Out Forward"))
-        fail("Analysis Out status missing for exact schedule identity");
-      setMode("confirmed");
-      await panel.getByRole("button", { name: "Refresh lineups" }).click();
-      await panel
-        .locator("li")
-        .filter({ hasText: "Sample BOS Starter 1" })
-        .waitFor();
-      if (
-        (await panel
-          .getByText("Confirmed starters", { exact: true })
-          .count()) !== 2
-      )
-        fail("Analysis confirmed lineups missing");
-      if (
-        await page.evaluate(
-          () => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1,
-        )
-      )
-        fail("Analysis horizontal overflow");
-    },
-  );
 for (const mode of ["wrong-game", "stale", "invalid", "failure"])
   await run(
     `${mode} response cannot show starters or clear availability`,

@@ -1,5 +1,6 @@
 "use client";
 import { gameStartLabel } from "@/components/game-start-label";
+import MembersOnly from "./members-only";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -333,9 +334,10 @@ export default function NflSlate({
               </SectionBoundary>
             ) : (
               <Card title="NFL Player Incentive Tracker">
-                <Link href="/membership">
-                  Sign in for player targets and progress →
-                </Link>
+                <MembersOnly title="Contract incentives, live">
+                  Every verified incentive for this game&rsquo;s players, with
+                  the target and how close each one is.
+                </MembersOnly>
               </Card>
             )}
           </div>

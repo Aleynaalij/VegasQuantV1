@@ -260,17 +260,18 @@ await scenario("signed-in navigation: Zone, Account, Home", {}, async ({ page, g
 });
 
 // Research is not a nav tab; check its direct route separately.
-await scenario("latest research opens the event lounge", {}, async ({ page, go, fail }) => {
+// The research lounge was folded into the desks (Mike, Dec 25: one page per sport).
+await scenario("latest research opens the NFL desk's research", {}, async ({ page, go, fail }) => {
   await go("/feed?view=latest");
-  if (!(await page.waitForURL((u) => u.pathname === "/research", { timeout: 15000 }).then(() => true, () => false))) {
-    fail("latest research did not redirect to /research");
+  if (!(await page.waitForURL((u) => u.pathname === "/nfl", { timeout: 15000 }).then(() => true, () => false))) {
+    fail("latest research did not open the NFL desk");
   }
-  if (!(await shows(page, "The research lounge"))) fail("redirected research lounge did not render");
 });
 
-await scenario("research route (direct, not a nav tab)", {}, async ({ page, go, fail }) => {
+await scenario("the old NFL games list opens the NFL desk", {}, async ({ page, go, fail }) => {
   await go("/matchups");
-  if (!(await shows(page, "Seahawks"))) fail('/matchups missing "Seahawks"');
+  if (new URL(page.url()).pathname !== "/nfl") fail("/matchups did not open /nfl");
+  if (!(await shows(page, "Seahawks"))) fail('/nfl missing "Seahawks"');
 });
 
 await browser.close();

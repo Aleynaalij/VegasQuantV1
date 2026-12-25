@@ -27,6 +27,7 @@ import { Face } from "./nhl-player-rail";
 import shared from "../nfl-slate.module.css";
 import d from "../nba-dashboard.module.css";
 import s from "./nhl-dashboard.module.css";
+import MembersOnly from "../members-only";
 
 const short = (team: SportTeam) =>
   team.abbreviation || team.short_name || team.name;
@@ -435,7 +436,13 @@ function Match({
           </div>
         ))}
         {!groups.length && (
-          <p>{page ? "No current pregame lines." : "Markets unavailable."}</p>
+          page && !page.access ? (
+            <MembersOnly title="FanDuel moneyline and goal total" compact>
+              Every NHL game&rsquo;s price, with the time each was seen.
+            </MembersOnly>
+          ) : (
+            <p>{page ? "No pregame lines posted for this game yet." : "Lines are loading."}</p>
+          )
         )}
       </section>
     </>

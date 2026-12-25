@@ -46,7 +46,7 @@ test("knowledge uses unique topics and internal destinations", () => {
         "/",
         "/membership",
         "/history",
-        "/matchups",
+        "/nfl",
         "/feed",
         "/methodology",
         "/community",

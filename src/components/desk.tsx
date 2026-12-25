@@ -1,6 +1,5 @@
 "use client";
 import dynamic from "next/dynamic";
-import ReplaysEntry from "@/components/game-sim/replays-entry";
 import { isCurrentHomeWeek } from "@/lib/home-week";
 import ShadowScorecard from "./shadow-scorecard";
 import Link from "next/link";
@@ -9,7 +8,6 @@ import {
   Activity,
   ArrowRight,
   CalendarDays,
-  Clapperboard,
   Check,
   Clock3,
   Download,
@@ -301,7 +299,7 @@ export default function DeskApp({
     URL.revokeObjectURL(url);
   }
   const access = (d as Desk & { access?: Access }).access || noAccess;
-  // The tabbed NFL desk (Burgundy presentation): compact heading, then Games / Research / Replays.
+  // The tabbed NFL desk (Burgundy presentation): compact heading, then Games, with research inside.
   const framedHome = burgundyPreview && page === "home";
   const slateDate = framedHome
     ? new Date().toLocaleDateString("en-US", {
@@ -362,12 +360,7 @@ export default function DeskApp({
       count: nflStats.today,
       panel: nflGamesPanel,
     },
-    {
-      id: "replays",
-      label: "Replays",
-      icon: Clapperboard,
-      panel: <ReplaysEntry sport="nfl" />,
-    },
+    // Replays was retired with the simulator (Mike, Dec 25).
   ];
   if ((page === "history" || page === "performance") && admin !== true)
     return (
@@ -519,10 +512,9 @@ export default function DeskApp({
               />
             </SectionBoundary>
             <SectionBoundary name="Next kickoff">
-              {/* The simulator returns here when it ships; until then the kickoff card leads Home. */}
+              {/* The kickoff card leads Home. */}
               <HomeBrief games={d.games} />
             </SectionBoundary>
-            <ReplaysEntry sport="nfl" />
             <SectionBoundary name="Game props">
               <HomeGameList games={d.games} />
             </SectionBoundary>
@@ -677,9 +669,13 @@ export default function DeskApp({
                             <tr key={p.id}>
                               <td>{time(p.created_at)}</td>
                               <td>
-                                {game?.slug ? <Link href={`/matchups/${game.slug}`}>
-                                  {game.away_team} @ {game.home_team}
-                                </Link> : "Matchup unavailable"}
+                                {game?.slug ? (
+                                  <Link href={`/matchups/${game.slug}`}>
+                                    {game.away_team} @ {game.home_team}
+                                  </Link>
+                                ) : (
+                                  "Matchup unavailable"
+                                )}
                               </td>
                               <td>{st?.stage_number || "Standalone"}</td>
                               <td>{p.market}</td>
@@ -1010,7 +1006,7 @@ function MatchupWorkspace({
           {g.slot} · {time(g.kickoff)}
         </span>
         <span>{g.venue}</span>
-        <Link href="/matchups">All matchups →</Link>
+        <Link href="/nfl">NFL desk →</Link>
       </div>
       <nav className="section-switch" aria-label="Matchup sections">
         {["Research", "Market history", "Updates & history"].map((v) => (

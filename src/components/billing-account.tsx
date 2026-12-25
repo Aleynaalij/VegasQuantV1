@@ -56,7 +56,13 @@ export default function BillingAccount({ token }: { token: string }) {
         </p>
         {sub.paid_until && (
           <p>
-            Paid access through {new Date(sub.paid_until).toLocaleString()}.
+            Paid access through{" "}
+            {new Date(sub.paid_until).toLocaleString("en-US", {
+              timeZone: "America/New_York",
+              dateStyle: "medium",
+              timeStyle: "short",
+            }) + " ET"}
+            .
           </p>
         )}
         <button className="secondary" onClick={manage} disabled={busy}>

@@ -142,7 +142,8 @@
       "claude/cup-shots-unknown": false,
       "claude/nfl-research-in-desk": false,
       "claude/research-in-desks": false,
-      "claude/headline-fight-art": false
+      "claude/headline-fight-art": false,
+      "claude/launch-cleanup": false
     }
   },
   "headers": [

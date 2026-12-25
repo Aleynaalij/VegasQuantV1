@@ -260,7 +260,7 @@ export default function CommunityCard({
         930,
       );
       ctx.fillText(
-        `${new Date().toLocaleDateString("en-US")} · vegasquant.app`,
+        `${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York" })} · vegasquant.app`,
         75,
         h - 80,
       );

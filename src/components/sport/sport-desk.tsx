@@ -1,6 +1,8 @@
 "use client";
 import { coverageNote, lineCoverage } from "@/lib/data-state";
 import Link from "next/link";
+import MembersOnly from "../members-only";
+import { useClassicTab } from "@/lib/use-classic-tab";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
@@ -24,6 +26,8 @@ import { useIsAdmin } from "@/lib/use-admin";
 import DeskResearchSection from "../research/desk-research-section";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
+import NbaCheatSheet from "../nba-cheat-sheet";
+import deskTitle from "../nfl-slate.module.css";
 import { deskStats } from "@/lib/desk-stats";
 import { sameGame, type LiveGame } from "@/lib/live-scores";
 import {
@@ -31,6 +35,7 @@ import {
   CalendarDays,
   Crosshair,
   Goal,
+  ListChecks,
   TrendingUp,
 } from "lucide-react";
 
@@ -46,6 +51,7 @@ export default function SportDesk({
   framed?: boolean;
 }) {
   const admin = useIsAdmin();
+  const classicTab = useClassicTab(!framed);
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
@@ -285,19 +291,19 @@ export default function SportDesk({
                   {page?.access && <DeskResearchSection sport="nhl" />}
                   <section id="nhl-reports" aria-label="NHL reports">
                     <DeskResearch sport="nhl">
-                  <DeskLink
-                    href="/nhl?tab=scorers"
-                    icon={Goal}
-                    title="Goal scorers"
-                    note="Price vs his season"
-                  />
-                  <DeskLink
-                    href="/nhl?tab=shots"
-                    icon={Crosshair}
-                    title="Shots on goal"
-                    note="Current lines beside VQ projected shots"
-                  />
-                </DeskResearch>
+                      <DeskLink
+                        href="/nhl?tab=scorers"
+                        icon={Goal}
+                        title="Goal scorers"
+                        note="Price vs his season"
+                      />
+                      <DeskLink
+                        href="/nhl?tab=shots"
+                        icon={Crosshair}
+                        title="Shots on goal"
+                        note="Current lines beside VQ projected shots"
+                      />
+                    </DeskResearch>
                   </section>
                 </>
               ),
@@ -314,6 +320,13 @@ export default function SportDesk({
               label: "Shots on goal",
               icon: Crosshair,
               panel: <NhlShots />,
+            },
+            // The cheat sheet builder was its own page (/nhl/cheat-sheet); one page per sport now.
+            {
+              id: "cheat-sheet",
+              label: "Cheat sheet",
+              icon: ListChecks,
+              panel: <NbaCheatSheet sport="nhl" />,
             },
             {
               id: "record",
@@ -338,9 +351,13 @@ export default function SportDesk({
                     </p>
                   </>
                 ) : (
-                  <p className="vq-slate-empty">
-                    Sign in to see FanDuel lines.
-                  </p>
+                  <MembersOnly
+                    title="College basketball lines"
+                    columns={["Matchup", "Spread", "Total", "Moneyline"]}
+                  >
+                    FanDuel&rsquo;s spread, total and moneyline for every
+                    Division I game this week.
+                  </MembersOnly>
                 )
               ) : (
                 <p role="status" className="vq-slate-empty">
@@ -362,7 +379,24 @@ export default function SportDesk({
           <FrankAnniversaryFireworks />
         ) : null}
         {sport === "nhl" ? (
-          <h1 className="nhl-desk-title">NHL Desk</h1>
+          // The same "Desk · date · games" header as NBA and NFL, on phones too (audit, Dec 25).
+          <div className={`${deskTitle.title} nhl-desk-head`}>
+            <h1 className="nhl-desk-title">NHL Desk</h1>
+            <span>
+              {new Date(now).toLocaleDateString("en-US", {
+                timeZone: "America/New_York",
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              })}
+              {" · "}
+              {page
+                ? `${stats.today} ${stats.today === 1 ? "game" : "games"} today`
+                : error
+                  ? "Schedule unavailable"
+                  : "Loading slate…"}
+            </span>
+          </div>
         ) : (
           <DeskHero
             sport={sport}
@@ -410,6 +444,12 @@ export default function SportDesk({
         <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
           Anytime goal scorers: price vs his season →
         </Link>
+      ) : null}
+      {/* The classic desk has no tab bar: /nhl/cheat-sheet's redirect opens the builder here. */}
+      {sport === "nhl" && classicTab === "cheat-sheet" ? (
+        <section id="nhl-cheat-sheet" aria-label="NHL cheat sheet">
+          <NbaCheatSheet sport="nhl" />
+        </section>
       ) : null}
       {error ? (
         <p role="status" className="vq-slate-empty">

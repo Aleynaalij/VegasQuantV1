@@ -205,8 +205,8 @@ test("Prop Finder is Build a Lay: every Prop Finder link opens it, and Home has 
   assert.doesNotMatch(home, /label: "Build a Lay"|href="\/nba\/props"|href: "\/nba\/props"/);
   assert.doesNotMatch(readFileSync("src/components/prop-finder-link.tsx", "utf8"), /\/nba\/props/);
   assert.doesNotMatch(readFileSync("src/components/nba-home.tsx", "utf8"), /href="\/nba\/props"/);
-  // The old address still works and has the add buttons.
-  assert.match(readFileSync("src/app/nba/props/page.tsx", "utf8"), /<NbaPropsBoard builder \/>/);
+  // The old address opens the NBA desk's Prop Finder tab (one page per sport, Dec 25).
+  assert.match(readFileSync("next.config.ts", "utf8"), /source: "\/nba\/props",\s+destination: "\/nba\?tab=props"/);
 });
 
 test("the board carries the slip styles, so /nba/props lays out add buttons and the dock like /parlays", () => {

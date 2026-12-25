@@ -576,7 +576,7 @@ export const helpTopics: HelpTopic[] = [
     ],
     answer:
       "Check each source timestamp and feed status. Connected schedule, score and news feeds can refresh automatically; that does not mean every odds, injury, closing-line or prop result is live. Analyst updates are separate timestamped versions. Ask Vegas has no live-data connection and cannot supply a current quote, injury update or result.",
-    href: "/matchups",
+    href: "/nfl",
     link: "Check timestamps in Matchup",
   },
   {
@@ -678,7 +678,7 @@ export const helpTopics: HelpTopic[] = [
     ],
     answer:
       "This is the administrator’s research workspace: chronological market snapshots, sharp and retail comparisons, public/handle context, model comparisons, timestamped news and official-pick CLV. It is private. These are evidence and research tools, not proof of a sportsbook’s liability or certainty about sharp bettors. Members use Matchup for published analysis.",
-    href: "/matchups",
+    href: "/nfl",
     link: "Read published research",
   },
   {

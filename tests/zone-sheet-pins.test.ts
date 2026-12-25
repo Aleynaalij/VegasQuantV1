@@ -93,7 +93,7 @@ test("pins today's original NBA volume and NHL chart without mistaking the build
   const matchup = sheet("game", "CCC", "DDD", "7:00 PM ET", "2026-12-18T14:00:00Z");
   assert.deepEqual(todaysResearchPins([old, staleDuplicate, volume, future, matchup], [chart], "all", now).map(p => p.href), [
     "/community?sport=nba&post=volume#post-volume",
-    "/nhl/cheat-sheet",
+    "/nhl?tab=cheat-sheet",
     "/nba/matchup-sheet/game",
     "/community?sport=nhl&post=chart#post-chart",
   ]);
@@ -101,7 +101,7 @@ test("pins today's original NBA volume and NHL chart without mistaking the build
   assert.deepEqual(todaysResearchPins([volume], [chart], "nba", now).map(p => p.label), ["3PT Volume"]);
   assert.deepEqual(todaysResearchPins([volume], [chart], "nhl", now).map(p => p.label), ["NHL Cheat Sheet", "TOR @ BOS"]);
   const midnight = new Date("2026-12-19T05:00:00Z");
-  assert.deepEqual(todaysResearchPins([volume], [chart], "all", midnight).map(p => p.href), ["/nhl/cheat-sheet"]);
+  assert.deepEqual(todaysResearchPins([volume], [chart], "all", midnight).map(p => p.href), ["/nhl?tab=cheat-sheet"]);
 });
 
 test("Zone rail scrolls internally without enabling page-level tab swipes", async () => {

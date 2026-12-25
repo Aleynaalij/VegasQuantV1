@@ -175,10 +175,6 @@ export default function Home2({
             <span>{tool.detail}</span>
           </Link>
         ))}
-        <div>
-          <strong>Simulator</strong>
-          <span>In development · not available yet</span>
-        </div>
       </section>
       <section id="home2-games" aria-labelledby="home2-games-title">
         <div className="h2-heading">
@@ -186,8 +182,8 @@ export default function Home2({
             <span className="h2-eyebrow">{day.label} · Eastern time</span>
             <h2 id="home2-games-title">Tonight’s intelligence</h2>
           </div>
-          <Link href="/research">
-            All research <ArrowUpRight size={16} />
+          <Link href="/nfl">
+            All games <ArrowUpRight size={16} />
           </Link>
         </div>
         <div

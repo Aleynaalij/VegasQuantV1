@@ -322,6 +322,7 @@ export default function CommunityHome({
                       {new Date(
                         m.last_checkin || m.joined_at,
                       ).toLocaleDateString("en-US", {
+                        timeZone: "America/New_York",
                         month: "short",
                         day: "numeric",
                       })}

@@ -5,6 +5,7 @@
  * Research, not picks. Members only, gated by membership_status like the Prop Finder.
  */
 import { Fragment, useEffect, useMemo, useState } from "react";
+import MembersOnly from "./members-only";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -153,16 +154,16 @@ export default function NbaPlayerProp() {
   if (!allowed)
     return (
       <div className="pp">
-        <Link className="pp-back" href="/nba/props">
+        <Link className="pp-back" href="/nba?tab=props">
           ← Prop Finder
         </Link>
-        <p className="notice">
-          Player pages are for members: every recorded game against the line,
-          hit rates by window, first quarters and the books&rsquo; prices.
-        </p>
-        <Link className="vq-btn" href="/membership">
-          See membership
-        </Link>
+        <MembersOnly
+          title="Player prop pages"
+          columns={["Game", "Line", "Result", "Hit rate"]}
+        >
+          Every recorded game against the line, hit rates by window, first
+          quarters and the books&rsquo; prices.
+        </MembersOnly>
       </div>
     );
   if (error) return <p className="notice">{error}</p>;
@@ -357,7 +358,7 @@ export function PlayerPropView({
         <Link className="pp-back" href={gameHubPath("nba", v.game.id, "props")}>
           ← Game Room
         </Link>
-        <Link className="pp-back" href="/nba/props">
+        <Link className="pp-back" href="/nba?tab=props">
           ← Prop Finder
         </Link>
       </nav>
@@ -708,7 +709,7 @@ function Picker({ slate }: { slate: Slate }) {
     return <p className="notice">No NBA games on tonight’s slate.</p>;
   return (
     <div className="pp">
-      <Link className="pp-back" href="/nba/props">
+      <Link className="pp-back" href="/nba?tab=props">
         ← Prop Finder
       </Link>
       <p className="pp-kicker">Research, not picks</p>

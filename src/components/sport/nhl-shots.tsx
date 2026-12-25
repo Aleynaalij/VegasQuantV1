@@ -2,6 +2,7 @@
 // The NHL desk's Shots on goal tab, members only: every skater with a current FanDuel shots line,
 // grouped by game, with VQ's projected shots beside the line. Same rules as the player cards.
 import Link from "next/link";
+import MembersOnly from "../members-only";
 import { useEffect, useState } from "react";
 import {
   nhlShotsBoard,
@@ -46,13 +47,13 @@ export default function NhlShots() {
   if (!member)
     return (
       <div className="pp">
-        <p className="notice">
-          Members can see available FanDuel shots lines beside Vegas
+        <MembersOnly
+          title="Shots on goal"
+          columns={["Skater", "FanDuel line", "VQ projected", "Last 10"]}
+        >
+          Every skater with a FanDuel shots line tonight, beside Vegas
           Quant&rsquo;s projected shots.
-        </p>
-        <Link className="vq-btn" href="/membership">
-          See membership
-        </Link>
+        </MembersOnly>
       </div>
     );
   // Rows wait for the roster check: without it a line can't be tied to one skater.
@@ -79,7 +80,7 @@ export default function NhlShots() {
         {count ? ` ${count} skater lines, earliest game first.` : null}
       </p>
       <p className="ns-note">
-        <Link href="/nhl/cheat-sheet">
+        <Link href="/nhl?tab=cheat-sheet">
           Build My NHL Cheat Sheet: shots and goals with recent hit rates →
         </Link>
       </p>

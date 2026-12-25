@@ -1,6 +1,7 @@
 "use client";
 // NHL anytime goal scorers, members only: FanDuel's price and his recorded season side by side.
 import Link from "next/link";
+import MembersOnly from "../members-only";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
@@ -117,16 +118,18 @@ export default function NhlScorers({
   if (!allowed)
     return (
       <div className="pp">
-        <Link className="pp-back" href="/nhl">
-          ← NHL
-        </Link>
-        <p className="notice">
-          Goal scorer research is for members: FanDuel&rsquo;s anytime price
-          beside every skater&rsquo;s recorded season.
-        </p>
-        <Link className="vq-btn" href="/membership">
-          See membership
-        </Link>
+        {embedded ? null : (
+          <Link className="pp-back" href="/nhl">
+            ← NHL
+          </Link>
+        )}
+        <MembersOnly
+          title="Anytime goal scorers"
+          columns={["Skater", "FanDuel price", "Goals", "Shots/game"]}
+        >
+          FanDuel&rsquo;s anytime price beside every skater&rsquo;s recorded
+          season, for tonight&rsquo;s games.
+        </MembersOnly>
       </div>
     );
   return (

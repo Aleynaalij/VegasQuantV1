@@ -87,9 +87,9 @@ jobs:
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 -p 3199 >/tmp/discovery-rollback-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3199/research && break; sleep 2; done
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3199/community && break; sleep 2; done
           mkdir -p artifacts/discovery-staging/rollback
-          for route in staging/discovery research community; do
+          for route in staging/discovery community; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3199/$route")
             printf '%s %s\n' "$route" "$code" | tee -a artifacts/discovery-staging/rollback/status.txt
             if [ "$route" = "staging/discovery" ]; then test "$code" = 404; else test "$code" = 200; fi
@@ -114,7 +114,7 @@ jobs:
             CONSUMER_UI_ENABLED="$enabled" node node_modules/next/dist/bin/next start --hostname 127.0.0.1 -p 3201 >/tmp/consumer-server.log 2>&1 &
             server=$!
             trap 'kill "$server" 2>/dev/null || true' EXIT
-            for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3201/research && break; sleep 2; done
+            for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3201/community && break; sleep 2; done
             EXPECT_CONSUMER_UI="$enabled" node scripts/ui-smoke/consumer-routes.mjs
             if [ "$enabled" = true ]; then
               CONSUMER_AUDIT_OUTPUT=artifacts/discovery-staging/consumer-mobile node scripts/ui-smoke/consumer-mobile-a11y.mjs
@@ -136,7 +136,7 @@ jobs:
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 -p 3202 >/tmp/consumer-lifecycle-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3202/research && break; sleep 2; done
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:3202/community && break; sleep 2; done
           node scripts/ui-smoke/consumer-auth-lifecycle.mjs
       - name: Preserve synthetic audit and screenshots
         if: always()

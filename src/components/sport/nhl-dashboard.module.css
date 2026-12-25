@@ -334,9 +334,16 @@
     margin: 4px 0 8px;
   }
 }
+.frame :global(.nhl-desk-head) {
+  min-height: 42px;
+  align-items: center;
+}
+.frame :global(.nhl-desk-head span) {
+  color: var(--muted, #b9aab2);
+}
 .frame :global(.nhl-desk-title) {
   font-size: 18px !important;
-  line-height: 42px;
+  line-height: 1.2;
   margin: 0;
   color: var(--nv-gold);
 }
@@ -361,7 +368,6 @@
   background: var(--gold-desk);
 }
 @media (max-width: 1050px) {
-  .frame :global(.nhl-desk-title),
   .team span > i,
   .team:empty,
   .left section > small {

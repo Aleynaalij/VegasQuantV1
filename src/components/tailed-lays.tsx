@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import MembersOnly from "./members-only";
 import LaysTabs from "./lays-tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -147,12 +148,9 @@ export default function TailedLays() {
       {state.kind === "loading" ? (
         <p role="status">Loading your tailed picks…</p>
       ) : state.kind === "signed-out" ? (
-        <div className="vq-tailed-empty">
-          <p>Sign in to see the picks and parlays you tailed.</p>
-          <Link className="vq-btn" href="/membership">
-            Sign in
-          </Link>
-        </div>
+        <MembersOnly title="Your tailed picks" action="Sign in">
+          Sign in to see the picks and parlays you tailed.
+        </MembersOnly>
       ) : state.kind === "error" ? (
         <div className="vq-tailed-empty" role="alert">
           <p>Your tailed picks couldn’t load. Nothing on your account changed.</p>

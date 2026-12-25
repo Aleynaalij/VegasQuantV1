@@ -153,6 +153,7 @@ export default function SavedPropLays() {
                 <p className="lay-mine-meta">
                   {past ? "Tipped off · " : ""}Saved{" "}
                   {new Date(l.created_at).toLocaleString("en-US", {
+                    timeZone: "America/New_York",
                     month: "short",
                     day: "numeric",
                     hour: "numeric",
