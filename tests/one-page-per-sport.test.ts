@@ -116,3 +116,20 @@ test("the members-only card previews a locked tab's columns with no real data", 
   assert.doesNotMatch(plain, /members-only-table/);
   assert.match(plain, /data-compact="true"/);
 });
+
+test("the classic (untabbed) desks still open the tools old links point to", () => {
+  const nba = readFileSync("src/components/nba-home.tsx", "utf8");
+  assert.match(nba, /useClassicTab\(!framed\)/);
+  assert.match(nba, /classicTab === "props" \? \(\s*<section id="nba-props"/);
+  assert.match(nba, /classicTab === "cheat-sheet" \? \(\s*<section id="nba-cheat-sheet"/);
+  const nhl = readFileSync("src/components/sport/sport-desk.tsx", "utf8");
+  assert.match(nhl, /sport === "nhl" && classicTab === "cheat-sheet"/);
+});
+
+test("a tab link's anchor survives the switch so the rulebook opens at the cited rule", () => {
+  const frame = readFileSync("src/components/sport/desk-frame.tsx", "utf8");
+  assert.match(frame, /at\.hash = url\.hash;\s+window\.history\.replaceState/);
+  assert.match(frame, /dispatchEvent\(new HashChangeEvent\("hashchange"\)\)/);
+  const book = readFileSync("src/components/nba-rulebook.tsx", "utf8");
+  assert.match(book, /addEventListener\("hashchange", reveal\)/);
+});

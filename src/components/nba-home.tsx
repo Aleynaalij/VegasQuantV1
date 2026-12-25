@@ -2,6 +2,7 @@
 
 import PropFinderLink from "./prop-finder-link";
 import MembersOnly from "./members-only";
+import { useClassicTab } from "@/lib/use-classic-tab";
 import DeskResearchSection from "./research/desk-research-section";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -75,6 +76,7 @@ export default function NbaHome({
   showPropFinderPromo?: boolean;
 } = {}) {
   const admin = useIsAdmin();
+  const classicTab = useClassicTab(!framed);
   const [scores, setScores] = useState<LiveGame[] | null>(null);
   const [games, setGames] = useState<SlateGame[]>([]),
     [researchGames, setResearchGames] = useState<NbaGame[]>([]),
@@ -517,12 +519,30 @@ export default function NbaHome({
       <LiveNow sport="nba" />
       {brief}
       {showPropFinderPromo && <PropFinderLink />}
+      {/* The classic desk has no tab bar, so a retired page's redirect (/nba/props,
+          /nba/cheat-sheet → ?tab=) opens that tool here, above the slate. */}
+      {classicTab === "props" ? (
+        <section id="nba-props" aria-label="NBA Prop Finder">
+          <Suspense fallback={null}>
+            <NbaPropsBoard builder />
+          </Suspense>
+        </section>
+      ) : null}
+      {classicTab === "cheat-sheet" ? (
+        <section id="nba-cheat-sheet" aria-label="NBA cheat sheet">
+          <NbaCheatSheet />
+        </section>
+      ) : null}
       {failed}
       {slate}
       <DeskResearchSection sport="nba" />
       <Link className="sport-research-link" href="/parlays">
         NBA Prop Finder · every prop tonight, ranked →
       </Link>
+      {/* A full load, so the classic desk reads the new ?tab= (no tab bar to switch). */}
+      <a className="sport-research-link" href="/nba?tab=cheat-sheet#nba-cheat-sheet">
+        NBA cheat sheet · build and download your own →
+      </a>
       <NbaResearchTab lineups={false} />
       <NbaRulebook />
     </div>

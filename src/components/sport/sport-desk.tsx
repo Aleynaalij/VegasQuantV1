@@ -2,6 +2,7 @@
 import { coverageNote, lineCoverage } from "@/lib/data-state";
 import Link from "next/link";
 import MembersOnly from "../members-only";
+import { useClassicTab } from "@/lib/use-classic-tab";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
@@ -50,6 +51,7 @@ export default function SportDesk({
   framed?: boolean;
 }) {
   const admin = useIsAdmin();
+  const classicTab = useClassicTab(!framed);
   const [page, setPage] = useState<SportPage | null>(null),
     [error, setError] = useState(false),
     [now, setNow] = useState(Date.now),
@@ -442,6 +444,12 @@ export default function SportDesk({
         <Link prefetch={false} className="vq-btn ghost" href="/nhl/scorers">
           Anytime goal scorers: price vs his season →
         </Link>
+      ) : null}
+      {/* The classic desk has no tab bar: /nhl/cheat-sheet's redirect opens the builder here. */}
+      {sport === "nhl" && classicTab === "cheat-sheet" ? (
+        <section id="nhl-cheat-sheet" aria-label="NHL cheat sheet">
+          <NbaCheatSheet sport="nhl" />
+        </section>
       ) : null}
       {error ? (
         <p role="status" className="vq-slate-empty">

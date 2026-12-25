@@ -258,6 +258,14 @@ export function DeskTabs({
       e.preventDefault();
       choose(t);
       const id = url.hash.slice(1);
+      // Keep the anchor (a rule chip's ?tab=trends#VQ-NBA-04) and announce it, so a section that
+      // opens on its hash (the NBA rulebook) reveals it whether the tab just mounted or was open.
+      if (id) {
+        const at = new URL(window.location.href);
+        at.hash = url.hash;
+        window.history.replaceState(window.history.state, "", at);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }
       if (id)
         window.setTimeout(
           () =>
