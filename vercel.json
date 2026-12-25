@@ -145,7 +145,8 @@
       "claude/headline-fight-art": false,
       "claude/launch-cleanup": false,
       "claude/member-fixes": false,
-      "claude/db-capacity": false
+      "claude/db-capacity": false,
+      "claude/box-route-keys": false
     }
   },
   "headers": [
