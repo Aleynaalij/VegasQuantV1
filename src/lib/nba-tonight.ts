@@ -3,6 +3,7 @@ import { defenseHistory, type DefenseGame, type DefenseHistory, type PointSample
 import { possessions } from "./nba-court";
 import { confirmedPace, type PlayedBox } from "./nba-desk-view";
 import { supabase } from "@/lib/supabase";
+import { loadNbaBox } from "./nba-box";
 import { lineMoves, type LineMove } from "./nba-line-moves";
 import { lateScratches, type LateScratch } from "./nba-late-news";
 import { nbaWhen } from "@/lib/nba-home";
@@ -205,7 +206,9 @@ export async function loadSlate(
     home_abbreviation: string | null;
   };
   // Independent after the slate is known. Keep pagination sequential within each read.
-  const [season, finals, onTeams] = await Promise.all([
+  // Season box scores come from the shared edge-cached copy in the browser (see nba-box.ts).
+  const boxRead = loadNbaBox(client, teams, client === supabase);
+  const [season, finals, shared] = await Promise.all([
     all<Played>((from, to) => {
       const q = client
         .from("nba_games")
@@ -233,60 +236,18 @@ export async function loadSlate(
         .order("game_id")
         .range(from, to),
     ),
-    all<{ athlete_id: string | number }>((from, to) =>
-      client
-        .from("nba_player_results")
-        .select("athlete_id")
-        .in("team", teams)
-        .eq("played", true)
-        .order("game_id")
-        .order("athlete_id")
-        .range(from, to),
-    ),
+    boxRead,
   ]);
   const confirmed = new Set(finals.map((p) => p.game_id));
   const played = new Map(
     season.filter((g) => confirmed.has(g.id)).map((g) => [g.id, g]),
   );
   type Row = Omit<BoxRow, "tipoff"> & { game_id: string };
-  const columns =
-    "game_id,athlete_id,player,team,played,minutes,points,rebounds,assists,threes,position";
-  // Everyone who has played for tonight's teams, then each of those players' full history (traded
-  // players keep the games they played elsewhere); a player's team is the one in his latest game.
-  const athletes = [...new Set(onTeams.map((r) => String(r.athlete_id)))];
-  const box: Row[] = [];
-  const attempts = new Map<string, number>();
-  for (let i = 0; i < athletes.length; i += 150) {
-    const ids = athletes.slice(i, i + 150);
-    const [shots, results] = await Promise.all([
-      all<{
-        game_id: string;
-        athlete_id: string;
-        attempts: number;
-      }>((from, to) =>
-        client
-          .from("nba_player_three_attempts")
-          .select("game_id,athlete_id,attempts")
-          .in("athlete_id", ids)
-          .order("game_id")
-          .order("athlete_id")
-          .range(from, to),
-      ),
-      all<Row>((from, to) =>
-        client
-          .from("nba_player_results")
-          .select(columns)
-          .in("athlete_id", ids)
-          .eq("played", true)
-          .order("game_id")
-          .order("athlete_id")
-          .range(from, to),
-      ),
-    ]);
-    for (const a of shots)
-      attempts.set(`${a.game_id}:${a.athlete_id}`, a.attempts);
-    box.push(...results);
-  }
+  const box = shared.box as Row[];
+  const attempts = new Map<string, number>(
+    shared.attempts.map(([game, athlete, n]) => [`${game}:${athlete}`, n]),
+  );
+  const athletes = [...new Set(box.map((r) => String(r.athlete_id)))];
   // Usage per player game, and defense vs position, for members only (props are members-only too).
   const isMember = await membership;
   const usage = new Map<string, number>();
