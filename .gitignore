@@ -16,3 +16,4 @@ __pycache__/
 
 # Local smoke-test screenshots and logs (CI uploads its own)
 /artifacts/
+/journey-evidence/

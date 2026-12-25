@@ -168,7 +168,13 @@ const session = ({ needsUpdate = false } = {}) => {
   sessionStorage.setItem("vq-prompt-shown", "fixture");
   localStorage.setItem(`vq-phone-later:${uid}`, String(Date.now() + 7 * 86400000));
   localStorage.setItem(`vq-push-prompt:${uid}`, String(Date.now() + 7 * 86400000));
-  if (needsUpdate) localStorage.removeItem(`vq-app-refresh:${uid}`);
+  if (needsUpdate) {
+    localStorage.removeItem(`vq-app-refresh:${uid}`);
+    // The notice is only for the installed home-screen app of a pre-gold account.
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q) =>
+      q === "(display-mode: standalone)" ? { ...real(q), matches: true, media: q } : real(q);
+  }
   else localStorage.setItem(`vq-app-refresh:${uid}`, "gold-2026-10-22-v2");
   localStorage.setItem(
     "sb-127-auth-token",

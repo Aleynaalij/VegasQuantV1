@@ -177,6 +177,9 @@ for (const path of ["/history", "/performance", "/nba/records", "/nhl/records", 
       if (!admin && reads.length) fail("requested owner-only counts");
       if (admin) {
         if (/Records are private/.test(await text(page))) fail("admin record access denied");
+      } else if (path === "/history" || path === "/performance") {
+        // Old links to the owner-only ledger send everyone else Home instead of a dead end.
+        await page.waitForURL(BASE + "/", { timeout: 10000 }).catch(() => fail("did not return Home"));
       } else if (!/Records are private/.test(await text(page))) fail("restricted record is exposed");
     });
 

@@ -5,6 +5,27 @@ import { dropPrompt, markPromptShown, wantPrompt } from "@/lib/prompt-queue";
 import BrandMark from "./brand-mark";
 
 const VERSION = "gold-2026-10-22-v2";
+/** The gold icon shipped Oct 22; only accounts from before then can have the blue one installed. */
+const GOLD_ICON_RELEASED = Date.parse("2026-10-23T00:00:00Z");
+/**
+ * Only a home-screen install can carry the old blue icon, and only an account from before the gold
+ * release can have made one. A browser tab or a newer account never needs this notice (a brand-new
+ * member was told to uninstall an app they never had; member walkthrough, Dec 25).
+ */
+export function oldIconPossible(createdAt: string | undefined, installed: boolean) {
+  const created = createdAt ? Date.parse(createdAt) : NaN;
+  return installed && Number.isFinite(created) && created < GOLD_ICON_RELEASED;
+}
+const installedApp = () => {
+  try {
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    );
+  } catch {
+    return false;
+  }
+};
 /** A per-account/device acknowledgement. Browsers cannot uninstall an app or verify a reinstall. */
 export default function AppRefreshNotice() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -15,23 +36,23 @@ export default function AppRefreshNotice() {
   useEffect(() => {
     setIos(/iPad|iPhone|iPod/.test(navigator.userAgent));
     let live = true;
-    const sync = (id: string | null) => {
+    const sync = (id: string | null, createdAt?: string) => {
       if (!live) return;
       setUid(id);
       setConfirmed(false);
       let acknowledged = false;
       try { acknowledged = !!id && localStorage.getItem(`vq-app-refresh:${id}`) === VERSION; } catch {}
-      setNeeded(!!id && !acknowledged);
+      setNeeded(!!id && !acknowledged && oldIconPossible(createdAt, installedApp()));
     };
     let seenAuth = false;
-    void supabase.auth.getSession().then(r => { if (!seenAuth) sync(r.data.session?.user.id ?? null); }).catch(() => {});
+    void supabase.auth.getSession().then(r => { if (!seenAuth) sync(r.data.session?.user.id ?? null, r.data.session?.user.created_at); }).catch(() => {});
     let current: string | null | undefined;
     const auth = supabase.auth.onAuthStateChange((_event, session) => {
       seenAuth = true;
       const id = session?.user.id ?? null;
       if (id === current) return;
       current = id;
-      sync(id);
+      sync(id, session?.user.created_at);
     });
     return () => { live = false; auth.data.subscription.unsubscribe(); };
   }, []);

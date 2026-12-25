@@ -37,8 +37,9 @@ export default function CollegeMarketWatch({
       </header>
       {!games.length ? (
         <p role="status">
-          No usable pregame quotes right now. Upcoming matchups are still listed
-          below.
+          {/* On the tabbed desk the schedule is on another tab, so don't point "below". */}
+          No FanDuel prices are posted for upcoming games yet. Lines usually
+          appear a day or two before tip-off.
         </p>
       ) : (
         <ul className="college-watch-games">

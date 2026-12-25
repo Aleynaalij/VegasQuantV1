@@ -6,6 +6,7 @@ import {
 } from "@/lib/viewer-auth";
 import { CombinedProfileNotice, CombinedSignOut } from "./combined-viewer";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import CommunitySettings from "./community-settings";
 import { dropPrompt, markPromptShown, wantPrompt } from "@/lib/prompt-queue";
@@ -18,8 +19,28 @@ export default function ProfileSetupGate() {
     <OrdinaryProfileSetupGate />
   );
 }
+// The Zone shows member names and photos, so a profile is required there (the database also refuses
+// posts and comments without one). Everywhere else a new member can choose "Not now" and browse;
+// we ask again on their next visit (member walkthrough, Dec 25).
+const LATER_KEY = "vq-profile-later";
+const zonePath = (path: string | null) =>
+  !!path && (path === "/feed" || path === "/community" || path.startsWith("/community/"));
 function OrdinaryProfileSetupGate() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const path = usePathname();
+  const mandatory = zonePath(path);
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    try {
+      setLater(sessionStorage.getItem(LATER_KEY) === "1");
+    } catch {}
+  }, []);
+  const notNow = () => {
+    try {
+      sessionStorage.setItem(LATER_KEY, "1");
+    } catch {}
+    setLater(true);
+  };
   const [uid, setUid] = useState<string | null>(null);
   const [required, setRequired] = useState(false);
   const [error, setError] = useState(false);
@@ -69,9 +90,10 @@ function OrdinaryProfileSetupGate() {
   }, []);
   useEffect(() => {
     const el = dialog.current;
+    const ask = required && (mandatory || !later);
     const show = () => {
       if (
-        required &&
+        ask &&
         el &&
         !el.open &&
         !document.querySelector("dialog[open]")
@@ -81,17 +103,20 @@ function OrdinaryProfileSetupGate() {
       }
     };
     show();
-    const timer = required ? setInterval(show, 300) : undefined;
-    if (!required && el?.open) el.close();
+    const timer = ask ? setInterval(show, 300) : undefined;
+    if (!ask && el?.open) el.close();
     return () => clearInterval(timer);
-  }, [required]);
+  }, [required, mandatory, later]);
   return (
     <dialog
       ref={dialog}
       className="phone-contact-dialog profile-setup-dialog"
       data-profile-required={required}
       aria-labelledby="profile-setup-title"
-      onCancel={(e) => e.preventDefault()}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!mandatory) notNow();
+      }}
     >
       <span className="eyebrow">FINISH YOUR PROFILE</span>
       {uid && required && (
@@ -106,6 +131,15 @@ function OrdinaryProfileSetupGate() {
         <p role="status">
           We couldn’t check your profile. Use Retry above to load it again.
         </p>
+      )}
+      {mandatory ? (
+        <p className="profile-setup-why">
+          The Zone shows each member&rsquo;s username and photo, so finish your profile to join in.
+        </p>
+      ) : (
+        <button type="button" className="text-link profile-setup-later" onClick={notNow}>
+          Not now · browse first
+        </button>
       )}
       {combinedViewer ? (
         <CombinedSignOut />

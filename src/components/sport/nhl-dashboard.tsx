@@ -563,7 +563,10 @@ export default function NhlDashboard({
                   ? "Sign in with research access to view props."
                   : !model.ready && !model.failed
                     ? "Loading player data…"
-                    : ""
+                    : !rows.length
+                      ? // Not a filter result: nothing is posted yet (an off day or early morning).
+                        "FanDuel hasn’t posted NHL player props for the next games yet. They usually appear on game day."
+                      : ""
           }
         />
         {game && <Match game={game} page={allowed} now={clock} />}
