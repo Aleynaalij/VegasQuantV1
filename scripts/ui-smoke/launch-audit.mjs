@@ -101,14 +101,13 @@ try {
   assert.match(await text(), /Reports do not send email/);
   await go("/admin");
   assert.equal(await p.locator('a[href="/admin/engagement"]').count(), 0);
-  for (const sport of ["nba", "nfl"]) {
-    await go("/" + sport + "?tab=replays");
-    assert.match(await text(), /Game replays are for members/);
-  }
+  // Replays and the separate analysis page were retired (one page per sport, Dec 25).
+  await go("/simulator");
+  assert.equal(new URL(p.url()).pathname, "/");
   await go("/nba/analysis");
-  assert.match(await text(), /New NBA picks are paused/);
+  assert.equal(new URL(p.url()).pathname + new URL(p.url()).search, "/nba?tab=trends");
   console.log(
-    "PASS: original pick, game, missing ID, guest support, admin, replays, research",
+    "PASS: original pick, game, missing ID, guest support, admin, retired pages, research",
   );
   await go("/parlays?sport=soccer&league=ger.1");
   assert.equal(

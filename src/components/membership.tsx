@@ -508,7 +508,7 @@ function OrdinaryMembership() {
                         : "Premium research active"
                     : "Free Community · Published picks and personal tracking included"}
                 {access.expires_at
-                  ? ` · Expires ${new Date(access.expires_at).toLocaleString("en-US", { timeZone: "America/New_York" })} ET`
+                  ? ` · Expires ${new Date(access.expires_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET`
                   : ""}
               </p>
             )}

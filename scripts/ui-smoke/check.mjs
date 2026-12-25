@@ -17,9 +17,9 @@ const pages = [
   { path: "/feed?view=wins", expect: ["Five legs. One $218 win."] },
   { path: "/matchups", expect: ["Seahawks"] },
   { path: "/matchups/sample-sea-den-2026-10-15", expect: ["Follow Seahawks", "Follow Broncos"] },
-  // Records are admin-only.
-  { path: "/history", expect: ["Records are private."] },
-  { path: "/performance", expect: ["Records are private."] },
+  // Records are admin-only; anyone else following an old link lands on Home, not a dead end.
+  { path: "/history", expect: ["Your sports research starts here."] },
+  { path: "/performance", expect: ["Your sports research starts here."] },
   { path: "/community", expect: [] },
   { path: "/membership", expect: [] },
   { path: "/methodology", expect: [] },
@@ -30,7 +30,7 @@ const signedIn = [
   { path: "/", expect: ["Your sports research starts here."] },
   { path: "/nfl", expect: ["Next kickoff"] },
   { path: "/community", expect: ["The Zone", "For you", "Following", "SampleMember", "Sample post body."] },
-  { path: "/history", expect: ["Records are private."] },
+  { path: "/history", expect: ["Your sports research starts here."] },
 ];
 const admin = [
   { path: "/history", expect: ["Vegas Quant published record", "Profit at published prices", "1 graded pick was published without a price", "Beat the close", "1–1–1"] },

@@ -34,6 +34,15 @@ const dates = new Intl.DateTimeFormat("en-US", {
   second: "2-digit",
 });
 const when = (time: number) => dates.format(time) + " ET";
+// Game start times read like a schedule; observation stamps above keep their seconds.
+const kickoffs = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const kickoff = (time: number) => kickoffs.format(time) + " ET";
 const price = (value: number) => (value > 0 ? "+" + value : String(value));
 const selection = (q: FearQuote) =>
   [q.player, q.selection].filter(Boolean).join(" · ");
@@ -365,7 +374,7 @@ export default function VegasFear() {
                   {data?.events.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.away} at {item.home} ·{" "}
-                      {item.tbd ? "Time TBD" : when(Date.parse(item.start))}
+                      {item.tbd ? "Time TBD" : kickoff(Date.parse(item.start))}
                     </option>
                   ))}
                 </select>

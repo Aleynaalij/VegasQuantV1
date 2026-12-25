@@ -153,20 +153,17 @@ for (const width of [390, 1280]) {
     assert.deepEqual(kalshiRequests, [], "paused Kalshi made a request");
   };
   await page.goto(base + "/feed?view=legs");
-  // A fresh member must acknowledge the app refresh before using the workshop.
-  const refresh = page.getByRole("dialog", {
-    name: "Get the new gold Vegas Quant app",
-  });
-  await refresh.waitFor();
-  const continueApp = refresh.getByRole("button", {
-    name: "Continue to Vegas Quant",
-  });
-  assert.equal(await continueApp.isEnabled(), false);
-  await page.keyboard.press("Escape");
-  assert.equal(await refresh.isVisible(), true);
-  await refresh.getByRole("checkbox").check();
-  await continueApp.click();
-  await refresh.waitFor({ state: "hidden" });
+  // A fresh member in a browser tab never had the old blue app, so no update notice blocks the
+  // workshop (member walkthrough, Dec 25). tailed-lays and sports-live cover the installed case.
+  await page
+    .getByRole("button", { name: "+ Add to lay", exact: true })
+    .first()
+    .waitFor();
+  assert.equal(
+    await page.getByRole("dialog", { name: "Get the new gold Vegas Quant app" }).count(),
+    0,
+    "fresh member saw the old-app notice",
+  );
   await page
     .getByRole("button", { name: "+ Add to lay", exact: true })
     .first()

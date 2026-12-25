@@ -94,25 +94,24 @@ export default function Welcome() {
           Join the conversation.
         </h2>
         <p id="welcome-intro">
-          Home shows today’s highlights. The Zone brings game analysis, injury
-          updates and picks together. Community is where members share slips and
-          talk sports. No wager is required.
+          Home shows today&rsquo;s headlines and games. Each sport has one desk
+          with its games, lines and research. The Zone is where members share
+          slips and talk sports. No wager is required.
         </p>
         <div className="vq-welcome-sections">
           <section>
-            <h3>Choose your way to play</h3>
+            <h3>Research every game</h3>
             <p>
-              Follow Along for free, or Track My Bets to record wagers you
-              already placed. Checking in never creates a bet.
+              Open a sport&rsquo;s desk for the slate, FanDuel lines, injuries,
+              Prop Finder projections and trends. Build a cheat sheet and
+              download it.
             </p>
           </section>
           <section>
-            <h3>Research when you want it</h3>
+            <h3>Build and track your lays</h3>
             <p>
-              Published official slips, edge cards and basic tracking are free.
-              Premium unlocks Vegas Quant Ultra’s full matchup analysis and
-              research history. No qualifying edge? The challenge pauses. The
-              $20 experiment’s roughly $640 target is aspirational.
+              Add props to a lay and save it, or tail a published pick to follow
+              how it finishes. Saving or tailing never places a bet.
             </p>
           </section>
           <section className="vq-welcome-risk">

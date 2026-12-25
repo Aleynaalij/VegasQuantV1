@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { isCurrentHomeWeek } from "@/lib/home-week";
 import ShadowScorecard from "./shadow-scorecard";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -82,6 +83,7 @@ export default function DeskApp({
 }) {
   // Records (published record, performance, tailed-pick history) are for the admin only.
   const admin = useIsAdmin();
+  const router = useRouter();
   const [d, setD] = useState(initial),
     [checkingAccess, setCheckingAccess] = useState(true),
     [error, setError] = useState(""),
@@ -362,7 +364,12 @@ export default function DeskApp({
     },
     // Replays was retired with the simulator (Mike, Dec 25).
   ];
-  if ((page === "history" || page === "performance") && admin !== true)
+  // Records stay owner-only. A member who follows an old link goes Home instead of a dead end.
+  const recordsPage = page === "history" || page === "performance";
+  useEffect(() => {
+    if (recordsPage && admin === false) router.replace("/");
+  }, [recordsPage, admin, router]);
+  if (recordsPage && admin !== true)
     return (
       <Shell active="home" sport="nfl">
         <h1 className="sr-only">Records</h1>

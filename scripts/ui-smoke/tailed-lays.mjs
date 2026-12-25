@@ -35,7 +35,7 @@ const TAILS = { [A]: ["p1", "p2", "s1"], [B]: ["b1"] };
 
 const browser = await chromium.launch(process.env.PLAYWRIGHT_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE } : {});
 const failures = [];
-const token = (uid) => JSON.stringify({ access_token: "smoke", refresh_token: "smoke", token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user: { id: uid, aud: "authenticated", role: "authenticated", email: "smoke@example.com", app_metadata: {}, user_metadata: { vq_welcome_version: 1 } } });
+const token = (uid) => JSON.stringify({ access_token: "smoke", refresh_token: "smoke", token_type: "bearer", expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user: { id: uid, aud: "authenticated", role: "authenticated", email: "smoke@example.com", created_at: "2026-09-01T00:00:00Z", app_metadata: {}, user_metadata: { vq_welcome_version: 1 } } });
 async function open(name, { uid = A, tails = null, failFirst = 0, noAccess = false, width = 390, hang = false, expired = false, lockInMs = 0, updatePrompt = false, until = "networkidle" } = {}, run) {
   if (lockInMs) PUBLISHED.e1.expires_at = new Date(Date.now() + lockInMs).toISOString();
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce" });
@@ -45,7 +45,12 @@ async function open(name, { uid = A, tails = null, failFirst = 0, noAccess = fal
       localStorage.setItem(`vq-phone-later:${id}`, String(Date.now() + 9e8));
       localStorage.setItem(`vq-push-prompt:${id}`, String(Date.now() + 9e8));
     }
-    if (updatePrompt) localStorage.removeItem(`vq-app-refresh:${uid}`);
+    if (updatePrompt) {
+      localStorage.removeItem(`vq-app-refresh:${uid}`);
+      // The notice is only for the installed home-screen app of a pre-gold account.
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === "(display-mode: standalone)" ? { ...real(q), matches: true, media: q } : real(q));
+    }
     localStorage.setItem(`vq-push-prompt:${uid || "x"}`, String(Date.now() + 9e8));
     sessionStorage.setItem("vq-prompt-shown", "fixture");
     if (uid && !sessionStorage.getItem("vq-smoke-token")) { localStorage.setItem("sb-127-auth-token", t); sessionStorage.setItem("vq-smoke-token", "1"); }
