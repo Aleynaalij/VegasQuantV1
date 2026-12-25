@@ -90,3 +90,29 @@ test("game times read in Eastern time with an ET label", async () => {
   assert.equal(gameStartLabel("2026-07-04T23:30:00Z"), "7:30 PM ET");
   assert.equal(gameStartLabel("not a date"), "Time TBD");
 });
+
+test("the members-only card previews a locked tab's columns with no real data", async () => {
+  // Components import stylesheets; Node cannot load CSS, so they load as empty modules here.
+  // registerHooks is in Node 22.15+ but not in this repo's @types/node yet.
+  type Load = (url: string, context: object, next: (url: string, context: object) => unknown) => unknown;
+  const nodeModule = await import("node:module");
+  const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { load: Load }) => void };
+  registerHooks({
+    load: (url, context, next) =>
+      url.endsWith(".css") ? { format: "commonjs", source: "", shortCircuit: true } : next(url, context),
+  });
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const MembersOnly = (await import("../src/components/members-only")).default;
+  const html = renderToStaticMarkup(
+    createElement(MembersOnly, { title: "Shots on goal", columns: ["Skater", "FanDuel line"] }, "Every skater."),
+  );
+  assert.match(html, /class="members-only-table" aria-hidden="true"/);
+  assert.match(html, /<span>Skater<\/span><span>FanDuel line<\/span>/);
+  assert.equal((html.match(/class="members-only-row"/g) ?? []).length, 4);
+  assert.match(html, /<b>Shots on goal<\/b><p>Every skater\.<\/p>/);
+  assert.match(html, /href="\/membership"[^>]*>Sign in or join/);
+  const plain = renderToStaticMarkup(createElement(MembersOnly, { title: "Lines", compact: true }));
+  assert.doesNotMatch(plain, /members-only-table/);
+  assert.match(plain, /data-compact="true"/);
+});

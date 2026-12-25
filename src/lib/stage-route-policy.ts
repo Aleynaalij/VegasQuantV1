@@ -16,6 +16,8 @@ export const STAGE_CONSUMER_ROUTES = [
   "/methodology",
   "/nba/games/[slug]",
   "/nba/matchup-sheet/[id]",
+  // Redirects to the NBA desk Prop Finder tab (one page per sport); old staging links still resolve.
+  "/nba/props",
   "/nba",
   "/nba/records",
   "/nba/zone",

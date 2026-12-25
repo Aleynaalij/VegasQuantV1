@@ -34,6 +34,12 @@
   line-height: 1.45;
   color: var(--muted, rgb(255 255 255 / 68%));
 }
+/* The dark theme forces every link to the brand ink with !important; the button keeps its dark
+   text on gold so it stays readable. */
+html body .members-only a.members-only-action {
+  color: #1d1206 !important;
+  text-decoration: none;
+}
 .members-only-action {
   grid-column: 2;
   justify-self: start;
