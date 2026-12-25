@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { canBuildWith } from "../src/lib/parlay-builder";
+import {
+  researchWithdrawalStatus,
+  type WithdrawalRow,
+} from "../src/lib/research-withdrawal";
 import type { PublishedLeg } from "../src/lib/parlay-builder";
 
 test("pregame research withdrawal preserves original release and blocks new actions", async () => {
@@ -134,5 +138,59 @@ test("withdrawn research cannot be restored into a draft even before expiry", ()
       clock,
     ),
     false,
+  );
+});
+
+test("original release status uses exact leg keys and fails closed on missing or incomplete rows", () => {
+  const first = "candidate:release:1";
+  const second = "candidate:release:2";
+  const rows: WithdrawalRow[] = [
+    {
+      leg_key: first,
+      kind: "RESEARCH",
+      research_withdrawn_at: "2026-12-24T19:00:00Z",
+      research_withdrawal_reason: "Verified pregame correction",
+    },
+    {
+      leg_key: second,
+      kind: "RESEARCH",
+      research_withdrawn_at: null,
+      research_withdrawal_reason: null,
+    },
+  ];
+  assert.deepEqual(researchWithdrawalStatus(rows, first), {
+    state: "withdrawn",
+    reason: "Verified pregame correction",
+  });
+  assert.deepEqual(researchWithdrawalStatus(rows, second), { state: "active" });
+  assert.deepEqual(researchWithdrawalStatus(rows, "candidate:other:1"), {
+    state: "unavailable",
+  });
+  assert.deepEqual(researchWithdrawalStatus(null, first), {
+    state: "unavailable",
+  });
+  assert.deepEqual(researchWithdrawalStatus([], first), {
+    state: "unavailable",
+  });
+  assert.deepEqual(researchWithdrawalStatus([...rows, rows[1]], second), {
+    state: "unavailable",
+  });
+  assert.deepEqual(
+    researchWithdrawalStatus([{ ...rows[1], kind: "SINGLE" }], second),
+    { state: "unavailable" },
+  );
+  assert.deepEqual(
+    researchWithdrawalStatus(
+      [{ ...rows[1], research_withdrawal_reason: "Inconsistent status" }],
+      second,
+    ),
+    { state: "unavailable" },
+  );
+  assert.deepEqual(
+    researchWithdrawalStatus(
+      [{ leg_key: second, kind: "RESEARCH" } as WithdrawalRow],
+      second,
+    ),
+    { state: "unavailable" },
   );
 });
