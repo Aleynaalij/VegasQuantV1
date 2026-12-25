@@ -287,7 +287,13 @@ export default function ParlayWorkshop({
             "The leg library could not refresh. Showing the last loaded observations; saving rechecks every leg.",
           );
         else {
-          setRows(weeklyLegs(result.data || []));
+          const next = weeklyLegs(result.data || []);
+          setRows(next);
+          const withdrawn = new Set(next.filter((r) => r.research_withdrawn_at).map((r) => r.leg_key));
+          if (currentDraft.current.keys.some((key) => withdrawn.has(key))) {
+            setChosen((old) => old.filter((r) => !withdrawn.has(r.leg_key)));
+            setNotice("Withdrawn research was removed from your draft. Saved cards are unchanged.");
+          }
           setError("");
         }
       } catch {
@@ -1125,7 +1131,7 @@ export default function ParlayWorkshop({
                         Recommended · 3%+ edge
                       </span>
                     ) : (
-                      <span className="workshop-label">Published research</span>
+                      <span className="workshop-label">{r.research_withdrawn_at ? "Withdrawn research" : "Published research"}</span>
                     )}
                     {approved && <VqStamp />}
                   </div>

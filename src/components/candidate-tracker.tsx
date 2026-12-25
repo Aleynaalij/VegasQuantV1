@@ -10,6 +10,11 @@ import GamblyLink from "./gambly-link";
 import CasinoCard, { CasinoCardDownload } from "./casino-card";
 import { cleanMarket, odds, type CasinoCardData } from "@/lib/casino-card";
 import { supabase } from "@/lib/supabase";
+import { viewerAuth } from "@/lib/viewer-auth";
+import {
+  researchWithdrawalStatus,
+  type WithdrawalRow,
+} from "@/lib/research-withdrawal";
 import { time } from "@/lib/domain";
 import { homeWeekStart, isCurrentHomeWeek } from "@/lib/home-week";
 
@@ -156,6 +161,66 @@ export default function CandidateTracker({
       ? release.candidates.map((_, i) => `candidate:${release.id}:${i + 1}`)
       : [],
   );
+  // Read the ledger through the same RLS-protected publication view. A
+  // missing row (including access denial) is not evidence of an active leg.
+  const researchKeys = release
+    ? release.candidates
+        .flatMap((c, i) =>
+          c.research === true ? [`candidate:${release.id}:${i + 1}`] : [],
+        )
+        .join(",")
+    : "";
+  const [withdrawals, setWithdrawals] = useState<{
+    keys: string;
+    rows: WithdrawalRow[] | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!researchKeys) return;
+    let live = true;
+    let epoch = 0;
+    const keys = researchKeys.split(",");
+    async function refresh() {
+      const request = ++epoch;
+      setWithdrawals(null);
+      try {
+        const result = await supabase
+          .from("published_legs")
+          .select(
+            "leg_key,kind,research_withdrawn_at,research_withdrawal_reason",
+          )
+          .in("leg_key", keys);
+        if (live && request === epoch)
+          setWithdrawals({
+            keys: researchKeys,
+            rows: result.error ? null : result.data,
+          });
+      } catch {
+        if (live && request === epoch)
+          setWithdrawals({ keys: researchKeys, rows: null });
+      }
+    }
+    void refresh();
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    const auth = viewerAuth.onAuthStateChange(() => {
+      if (!live) return;
+      ++epoch;
+      setWithdrawals(null);
+      // Supabase auth callbacks must not await another Supabase request.
+      setTimeout(() => {
+        if (live) void refresh();
+      }, 0);
+    });
+    return () => {
+      live = false;
+      ++epoch;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      auth.data.subscription.unsubscribe();
+    };
+  }, [researchKeys]);
   const [failed, setFailed] = useState(false);
   const [allCopied, setAllCopied] = useState(false);
   const [copyFallback, setCopyFallback] = useState(false);
@@ -239,8 +304,17 @@ export default function CandidateTracker({
       ? release.candidates.slice(0, 1)
       : release.candidates;
   const multiple = list.length > 1;
+  const withdrawalFor = (c: Candidate) =>
+    c.research === true
+      ? researchWithdrawalStatus(
+          withdrawals?.keys === researchKeys ? withdrawals.rows : null,
+          `candidate:${release.id}:${release.candidates.indexOf(c) + 1}`,
+        )
+      : { state: "active" as const };
+  const bulkBlocked = list.some((c) => withdrawalFor(c).state !== "active");
   const allLegsText = list.map(copySelection).join("\n");
   async function copyAllLegs() {
+    if (bulkBlocked) return;
     try {
       await navigator.clipboard.writeText(allLegsText);
       setAllCopied(true);
@@ -343,7 +417,14 @@ export default function CandidateTracker({
               : "Odds may change. Original observations are preserved."}
           </small>
         </header>
-        {multiple && (
+        {multiple && bulkBlocked && (
+          <p className="notice" role="status">
+            Bulk copy and download are unavailable while this release contains
+            withdrawn or unverified research. Original selections are retained
+            below.
+          </p>
+        )}
+        {multiple && !bulkBlocked && (
           <CasinoCardDownload
             label={`Save image · All ${list.length} legs`}
             data={{
@@ -359,7 +440,7 @@ export default function CandidateTracker({
             }}
           />
         )}
-        {multiple && !expired && (
+        {multiple && !expired && !bulkBlocked && (
           <div className="ticket-action" style={{ display: "grid", gap: 12 }}>
             <div
               style={{
@@ -377,7 +458,8 @@ export default function CandidateTracker({
                 selection={allLegsText}
                 label="Copy all & open Gambly ↗"
                 kalshiLegKeys={list.map(
-                  (_, i) => `candidate:${release.id}:${i + 1}`,
+                  (c) =>
+                    `candidate:${release.id}:${release.candidates.indexOf(c) + 1}`,
                 )}
               />
             </div>
@@ -395,6 +477,8 @@ export default function CandidateTracker({
         )}
         {list.map((c, i) => {
           const key = `candidate:${release.id}:${release.candidates.indexOf(c) + 1}`;
+          const withdrawal = withdrawalFor(c);
+          const blocked = withdrawal.state !== "active";
           const card = cardFor(c, {
             releaseTitle: release.title,
             publishedAt: release.created_at,
@@ -403,19 +487,41 @@ export default function CandidateTracker({
             pickOfDay,
             result: resultStates[key]?.result,
           });
+          if (blocked) {
+            card.eyebrow =
+              withdrawal.state === "withdrawn"
+                ? "Withdrawn research · archived"
+                : "Research status unverified";
+          }
           return (
-            <article className="candidate-item" key={c.name}>
+            <article className="candidate-item" key={key} data-leg-key={key}>
               <div className="eyebrow">
-                {c.fun_play
-                  ? "ONE PARLAY · ALL LEGS MUST WIN"
-                  : multiple
-                    ? `POTENTIAL PICK ${i + 1}`
-                    : i === 0
-                      ? "LEADING CANDIDATE"
-                      : "WATCHLIST"}{" "}
+                {withdrawal.state === "withdrawn"
+                  ? "WITHDRAWN RESEARCH"
+                  : withdrawal.state === "unavailable"
+                    ? "RESEARCH STATUS UNVERIFIED"
+                    : c.fun_play
+                      ? "ONE PARLAY · ALL LEGS MUST WIN"
+                      : multiple
+                        ? `POTENTIAL PICK ${i + 1}`
+                        : i === 0
+                          ? "LEADING CANDIDATE"
+                          : "WATCHLIST"}{" "}
                 · {c.matchup}
               </div>
               <CasinoCard data={card} />
+              {withdrawal.state === "withdrawn" && (
+                <p role="status">
+                  <strong>Withdrawn from active research</strong> ·{" "}
+                  {withdrawal.reason} · Original publication retained.
+                </p>
+              )}
+              {withdrawal.state === "unavailable" && (
+                <p role="status">
+                  Research status could not be verified. Copy and tail are
+                  paused until the publication can be checked.
+                </p>
+              )}
               {!c.fun_play && !c.parlay && (
                 <LegFormLine
                   legKey={key}
@@ -439,6 +545,7 @@ export default function CandidateTracker({
                 <p className="candidate-context">{c.quote_context}</p>
               )}
               {!expired &&
+                !blocked &&
                 (c.experimental || editorial || research) &&
                 c.gambly_url && (
                   <div className="ticket-action">
@@ -453,13 +560,15 @@ export default function CandidateTracker({
                     </p>
                   </div>
                 )}
-              <CasinoCardDownload data={card} />
+              {withdrawal.state !== "unavailable" && (
+                <CasinoCardDownload data={card} />
+              )}
               <LegActions
                 legKey={
                   c.original_leg_key ||
                   `candidate:${release.id}:${release.candidates.indexOf(c) + 1}`
                 }
-                expired={expired}
+                expired={expired || blocked}
               />
               <details className="candidate-details">
                 <summary>Full pick analysis & risks ↓</summary>
@@ -500,15 +609,19 @@ export default function CandidateTracker({
                   <div>
                     <small>Decision</small>
                     <strong>
-                      {expired
-                        ? "Archived"
-                        : research
-                          ? "Research lean"
-                          : c.analysis_kind === "QUALITATIVE_EDITORIAL"
-                            ? "Analyst selection"
-                            : experimental
-                              ? "Experimental"
-                              : "WAIT"}
+                      {withdrawal.state === "withdrawn"
+                        ? "Withdrawn · archived"
+                        : withdrawal.state === "unavailable"
+                          ? "Status unverified"
+                          : expired
+                            ? "Archived"
+                            : research
+                              ? "Research lean"
+                              : c.analysis_kind === "QUALITATIVE_EDITORIAL"
+                                ? "Analyst selection"
+                                : experimental
+                                  ? "Experimental"
+                                  : "WAIT"}
                     </strong>
                   </div>
                 </div>
@@ -584,7 +697,8 @@ export default function CandidateTracker({
                     </p>
                   )}
                   <div className="candidate-sources">
-                    {(Array.isArray(c.sources) ? c.sources : []).filter(s => s && typeof s.url === 'string')
+                    {(Array.isArray(c.sources) ? c.sources : [])
+                      .filter((s) => s && typeof s.url === "string")
                       .filter((s) => s.url.startsWith("https://"))
                       .map((s) => (
                         <a

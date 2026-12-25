@@ -35,6 +35,8 @@ type Leg = {
   copy_text: string | null;
   why: string;
   risk: string;
+  research_withdrawn_at?: string | null;
+  research_withdrawal_reason?: string | null;
 };
 export default function PublishedLegBoard({
   savedOnly = false,
@@ -365,11 +367,13 @@ export default function PublishedLegBoard({
                   Result source ↗
                 </a>
               )}
+              {r.research_withdrawn_at && <p role="status"><strong>Withdrawn from active research</strong> · {r.research_withdrawal_reason || "Pregame review"} · Original publication retained.</p>}
               <LegActions
                 legKey={r.leg_key}
-                expired={Date.parse(r.expires_at) <= Date.now()}
+                expired={Boolean(r.research_withdrawn_at) || Date.parse(r.expires_at) <= Date.now()}
               />
               {r.gambly_url &&
+                !r.research_withdrawn_at &&
                 Date.parse(r.expires_at) > Date.now() &&
                 (!exact ||
                   !["PARLAY", "HAIL_MARY"].includes(r.kind) ||

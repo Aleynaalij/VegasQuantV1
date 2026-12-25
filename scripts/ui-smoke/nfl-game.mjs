@@ -127,9 +127,25 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
           slug: "hou-jax-weather-fixture", kickoff: "2026-12-24T20:00:00Z",
           away_team: "Houston Texans", home_team: "Jacksonville Jaguars", roof: "Outdoor" },
       ];
+      const withdrawn = {
+        leg_key: "synthetic:withdrawn-research", name: "Withdrawn Fixture Receiver",
+        game_id: deskGames[0].id, kind: "RESEARCH", market: "Over 19.5 receiving yards",
+        quote: "-150 FanDuel", quote_observed_at: at.toISOString(),
+        published_at: at.toISOString(), expires_at: deskGames[0].kickoff,
+        result: null, copy_text: "Withdrawn Fixture Receiver Over 19.5 receiving yards",
+        gambly_url: "https://example.com/synthetic", why: "Synthetic fixture", risk: "Synthetic fixture",
+        matchup: "NE @ NYJ", research_withdrawn_at: at.toISOString(),
+        research_withdrawal_reason: "Synthetic pregame correction"
+      };
+      let withdrawalFilterChecked = false;
       await page.route("**/rest/v1/published_legs*", async route => {
-        if (!new URL(route.request().url()).searchParams.get("select")?.includes("quote_observed_at"))
+        const params = new URL(route.request().url()).searchParams;
+        if (params.get("leg_key") === "eq." + withdrawn.leg_key)
+          return route.fulfill({json: [withdrawn]});
+        if (!params.get("select")?.includes("quote_observed_at"))
           return route.continue();
+        assert.equal(params.get("research_withdrawn_at"), "is.null", "active research excludes withdrawn keys at the reader");
+        withdrawalFilterChecked = true;
         const event = deskGames[0];
         return route.fulfill({json: [{
           leg_key: "synthetic:stale-research", name: "Sample Receiver",
@@ -188,6 +204,90 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
         document.documentElement.scrollWidth <= window.innerWidth + 1
       ), `NFL weather desk overflows at ${width}px`);
       console.log(`NFL weather row selection and viewport @${width}: passed.`);
+      assert.equal(withdrawalFilterChecked, true);
+      assert.equal(await page.getByText(withdrawn.name, {exact: true}).count(), 0);
+      await page.goto(base + "/feed?view=selection&leg=" + encodeURIComponent(withdrawn.leg_key));
+      const archive = page.locator('[data-leg-key="' + withdrawn.leg_key + '"]');
+      await archive.waitFor();
+      await archive.getByText("Withdrawn from active research", {exact: true}).waitFor();
+      assert.match(await archive.innerText(), /Synthetic pregame correction/);
+      assert.equal(await archive.getByRole("button", {name: /I’m tailing/}).isDisabled(), true);
+      assert.equal(await archive.getByRole("link", {name: /Gambly/i}).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        `withdrawn direct publication overflows at ${width}px`);
+      console.log(`NFL withdrawal filter and archived selection @${width}: passed.`);
+      // The workshop's older "Original publication" links use CandidateTracker,
+      // not the exact-key PublishedLegBoard. Exercise both over the same fixture.
+      const releaseId = "33333333-3333-4333-8333-333333333333";
+      const key1 = "candidate:" + releaseId + ":1";
+      const key2 = "candidate:" + releaseId + ":2";
+      const active = { ...withdrawn, leg_key: key2, name: "Active Fixture Receiver",
+        research_withdrawn_at: null, research_withdrawal_reason: null };
+      const sourceRows = [{ ...withdrawn, leg_key: key1 }, active];
+      const original = { id: releaseId, title: "Synthetic Original Research",
+        created_at: at.toISOString(), expires_at: deskGames[0].kickoff,
+        candidates: sourceRows.map(row => ({
+          name: row.name, market: row.market, matchup: row.matchup,
+          research: true, analysis_kind: "RESEARCH_BOARD", book: "FanDuel",
+          odds: -150, quote: row.quote, quote_observed_at: row.quote_observed_at,
+          quote_context: "Synthetic original observation", why: row.why, risk: row.risk,
+          next: "Fixture", sources: [], gambly_url: "https://gambly.com/",
+        })) };
+      let ledgerState = "mixed";
+      let statusReads = 0;
+      await page.route("**/rest/v1/candidate_releases*", route => route.fulfill({ json: [original] }));
+      await page.route("**/rest/v1/published_legs*", route => {
+        const p = new URL(route.request().url()).searchParams;
+        if (p.get("select") !== "leg_key,kind,research_withdrawn_at,research_withdrawal_reason")
+          return route.fallback();
+        assert.ok(p.get("leg_key")?.includes(key1) && p.get("leg_key")?.includes(key2));
+        statusReads++;
+        const json = ledgerState === "missing" ? [] : ledgerState === "all-active"
+          ? sourceRows.map(row => ({ ...row, research_withdrawn_at: null, research_withdrawal_reason: null }))
+          : sourceRows;
+        return ledgerState === "failed"
+          ? route.fulfill({ status: 503, json: { message: "Synthetic status failure" } })
+          : route.fulfill({ json });
+      });
+      await page.goto(base + "/feed?view=latest&release=" + releaseId);
+      const releaseCard = page.locator("#release-" + releaseId);
+      const oldLeg = releaseCard.locator('[data-leg-key="' + key1 + '"]');
+      const newLeg = releaseCard.locator('[data-leg-key="' + key2 + '"]');
+      await oldLeg.getByText("Withdrawn from active research", { exact: true }).waitFor();
+      assert.match(await oldLeg.innerText(), /Synthetic pregame correction/);
+      assert.equal(await oldLeg.getByRole("button", { name: /I’m tailing/ }).isDisabled(), true);
+      assert.equal(await oldLeg.getByRole("button", { name: /Gambly|Kalshi/ }).count(), 0);
+      await newLeg.getByRole("button", { name: /Gambly/ }).waitFor();
+      assert.equal(await releaseCard.getByRole("button", { name: /Copy all|Save image · All/ }).count(), 0);
+      // An authorized visible active row can still be actionable; missing or
+      // failed reads cannot unlock either leg or any bulk copy.
+      ledgerState = "failed";
+      const previousReads = statusReads;
+      const failedStatusResponse = page.waitForResponse(response =>
+        response.status() === 503 && new URL(response.url()).searchParams.get("select") ===
+          "leg_key,kind,research_withdrawn_at,research_withdrawal_reason");
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await failedStatusResponse;
+      await oldLeg.getByText(/Research status could not be verified/).waitFor();
+      await newLeg.getByText(/Research status could not be verified/).waitFor();
+      assert.ok(statusReads > previousReads);
+      assert.equal(await releaseCard.getByRole("button", { name: /Gambly|Kalshi|Copy all/ }).count(), 0);
+      assert.equal(await newLeg.getByRole("button", { name: /I’m tailing/ }).isDisabled(), true);
+      // An empty RLS result is also unverified, not proof of no withdrawal.
+      ledgerState = "missing";
+      await page.reload();
+      await oldLeg.getByText(/Research status could not be verified/).waitFor();
+      assert.equal(await releaseCard.getByRole("button", { name: /Gambly|Kalshi|Copy all/ }).count(), 0);
+      // Positive control on a wholly active release.
+      ledgerState = "all-active";
+      await page.reload();
+      await releaseCard.getByRole("button", { name: "Copy all 2 legs" }).waitFor();
+      await oldLeg.getByRole("button", { name: /Gambly/ }).waitFor();
+      await newLeg.getByRole("button", { name: /Gambly/ }).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+        `original release overflows at ${width}px`);
+      console.log(`NFL original publication withdrawal and missing-status controls @${width}: passed.`);
+
     } else {
       assert.equal(await page.getByText("Game-day weather", { exact: true }).count(), 0);
       console.log(`NFL classic desk @${width}: preview weather rail not mounted (expected).`);
