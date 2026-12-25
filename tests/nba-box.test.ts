@@ -69,3 +69,30 @@ test("the route rejects bad team lists before any read", async () => {
   const many = Array.from({ length: 31 }, (_, i) => `team=Club ${i}`).join("&");
   assert.equal((await GET(new Request(`http://x/api/nba/box?${many}`))).status, 400);
 });
+
+test("the route uses the site's built-in public defaults, not env vars production never sets", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/app/api/nba/box/route.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /process\.env\.NEXT_PUBLIC_SUPABASE/);
+  assert.match(src, /import \{ publishableKey, supabaseUrl \} from "@\/lib\/supabase"/);
+  // A good request reaches the read (no early 503 for missing env): with env unset, a stubbed fetch is called.
+  const saved = { u: process.env.NEXT_PUBLIC_SUPABASE_URL, k: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY };
+  delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+  delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const realFetch = globalThis.fetch;
+  const hosts: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    hosts.push(new URL(String(input instanceof Request ? input.url : input)).host);
+    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const res = await GET(new Request("http://x/api/nba/box?team=Sample%20City"));
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("cache-control") ?? "", /s-maxage=300/);
+    assert.ok(hosts.length > 0 && hosts.every((h) => h.endsWith(".supabase.co")));
+  } finally {
+    globalThis.fetch = realFetch;
+    if (saved.u !== undefined) process.env.NEXT_PUBLIC_SUPABASE_URL = saved.u;
+    if (saved.k !== undefined) process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = saved.k;
+  }
+});
