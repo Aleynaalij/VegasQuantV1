@@ -14,6 +14,7 @@ export type PublishedLeg = {
   published_at: string;
   expires_at: string;
   result: string | null;
+  research_withdrawn_at?: string | null;
   why: string;
   risk: string;
   copy_text: string | null;
@@ -56,6 +57,7 @@ export function vqApprovedLeg(
   const price = Number(leg.odds);
   return (
     !leg.result &&
+    !leg.research_withdrawn_at &&
     leg.odds != null &&
     stamped({
       price: Number.isFinite(price) ? price : null,
@@ -114,6 +116,7 @@ export function canBuildWith(leg: PublishedLeg, now = Date.now()): boolean {
   return Boolean(
     leg.game_id &&
       !leg.result &&
+      !leg.research_withdrawn_at &&
       Date.parse(leg.expires_at) > now &&
       !/quarter|half|live/i.test(leg.market) &&
       parlayCopyLine(leg),
