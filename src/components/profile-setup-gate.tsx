@@ -88,9 +88,11 @@ function OrdinaryProfileSetupGate() {
       window.removeEventListener("vq-community-changed", check);
     };
   }, []);
+  // Whether setup is enforced right now. Other prompts (phone, alerts) wait while this is true, so a
+  // member who chose "Not now" must not keep blocking them.
+  const ask = required && (mandatory || !later);
   useEffect(() => {
     const el = dialog.current;
-    const ask = required && (mandatory || !later);
     const show = () => {
       if (
         ask &&
@@ -106,12 +108,12 @@ function OrdinaryProfileSetupGate() {
     const timer = ask ? setInterval(show, 300) : undefined;
     if (!ask && el?.open) el.close();
     return () => clearInterval(timer);
-  }, [required, mandatory, later]);
+  }, [ask]);
   return (
     <dialog
       ref={dialog}
       className="phone-contact-dialog profile-setup-dialog"
-      data-profile-required={required}
+      data-profile-required={ask}
       aria-labelledby="profile-setup-title"
       onCancel={(e) => {
         e.preventDefault();

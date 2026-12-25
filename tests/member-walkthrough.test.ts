@@ -18,6 +18,8 @@ test("a new member can browse before finishing a profile; the Zone still require
   assert.match(gate, /const ask = required && \(mandatory \|\| !later\)/);
   assert.match(gate, /Not now · browse first/);
   assert.match(gate, /if \(!mandatory\) notNow\(\)/);
+  // Deferring must release the marker that phone, alerts and the update notice wait on.
+  assert.match(gate, /data-profile-required=\{ask\}/);
 });
 
 test("the welcome screen describes the current app in plain words", () => {
