@@ -144,7 +144,8 @@
       "claude/research-in-desks": false,
       "claude/headline-fight-art": false,
       "claude/launch-cleanup": false,
-      "claude/member-fixes": false
+      "claude/member-fixes": false,
+      "claude/db-capacity": false
     }
   },
   "headers": [
