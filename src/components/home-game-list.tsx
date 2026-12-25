@@ -255,6 +255,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
           .in("game_id", ids.split(","))
           .gt("expires_at", new Date().toISOString())
           .is("result", null)
+          .is("research_withdrawn_at", null)
           .order("published_at", { ascending: false })
           .limit(1000);
         if (r.error) throw r.error;
