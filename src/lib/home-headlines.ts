@@ -20,8 +20,11 @@ export type Headline = {
   /** Teams in reading order (away then home for a matchup), each with its abbreviation so a
    * tile still says who it is before, or without, its logo. */
   teams: { abbr: string; logo: string | null }[];
-  /** Drawn artwork for a card with no player or teams: the cheat-sheet builder's own sheet. */
-  art: "cheat-sheet" | null;
+  /** Drawn artwork for a card with no headshot or teams: the cheat-sheet builder's own sheet, or
+   * boxing gloves for a fight story (Mike, Dec 24: no licensed fight photos, so no photo at all). */
+  art: "cheat-sheet" | "fight" | null;
+  /** What the eyebrow and desk button call the sport: "Boxing" or "UFC" for a fight story. */
+  label: string;
 };
 
 const KINDS: HeadlineKind[] = ["big_game", "result", "matchup", "custom"];
@@ -30,6 +33,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = /^\d{1,12}$/;
 const ABBR = /^[A-Za-z0-9]{1,6}$/;
 const CHEAT_SHEET = /^\/(nba|nhl|nfl|ncaab)\/cheat-sheet(\/|\?|$)/;
+const FIGHT = /^\/(boxing|ufc)(\/|\?|$)/;
 const LINK = /^\/[A-Za-z0-9/_.?=&-]{0,120}$/;
 
 const text = (v: unknown, max: number) =>
@@ -91,6 +95,7 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
     ].filter((x): x is string => !!x);
     const team = { abbr: abbr(r.team_abbr), logo: teamLogo(sport, r.team_abbr, r.team_id) };
     const opp = { abbr: abbr(r.opp_abbr), logo: teamLogo(sport, r.opp_abbr, r.opp_id) };
+    const link = typeof r.link === "string" && LINK.test(r.link) && !r.link.includes("..") ? r.link : null;
     const teams = (kind === "matchup" ? [opp, team] : [team, opp]).filter((t) => t.abbr);
     out.push({
       id,
@@ -99,12 +104,13 @@ export function parseHeadlines(data: unknown, max = 6): Headline[] {
       headline,
       dek: text(r.dek, 160),
       player: text(r.player, 60),
-      link: typeof r.link === "string" && LINK.test(r.link) && !r.link.includes("..") ? r.link : null,
+      link,
       sourceUrl: source(r.source_url),
       photo: headshotUrl(sport, athlete),
       logos: logos.length === 2 ? logos : logos.slice(0, 1),
       teams,
-      art: typeof r.link === "string" && CHEAT_SHEET.test(r.link) ? "cheat-sheet" : null,
+      label: link?.startsWith("/ufc") && FIGHT.test(link) ? "UFC" : link && FIGHT.test(link) ? "Boxing" : SPORT_LABEL[sport],
+      art: typeof r.link !== "string" ? null : CHEAT_SHEET.test(r.link) ? "cheat-sheet" : FIGHT.test(r.link) ? "fight" : null,
     });
     if (out.length >= max) break;
   }

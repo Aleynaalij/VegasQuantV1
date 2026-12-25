@@ -288,6 +288,50 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Fight cards (boxing, UFC): drawn gloves in the card's tint; no fight photo is licensed. */
+.hh-fight svg {
+  width: clamp(96px, 27vw, 156px);
+  height: auto;
+  filter: drop-shadow(0 12px 20px rgb(0 0 0 / 45%));
+}
+.hh-glove-mitt,
+.hh-glove-thumb,
+.hh-glove-cuff {
+  stroke: #150c17;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.hh-glove-a .hh-glove-mitt,
+.hh-glove-a .hh-glove-thumb,
+.hh-glove-a .hh-glove-cuff {
+  fill: var(--hh-tint);
+}
+.hh-glove-b .hh-glove-mitt,
+.hh-glove-b .hh-glove-thumb,
+.hh-glove-b .hh-glove-cuff {
+  fill: rgb(255 255 255 / 82%);
+}
+.hh-glove-lace {
+  fill: rgb(21 12 23 / 45%);
+}
+.hh-glove-seam,
+.hh-glove-sheen {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+.hh-glove-seam {
+  stroke: rgb(21 12 23 / 55%);
+}
+.hh-glove-sheen {
+  stroke: rgb(255 255 255 / 55%);
+}
+.hh-fight-star {
+  fill: #fff4d6;
+  stroke: #150c17;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
 /* The card in view re-enters each time it becomes active: copy rises in order, art follows. */
 .hh-card[data-active] .hh-copy > * {
   animation: hh-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
