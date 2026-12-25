@@ -231,7 +231,7 @@ for (const width of [390, 1280])
     `Analysis uses schedule identity and shows Out/confirmed starters; ${width}px`,
     width,
     async ({ page, fail, setMode }) => {
-      await page.goto(`${BASE}/nba/analysis`, { waitUntil: "networkidle" });
+      await page.goto(`${BASE}/nba?tab=trends`, { waitUntil: "networkidle" });
       const panel = page.getByRole("region", {
         name: "Starting lineups and availability",
       });

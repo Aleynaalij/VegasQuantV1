@@ -684,7 +684,7 @@ export default function MatchupIntelligence({
               matchupIntro={(live) => (
                 <>
                   {renderHeading(live)}
-                  <Link href="/matchups">← All matchups</Link>
+                  <Link href="/nfl">← NFL desk</Link>
                   <details className="admin-section">
                     <summary>Game details</summary>
                     <Fields

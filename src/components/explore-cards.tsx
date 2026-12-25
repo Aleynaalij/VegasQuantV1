@@ -12,7 +12,7 @@ export default function ExploreCards() {
         </span>
         <ArrowUpRight size={17} />
       </Link>
-      <Link href="/matchups">
+      <Link href="/nfl">
         <BookOpen size={21} />
         <span>
           <strong>Matchup Analysis</strong>

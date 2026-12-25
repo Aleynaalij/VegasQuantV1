@@ -1138,7 +1138,7 @@ export default function ParlayWorkshop({
                   <p className="workshop-note">
                     {r.quote || "Odds unknown · analyst target"}
                     {r.quote_observed_at
-                      ? ` · Observed ${new Date(r.quote_observed_at).toLocaleString()}`
+                      ? ` · Observed ${new Date(r.quote_observed_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET"}`
                       : " · Quote time unknown"}
                   </p>
                   <details>
@@ -1149,7 +1149,7 @@ export default function ParlayWorkshop({
                       {r.risk || "Workload and availability remain uncertain."}
                     </p>
                     <p>
-                      Published {new Date(r.published_at).toLocaleString()}.
+                      Published {new Date(r.published_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET"}.
                       Original price is historical, not a live quote.
                     </p>
                     {r.recommendation && (
@@ -1169,7 +1169,7 @@ export default function ParlayWorkshop({
                             `/feed?view=latest&release=${encodeURIComponent(r.leg_key.split(":")[1])}#release-${encodeURIComponent(r.leg_key.split(":")[1])}`
                           : r.game_id
                             ? `/matchups/game/${encodeURIComponent(r.game_id)}`
-                            : "/matchups"
+                            : "/nfl"
                       }
                     >
                       Original publication →

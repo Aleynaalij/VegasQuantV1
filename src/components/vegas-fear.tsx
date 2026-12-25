@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import MembersOnly from "./members-only";
 import { ChevronsUpDown, RefreshCw } from "lucide-react";
 import SportIcon from "./sport-icon";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -234,6 +234,10 @@ export default function VegasFear() {
         player_points_rebounds_assists: "PRA",
       } as Record<string, string>
     )[activity.unit] ?? "PTS";
+  // Guests never load observations, so the live counters and the refresh control only showed
+  // dashes and a button that did nothing for them (audit, Dec 25).
+  const guest =
+    !!data && data.access !== "allowed" && data.access !== "tester";
   const status = !supportedFearSport(sport)
     ? "Unavailable"
     : error
@@ -276,6 +280,7 @@ export default function VegasFear() {
             Compare collected prices and line changes for upcoming games. Every
             observation keeps its book, source and timestamp.
           </p>
+          {guest ? null : (
           <dl className="fear-stats">
             <div>
               <dt>Steam alerts</dt>
@@ -311,6 +316,7 @@ export default function VegasFear() {
               </dd>
             </div>
           </dl>
+          )}
         </header>
         <section
           className="fear-panel fear-controls"
@@ -394,6 +400,7 @@ export default function VegasFear() {
                 </select>
                 <ChevronsUpDown size={16} aria-hidden="true" />
               </label>
+              {guest ? null : (
               <button
                 type="button"
                 onClick={() => setRetry((x) => x + 1)}
@@ -415,12 +422,13 @@ export default function VegasFear() {
                     : ""}
                 </small>
               </button>
+              )}
             </>
           )}
         </section>
         {!supportedFearSport(sport) && (
           <p className="fear-panel">
-            Market pressure for {names[sport]} is unavailable in this draft.
+            Market pressure isn&rsquo;t tracked for {names[sport]} yet.
           </p>
         )}
         {supportedFearSport(sport) && !data && !error && (
@@ -452,12 +460,9 @@ export default function VegasFear() {
               </p>
             )}
             {data.access !== "allowed" && data.access !== "tester" && (
-              <p className="fear-panel">
-                {data.access === "signed-out"
-                  ? "Sign in to see market observations."
-                  : "Research access is required."}{" "}
-                <Link href="/membership">View research access</Link>
-              </p>
+              <MembersOnly title="Market observations">
+                How this game&rsquo;s prices moved, observation by observation.
+              </MembersOnly>
             )}
             {event?.tbd && (
               <p className="fear-panel">

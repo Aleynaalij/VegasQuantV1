@@ -403,7 +403,11 @@ function OrdinaryNotificationCenter({
                         </span>
                         <strong>{notificationText(n)}</strong>
                         <time dateTime={n.updated_at}>
-                          {new Date(n.updated_at).toLocaleString()}
+                          {new Date(n.updated_at).toLocaleString("en-US", {
+                            timeZone: "America/New_York",
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }) + " ET"}
                         </time>
                       </span>
                     </Link>

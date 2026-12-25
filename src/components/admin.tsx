@@ -747,7 +747,6 @@ export default function Admin() {
             {/* Owner tools that live outside /admin, listed here so they read as owner-only. */}
             <a href="/admin/operations">Operations & support →</a>
             <a href="/history">Published record & performance (owner only) →</a>
-            <a href="/simulator">Game simulator (owner preview) →</a>
             <a href="/" target="_blank" rel="noreferrer">
               Open public site ↗
             </a>

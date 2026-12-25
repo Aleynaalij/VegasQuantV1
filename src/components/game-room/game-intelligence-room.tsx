@@ -195,10 +195,8 @@ export default function GameIntelligenceRoom({
             missing matchup is not a cancelled game or proof of no research. A
             permanent research archive is not yet available.
           </p>
-          <Link
-            href={`/research?sport=${reference.sport}&event=${encodeURIComponent(`${reference.sport}:${reference.id}`)}`}
-          >
-            Search original research
+          <Link href={`/${reference.sport}`}>
+            Open the {SPORTS[reference.sport].label} desk
           </Link>
         </section>
       )}

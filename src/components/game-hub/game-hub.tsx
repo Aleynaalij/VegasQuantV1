@@ -15,7 +15,6 @@ import type { LiveSummary } from "@/lib/live-game";
 import dynamic from "next/dynamic";
 import LiveBoard from "./live-board";
 import HalftimeReads from "./halftime-reads";
-import WatchReplay from "./watch-replay";
 import { MatchupScoreboard } from "./matchup-scoreboard";
 import "@/app/game-hub.css";
 
@@ -238,14 +237,6 @@ export default function GameHub({
             )}
           </div>
         ) : null}
-        <SectionBoundary name="Replay">
-          <WatchReplay
-            sport={sport}
-            gameId={game.id}
-            game={{ away: game.away, home: game.home, start: game.start, providerId: game.providerId }}
-            state={summary?.state}
-          />
-        </SectionBoundary>
         <nav className="gh-tabs" aria-label="Game sections">
           {all.map((t) => (
             <a

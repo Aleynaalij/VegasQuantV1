@@ -1,6 +1,7 @@
 "use client";
 
 import { foldName } from "@/lib/boxing-fighters";
+import MembersOnly from "../members-only";
 import { CombatUpdates, fightTime } from "./combat-updates";
 import { gameStartLabel } from "@/components/game-start-label";
 import { useMemo, useState } from "react";
@@ -232,10 +233,9 @@ export default function UfcDesk() {
 export function LinesNote({ state }: { state: LinesState }) {
   if (state === "members")
     return (
-      <p className="ufc-note">
-        <a href="/membership">Members</a> can see available sportsbook prices.
+      <MembersOnly title="Sportsbook prices for every fight" compact>
         Markets and books vary by fight.
-      </p>
+      </MembersOnly>
     );
   if (state === "error")
     return <p className="ufc-note">Lines are unavailable right now.</p>;

@@ -1,14 +1,13 @@
 "use client";
 
 import PropFinderLink from "./prop-finder-link";
+import MembersOnly from "./members-only";
 import DeskResearchSection from "./research/desk-research-section";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
-  BookOpen,
   CalendarDays,
-  Clapperboard,
   LineChart,
   ListChecks,
   Target,
@@ -47,7 +46,9 @@ import SportBrief from "./sport/sport-brief";
 import NbaLineups, { NbaAvailabilitySummary } from "./nba-lineups";
 import SportSlate from "./sport/sport-slate";
 import LiveNow from "./sport/live-now";
-import ReplaysEntry from "./game-sim/replays-entry";
+import NbaResearchTab from "./nba-research-tab";
+import NbaRulebook from "./nba-rulebook";
+import NbaCheatSheet from "./nba-cheat-sheet";
 import { NbaGameDetails } from "./nba-game-board";
 import NbaGameSelections from "./nba-game-selections";
 import type { NbaGame } from "@/lib/nba-board";
@@ -69,7 +70,7 @@ export default function NbaHome({
   framed = false,
   showPropFinderPromo = true,
 }: {
-  /** The tabbed desk: a sport hero, then Games / Props / Research / Replays / Record. */
+  /** The tabbed desk: a sport hero, then Games / Prop Finder / Trends / Cheat sheet / Record. */
   framed?: boolean;
   showPropFinderPromo?: boolean;
 } = {}) {
@@ -313,10 +314,9 @@ export default function NbaHome({
                 showLineups={false}
               />
             ) : (
-              <p role="status">
-                Game source research requires verified research access.{" "}
-                <Link href="/membership">Check account access →</Link>
-              </p>
+              <MembersOnly title="Game research" compact>
+                Lineups, injuries and sources for this game.
+              </MembersOnly>
             )}
             <h3 className="sport-markets-title">FanDuel lines</h3>
             {lines.spread.length || lines.total.length ? (
@@ -434,10 +434,10 @@ export default function NbaHome({
             <section id="nba-reports" aria-label="NBA reports">
               <DeskResearch sport="nba">
                 <DeskLink
-                  href="/nba/cheat-sheet"
+                  href="/nba?tab=cheat-sheet"
                   icon={ListChecks}
                   title="NBA cheat sheet"
-                  note="View the daily research sheet"
+                  note="Build and download your own sheet"
                 />
                 <DeskLink
                   href="/parlays"
@@ -446,16 +446,10 @@ export default function NbaHome({
                   note="Your slip and saved lays"
                 />
                 <DeskLink
-                  href="/nba/analysis"
+                  href="/nba?tab=trends"
                   icon={LineChart}
                   title="Trends & injuries"
-                  note="Season form and lines"
-                />
-                <DeskLink
-                  href="/nba/rules"
-                  icon={BookOpen}
-                  title="Rulebook"
-                  note="Minutes, role, opportunity"
+                  note="Season form, injuries and the rulebook"
                 />
               </DeskResearch>
             </section>
@@ -468,11 +462,24 @@ export default function NbaHome({
         icon: Target,
         panel: null,
       },
+      // One page per sport (Mike, Dec 25): trends, the rulebook and the cheat sheet builder used
+      // to be their own pages (/nba/analysis, /nba/rules, /nba/cheat-sheet); game replays were retired.
       {
-        id: "replays",
-        label: "Replays",
-        icon: Clapperboard,
-        panel: <ReplaysEntry sport="nba" />,
+        id: "trends",
+        label: "Trends",
+        icon: LineChart,
+        panel: (
+          <>
+            <NbaResearchTab />
+            <NbaRulebook />
+          </>
+        ),
+      },
+      {
+        id: "cheat-sheet",
+        label: "Cheat sheet",
+        icon: ListChecks,
+        panel: <NbaCheatSheet />,
       },
       {
         id: "record",
@@ -510,19 +517,14 @@ export default function NbaHome({
       <LiveNow sport="nba" />
       {brief}
       {showPropFinderPromo && <PropFinderLink />}
-      <ReplaysEntry sport="nba" />
       {failed}
       {slate}
       <DeskResearchSection sport="nba" />
       <Link className="sport-research-link" href="/parlays">
         NBA Prop Finder · every prop tonight, ranked →
       </Link>
-      <Link className="sport-research-link" href="/nba/analysis">
-        NBA research · season trends, injuries and lines →
-      </Link>
-      <Link className="sport-research-link" href="/nba/rules">
-        NBA rulebook · minutes, role and opportunity before selections →
-      </Link>
+      <NbaResearchTab lineups={false} />
+      <NbaRulebook />
     </div>
   );
 }

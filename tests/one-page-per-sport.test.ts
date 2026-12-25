@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+
+// Mike, Dec 25: "I only want there to be 1 page per sport". Pages that repeated a desk are gone
+// and their old addresses open the desk's own tab, so bookmarks and shared links keep working.
+const retired: [string, string][] = [
+  ["/nba/analysis", "/nba?tab=trends"],
+  ["/nba/rules", "/nba?tab=trends#nba-rulebook"],
+  ["/nba/cheat-sheet", "/nba?tab=cheat-sheet"],
+  ["/nhl/cheat-sheet", "/nhl?tab=cheat-sheet"],
+  ["/nba/props", "/nba?tab=props"],
+  ["/matchups", "/nfl"],
+  ["/games", "/nfl"],
+  ["/research", "/nfl#nfl-research"],
+  ["/simulator", "/"],
+  ["/replays", "/"],
+];
+
+test("every retired duplicate page is deleted and redirects to its desk", async () => {
+  const config = (await import("../next.config")).default;
+  const rules = (await config.redirects!()) as { source: string; destination: string; has?: unknown }[];
+  for (const [from, to] of retired) {
+    assert.ok(!existsSync(join("src/app", from, "page.tsx")), `${from} page still exists`);
+    assert.ok(
+      rules.some((r) => !r.has && r.source === from && r.destination === to),
+      `${from} → ${to} redirect missing`,
+    );
+  }
+  // A lounge link for one sport opens that sport's desk research.
+  const nba = rules.find((r) => r.source === "/research" && JSON.stringify(r.has).includes('"nba"'));
+  assert.equal(nba?.destination, "/nba?tab=props#nba-research");
+  assert.ok(!existsSync("src/app/simulator"), "simulator routes remain");
+  assert.ok(!existsSync("src/app/api/simulator"), "simulator API remains");
+});
+
+const files = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? files(p) : /\.(tsx?)$/.test(f) ? [p] : [];
+  });
+
+test("no live link points at a retired page", () => {
+  const live = files("src").filter(
+    (f) => !/\/(staging|design-preview|discovery)\//.test(f) && !f.endsWith("stage-route-policy.ts"),
+  );
+  const banned =
+    /href=["{`]+\/(nba\/analysis|nba\/rules|nba\/cheat-sheet|nhl\/cheat-sheet|simulator|replays)\b|href="\/matchups"|href="\/research"|href="\/nba\/props"/;
+  for (const f of live) assert.doesNotMatch(readFileSync(f, "utf8"), banned, f);
+});
+
+test("the NBA and NHL desks carry what used to be their own pages", () => {
+  const nba = readFileSync("src/components/nba-home.tsx", "utf8");
+  assert.match(nba, /id: "trends"/);
+  assert.match(nba, /<NbaRulebook \/>/);
+  assert.match(nba, /id: "cheat-sheet"/);
+  assert.doesNotMatch(nba, /Replays|ReplaysEntry/);
+  const nhl = readFileSync("src/components/sport/sport-desk.tsx", "utf8");
+  assert.match(nhl, /<NbaCheatSheet sport="nhl" \/>/);
+  assert.doesNotMatch(readFileSync("src/components/desk.tsx", "utf8"), /ReplaysEntry/);
+});
+
+test("a desk with one tab shows its panel with no tab bar", () => {
+  const frame = readFileSync("src/components/sport/desk-frame.tsx", "utf8");
+  assert.match(frame, /if \(tabs\.length === 1\)/);
+  assert.match(frame, /data-single="true"/);
+});
+
+test("guests see one members-only card, not 'unavailable', on desk lines", () => {
+  const nba = readFileSync("src/components/nba-dashboard.tsx", "utf8");
+  assert.doesNotMatch(nba, /Current pregame lines unavailable/);
+  assert.match(nba, /<MembersOnly title="FanDuel lines for every game"/);
+  const nhl = readFileSync("src/components/sport/nhl-dashboard.tsx", "utf8");
+  assert.doesNotMatch(nhl, /Markets unavailable/);
+  for (const f of [
+    "src/components/sport/nhl-scorers.tsx",
+    "src/components/sport/nhl-shots.tsx",
+    "src/components/sport/sport-desk.tsx",
+    "src/components/nba-player-prop.tsx",
+    "src/components/nfl-slate.tsx",
+  ])
+    assert.match(readFileSync(f, "utf8"), /<MembersOnly\b/, f);
+});
+
+test("game times read in Eastern time with an ET label", async () => {
+  const { gameStartLabel } = await import("../src/components/game-start-label");
+  assert.equal(gameStartLabel("2026-12-25T00:00:00Z"), "7:00 PM ET");
+  assert.equal(gameStartLabel("2026-07-04T23:30:00Z"), "7:30 PM ET");
+  assert.equal(gameStartLabel("not a date"), "Time TBD");
+});

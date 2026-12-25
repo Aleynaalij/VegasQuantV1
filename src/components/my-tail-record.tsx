@@ -179,7 +179,7 @@ export default function MyTailRecord() {
               Provider discrepancy · prior recorded outcome retained for review.
             </p>
           )}
-          <p>Tailed {new Date(row.created_at).toLocaleString()}</p>
+          <p>Tailed {new Date(row.created_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET"}</p>
           {row.publication?.result_source?.startsWith("https://") && (
             <a
               href={row.publication.result_source}
@@ -211,7 +211,7 @@ export default function MyTailRecord() {
                 </Link>
                 <p>
                   {e.book} · {e.result || "PENDING"} · Recorded{" "}
-                  {new Date(e.created_at).toLocaleString()}
+                  {new Date(e.created_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET"}
                 </p>
                 <p>
                   Stake ${(e.stake_cents / 100).toFixed(2)} · Potential payout $

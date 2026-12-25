@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import NbaPreview from "./nba-preview";
+import MembersOnly from "../members-only";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -300,9 +301,10 @@ export default function ResearchDeskShell({
                       {data === "loading" ? (
                         <div className="rd-skeleton" />
                       ) : data === "locked" ? (
-                        <Link href="/membership">
-                          Sign in or review access →
-                        </Link>
+                        <MembersOnly title="Player research">
+                          Each player&rsquo;s recent games against tonight&rsquo;s
+                          lines, for every game on the slate.
+                        </MembersOnly>
                       ) : (
                         <button onClick={() => setRetry((n) => n + 1)}>
                           Retry
@@ -429,11 +431,8 @@ export default function ResearchDeskShell({
             >
               Reports
             </Link>
-            {sport === "nba" && <Link href="/nba/props?stat=pts">Check a line</Link>}
-            {sport === "nba" && <Link href="/nba/analysis">Season stats</Link>}
-            <Link href="/research">
-              Lounge <ArrowUpRight size={13} />
-            </Link>
+            {sport === "nba" && <Link href="/nba?tab=props&stat=pts">Check a line</Link>}
+            {sport === "nba" && <Link href="/nba?tab=trends">Season stats</Link>}
           </nav>
         </div>
         {feed}
@@ -719,7 +718,7 @@ function Results({
                     : "Observation time unavailable"}</p>
                   {row.room && <Link href={row.room}>{sport==="soccer"?"Match & prior meetings":"Game Room"} →</Link>}
                   {sport==="nfl" && <><Link href="/nfl?tab=games#nfl-incentives">Incentives →</Link><p>Reported milestones do not confirm payment. Check availability in the matchup.</p></>}
-                  {sport==="nba" && row.leg && <Link href={"/nba/props?"+new URLSearchParams({game:row.leg.key.split("|")[0],q:row.player,stat:"pts",check:row.leg.key.split("|")[0]+":"+row.leg.athleteId})}>Check points →</Link>}
+                  {sport==="nba" && row.leg && <Link href={"/nba?tab=props&"+new URLSearchParams({game:row.leg.key.split("|")[0],q:row.player,stat:"pts",check:row.leg.key.split("|")[0]+":"+row.leg.athleteId})}>Check points →</Link>}
                 </div>
                 <Tiles entries={metrics} />
                 {row.term && <Progress term={row.term} />}
@@ -929,7 +928,7 @@ function Trend({
             </i>
             <small>
               {movement
-                ? new Date(g.date).toLocaleTimeString("en-US", {
+                ? new Date(g.date).toLocaleTimeString("en-US", { timeZone: "America/New_York",
                     hour: "numeric",
                     minute: "2-digit",
                     hour12: false,

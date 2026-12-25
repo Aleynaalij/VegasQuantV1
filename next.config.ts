@@ -19,6 +19,50 @@ const config: NextConfig = {
     return [
       { source: "/slots", destination: "/", permanent: false },
       { source: "/account", destination: "/membership", permanent: false },
+      // One page per sport (Mike, Dec 25): pages that repeated a desk now open that desk's tab.
+      // Old links, bookmarks and shared URLs keep working; their query strings ride along.
+      {
+        source: "/nba/analysis",
+        destination: "/nba?tab=trends",
+        permanent: false,
+      },
+      {
+        source: "/nba/rules",
+        destination: "/nba?tab=trends#nba-rulebook",
+        permanent: false,
+      },
+      {
+        source: "/nba/cheat-sheet",
+        destination: "/nba?tab=cheat-sheet",
+        permanent: false,
+      },
+      {
+        source: "/nhl/cheat-sheet",
+        destination: "/nhl?tab=cheat-sheet",
+        permanent: false,
+      },
+      { source: "/nba/props", destination: "/nba?tab=props", permanent: false },
+      { source: "/matchups", destination: "/nfl", permanent: false },
+      { source: "/games", destination: "/nfl", permanent: false },
+      // The research lounge repeated every desk's research; it now lives on each desk.
+      ...(["nba", "nhl", "soccer", "nfl"] as const).map((sport) => ({
+        source: "/research",
+        has: [{ type: "query" as const, key: "sport", value: sport }],
+        destination:
+          sport === "nba"
+            ? "/nba?tab=props#nba-research"
+            : `/${sport}#${sport}-research`,
+        permanent: false,
+      })),
+      {
+        source: "/research",
+        destination: "/nfl#nfl-research",
+        permanent: false,
+      },
+      // The replay simulator was retired (Mike, Dec 25).
+      { source: "/simulator", destination: "/", permanent: false },
+      { source: "/simulator/:path*", destination: "/", permanent: false },
+      { source: "/replays", destination: "/", permanent: false },
     ];
   },
   // Next's custom route extensions trace a client manifest that route handlers

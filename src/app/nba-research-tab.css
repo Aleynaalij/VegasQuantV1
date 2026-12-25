@@ -9,9 +9,10 @@
   gap: 10px;
   min-width: 0;
 }
-.nbar h1 {
+.nbar h1,
+.nbar .nbar-title {
   margin: 6px 0 6px;
-  font-size: 26px;
+  font-size: 22px;
 }
 .nbar h2 {
   margin: 0;
@@ -480,4 +481,35 @@
   font-size: 10.5px !important;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+/* The NBA rulebook, closed at the foot of the Trends tab. */
+.nba-rulebook {
+  border: 1px solid var(--line, rgb(255 255 255 / 12%));
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.nba-rulebook > summary {
+  display: grid;
+  gap: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+.nba-rulebook > summary::-webkit-details-marker {
+  display: none;
+}
+.nba-rulebook > summary b::after {
+  content: " ▾";
+  color: var(--gold, #e8c46a);
+}
+.nba-rulebook[open] > summary b::after {
+  content: " ▴";
+}
+.nba-rulebook > summary span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.nba-rulebook[open] {
+  display: grid;
+  gap: 14px;
 }

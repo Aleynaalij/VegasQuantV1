@@ -18,7 +18,7 @@ export default function RuleChips({
       {rules.map((rule) => (
         <Link
           key={rule.id}
-          href={`/nba/rules#${rule.id}`}
+          href={`/nba?tab=trends#${rule.id}`}
           title={`${rule.title}. ${rule.text}`}
         >
           <b>{rule.id}</b> {rule.title}

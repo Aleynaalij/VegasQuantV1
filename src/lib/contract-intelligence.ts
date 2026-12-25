@@ -86,8 +86,15 @@ export const CATEGORY_LABEL: Record<string, { label: string; unit: string }> = {
   rebounds_per_game: { label: "Rebounds per game", unit: "RPG" },
   assists_per_game: { label: "Assists per game", unit: "APG" },
 };
-export const categoryLabel = (c: string) =>
-  CATEGORY_LABEL[c] ?? { label: c.replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase()), unit: "" };
+/**
+ * A stat key's display label. Tolerates a missing key (an incentive row without a stat crashed the
+ * NFL tracker on Dec 24: "undefined is not an object (evaluating 'e.replace')").
+ */
+export const categoryLabel = (c: string | null | undefined) =>
+  (c ? CATEGORY_LABEL[c] : undefined) ?? {
+    label: c ? c.replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase()) : "Incentive",
+    unit: "",
+  };
 
 const round = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);

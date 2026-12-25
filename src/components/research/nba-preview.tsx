@@ -71,7 +71,7 @@ export default function NbaPreview({ game }: { game?: NbaGame }) {
           {fact === "error"
             ? "Score history could not load."
             : "No verified final available."}{" "}
-          <Link href="/nba/analysis">Explore NBA season stats →</Link>
+          <Link href="/nba?tab=trends">Explore NBA season stats →</Link>
         </p>
       ) : (
         <>
@@ -108,7 +108,9 @@ export default function NbaPreview({ game }: { game?: NbaGame }) {
         </>
       )}
       {upcoming ? (
-        <Link href={"/nba/props?stat=pts&game=" + encodeURIComponent(game.id)}>
+        <Link
+          href={"/nba?tab=props&stat=pts&game=" + encodeURIComponent(game.id)}
+        >
           Check a points line · member tools →
         </Link>
       ) : (

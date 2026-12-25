@@ -278,6 +278,20 @@ export function DeskTabs({
     choose(next.id);
     document.getElementById(`desk-tab-${sport}-${next.id}`)?.focus();
   };
+  // A lone tab is not a choice (audit, Dec 25: soccer showed one "Fixtures" tab): show its
+  // panel with no bar.
+  if (tabs.length === 1)
+    return (
+      <div className="desk-tabs" data-sport={sport} data-single="true">
+        <section
+          id={`desk-panel-${sport}-${tabs[0].id}`}
+          aria-label={label}
+          className="desk-panel"
+        >
+          {tabs[0].panel}
+        </section>
+      </div>
+    );
   return (
     <div className="desk-tabs" data-sport={sport}>
       <div className="desk-tabs-bar" ref={bar}>

@@ -63,7 +63,7 @@ test("signed-out Burgundy notifications do not show a misleading empty inbox cou
 
 test("desk shortcuts use distinct action labels and preserve the NFL records surfaces", () => {
   assert.deepEqual(Object.values(burgundyDesks).map((desk) => desk.links[0][0]), [
-    "NFL matchups", "NBA games", "NHL games", "College games", "Upcoming matches",
+    "NFL games", "NBA games", "NHL games", "College games", "Upcoming matches",
   ]);
   const desk = fromRepo("src/components/desk.tsx");
   assert.doesNotMatch(desk, /HomeRecordCard/);
@@ -72,7 +72,7 @@ test("desk shortcuts use distinct action labels and preserve the NFL records sur
 });
 
 test("NBA keeps the top Prop Finder shortcut and omits the duplicate promo when the shortcut is present", () => {
-  assert.deepEqual(burgundyDesks.nba.links.find(([label]) => label === "Prop Finder"), ["Prop Finder", "/nba/props"]);
+  assert.deepEqual(burgundyDesks.nba.links.find(([label]) => label === "Prop Finder"), ["Prop Finder", "/nba?tab=props"]);
   const desk = fromRepo("src/components/nba-desk.tsx");
   const home = fromRepo("src/components/nba-home.tsx");
   // The framed desk carries Prop Finder in its Props tab, so the promo stays off there.

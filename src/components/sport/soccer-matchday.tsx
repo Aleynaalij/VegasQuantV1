@@ -5,15 +5,14 @@
 // There is no player model for soccer, so player cards show prices and the chance a price
 // implies, never a projection or an edge.
 import { gameStartLabel } from "@/components/game-start-label";
+import MembersOnly from "../members-only";
 import { legClosed } from "@/lib/lay-slip";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
 import {
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Lock,
   Plus,
 } from "lucide-react";
 import type { QuoteRow } from "@/lib/best-price";
@@ -283,10 +282,7 @@ function Panel({
 
 function Locked({ what }: { what: string }) {
   return (
-    <Link className="sd-locked" href="/membership">
-      <Lock size={16} aria-hidden="true" />
-      <span>Members see {what}.</span>
-    </Link>
+    <MembersOnly title={`Members see ${what}`} compact />
   );
 }
 

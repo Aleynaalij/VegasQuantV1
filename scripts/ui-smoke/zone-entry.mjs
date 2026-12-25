@@ -33,7 +33,7 @@ for (const width of [360, 390, 1280]) {
     for (const leak of [/SampleMember/, /Sample post body/, /Sample slip/]) if (leak.test(html)) fail(`member content in visitor page: ${leak}`);
     if (memberCalls.length) fail(`visitor page requested member data: ${[...new Set(memberCalls)].join(", ")}`);
     const research = page.getByRole("link", { name: /Browse game research/ });
-    if ((await research.getAttribute("href")) !== "/matchups") fail("research link does not go to /matchups");
+    if ((await research.getAttribute("href")) !== "/nfl") fail("research link does not go to /nfl");
     const box = await research.boundingBox();
     if (!box || box.height < 44) fail(`research link touch target is ${box?.height ?? 0}px tall`);
     if (await page.evaluate(() => ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) > innerWidth + 1)) fail("sideways scroll");

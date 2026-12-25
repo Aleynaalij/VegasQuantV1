@@ -107,7 +107,9 @@ export default function MatchupPublisher() {
                 {games.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.away_team} @ {g.home_team} ·{" "}
-                    {new Date(g.kickoff).toLocaleDateString()}
+                    {new Date(g.kickoff).toLocaleDateString("en-US", {
+                      timeZone: "America/New_York",
+                    })}
                   </option>
                 ))}
               </select>

@@ -236,8 +236,10 @@ export default function CheckLine({
         </label>
       </div>
       {answer()}
-      {!pick && !options.length && <Link href="/nba">View current matchups →</Link>}
-      <Link href="/nba/cheat-sheet">NBA Cheat Sheet →</Link>
+      {!pick && !options.length && (
+        <Link href="/nba">View current matchups →</Link>
+      )}
+      <Link href="/nba?tab=cheat-sheet">NBA Cheat Sheet →</Link>
     </section>
   );
 }

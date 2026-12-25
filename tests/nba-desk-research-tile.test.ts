@@ -20,22 +20,18 @@ test("the NBA Research tile that opens /parlays is labeled Build a Lay, not Prop
     /href="\/parlays"\s+icon=\{ListChecks\}\s+title="Build a Lay"/,
   );
   assert.doesNotMatch(tab, /Prop Finder/);
-  // The other Research tiles keep their destinations.
-  assert.match(tab, /href="\/nba\/analysis"/);
-  assert.match(tab, /href="\/nba\/rules"/);
+  // The other Research tiles open the desk's own tabs (one page per sport, Dec 25).
+  assert.match(tab, /href="\/nba\?tab=trends"/);
+  assert.match(tab, /href="\/nba\?tab=cheat-sheet"/);
 });
 
-test("the NBA desk names its props tab Prop Finder, like the top shortcut and /nba/props", () => {
+test("the NBA desk names its props tab Prop Finder, like the top shortcut", () => {
   assert.deepEqual(
     burgundyDesks.nba.links.find(([label]) => label === "Prop Finder"),
-    ["Prop Finder", "/nba/props"],
+    ["Prop Finder", "/nba?tab=props"],
   );
   assert.match(home, /id: "props",\s+label: "Prop Finder"/);
   assert.match(home, /<NbaPropsBoard builder \/>/);
-  assert.match(
-    readFileSync("src/app/nba/props/page.tsx", "utf8"),
-    /<NbaPropsBoard builder \/>/,
-  );
 });
 
 test("the framed desk does not bring back the large duplicate Prop Finder promo", () => {

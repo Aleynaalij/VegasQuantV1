@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import MembersOnly from "./members-only";
 import { supabase } from "@/lib/supabase";
 import { onUserChange } from "@/lib/auth-user";
 import { latestRequest } from "@/lib/latest-request";
@@ -17,7 +17,8 @@ import "@/app/nba-research-tab.css";
 const one = (n: number) => n.toFixed(1);
 const STAT = { player_points: "PTS", player_rebounds: "REB" } as const;
 
-export default function NbaResearchTab() {
+/** `lineups={false}` where the desk's slate already shows each game's lineups (the classic desk). */
+export default function NbaResearchTab({ lineups = true }: { lineups?: boolean } = {}) {
   const [slate, setSlate] = useState<Slate | null>(null);
   const [access, setAccess] = useState<Access>(noAccess);
   const [error, setError] = useState("");
@@ -60,7 +61,12 @@ export default function NbaResearchTab() {
         {error}
       </p>
     );
-  if (!slate) return <p role="status" className="nbar-note desk-loading">Loading NBA research…</p>;
+  if (!slate)
+    return (
+      <p role="status" className="nbar-note desk-loading">
+        Loading NBA research…
+      </p>
+    );
   const teams = new Set(slate.games.flatMap((g) => [g.away_team, g.home_team]));
   const watch = doubleDoubleWatch(slate.lines, teams);
   const attempted = threePointLeaders(slate.lines, teams, "tpa");
@@ -69,13 +75,13 @@ export default function NbaResearchTab() {
     l.tpa ? `${Math.round((100 * l.tpm) / l.tpa)}%` : "0%";
   return (
     <div className="nbar">
+      {/* A tab on the NBA desk now (Mike, Dec 25: one page per sport), so no page title. */}
       <header className="nbar-head">
         <span className="nbar-badge">Research · not picks</span>
-        <h1>NBA research</h1>
+        <h2 className="nbar-title">Trends &amp; injuries</h2>
         <p>
           Season trends from every box score we have recorded, today’s injury
-          reports and FanDuel’s lines side by side. New NBA picks are paused.
-          Past selections remain in the private NBA record.
+          reports and FanDuel’s lines side by side.
         </p>
       </header>
 
@@ -87,7 +93,7 @@ export default function NbaResearchTab() {
         <>
           <section aria-labelledby="nbar-slate">
             <h2 id="nbar-slate">
-              Tonight’s slate ·{" "}
+              Injury report ·{" "}
               {nbaWhen(slate.games[0].tipoff, {
                 weekday: "long",
                 month: "short",
@@ -108,7 +114,7 @@ export default function NbaResearchTab() {
                       ET
                     </span>
                   </p>
-                  {access.allowed ? (
+                  {access.allowed && lineups ? (
                     <NbaLineups
                       game={{
                         away: g.away_abbreviation,
@@ -225,10 +231,13 @@ export default function NbaResearchTab() {
           <section aria-labelledby="nbar-props">
             <h2 id="nbar-props">Prop trends</h2>
             {!access.allowed ? (
-              <Empty title="Members see prop trends and injuries">
-                <Link href="/membership">Sign in with research access</Link> to
-                compare FanDuel’s lines with each player’s season.
-              </Empty>
+              <MembersOnly
+                title="Prop trends"
+                columns={["Player", "FanDuel line", "Season", "Last 5"]}
+              >
+                FanDuel&rsquo;s lines beside each player&rsquo;s season and
+                recent games.
+              </MembersOnly>
             ) : (
               <>
                 <p className="nbar-note">

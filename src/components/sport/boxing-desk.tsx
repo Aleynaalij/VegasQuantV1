@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import MembersOnly from "../members-only";
 import { CombatUpdates, fightTime } from "./combat-updates";
 import { CalendarDays, ChevronDown, Flame } from "lucide-react";
 import { DeskHero, DeskTabs } from "./desk-frame";
@@ -750,9 +751,7 @@ function Read({
           ) : null}
         </>
       ) : lines === "members" ? (
-        <p className="box-read-lock">
-          <a href="/membership">Members see the books’ win chances →</a>
-        </p>
+        <MembersOnly title="The books’ win chances" compact />
       ) : null}
       {lines === "ready" &&
         boards
