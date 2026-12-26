@@ -5,11 +5,14 @@
 begin;
 create table private.oddsmaker_nba_policy (
  singleton boolean primary key check(singleton), mode text not null check(mode in ('OFF','ENFORCE')),
- publisher_principal text not null check(length(trim(publisher_principal))>0), max_quote_seconds integer not null check(max_quote_seconds between 1 and 28800),
+ policy_version bigint not null check(policy_version>0), publisher_principal text not null check(length(trim(publisher_principal))>0), max_quote_seconds integer not null check(max_quote_seconds between 1 and 28800),
  max_availability_seconds integer not null check(max_availability_seconds between 1 and 28800),
- max_review_seconds integer not null check(max_review_seconds between 1 and 28800)
+ max_review_seconds integer not null check(max_review_seconds between 1 and 28800),
+ max_market_evidence_seconds integer not null check(max_market_evidence_seconds between 1 and 28800),
+ max_availability_evidence_seconds integer not null check(max_availability_evidence_seconds between 1 and 28800),
+ max_matchup_evidence_seconds integer not null check(max_matchup_evidence_seconds between 1 and 86400)
 );
-insert into private.oddsmaker_nba_policy values (true,'OFF','nba-research-publisher',900,900,900);
+insert into private.oddsmaker_nba_policy values (true,'OFF',1,'nba-research-publisher',900,900,900,900,900,3600);
 create table private.oddsmaker_nba_keys (
  key_id text primary key check(length(trim(key_id))>0), principal text not null check(length(trim(principal))>0), key_fingerprint text unique not null check(key_fingerprint ~ '^[a-f0-9]{64}$'),
  revoked_at timestamptz
@@ -24,6 +27,7 @@ create table private.oddsmaker_nba_permits (
  observation_fingerprint text not null, expected_row jsonb not null,
  rpc_payload jsonb not null, signed_receipt bytea not null, signature bytea not null,
  reviewed_at timestamptz not null, expires_at timestamptz not null, availability_at timestamptz not null,
+ effective_expires_at timestamptz not null, policy_version bigint not null, policy_snapshot jsonb not null,
  attested_at timestamptz not null default clock_timestamp()
 );
 create index oddsmaker_nba_permits_lookup on private.oddsmaker_nba_permits(game_id,observation_id,market);
@@ -40,6 +44,15 @@ create table private.oddsmaker_nba_consumption (
 revoke all on private.oddsmaker_nba_policy, private.oddsmaker_nba_keys, private.oddsmaker_nba_permits,
  private.oddsmaker_nba_revoked_receipts, private.oddsmaker_nba_consumption
  from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
+create function private.oddsmaker_nba_policy_version_step() returns trigger
+language plpgsql set search_path='' as $$
+begin
+ if new.policy_version is distinct from old.policy_version+1 then raise exception 'ODDSMAKER_POLICY_VERSION_STEP'; end if;
+ return new;
+end $$;
+revoke all on function private.oddsmaker_nba_policy_version_step() from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
+create trigger oddsmaker_nba_policy_version_step before update on private.oddsmaker_nba_policy
+ for each row execute function private.oddsmaker_nba_policy_version_step();
 -- Ordinary mutation is denied even to the SQL owner unless the explicit administrative
 -- trust boundary disables the protection. Evidence/consumption are append-only; key
 -- retirement goes only from not revoked to revoked, never rewrites principal or public key.
@@ -145,6 +158,7 @@ create function private.oddsmaker_attest_nba_research(p jsonb, subject_id text, 
 language plpgsql security definer set search_path='' set timezone='UTC' as $$
 declare policy private.oddsmaker_nba_policy; k private.oddsmaker_nba_keys; b jsonb; expected jsonb;
  o public.nba_observations; reviewed timestamptz; expiry timestamptz; t timestamptz:=clock_timestamp();
+ effective timestamptz; e jsonb; retrieved timestamptz; role_limit integer;
 begin
  select * into policy from private.oddsmaker_nba_policy where singleton for share;
  if not found or policy.mode is distinct from 'ENFORCE' then raise exception 'ODDSMAKER_ATTEST_NOT_ENABLED'; end if;
@@ -171,11 +185,32 @@ begin
   or expiry>reviewed+policy.max_review_seconds*interval '1 second'
   or o.observed_at<t-policy.max_quote_seconds*interval '1 second'
  then raise exception 'ODDSMAKER_ATTEST_STALE'; end if;
+ -- Bind the exact policy version and role-specific source validity to the retained receipt.
+ -- Receipt signatures and URL/content authority must still be checked by the verifier.
+ if jsonb_typeof(b->7) is distinct from 'array' or jsonb_array_length(b->7) not between 3 and 32
+  or (select count(distinct x->>0) from jsonb_array_elements(b->7) x)<>3
+ then raise exception 'ODDSMAKER_EVIDENCE_ROLES'; end if;
+ effective:=least(expiry,(expected->>'expires_at')::timestamptz,
+  o.observed_at+policy.max_quote_seconds*interval '1 second',
+  availability_at+policy.max_availability_seconds*interval '1 second',
+  reviewed+policy.max_review_seconds*interval '1 second');
+ for e in select value from jsonb_array_elements(b->7) loop
+  if jsonb_typeof(e) is distinct from 'array' or jsonb_array_length(e)<>4 then raise exception 'ODDSMAKER_EVIDENCE_SHAPE'; end if;
+  role_limit:=case e->>0 when 'MARKET' then policy.max_market_evidence_seconds
+   when 'AVAILABILITY' then policy.max_availability_evidence_seconds
+   when 'MATCHUP' then policy.max_matchup_evidence_seconds else null end;
+  retrieved:=to_timestamp((e->>2)::double precision/1000);
+  if role_limit is null or retrieved is null or retrieved>reviewed
+   or (e->>0='MARKET' and retrieved<o.observed_at)
+   or (e->>0='AVAILABILITY' and retrieved<availability_at) then raise exception 'ODDSMAKER_EVIDENCE_TIME'; end if;
+  effective:=least(effective,retrieved+role_limit*interval '1 second');
+ end loop;
+ if effective<=t then raise exception 'ODDSMAKER_EVIDENCE_EXPIRED'; end if;
  insert into private.oddsmaker_nba_permits(receipt_id,candidate_fingerprint,key_id,reviewer_principal,attested_key_fingerprint,
  subject_id,game_id,observation_id,market,observation_fingerprint,expected_row,rpc_payload,signed_receipt,
- signature,reviewed_at,expires_at,availability_at)
+ signature,reviewed_at,expires_at,availability_at,effective_expires_at,policy_version,policy_snapshot)
  values(b->>1,b->>2,k.key_id,k.principal,k.key_fingerprint,subject_id,o.game_id,o.id,p->>'market',observation_fingerprint,
- expected,p,signed_receipt,signature,reviewed,expiry,availability_at);
+ expected,p,signed_receipt,signature,reviewed,expiry,availability_at,effective,policy.policy_version,to_jsonb(policy));
  return b->>1;
 end $$;
 revoke all on function private.oddsmaker_attest_nba_research(jsonb,text,text,text,bytea,bytea,timestamptz)
@@ -201,16 +236,18 @@ begin
  lock table private.oddsmaker_nba_permits, private.oddsmaker_nba_revoked_receipts in share mode;
  select count(*) into matching from private.oddsmaker_nba_permits p
  where p.observation_id=new.observation_id and p.game_id=new.game_id and p.market=new.market
-  and p.expected_row=expected and p.expires_at>t
+  and p.expected_row=expected and p.effective_expires_at>t
   and not exists(select 1 from private.oddsmaker_nba_revoked_receipts r where r.receipt_id=p.receipt_id)
   and not exists(select 1 from private.oddsmaker_nba_consumption c where c.receipt_id=p.receipt_id);
  if matching<>1 then raise exception 'ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT'; end if;
  select p.* into permit from private.oddsmaker_nba_permits p where p.observation_id=new.observation_id
-  and p.game_id=new.game_id and p.market=new.market and p.expected_row=expected and p.expires_at>t
+  and p.game_id=new.game_id and p.market=new.market and p.expected_row=expected and p.effective_expires_at>t
   and not exists(select 1 from private.oddsmaker_nba_revoked_receipts r where r.receipt_id=p.receipt_id)
   and not exists(select 1 from private.oddsmaker_nba_consumption c where c.receipt_id=p.receipt_id)
  for update;
  if not found then raise exception 'ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT'; end if;
+ if permit.policy_version is distinct from policy.policy_version or permit.policy_snapshot is distinct from to_jsonb(policy)
+ then raise exception 'ODDSMAKER_POLICY_VERSION_CHANGED'; end if;
  select * into k from private.oddsmaker_nba_keys where key_id=permit.key_id for share;
  if not found or k.revoked_at is not null or k.principal is distinct from permit.reviewer_principal
   or k.key_fingerprint is distinct from permit.attested_key_fingerprint
@@ -226,7 +263,7 @@ begin
    o.observed_at<t-policy.max_quote_seconds*interval '1 second' or
    permit.availability_at>permit.reviewed_at or permit.availability_at<t-policy.max_availability_seconds*interval '1 second'
    or permit.reviewed_at>t or permit.reviewed_at<t-policy.max_review_seconds*interval '1 second'
-   or permit.expires_at<=t or permit.expires_at>new.expires_at or permit.expires_at>permit.reviewed_at+policy.max_review_seconds*interval '1 second'
+   or permit.effective_expires_at<=t or permit.expires_at<=t or permit.expires_at>new.expires_at or permit.expires_at>permit.reviewed_at+policy.max_review_seconds*interval '1 second'
    or new.expires_at<=t
  then raise exception 'ODDSMAKER_STALE_RECEIPT'; end if;
  -- Any pre-gate legacy original for this exact game/market is conservatively held until
