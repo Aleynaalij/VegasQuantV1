@@ -5,7 +5,7 @@
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/research-board/run.ts [--dry-run]
 //     [--limit=N] [--per-game=N]   (manual runs only: raise the board caps, at most 60 and 12)
 import { createClient } from "@supabase/supabase-js";
-import { dispatchResearchBoardRelease } from "../oddsmaker/producer-worker.ts";
+import { dispatchResearchBoardRelease, type Admission } from "../oddsmaker/producer-worker.ts";
 import { csvRows } from "../../supabase/functions/result-sync/grade.ts";
 import type { Observation } from "../../supabase/functions/result-sync/prices.ts";
 import { BOARD_MARKETS, candidate, gameLegs, pickBoard, selectionKey, type BoardGame } from "./select.ts";
@@ -20,7 +20,9 @@ const FRESH = 7 * 3600000;
 const NFLVERSE = (season: number) =>
   `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${season}.csv`;
 
-async function main() {
+export async function main(options: {shadowAdmission?: Admission} = {}) {
+  const shadow=!!options.shadowAdmission;
+  if(shadow&&process.argv.includes("--scheduled"))throw Error("ODDSMAKER_DURABLE_SHADOW_NOT_SCHEDULED");
   // Explicit offline synthetic shadow uses the real producer boundary before any
   // credentials, weather collection, provider requests or live client creation.
   const fixtureArg=process.argv.find(a=>a.startsWith("--oddsmaker-shadow-fixture="));
@@ -33,6 +35,7 @@ async function main() {
   if(process.argv.some(a=>a.startsWith("--oddsmaker-")&&a!=="--oddsmaker-mode=OFF"))throw Error("ODDSMAKER_LIVE_SHADOW_OR_ENFORCE_NOT_PROVISIONED");
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
+    if(shadow)throw Error("ODDSMAKER_SOURCE_READER_UNAVAILABLE");
     console.log("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not configured; nothing to do.");
     return;
   }
@@ -72,7 +75,7 @@ async function main() {
   if (!upcoming.length) return report({ games: 0 });
 
   // Weather is refreshed even when the selection board is throttled. No production writes in dry-run.
-  const weatherCounts = await collectWeather(db, upcoming, now, dry);
+  const weatherCounts = await collectWeather(db, upcoming, now, dry||shadow);
   if (skipBoard) return report({ skipped_recent_board: true, ...weatherCounts });
   now = Date.now();
   const slate = upcoming.filter(g => Date.parse(g.kickoff) > now + 30 * 60000);
@@ -162,7 +165,7 @@ async function main() {
   }
   if (!stageId) throw Error("No challenge stage to publish under");
 
-  let published_releases = 0, published_legs = 0, blocked = 0, failed = 0, attempted = 0;
+  let published_releases = 0, published_legs = 0, blocked = 0, failed = 0, attempted = 0, queued_releases=0;
   const hour = new Date(now).toISOString().slice(0, 13).replace(/[-T:]/g, "");
   for (const g of slate) {
     const mine = board.filter((l) => l.game.id === g.id);
@@ -180,6 +183,12 @@ async function main() {
       expires_at: g.kickoff,
       publication_key: `research-board-${g.id}-${hour}`,
     };
+    if(shadow&&options.shadowAdmission){
+      // Only an injected private producer-role adapter can take this path. Raw
+      // display names/quote projections are not independently verified Pick IDs.
+      await dispatchResearchBoardRelease("SHADOW",release,{sourceRoute:"candidate_releases",independentlyVerified:false,missing:["AUTHORITATIVE_SUBJECT_ID","ORIGINAL_QUOTE_RECEIPT","AVAILABILITY_PROOF"]},()=>{throw Error("ODDSMAKER_SHADOW_WRITER_FORBIDDEN")},options.shadowAdmission);
+      queued_releases++;continue;
+    }
     // OFF default: exact existing live insert, no pending writes or additional reads.
     const {result:r}=await dispatchResearchBoardRelease("OFF",release,null,()=>db.from("candidate_releases").insert(release));
     // A validator rejection (23514, e.g. a quote that moved since the read) or a rerun within the
@@ -192,16 +201,17 @@ async function main() {
       published_legs += mine.length;
     }
   }
-  report({ games: slate.length, quotes: observations.length, ngs_families: ngs.length, qualifying: legs.length, injury_holds: legs.filter(l=>l.scouting?.hold).length, ...weatherCounts, published_releases, published_legs, blocked, failed, dry_run: dry });
+  report({ games: slate.length, quotes: observations.length, ngs_families: ngs.length, qualifying: legs.length, injury_holds: legs.filter(l=>l.scouting?.hold).length, ...weatherCounts, published_releases, published_legs, blocked, failed, dry_run: dry,...(shadow?{queued_releases,shadow:true}:{}) });
   // Fail the run, so the workflow turns red, on any operational error or when nothing it tried publishes.
-  if (failed || (attempted && !published_releases)) process.exit(1);
+  if (failed || (attempted && !published_releases && !queued_releases)) process.exit(1);
 }
 
 function report(counts: Record<string, number | boolean>) {
   console.log(JSON.stringify(counts));
 }
 
-main().catch((e) => {
+// Import by a separately authorized server runtime does not start a job.
+if(process.argv[1]?.replace(/\\/g,"/").endsWith("scripts/research-board/run.ts"))main().catch((e) => {
   console.error(e instanceof Error ? e.message : "Research board failed");
   process.exit(1);
 });
