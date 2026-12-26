@@ -71,6 +71,10 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
         const response = await route.fetch();
         const data = await response.json();
         data.games = [member ? {...dated, provider_id:provider, season:2026,week:16} : dated];
+        data.access = member ? {allowed:true, admin:false, member_code:"SAMPLE"} : {allowed:false, admin:false, member_code:null};
+        if (!member) {
+          for (const key of ["challenges","stages","markets","analyses","picks","entries","closings","reviews","transactions","audit","results"]) data[key] = [];
+        }
         await route.fulfill({response,json:data});
       });
       await p.route("**/rest/v1/source_observations*", route => {
