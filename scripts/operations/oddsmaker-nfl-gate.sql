@@ -18,6 +18,7 @@ create table private.oddsmaker_nfl_reviews (
  expires_at timestamptz, created_at timestamptz not null default clock_timestamp(),
  check((outcome='READY')=(output is not null and authorization is not null and expires_at is not null))
 );
+create unique index oddsmaker_nfl_batch_id on private.oddsmaker_nfl_reviews((authorization->>'id')) where authorization is not null;
 create table private.oddsmaker_nfl_receipts (
  receipt_id text primary key, review_id text not null references private.oddsmaker_nfl_reviews,
  disposition text not null check(disposition in ('SUPPORT','HOLD','CHALLENGE')),
@@ -179,6 +180,13 @@ begin
  or exists(select 1 from private.oddsmaker_nfl_revocations where receipt_id=rec.receipt_id) then raise exception 'ODDSMAKER_RECEIPT_REVOKED_OR_STALE'; end if;
  perform private.oddsmaker_nfl_check_source(rec.source,pol.max_quote_seconds);
  if rec.disposition='SUPPORT' then
+ -- Until a separate authoritative legacy reconciliation exists, conservatively HOLD
+ -- any prior ungated publication for the same fixture rather than assume athlete aliases.
+ if exists(select 1 from public.official_picks o where o.game_id=(rec.source#>>'{game,id}')::uuid
+   and not exists(select 1 from private.oddsmaker_nfl_publications p where p.official_id=o.id))
+ or exists(select 1 from public.candidate_releases c cross join lateral jsonb_array_elements(c.candidates) i
+   where i->>'game_id'=rec.source#>>'{game,id}' and not exists(select 1 from private.oddsmaker_nfl_publications p where p.candidate_id=c.id))
+ then raise exception 'ODDSMAKER_LEGACY_IDENTITY_UNRECONCILED'; end if;
  insert into private.oddsmaker_nfl_consumption values(rec.receipt_id,rec.identity,review.review_id,n); n:=n+1;
  end if;
  end loop;
