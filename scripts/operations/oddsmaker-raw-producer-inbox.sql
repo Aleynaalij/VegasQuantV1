@@ -74,7 +74,8 @@ language plpgsql security definer set search_path='' as $$
 declare pr jsonb; b jsonb; src jsonb; idx integer; n integer; support integer:=0; market_same boolean:=false; cls text; signer_ok boolean;
 begin
  if e->>'sqlHash' is distinct from d.canonical_hash or coalesce(e->>'jsHash','')!~'^[a-f0-9]{64}$' or coalesce(e->>'pendingHash','')!~'^[a-f0-9]{64}$'
- or e->>'execution' is distinct from pol.raw_execution_scope or e->>'mode' is distinct from pol.mode
+ or e->>'execution' is distinct from pol.raw_execution_scope or e->>'mode' is distinct from pol.mode or e->>'policyVersion' is distinct from pol.version::text or d.policy_version<>pol.version
+ or (e#>>'{pending,submittedAt}')::timestamptz is distinct from date_trunc('milliseconds',d.admitted_at)
  or e#>>'{pending,id}' is distinct from d.draft_id or e#>>'{pending,kind}' is distinct from d.kind
  or e#>>'{pending,publisher}' is distinct from pol.publisher_principal or e#>'{pending,payload}' is distinct from d.payload
  or jsonb_typeof(e#>'{pending,picks}') is distinct from 'array' or jsonb_typeof(e->'pickFingerprints') is distinct from 'array'
@@ -96,6 +97,9 @@ begin
  if not signer_ok then raise exception 'ODDSMAKER_RAW_POSITIVE_SIGNER';end if;
  if b->>5='SUPPORT' then support:=support+1;end if;
  for src in select value from jsonb_array_elements(b->9) loop
+ if coalesce(src->>2,'')='' or coalesce(src->>3,'')='' or coalesce(src->>6,'')!~'^[a-f0-9]{64}$' or coalesce(src->>7,'')!~'^[a-f0-9]{64}$'
+ or (src->>4)::double precision>(src->>5)::double precision or (src->>5)::double precision>(b->>6)::double precision
+ then raise exception 'ODDSMAKER_RAW_SOURCE_ORIGINAL_REQUIRED';end if;
  cls:=src->>8;
  if coalesce(cls,'') not in ('SAME_UPSTREAM_RECHECK','INDEPENDENT_SOURCE','SYNTHETIC_FIXTURE') or (pol.raw_execution_scope='REAL' and cls='SYNTHETIC_FIXTURE') then raise exception 'ODDSMAKER_RAW_SOURCE_CLASS';end if;
  if src->>0='MARKET' and cls<>'INDEPENDENT_SOURCE' then market_same:=true;end if;
