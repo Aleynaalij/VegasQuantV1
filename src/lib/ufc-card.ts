@@ -50,6 +50,8 @@ export type Bout = {
   winner: string | null;
   /** How a finished fight ended, e.g. "KO/TKO · R2 1:27". */
   result: string | null;
+  /** Official corroboration when ESPN lacks an explicit result. */
+  resultSource?: string;
   fighters: [Fighter, Fighter];
 };
 export type FightCard = {
@@ -73,7 +75,19 @@ const num = (v: unknown): number | null =>
 const ID = /^\d{1,12}$/;
 const ESPN_IMG = /^https:\/\/a\.espncdn\.com\/[\w./-]+\.png$/;
 
+/** Explicit non-winning outcomes only; do not infer one from a missing winner. */
+function neutralOutcome(text: string | null): "NC" | "D" | null {
+  const t = (text ?? "").trim().toLowerCase()
+    .replace(/^unofficial winner\s+/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").replace(/^status /, "");
+  if (/^(no contest|nc)$/.test(t)) return "NC";
+  if (/^(decision )?(?:(?:split|majority|unanimous|technical) )?draw$/.test(t)) return "D";
+  return null;
+}
+const neutralOutcomes = (labels: (string | null)[]) =>
+  [...new Set(labels.map(neutralOutcome).filter((v): v is "NC" | "D" => v !== null))];
+
 export function methodOf(text: string | null): Method {
+  if (neutralOutcome(text)) return "other";
   const t = (text ?? "").toLowerCase();
   if (/ko|tko|knockout|stoppage|kotko/.test(t)) return "ko";
   if (/sub/.test(t)) return "sub";
@@ -165,11 +179,34 @@ export function parseCard(body: unknown): FightCard | null {
       (a, b) => (num(a.order) ?? 0) - (num(b.order) ?? 0),
     );
     const f = ordered.map(baseFighter);
-    if (!f[0] || !f[1]) return;
+    if (!f[0] || !f[1] || f[0].id === f[1].id) return;
     const t = obj(obj(c.status).type);
     const state = t.state === "in" ? "in" : t.state === "post" ? "post" : "pre";
-    const win = ordered.find((x) => x.winner === true);
+    const winners = ordered.filter((x) => x.winner === true);
     const start = str(c.date) ?? str(e.date) ?? "";
+    if (!Number.isFinite(Date.parse(start))) return;
+    const resultStatus = obj(obj(c.status).result);
+    const neutrals = neutralOutcomes([
+      str(resultStatus.name), str(resultStatus.displayName), str(t.name), str(t.shortDetail),
+      ...arr(c.details).map((x) => str(obj(obj(x).type).text)),
+    ]);
+    const final = state === "post" && t.completed !== false &&
+      !/cancel|postpon|withdraw/i.test([str(t.name), str(t.shortDetail)].filter(Boolean).join(" "));
+    // UFC 335 official scorecard: exact ESPN event/bout, named pairing and local
+    // event day. Never use as a general winnerless-bout inference.
+    const officialUrl = "https://www.ufc.com/news/ufc-335-oliveira-vs-lopes-official-judges-scorecards";
+    const localDay = (value: string) => new Date(value).toLocaleDateString("en-CA", {timeZone: "America/Los_Angeles"});
+    const official = final && id === "600061401" && bid === "401937587" &&
+      Number.isFinite(Date.parse(str(e.date) ?? "")) &&
+      localDay(start) === "2026-12-12" && localDay(str(e.date)!) === "2026-12-12" &&
+      f.some(v => v?.name === "Chase Hooper" && v.id === "4354421") &&
+      f.some(v => v?.name === "Chris Padilla" && v.id === "3163772") &&
+      ordered.every(v => v.winner === false) &&
+      neutrals.length === 0 && !str(resultStatus.name) && !str(resultStatus.displayName) &&
+      !finishText(c);
+    const win = final && neutrals.length === 0 && winners.length === 1 ? winners[0] : null;
+    const result = !final ? null : win ? finishText(c) :
+      winners.length === 0 && neutrals.length === 1 ? (neutrals[0] === "NC" ? "No contest" : "Draw") : official ? "No contest" : null;
     bouts.push({
       id: bid,
       weightClass: str(obj(c.type).abbreviation) ?? "Bout",
@@ -179,8 +216,9 @@ export function parseCard(body: unknown): FightCard | null {
       mainEvent: i === comps.length - 1,
       state,
       status: str(t.shortDetail) ?? "",
-      winner: state === "post" && win ? (str(win.id) ?? null) : null,
-      result: state === "post" ? finishText(c) : null,
+      winner: win ? str(win.id) : null,
+      result,
+      ...(official ? {resultSource: officialUrl} : {}),
       fighters: [f[0], f[1]],
     });
   });
@@ -247,18 +285,22 @@ export function withProfile(f: Fighter, body: unknown): Fighter {
     .flatMap((ev): PastFight[] => {
       const r = str(ev.gameResult);
       const date = str(ev.gameDate);
-      const result =
-        r === "W" || r === "L" || r === "D" ? r : r === "NC" ? "NC" : null;
-      if (!result || !date) return [];
       const s = obj(ev.status);
-      const methodText =
-        str(obj(s.result).displayName) ?? str(obj(s.result).name) ?? "";
+      const rawResult = obj(s.result);
+      const neutrals = neutralOutcomes([str(rawResult.name), str(rawResult.displayName)]);
+      if (neutrals.length > 1 || ((r === "W" || r === "L") && neutrals.length) ||
+          (r === "NC" && neutrals[0] === "D")) return [];
+      const result = r === "D" && neutrals[0] === "NC" ? "NC" :
+        r === "W" || r === "L" || r === "D" || r === "NC" ? r : null;
+      if (!result || !date || !Number.isFinite(Date.parse(date))) return [];
+      const methodText = result === "NC" ? "No contest" : result === "D" ? "Draw" :
+        str(rawResult.displayName) ?? str(rawResult.name) ?? "";
       return [
         {
           date,
           result,
           opponent: str(obj(ev.opponent).displayName) ?? "Unknown",
-          method: methodOf(str(obj(s.result).name) ?? methodText),
+          method: result === "D" || result === "NC" ? "other" : methodOf(str(rawResult.name) ?? methodText),
           methodText,
           round: num(s.period),
           clock: str(s.displayClock),
@@ -322,3 +364,4 @@ export function finishProfile(
 
 /** Share of a fighter's wins (or losses) by method, 0..1, or null with no fights to count. */
 export const share = (n: number, of: number) => (of > 0 ? n / of : null);
+

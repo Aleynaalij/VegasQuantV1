@@ -137,6 +137,7 @@ export default function LiveNow({
   scoreboard,
   league,
   onScores,
+  filterScore,
   liveOnly = false,
   sport,
   ours = [],
@@ -148,6 +149,8 @@ export default function LiveNow({
   scoreboard?: LiveGame[];
   league?: Competition;
   onScores?: (games: LiveGame[] | null) => void;
+  /** Optional desk-specific guard; raw scores still reach onScores for reconciliation. */
+  filterScore?: (game: LiveGame) => boolean;
   liveOnly?: boolean;
   sport: ScoreSport;
   /** NFL's slate, to link a live game to its matchup. */
@@ -200,7 +203,8 @@ export default function LiveNow({
       window.removeEventListener("focus", focus);
     };
   }, [sport, gameId, scoped, scoreboard, onScores]);
-  const games = scoreboard ?? fetched;
+  const rawGames = scoreboard ?? fetched;
+  const games = filterScore ? rawGames.filter(filterScore) : rawGames;
   const [known, setKnown] = useState<Ours>(NONE);
   const shown = games
     .filter((g) => g.state !== "pre")
@@ -618,3 +622,4 @@ function PickLines({ lines }: { lines: { id: string; s: Sweat | null }[] }) {
     </ul>
   );
 }
+

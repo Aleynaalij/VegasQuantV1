@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { collegeMarketWatch } from "../src/lib/college-market-watch";
+import { collegeMarketCoverage, collegeMarketWatch } from "../src/lib/college-market-watch";
 import type {
   SportGame,
   SportMarket,
@@ -177,4 +177,23 @@ test("college watch shows the game total only as one Over/Under pair at one line
     "utf8",
   );
   assert.match(desk, /<dt>Total<\/dt>/);
+});
+
+
+test("coverage counts unique upcoming games, not quotes, and separates older-only, missing and partial", () => {
+  const games = [game(), game(), game({id:"old"}), game({id:"missing"}), game({id:"partial"}), game({id:"final", completed:true})];
+  const markets = [
+    row(), row({side:"away"}),
+    row({game_id:"old", expires_at:time(-1)}), row({game_id:"old",side:"away",expires_at:time(-1)}),
+    row({game_id:"partial"}),
+    row({market:"totals",side:null,direction:"Over",line:150}),
+    row({market:"totals",side:null,direction:"Under",line:150}),
+    row({game_id:"final"}), row({game_id:"final",side:"away"}),
+  ];
+  const page = {sport:"ncaab" as const, access:true, games, markets};
+  assert.deepEqual(collegeMarketCoverage(page,NOW),{eligible:4,current:1,olderOnly:1,moneyline:1,spread:0,total:1});
+  assert.equal(collegeMarketCoverage({...page,access:false},NOW),null);
+  assert.deepEqual(collegeMarketCoverage({...page,games:[],markets:[]},NOW),{eligible:0,current:0,olderOnly:0,moneyline:0,spread:0,total:0});
+  const display=readFileSync("src/components/sport/college-market-watch.tsx","utf8");
+  assert.match(display,/does not establish whether the book has posted lines/);
 });

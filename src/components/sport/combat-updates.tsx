@@ -7,6 +7,7 @@ import {
   researchQuery,
 } from "@/lib/fight-research";
 import { foldName } from "@/lib/boxing-fighters";
+import { reviewedBoxingRecords, JAN9_CARD_SOURCE } from "@/lib/boxing-reviewed-facts";
 
 export function fightTime(s: string) {
   const t = Date.parse(s);
@@ -100,6 +101,7 @@ export function CombatUpdates({
             (tab === "News" ? (r.url.split("/").at(-1) ?? "") : ""),
         ).includes(foldName(query)),
       );
+  const records = boxing && tab === "Fighters" ? reviewedBoxingRecords(query) : [];
   const profiles =
     data?.profiles.filter((p) => foldName(p.title).includes(foldName(query))) ??
     [];
@@ -140,6 +142,18 @@ export function CombatUpdates({
             value={q}
             onChange={(e) => search(e.target.value)}
           />
+          {records.length > 0 && (
+            <section className="fight-related tabular-nums" aria-label="Dated promoter records">
+              <b>Dated promoter records · not a live tally</b>
+              {records.map((r) => (
+                <a key={`${foldName(r.name)}|${r.discipline}`} href={r.url} target="_blank" rel="noopener noreferrer">
+                  <small>{r.discipline} · {r.date} · {r.source}</small>
+                  {r.name} · {r.record} ↗
+                </a>
+              ))}
+            </section>
+          )}
+          {boxing && <p role="note">Archive profile and fight history below are older or unverified snapshots (Wikipedia where available), not a current career tally. Their as-of date may be unknown.{records.length > 0 && " Where totals conflict, use the dated promoter record above only for the same full fighter name and discipline."}</p>}
           {children?.(query)}
           {related.length > 0 && (
             <section className="fight-related" aria-label="Matching coverage">
@@ -181,12 +195,12 @@ export function CombatUpdates({
         <>
           {tab === "Calendar" && boxing ? (
             <small>
-              ESPN · {groups?.length} listings by date and location · Local
+              ESPN / dated promoter listings · {groups?.length} groups · Local
               event dates. Select a boxer to research them.
             </small>
           ) : null}
           {tab === "Results" && boxing ? (
-            <small>BoxingScene result reports · Publication dates</small>
+            <small>Verified promoter results · Event-local dates · Reviewed cards only. News reports are in News.</small>
           ) : null}
           {rows.length > 3 || q ? (
             <input
@@ -227,7 +241,7 @@ export function CombatUpdates({
                     </div>
                   ))}
                   <a href={row.url} target="_blank" rel="noopener noreferrer">
-                    ESPN schedule ↗
+                    {row.url === JAN9_CARD_SOURCE ? "MVP announced card" : row.url.includes("espn.com") ? "ESPN schedule" : "Promoter source"} ↗
                   </a>
                 </details>
               </article>

@@ -16,9 +16,16 @@ export async function GET(req: Request) {
   const away = q.get("away"),
     home = q.get("home"),
     start = q.get("start");
-  if (!isLiveSport(sport) || (id && !/^\d{1,15}$/.test(id)) || (!id && !(away && home && start)))
+  if (
+    !isLiveSport(sport) ||
+    (id && !/^\d{1,15}$/.test(id)) ||
+    (!id && !(away && home && start))
+  )
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
-  if ([away, home].some((t) => t && t.length > 80) || (start && Number.isNaN(Date.parse(start))))
+  if (
+    [away, home].some((t) => t && t.length > 80) ||
+    (start && Number.isNaN(Date.parse(start)))
+  )
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   // UI checks run against synthetic data (see /api/live).
   if (process.env.LIVE_SCORES_DISABLED === "1")
@@ -27,9 +34,16 @@ export async function GET(req: Request) {
     const summary = await fetchGameSummary(sport, { id, away, home, start });
     return NextResponse.json(
       { summary, retrievedAt: new Date().toISOString(), source: "ESPN" },
-      { headers: { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30" } },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+        },
+      },
     );
   } catch {
-    return NextResponse.json({ summary: null, unavailable: true }, { status: 503 });
+    return NextResponse.json(
+      { summary: null, unavailable: true },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }

@@ -7,7 +7,7 @@ const side = z.object({
   team: z.string(),
   score: z.union([
     z.string().regex(/^\d{1,3}$/),
-    z.number().int().nonnegative(),
+    z.number().int().nonnegative().max(999),
   ]),
 });
 const result = z.object({
@@ -15,6 +15,11 @@ const result = z.object({
   home: side,
   status: z.object({
     type: z.object({
+      name: z.enum([
+        "STATUS_FINAL",
+        "STATUS_FINAL_OVERTIME",
+        "STATUS_FINAL_2OT",
+      ]),
       state: z.literal("post"),
       completed: z.literal(true),
       shortDetail: z.string().optional(),
@@ -23,38 +28,96 @@ const result = z.object({
 });
 type Game = Pick<
   MatchupGame,
-  "id" | "kickoff" | "away_team" | "home_team" | "kickoff_tbd"
+  "id" | "kickoff" | "away_team" | "home_team" | "kickoff_tbd" | "provider_id"
 >;
-export function storedFinal(g: Game, rows: Stored[]): LiveGame | undefined {
-  const latest = rows
-    .filter(
-      (r) =>
-        r.game_id === g.id &&
-        r.kind === "score" &&
-        Date.parse(r.recorded_at) >= Date.parse(g.kickoff),
-    )
-    .sort((a, b) => Date.parse(b.recorded_at) - Date.parse(a.recorded_at))[0];
-  const s = result.safeParse(latest?.payload).data;
+const identity = z.object({
+  away: z.object({ team: z.string() }),
+  home: z.object({ team: z.string() }),
+  status: z.object({ type: z.object({ name: z.string() }) }),
+});
+const retractions = new Set([
+  "STATUS_CANCELED",
+  "STATUS_CANCELLED",
+  "STATUS_POSTPONED",
+  "STATUS_SUSPENDED",
+  "STATUS_ABANDONED",
+]);
+export type StoredFinalState = { kind: "absent" | "conflict" | "retracted" } | { kind: "verified"; score: LiveGame };
+export function storedFinalState(g: Game, rows: Stored[]): StoredFinalState {
+  const start = Date.parse(g.kickoff);
+  // ESPN's collector binds each score to the exact provider game URL.
   if (
-    !s ||
     g.kickoff_tbd ||
-    s.away.team !== g.away_team ||
-    s.home.team !== g.home_team
+    !Number.isFinite(start) ||
+    !g.provider_id ||
+    !/^\d+$/.test(g.provider_id)
   )
-    return;
+    return { kind: "absent" };
+  const source = "https://www.espn.com/nfl/game/_/gameId/" + g.provider_id;
+  const receipts = rows.flatMap((row) => {
+    const recorded = Date.parse(row.recorded_at);
+    if (
+      row.game_id !== g.id ||
+      row.kind !== "score" ||
+      row.source !== source ||
+      !(recorded >= start)
+    )
+      return [];
+    const identified = identity.safeParse(row.payload).data;
+    if (
+      !identified ||
+      identified.away.team !== g.away_team ||
+      identified.home.team !== g.home_team
+    )
+      return [];
+    const observed =
+      row.observed_at === null ? null : Date.parse(row.observed_at);
+    if (observed !== null && !(observed >= start && observed <= recorded))
+      return [];
+    const score = result.safeParse(row.payload).data;
+    const retracted = retractions.has(identified.status.type.name);
+    if (!score && !retracted) return [];
+    const key = score
+      ? Number(score.away.score) + ":" + Number(score.home.score)
+      : "retracted";
+    return [{ score, key, observed }];
+  });
+  if (!receipts.length) return { kind: "absent" };
+  // Current ESPN ingestion fingerprints payloads but supplies no provider
+  // observation time. Arrival time cannot establish correction precedence.
+  // Identical scores are harmless; conflicting untimed receipts fail closed.
+  const keys = new Set(receipts.map((r) => r.key));
+  if (keys.size > 1 && receipts.some((r) => r.observed === null)) return { kind: "conflict" };
+  const newest = Math.max(...receipts.map((r) => r.observed ?? -Infinity));
+  const latest = receipts.filter((r) => (r.observed ?? -Infinity) === newest);
+  if (new Set(latest.map((r) => r.key)).size !== 1) return { kind: "conflict" };
+  // Deterministic selection for duplicate scores, independent of input order.
+  const s = latest
+    .map((r) => r.score)
+    .filter((v) => v !== undefined)
+    .sort((a, b) =>
+      (a.status.type.shortDetail || "").localeCompare(
+        b.status.type.shortDetail || "",
+      ),
+    )[0];
+  if (!s) return { kind: "retracted" };
   const team = (v: typeof s.away) => ({
     name: v.team,
     abbreviation: "",
     score: Number(v.score),
   });
-  return {
+  return { kind: "verified", score: {
     id: g.id,
     start: g.kickoff,
     state: "post",
     detail: s.status.type.shortDetail || "Final",
     away: team(s.away),
     home: team(s.home),
-  };
+  }};
+}
+export function storedFinal(g: Game, rows: Stored[]): LiveGame | undefined {
+  const state = storedFinalState(g, rows);
+  return state.kind === "verified" ? state.score : undefined;
 }
 // The last two-sided FanDuel quote actually captured before kickoff.
 // Ignore in-play changes and do not substitute a projection.

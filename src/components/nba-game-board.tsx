@@ -20,6 +20,7 @@ import {
   type NbaGame,
   type NbaObservation,
 } from "@/lib/nba-board";
+import { nbaInjuryEvidence } from "@/lib/nba-injury-evidence";
 import NbaGamePropCard from "./nba-game-prop-card";
 import PropFinderLink from "./prop-finder-link";
 import { statForMarket } from "@/lib/nba-player-prop";
@@ -250,6 +251,9 @@ export function NbaGameDetails({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
     [retry, setRetry] = useState(0);
+  const [injuryRows, setInjuryRows] = useState<NbaObservation[]>([]);
+  const [injuryError, setInjuryError] = useState(false);
+  const [injuryPartial, setInjuryPartial] = useState(false);
   const [shown, setShown] = useState(20);
   const [market, setMarket] = useState("all"),
     [search, setSearch] = useState("");
@@ -259,27 +263,43 @@ export function NbaGameDetails({
     async function load() {
       setLoading(true);
       setError("");
+      setInjuryError(false);
+      setInjuryPartial(false);
       try {
-        const r = await supabase
+        const cutoff = new Date(Date.now() - 48 * 3600000).toISOString();
+        const query = () => supabase
           .from("nba_observations")
-          .select(
-            "id,game_id,kind,provider,source,observed_at,recorded_at,payload",
-          )
+          .select("id,game_id,kind,provider,source,observed_at,recorded_at,payload")
           .eq("game_id", game.id)
-          .in("kind", ["injury", "odds", "prop"])
-          .gte("recorded_at", new Date(Date.now() - 48 * 3600000).toISOString())
+          .gte("recorded_at", cutoff)
           .order("recorded_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(500);
+          .order("id", { ascending: false });
+        // Independent bounded reads: props cannot crowd injury reports out.
+        const [markets, injury] = await Promise.allSettled([
+          query().in("kind", ["odds", "prop"]).limit(500),
+          query().eq("kind", "injury").limit(501),
+        ]);
         if (!live) return;
-        if (r.error) throw r.error;
-        setRows(latestNbaObservations(r.data || []));
+        if (markets.status === "rejected" || markets.value.error) {
+          setRows([]);
+          setError("These member sources could not load. Retry or check your research access.");
+        } else {
+          setRows(latestNbaObservations(markets.value.data || []));
+        }
+        if (injury.status === "rejected" || injury.value.error) {
+          setInjuryRows([]);
+          setInjuryError(true);
+        } else {
+          const received = injury.value.data || [];
+          setInjuryRows(received.slice(0, 500));
+          setInjuryPartial(received.length > 500);
+        }
       } catch {
         if (live) {
           setRows([]);
-          setError(
-            "These member sources could not load. Retry or check your research access.",
-          );
+          setInjuryRows([]);
+          setInjuryError(true);
+          setError("These member sources could not load. Retry or check your research access.");
         }
       } finally {
         if (live) setLoading(false);
@@ -290,7 +310,7 @@ export function NbaGameDetails({
       live = false;
     };
   }, [game.id, open, retry, now]);
-  const injuries = rows.filter((r) => r.kind === "injury");
+  const injuries = nbaInjuryEvidence(injuryRows, game, now);
   const comparisons = nbaComparisons(rows, now);
   const filtered = comparisons.filter(
     (c) =>
@@ -321,34 +341,46 @@ export function NbaGameDetails({
               </button>
             </p>
           )}
-          {!loading && !error && (
+          {!loading && (
             <>
               <h4>Reported injuries</h4>
               <p className="nba-board-note">
-                Reported items are not final availability. Missing from this
-                list is not clearance; older reports may have changed.
+                These are provider injury observations, which may be team-level reports attached to
+                this matchup. Official NBA fixture report and submission status are not verified by
+                this reader. Missing from this list is not clearance.
               </p>
-              {!injuries.length && (
-                <p>No recent injury observations received for this game.</p>
+              {injuryError ? (
+                <p role="alert">Injury observations could not load.{" "}
+                  <button type="button" className="text-link" onClick={() => setRetry((n) => n + 1)}>Retry</button>
+                </p>
+              ) : (
+                <>
+                  {injuryPartial && <p role="status">Partial injury coverage: more than 500 received observations.</p>}
+                  {!!injuries.unresolved && <p role="status">{injuries.unresolved} received observations could not be verified by fixture team, identity label, source or time.</p>}
+                  {!injuries.rows.length && <p>No verifiable report in the received 48-hour window. Availability unknown.</p>}
+                  {injuries.rows.map(({ row: r, identity, conflict }) => (
+                    <div className="nba-board-observation" key={r.id}>
+                      <strong>
+                        {String(r.payload.player)} · {conflict ? "Conflicting source reports · status unknown" : String(r.payload.status)}
+                      </strong>
+                      <p>
+                        {String(r.payload.team)}
+                        {!conflict && r.payload.injury ? " · " + String(r.payload.injury) : ""}
+                      </p>
+                      <small>
+                        {r.provider} · Provider time {stamp(r.observed_at)} ·
+                        Received {stamp(r.recorded_at)} · {nbaFreshness(r.observed_at, now, 1440)}
+                        {" · "}{identity === "name-only" ? "Name-only report · athlete ID unverified" : "Provider athlete ID"}
+                      </small>{" "}
+                      <Source url={r.source} />
+                    </div>
+                  ))}
+                </>
               )}
-              {injuries.map((r) => (
-                <div className="nba-board-observation" key={r.id}>
-                  <strong>
-                    {String(r.payload.player || "Player unknown")} ·{" "}
-                    {String(r.payload.status || "Status unknown")}
-                  </strong>
-                  <p>
-                    {String(r.payload.team || "")}
-                    {r.payload.injury ? " · " + String(r.payload.injury) : ""}
-                  </p>
-                  <small>
-                    {r.provider} · Provider time {stamp(r.observed_at)} ·
-                    Received {stamp(r.recorded_at)} ·{" "}
-                    {nbaFreshness(r.observed_at, now, 1440)}
-                  </small>{" "}
-                  <Source url={r.source} />
-                </div>
-              ))}
+            </>
+          )}
+          {!loading && !error && (
+            <>
               <h4>Compare observed prices</h4>
               <p className="nba-board-note">
                 Research only · not picks. Best observed compares identical
@@ -485,7 +517,7 @@ export function NbaGameDetails({
               )}
               <p className="nba-board-note">
                 Latest received records from a bounded 48-hour window (up to 500
-                observations). Available books only; missing books are not
+                market observations). Available books only; missing books are not
                 compared. This list is not a complete historical ledger or a
                 medical clearance service.
               </p>
@@ -703,3 +735,4 @@ function NbaObservedGrade({
     </div>
   );
 }
+

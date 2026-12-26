@@ -34,6 +34,7 @@ export async function GET(request: Request) {
     ]);
     if (
       access.error ||
+      typeof access.data?.allowed !== "boolean" ||
       age.error ||
       typeof age.data?.required !== "boolean" ||
       typeof age.data?.verified !== "boolean"

@@ -104,8 +104,24 @@ function latestTotal(rows: SportMarket[], now: number): Total | null {
   };
 }
 
+type CollegePage = Pick<SportPage, "sport" | "access" | "games" | "markets">;
+
+function eligibleGames(page: CollegePage, now: number) {
+  if (page.sport !== "ncaab" || page.access !== true || !Number.isFinite(now))
+    return [];
+  // Count each stored fixture, not its individual quote rows.
+  return [...new Map(page.games.filter((game) =>
+    game.sport === "ncaab" &&
+    !game.completed &&
+    !game.start_time_tbd &&
+    Date.parse(game.start_time) > now &&
+    /^[a-z0-9][a-z0-9-]{0,119}$/.test(game.slug) &&
+    !/FINAL|CANCEL|POSTPON|SUSPEND|IN_PROGRESS|HALFTIME|END_PERIOD|LIVE/i.test(game.status),
+  ).map(game => [game.id, game])).values()];
+}
+
 export function collegeMarketWatch(
-  page: Pick<SportPage, "sport" | "access" | "games" | "markets">,
+  page: CollegePage,
   now: number,
 ): WatchGame[] {
   if (page.sport !== "ncaab" || page.access !== true || !Number.isFinite(now))
@@ -125,19 +141,8 @@ export function collegeMarketWatch(
     group.push(row);
     byGame.set(row.game_id, group);
   }
-  return page.games
+  return eligibleGames(page, now)
     .flatMap((game) => {
-      if (
-        game.sport !== "ncaab" ||
-        game.completed ||
-        game.start_time_tbd ||
-        !(Date.parse(game.start_time) > now) ||
-        !/^[a-z0-9][a-z0-9-]{0,119}$/.test(game.slug) ||
-        /FINAL|CANCEL|POSTPON|SUSPEND|IN_PROGRESS|HALFTIME|END_PERIOD|LIVE/i.test(
-          game.status,
-        )
-      )
-        return [];
       const rows = byGame.get(game.id) ?? [];
       const moneyline = latestPair(rows, "h2h", now);
       const spread = latestPair(rows, "spreads", now);
@@ -161,4 +166,22 @@ export function collegeMarketWatch(
         Date.parse(a.game.start_time) - Date.parse(b.game.start_time) ||
         a.game.slug.localeCompare(b.game.slug),
     );
+}
+
+
+
+/** Denominator is the eligible fixtures in the loaded schedule, not all NCAA games
+ * or the number of individual sportsbook quote rows. */
+export function collegeMarketCoverage(page: CollegePage, now: number) {
+  if (page.sport !== "ncaab" || page.access !== true || !Number.isFinite(now)) return null;
+  const games = collegeMarketWatch(page, now);
+  const current = games.filter(g => g.moneyline?.current || g.spread?.current || g.total?.current);
+  return {
+    eligible: eligibleGames(page, now).length,
+    current: current.length,
+    olderOnly: games.length - current.length,
+    moneyline: current.filter(g => g.moneyline?.current).length,
+    spread: current.filter(g => g.spread?.current).length,
+    total: current.filter(g => g.total?.current).length,
+  };
 }
