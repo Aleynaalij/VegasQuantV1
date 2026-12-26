@@ -97,7 +97,7 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       await p.goto(base + "/nfl?tab=games&game="+dated.slug);
       const card = p.getByRole("region",{name:"Weekly matchups"}).getByRole("button",{name:/Houston Texans at Philadelphia Eagles/});
       await card.getByText(member ? "20–13 · Over 31.5" : "17–13",{exact:true}).waitFor();
-      assert.match(await card.innerText(), /Final/);
+      assert.match(await card.innerText(), /\bFINAL\b/i);
       if (!member) {
         assert.equal(historyReads,0,"guest must never request protected history");
         assert.doesNotMatch(await card.innerText(), /Over 31.5/);
