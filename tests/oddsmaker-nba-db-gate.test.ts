@@ -93,7 +93,7 @@ test("isolated real research RPC/table writer gate, role separation and atomic c
  await role("service_role",()=>rpc(baseline)); assert.deepEqual(await counts(),{publications:1,consumed:0});
  assert.equal((await db.query<{allowed:boolean}>("select has_table_privilege('service_role','public.nba_research_legs','TRUNCATE') allowed")).rows[0].allowed,false);
  await db.query("insert into private.oddsmaker_nba_keys values('fixture-key','independent-fixture-reviewer',$1,null)",[keyFingerprint]);
- await db.exec("update private.oddsmaker_nba_policy set mode='ENFORCE'");
+ await db.exec("update private.oddsmaker_nba_policy set mode='ENFORCE',policy_version=policy_version+1");
  const a=fixture(); await seed(a);
  await assert.rejects(()=>role("service_role",()=>rpc(a)),/ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT/);
  await assert.rejects(()=>role("service_role",()=>attest(a)),/permission denied/);
@@ -137,6 +137,34 @@ test("isolated real research RPC/table writer gate, role separation and atomic c
  const newer=fixture(Date.now(),stale.snapshot.fixtureId,stale.payload.player,stale.payload.book,stale.snapshot.subjectId);
  await seed(newer,true,stamp(Date.now()-1000));
  await assert.rejects(()=>role("service_role",()=>rpc(stale)),/newer snapshot|ODDSMAKER_NEW_OR_CONFLICTING_QUOTE/i);
+ // Policy version and exact policy snapshot are bound to the permit, not a caller hint.
+ const oldPolicy=fixture();await seed(oldPolicy); await role("vq_oddsmaker_verifier",()=>attest(oldPolicy));
+ await assert.rejects(()=>db.exec("update private.oddsmaker_nba_policy set max_market_evidence_seconds=600"),/ODDSMAKER_POLICY_VERSION_STEP/);
+ await db.exec("update private.oddsmaker_nba_policy set max_market_evidence_seconds=600,policy_version=policy_version+1");
+ await assert.rejects(()=>role("service_role",()=>rpc(oldPolicy)),/ODDSMAKER_POLICY_VERSION_CHANGED/);
+ // Short role-specific source TTL expires before receipt/quote expiry. Keep the actual clock;
+ // wait only in disposable test; do not mutate immutable permits or sleep in production.
+ await db.exec("update private.oddsmaker_nba_policy set max_matchup_evidence_seconds=5,policy_version=policy_version+1");
+ const aged=fixture();await seed(aged);
+ const now=Date.now(), prior=aged.signed(), {signature:_oldSignature,...body}=prior;
+ body.reviewedAt=stamp(now-100);
+ body.evidence=body.evidence.map(e=>e.role==="MATCHUP"?{...e,retrievedAt:stamp(now-200)}:e);
+ aged.context.now=stamp(now);
+ const expiring={...body,signature:sign(null,receiptBytes(body),privateKey).toString("base64")};
+ await role("vq_oddsmaker_verifier",()=>attest(aged,expiring));
+ await new Promise(resolve=>setTimeout(resolve,5300));
+ await assert.rejects(()=>role("service_role",()=>rpc(aged)),/ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT|ODDSMAKER_STALE_RECEIPT/);
+ await db.exec("update private.oddsmaker_nba_policy set max_matchup_evidence_seconds=3600,policy_version=policy_version+1");
+ // Deliberate single-row writer scope: an unconsumed sibling of a multi-row insert is
+ // conservatively treated like an unreconciled legacy row, so the entire batch rolls back.
+ const m1=fixture(Date.now(),randomUUID(),"Fixture A","book-a","subject-a");
+ const m2=fixture(Date.now(),m1.snapshot.fixtureId,"Fixture B","book-b","subject-b");
+ m2.snapshot.startsAt=m1.snapshot.startsAt;
+ await seed(m1);await seed(m2,true);
+ await role("vq_oddsmaker_verifier",()=>attest(m1));await role("vq_oddsmaker_verifier",()=>attest(m2));
+ const multi=(await db.query<{r:unknown}>("select private.oddsmaker_nba_expected($1::jsonb) r union all select private.oddsmaker_nba_expected($2::jsonb)",[JSON.stringify(m1.payload),JSON.stringify(m2.payload)])).rows.map(x=>x.r);
+ await assert.rejects(()=>role("service_role",()=>db.query("insert into public.nba_research_legs("+cols+") select "+cols+" from jsonb_populate_recordset(null::public.nba_research_legs,$1::jsonb)",[JSON.stringify(multi)])),/ODDSMAKER_LEGACY_IDENTITY_UNRECONCILED/);
+ assert.deepEqual(await counts(),{publications:2,consumed:1});
  const revokedKey=fixture(); await seed(revokedKey); await role("vq_oddsmaker_verifier",()=>attest(revokedKey));
  await assert.rejects(()=>db.exec("update private.oddsmaker_nba_keys set key_fingerprint='"+"f".repeat(64)+"'"),/ODDSMAKER_KEY_IMMUTABLE/);
  await assert.rejects(()=>db.exec("delete from private.oddsmaker_nba_permits"),/ODDSMAKER_IMMUTABLE_LEDGER/);
