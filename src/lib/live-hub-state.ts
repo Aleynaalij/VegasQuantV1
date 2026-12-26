@@ -44,7 +44,7 @@ export function applyHubResponse(
   const next = response.summary;
   const hold = (): HubState => ({ ...prior, status: "unavailable" });
   if (!response.ok) return hold();
-  if (!next) return prior.summary ? hold() : { ...prior, status: "ready" };
+  if (!next) return hold();
   if (
     !next.away ||
     !next.home ||
@@ -61,8 +61,8 @@ export function applyHubResponse(
   const previousAt = receivedAt(prior.summary),
     nextAt = receivedAt(next);
   if (
-    Number.isFinite(previousAt) &&
-    (!Number.isFinite(nextAt) || nextAt < previousAt)
+    !Number.isFinite(nextAt) || nextAt > now ||
+    (Number.isFinite(previousAt) && nextAt < previousAt)
   )
     return hold();
   // Transport receipt time is not a provider correction clock; a changed final
