@@ -148,7 +148,8 @@
       "claude/db-capacity": false,
       "claude/box-route-keys": false,
       "claude/db-retention": false,
-      "claude/lh-capacity": false
+      "claude/lh-capacity": false,
+      "claude/db-probe": false
     }
   },
   "headers": [
