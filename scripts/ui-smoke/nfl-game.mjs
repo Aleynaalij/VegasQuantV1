@@ -60,7 +60,7 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       away_team: "Houston Texans", home_team: "Philadelphia Eagles",
       kickoff, venue: "Sample Stadium", slot: "Thursday", created_at: kickoff,
     };
-    for (const member of [false,true]) {
+    for (const [member, held] of [[false,false],[true,false],[false,true],[true,true]]) {
       const scope = await browser.newContext({viewport:{width,height:950}});
       if (member) await scope.addInitScript(initMember);
       const p = await scope.newPage();
@@ -75,7 +75,7 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       await p.route("**/rest/v1/source_observations*", route => {
         if (!decodeURIComponent(route.request().url()).includes("kind.eq.score")) return route.fulfill({json:[]});
         historyReads++;
-        return route.fulfill({json: member ? [
+        return route.fulfill({json: member && !held ? [
           {game_id:dated.id,kind:"score",source:"https://www.espn.com/nfl/game/_/gameId/"+provider,
             recorded_at:"2026-12-25T04:30:13Z",observed_at:null,
             payload:{away:{team:dated.away_team,score:20},home:{team:dated.home_team,score:13},status:{type:{name:"STATUS_FINAL",state:"post",completed:true}}}},
@@ -87,17 +87,23 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       await p.route("**/api/live?*", route => {
         const q = new URL(route.request().url()).searchParams;
         return route.fulfill({json:q.get("scope")==="week" ? {
-          sport:"nfl",scope:"week",weekStart:Date.parse("2026-12-22T17:00Z"),games:[
+          sport:"nfl",scope:"week",weekStart:Date.parse("2026-12-22T17:00Z"),holds:held ? [{id:provider,starts:[kickoff],away:dated.away_team,home:dated.home_team}] : [],games:held ? [] : [
             {id:provider,start:kickoff,state:"post",detail:"Final",
               away:{name:dated.away_team,abbreviation:"HOU",score:17},
               home:{name:dated.home_team,abbreviation:"PHI",score:13}}
           ]
-        } : {sport:"nfl",games:[]}});
+        } : {sport:"nfl",games:held ? [{id:provider,start:kickoff,state:"in",detail:"Q4",away:{name:dated.away_team,abbreviation:"HOU",score:17},home:{name:dated.home_team,abbreviation:"PHI",score:13}}] : []}});
       });
       await p.goto(base + "/nfl?tab=games&game="+dated.slug);
       const card = p.getByRole("region",{name:"Weekly matchups"}).getByRole("button",{name:/Houston Texans at Philadelphia Eagles/});
-      await card.getByText(member ? "20–13 · Over 31.5" : "17–13",{exact:true}).waitFor();
-      assert.match(await card.innerText(), /\bFINAL\b/i);
+      if (held) {
+        await card.getByText("Result unavailable",{exact:true}).waitFor();
+        await card.getByText("Score verification unavailable",{exact:true}).waitFor();
+        assert.doesNotMatch(await card.innerText(), /Q4|17–13/);
+      } else {
+        await card.getByText(member ? "20–13 · Over 31.5" : "17–13",{exact:true}).waitFor();
+        assert.match(await card.innerText(), /\bFINAL\b/i);
+      }
       if (!member) {
         assert.equal(historyReads,0,"guest must never request protected history");
         assert.doesNotMatch(await card.innerText(), /Over 31.5/);
@@ -835,4 +841,5 @@ await browser.close();
 console.log(
   "NFL game loading: member research, pending access, retry, denied access, game-scoped reads and mobile/desktop passed.",
 );
+
 

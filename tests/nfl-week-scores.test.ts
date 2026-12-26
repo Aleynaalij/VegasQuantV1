@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   nflWeekScoreWindow,
   parseNflWeekFinals,
+  parseNflWeekCoverage, isNflWeekCoverage, mergeNflWeekCoverage, nflWeekHeld,
   nflDeskScore,
   exactNflScore,
   nflWeekDates,
@@ -145,9 +146,48 @@ test("single-day scoreboard reads cover the Eastern week and fail as a unit", as
   };
   try {
     assert.deepEqual(nflWeekDates(now), ["20261222","20261223","20261224","20261225","20261226"]);
-    assert.equal((await fetchNflWeekFinals(now)).length, 1);
+    assert.equal((await fetchNflWeekFinals(now)).games.length, 1);
     assert.deepEqual(days.sort(), nflWeekDates(now));
     fail = true;
     await assert.rejects(fetchNflWeekFinals(now), /unavailable/);
   } finally {globalThis.fetch = original;}
+});
+
+
+test("conflicting status, retraction, date disagreement and malformed rows preserve a HOLD", () => {
+  const final = parseNflWeekFinals({events:[fixture()]},now)[0];
+  const stale = {...final,state:"in" as const,detail:"Q4"};
+  const discrepancy = fixture();
+  discrepancy.competitions[0].date = "2026-12-25T02:15Z";
+  const conflict = fixture();
+  const conflicting = {...conflict, competitions: conflict.competitions.map(c => ({...c,status:{type:{...conflict.status.type,name:"STATUS_CANCELED"}}}))};
+  for (const e of [discrepancy, conflicting, fixture("STATUS_CANCELED"), {id}]) {
+    const coverage = parseNflWeekCoverage({events:[e]},now);
+    assert.equal(coverage.games.length,0);
+    assert.ok(isNflWeekCoverage(coverage));
+    for (const g of [game,{...game,provider_id:undefined}]) {
+      assert.ok(nflWeekHeld(g,coverage.holds,[stale],now));
+      assert.equal(nflDeskScore(g,[],[stale],undefined,now,false,coverage.holds),undefined);
+      assert.equal(nflDeskScore(g,[],[stale],final,now,false,coverage.holds),final);
+    }
+  }
+  const duplicates = parseNflWeekCoverage({events:[fixture(),fixture()]},now);
+  assert.ok(nflWeekHeld(game,duplicates.holds,[stale],now));
+  assert.throws(()=>parseNflWeekCoverage({events:[null]},now),/Unidentifiable/);
+  assert.equal(isNflWeekCoverage({games:[null],holds:[]}),false);
+  assert.equal(isNflWeekCoverage({games:[],holds:[null]}),false);
+  assert.equal(isNflWeekCoverage({games:[]}),false);
+  const inProgress = {...fixture(),status:{type:{state:"in",name:"STATUS_IN_PROGRESS",completed:false}}};
+  assert.deepEqual(parseNflWeekCoverage({events:[inProgress]},now),{games:[],holds:[]});
+});
+
+test("a missing prior final or hold stays held until an explicit verified final returns", () => {
+  const verified = parseNflWeekCoverage({events:[fixture()]},now);
+  const empty = {games:[],holds:[]};
+  const held = mergeNflWeekCoverage(verified,empty);
+  assert.ok(nflWeekHeld({...game,provider_id:undefined},held.holds,[],now));
+  assert.deepEqual(mergeNflWeekCoverage(held,empty),held);
+  assert.deepEqual(mergeNflWeekCoverage(held,verified),verified);
+  const other = {...game,provider_id:"123",away_team:"Other Away",home_team:"Other Home"};
+  assert.equal(nflWeekHeld(other,held.holds,[],now),false);
 });

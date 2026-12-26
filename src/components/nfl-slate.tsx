@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { finalLine, storedFinalState, pregameTotal } from "@/lib/nfl-finals";
 import type { LiveGame } from "@/lib/live-scores";
-import { nflDeskScore, nflWeekScoreWindow } from "@/lib/nfl-week-scores";
+import { nflDeskScore, nflWeekScoreWindow, exactNflScore, nflWeekHeld, isNflWeekCoverage, mergeNflWeekCoverage, type NflWeekCoverage } from "@/lib/nfl-week-scores";
 import {
   searchMatchup,
   type MatchupAnalysis,
@@ -124,7 +124,7 @@ function useBoard(ids: string, history = "") { return useBoardState(ids, history
 
 /** Public terminal scores only, separate from protected source observations. */
 function useWeekFinals(week: number) {
-  const [state, setState] = useState<{week: number; games: LiveGame[]; ready: boolean}>({week, games: [], ready: false});
+  const [state, setState] = useState<NflWeekCoverage & {week: number; ready: boolean}>({week, games: [], holds: [], ready: false});
   useEffect(() => {
     let active = true;
     let polling = false;
@@ -137,10 +137,10 @@ function useWeekFinals(week: number) {
       try {
         const response = await fetch("/api/live?sport=nfl&scope=week", {signal: controller.signal});
         const data = await response.json();
-        if (active && response.ok && !data.disabled && data.sport === "nfl" && data.scope === "week" && data.weekStart === week && Array.isArray(data.games)) {
-          setState({week, games: data.games, ready: true});
-        } else if (active) setState(prior => ({week, games: prior.week === week ? prior.games : [], ready: false}));
-      } catch { if (active) setState(prior => ({week, games: prior.week === week ? prior.games : [], ready: false})); }
+        if (active && response.ok && !data.disabled && data.sport === "nfl" && data.scope === "week" && data.weekStart === week && isNflWeekCoverage(data)) {
+          setState(prior => ({week, ...mergeNflWeekCoverage(prior.week === week ? prior : {games: [], holds: []}, data), ready: true}));
+        } else if (active) setState(prior => ({week, games: prior.week === week ? prior.games : [], holds: prior.week === week ? prior.holds : [], ready: false}));
+      } catch { if (active) setState(prior => ({week, games: prior.week === week ? prior.games : [], holds: prior.week === week ? prior.holds : [], ready: false})); }
       finally { clearTimeout(timer); polling = false; }
     }
     void load();
@@ -148,7 +148,7 @@ function useWeekFinals(week: number) {
     window.addEventListener("focus", load);
     return () => {active = false; controller?.abort(); clearInterval(timer); window.removeEventListener("focus", load);};
   }, [week]);
-  return state.week === week ? state : {week, games: [], ready: false};
+  return state.week === week ? state : {week, games: [], holds: [], ready: false};
 }
 
 export default function NflSlate({
@@ -200,10 +200,10 @@ export default function NflSlate({
     const stored = storedFinalState(game, finalRows);
     const hasStarted = !game.kickoff_tbd && Date.parse(game.kickoff) <= now;
     const needsStored = member && started.some(g => g.id === game.id);
-    const blocked = hasStarted && ((needsStored && (!finalBoard.ready || stored.kind === "conflict" || stored.kind === "retracted")) || (!weekFinals.ready && stored.kind !== "verified"));
+    const blocked = hasStarted && ((needsStored && (!finalBoard.ready || stored.kind === "conflict" || stored.kind === "retracted")) || ((!weekFinals.ready || nflWeekHeld(game, weekFinals.holds, scores ?? [], now)) && stored.kind !== "verified"));
     const lastVerified = blocked && stored.kind !== "conflict" && stored.kind !== "retracted" ? (needsStored && stored.kind === "verified" ? stored.score : undefined) : undefined;
     const score = nflDeskScore(game, weekFinals.games, scores ?? [],
-      needsStored && finalBoard.ready && stored.kind === "verified" ? stored.score : undefined, now, blocked);
+      needsStored && finalBoard.ready && stored.kind === "verified" ? stored.score : undefined, now, blocked, weekFinals.holds);
     return {
       game,
       board: snapshot(game, rows, now),
@@ -466,6 +466,9 @@ export default function NflSlate({
             ...fixture(x),
             href: "/matchups/" + x.slug,
           }))}
+          filterScore={(candidate) => !weekFinals.holds.some(h => h.id === candidate.id) &&
+            !games.some(({game, blocked, score}) =>
+              (blocked || (candidate.state === "in" && score?.state === "post")) && !!exactNflScore(game, [candidate], now))}
           onScores={setScores}
         />
       </SectionBoundary>
@@ -735,4 +738,5 @@ function Conditions({
     </Card>
   );
 }
+
 

@@ -22,15 +22,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ sport, games: [], disabled: true });
   try {
     const now = Date.now();
-    const games = weekly
-      ? await fetchNflWeekFinals(now)
-      : await fetchLiveGames(sport);
+    const coverage = weekly ? await fetchNflWeekFinals(now) : null;
+    const games = coverage ? coverage.games : await fetchLiveGames(sport);
     return NextResponse.json(
       {
         sport,
         games,
         ...(weekly
-          ? { scope: "week", weekStart: nflWeekScoreWindow(now).from }
+          ? { scope: "week", weekStart: nflWeekScoreWindow(now).from, holds: coverage?.holds }
           : {}),
         retrievedAt: new Date().toISOString(),
         source: "ESPN",
@@ -50,3 +49,4 @@ export async function GET(req: Request) {
     );
   }
 }
+
