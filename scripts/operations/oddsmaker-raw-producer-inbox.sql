@@ -32,7 +32,7 @@ begin
  if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(p->'candidates') is distinct from 'array'
  or jsonb_array_length(p->'candidates') not between 1 and 32 or p->>'publication_key' is null or h is null
  then raise exception 'ODDSMAKER_RAW_DRAFT_INVALID';end if;
- digest:=encode(sha256(convert_to(jsonb_build_array('oddsmaker-raw-draft/sql-v1',p,h)::text,'UTF8')),'hex');
+ digest:=encode(sha256(convert_to(jsonb_build_array('oddsmaker-raw-draft/sql-v1',pol.version,p,h)::text,'UTF8')),'hex');
  perform pg_advisory_xact_lock(hashtextextended('oddsmaker-raw:'||digest,0));
  select * into existing from private.oddsmaker_producer_drafts where draft_id=digest;
  if found then
