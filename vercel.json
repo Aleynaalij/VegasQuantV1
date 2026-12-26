@@ -151,7 +151,8 @@
       "claude/lh-capacity": false,
       "claude/db-probe": false,
       "claude/lh-closeout": false,
-      "claude/lh-sheet-states": false
+      "claude/lh-sheet-states": false,
+      "claude/lh-research-routes": false
     }
   },
   "headers": [

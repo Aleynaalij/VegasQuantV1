@@ -45,18 +45,34 @@ const config: NextConfig = {
       { source: "/matchups", destination: "/nfl", permanent: false },
       { source: "/games", destination: "/nfl", permanent: false },
       // The research lounge repeated every desk's research; it now lives on each desk.
-      ...(["nba", "nhl", "soccer", "nfl"] as const).map((sport) => ({
+      // An exact-game lounge link (?event=<sport>:<game id>) opens that game, not the desk's default
+      // slate: /game/<sport>/<id> looks the game up by id. The lounge's topic/date/q filters are not
+      // restored: the game page opens at its top, and carries its own date.
+      {
+        source: "/research",
+        has: [
+          {
+            type: "query" as const,
+            key: "event",
+            value:
+              "(?<eventSport>nfl|nba|nhl|ncaab):(?<eventId>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
+          },
+        ],
+        destination: "/game/:eventSport/:eventId",
+        permanent: false,
+      },
+      ...(["nba", "nhl", "soccer", "nfl", "ncaab"] as const).map((sport) => ({
         source: "/research",
         has: [{ type: "query" as const, key: "sport", value: sport }],
-        destination:
-          sport === "nba"
-            ? "/nba?tab=props#nba-research"
-            : `/${sport}#${sport}-research`,
+        // The desk itself, at its top: section fragments differ by desk layout (classic vs framed)
+        // and by access (player research is members-only), so a fragment could point at nothing.
+        // NBA's Prop Finder research renders in both layouts for every visitor.
+        destination: sport === "nba" ? "/nba?tab=props#nba-research" : `/${sport}`,
         permanent: false,
       })),
       {
         source: "/research",
-        destination: "/nfl#nfl-research",
+        destination: "/nfl",
         permanent: false,
       },
       // The replay simulator was retired (Mike, Dec 25).
