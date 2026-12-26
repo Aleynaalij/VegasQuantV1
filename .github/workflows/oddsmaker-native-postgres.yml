@@ -1,0 +1,47 @@
+name: Oddsmaker native PostgreSQL fixture
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/oddsmaker-native-postgres.yml"
+      - "scripts/oddsmaker/**"
+      - "scripts/operations/oddsmaker-*.sql"
+      - "src/lib/oddsmaker-*.ts"
+      - "tests/oddsmaker-durable-shadow.test.ts"
+      - "tests/sql/oddsmaker-actual-nfl-chain.sql"
+      - "supabase/migrations/20261020020000_nba_research_board_quotes.sql"
+permissions:
+  contents: read
+jobs:
+  synthetic-native-postgres:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        # Official PostgreSQL 17 major, pinned Debian base; no production endpoint.
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: oddsmaker_fixture
+          POSTGRES_USER: oddsmaker_fixture_owner
+          POSTGRES_PASSWORD: disposable-fixture-only
+        ports:
+          - 55439:5432
+        options: >-
+          --health-cmd "pg_isready -U oddsmaker_fixture_owner -d oddsmaker_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify two independent native backend sessions and actual synthetic writer chain
+        run: node --import tsx --test --test-name-pattern="native PostgreSQL two-session" tests/oddsmaker-durable-shadow.test.ts
+        env:
+          ODDSMAKER_NATIVE_PG: "1"
