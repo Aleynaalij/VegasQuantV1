@@ -285,7 +285,7 @@ test("exact source, valid kickoff and explicit terminal status are required", ()
 
 test("terminal absence, conflict and retraction are different states", () => {
   const conflict = {...stored, payload: {...stored.payload, home: {team: game.home_team, score: "18"}}} as Stored;
-  const retracted = {...stored, payload: {...stored.payload, status: {type: {name: "STATUS_CANCELED"}}}} as Stored;
+  const retracted = {...stored, payload: {...stored.payload, status: {type: {name: "STATUS_CANCELED"}}}} as unknown as Stored;
   assert.equal(storedFinalState(game, []).kind, "absent");
   assert.equal(storedFinalState(game, [stored]).kind, "verified");
   assert.equal(storedFinalState(game, [stored, conflict]).kind, "conflict");
