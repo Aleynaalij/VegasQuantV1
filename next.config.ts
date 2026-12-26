@@ -45,13 +45,30 @@ const config: NextConfig = {
       { source: "/matchups", destination: "/nfl", permanent: false },
       { source: "/games", destination: "/nfl", permanent: false },
       // The research lounge repeated every desk's research; it now lives on each desk.
-      ...(["nba", "nhl", "soccer", "nfl"] as const).map((sport) => ({
+      // An exact-game lounge link (?event=<sport>:<game id>) opens that game, not the desk's default
+      // slate: /game/<sport>/<id> looks the game up by id.
+      {
+        source: "/research",
+        has: [
+          {
+            type: "query" as const,
+            key: "event",
+            value:
+              "(?<eventSport>nfl|nba|nhl|ncaab):(?<eventId>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
+          },
+        ],
+        destination: "/game/:eventSport/:eventId",
+        permanent: false,
+      },
+      ...(["nba", "nhl", "soccer", "nfl", "ncaab"] as const).map((sport) => ({
         source: "/research",
         has: [{ type: "query" as const, key: "sport", value: sport }],
         destination:
           sport === "nba"
             ? "/nba?tab=props#nba-research"
-            : `/${sport}#${sport}-research`,
+            : sport === "ncaab"
+              ? "/ncaab#ncaab-reports"
+              : `/${sport}#${sport}-research`,
         permanent: false,
       })),
       {

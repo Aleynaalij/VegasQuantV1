@@ -7,8 +7,9 @@ import { publishableKey, supabaseUrl } from "@/lib/supabase";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * One address for every game, every sport: /game/<sport>/<slug> opens that game's hub. An NBA game
- * can also be addressed by its id (the Prop Finder knows ids, not slugs): its slug is looked up.
+ * One address for every game, every sport: /game/<sport>/<slug> opens that game's hub. A game can
+ * also be addressed by its id (the Prop Finder and old Research lounge links know ids, not slugs):
+ * its slug is looked up in that sport's own table. An unknown id is a 404, never another game.
  */
 export default async function Page({
   params,
@@ -19,11 +20,19 @@ export default async function Page({
 }) {
   const [{ sport, slug }, { tab }] = await Promise.all([params, searchParams]);
   if (!isLiveSport(sport)) notFound();
-  if (sport === "nba" && UUID.test(slug)) {
+  if (UUID.test(slug)) {
     const db = createClient(supabaseUrl, publishableKey, { auth: { persistSession: false } });
-    const { data } = await db.from("nba_games").select("slug").eq("id", slug).maybeSingle();
-    if (!data?.slug) notFound();
-    redirect(gameHubPath("nba", data.slug, tab));
+    const id = slug.toLowerCase();
+    // Each sport's games live in their own table; a game id is never guessed across sports.
+    const q =
+      sport === "nba"
+        ? db.from("nba_games").select("slug").eq("id", id)
+        : sport === "nfl"
+          ? db.from("games").select("slug").eq("id", id)
+          : db.from("sports_games").select("slug").eq("id", id).eq("sport", sport);
+    const { data } = await q.maybeSingle();
+    if (!data?.slug || UUID.test(data.slug)) notFound();
+    redirect(gameHubPath(sport, data.slug, tab));
   }
   redirect(gameHubPath(sport, slug, tab));
 }

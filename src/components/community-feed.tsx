@@ -45,7 +45,7 @@ import {
   Share2,
 } from "lucide-react";
 import { ago, initials, richParts, zoneFeed } from "@/lib/zone-feed";
-import { isSport } from "@/lib/sports";
+import { isSport, SPORTS } from "@/lib/sports";
 import { isZoneSport, zoneSportKeys, zoneSportLabel, type ZoneSport } from "@/lib/zone-sports";
 import "./zone-sport-filter.css";
 import { NbaThreesCardPreview } from "./nba-threes-card-preview";
@@ -1684,7 +1684,10 @@ zoneSports.length > 1 ? (
               A free account lets you read posts. Complete your visible profile
               to publish and comment. Posting is always optional.
             </p>
-            <Link className="zone-entry-research" href="/nfl">
+            <Link
+              className="zone-entry-research"
+              href={sport === "all" ? "/nfl" : isSport(sport) ? SPORTS[sport].home : `/${sport}`}
+            >
               Browse game research, open to everyone →
             </Link>
           </section>
