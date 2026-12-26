@@ -5,13 +5,13 @@
 begin;
 create table private.oddsmaker_nba_policy (
  singleton boolean primary key check(singleton), mode text not null check(mode in ('OFF','ENFORCE')),
- publisher_principal text not null, max_quote_seconds integer not null check(max_quote_seconds between 1 and 28800),
+ publisher_principal text not null check(length(trim(publisher_principal))>0), max_quote_seconds integer not null check(max_quote_seconds between 1 and 28800),
  max_availability_seconds integer not null check(max_availability_seconds between 1 and 28800),
  max_review_seconds integer not null check(max_review_seconds between 1 and 28800)
 );
 insert into private.oddsmaker_nba_policy values (true,'OFF','nba-research-publisher',900,900,900);
 create table private.oddsmaker_nba_keys (
- key_id text primary key, principal text not null, key_fingerprint text unique not null check(key_fingerprint ~ '^[a-f0-9]{64}$'),
+ key_id text primary key check(length(trim(key_id))>0), principal text not null check(length(trim(principal))>0), key_fingerprint text unique not null check(key_fingerprint ~ '^[a-f0-9]{64}$'),
  revoked_at timestamptz
 );
 -- Trusted verifier can only create permits through the function below; the policy and key registry
@@ -19,6 +19,7 @@ create table private.oddsmaker_nba_keys (
 create table private.oddsmaker_nba_permits (
  receipt_id text primary key, candidate_fingerprint text unique not null check(candidate_fingerprint ~ '^[a-f0-9]{64}$'),
  key_id text not null references private.oddsmaker_nba_keys(key_id), reviewer_principal text not null,
+ attested_key_fingerprint text not null check(attested_key_fingerprint ~ '^[a-f0-9]{64}$'),
  subject_id text not null, game_id uuid not null, observation_id uuid not null, market text not null,
  observation_fingerprint text not null, expected_row jsonb not null,
  rpc_payload jsonb not null, signed_receipt bytea not null, signature bytea not null,
@@ -32,13 +33,46 @@ create table private.oddsmaker_nba_revoked_receipts (
 create table private.oddsmaker_nba_consumption (
  receipt_id text primary key references private.oddsmaker_nba_permits(receipt_id),
  game_id uuid not null, subject_id text not null, market text not null, publication_id bigint unique not null
-   references public.nba_research_legs(id) deferrable initially deferred,
+   references public.nba_research_legs(id),
  consumed_at timestamptz not null default clock_timestamp(),
  unique(game_id,subject_id,market)
 );
 revoke all on private.oddsmaker_nba_policy, private.oddsmaker_nba_keys, private.oddsmaker_nba_permits,
  private.oddsmaker_nba_revoked_receipts, private.oddsmaker_nba_consumption
  from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
+-- Ordinary mutation is denied even to the SQL owner unless the explicit administrative
+-- trust boundary disables the protection. Evidence/consumption are append-only; key
+-- retirement goes only from not revoked to revoked, never rewrites principal or public key.
+create function private.oddsmaker_nba_immutable() returns trigger
+language plpgsql set search_path='' as $$
+begin raise exception 'ODDSMAKER_IMMUTABLE_LEDGER'; end $$;
+revoke all on function private.oddsmaker_nba_immutable() from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
+create trigger oddsmaker_nba_permits_immutable before update or delete on private.oddsmaker_nba_permits
+ for each row execute function private.oddsmaker_nba_immutable();
+create trigger oddsmaker_nba_consumption_immutable before update or delete on private.oddsmaker_nba_consumption
+ for each row execute function private.oddsmaker_nba_immutable();
+create trigger oddsmaker_nba_revoked_receipts_immutable before update or delete on private.oddsmaker_nba_revoked_receipts
+ for each row execute function private.oddsmaker_nba_immutable();
+create function private.oddsmaker_nba_key_retire_only() returns trigger
+language plpgsql set search_path='' as $$
+begin
+ if tg_op='DELETE' then raise exception 'ODDSMAKER_KEY_IMMUTABLE'; end if;
+ if new.key_id is distinct from old.key_id or new.principal is distinct from old.principal
+ or new.key_fingerprint is distinct from old.key_fingerprint or old.revoked_at is not null
+ or new.revoked_at is null then raise exception 'ODDSMAKER_KEY_IMMUTABLE'; end if;
+ return new;
+end $$;
+revoke all on function private.oddsmaker_nba_key_retire_only() from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
+create trigger oddsmaker_nba_keys_retire_only before update or delete on private.oddsmaker_nba_keys
+ for each row execute function private.oddsmaker_nba_key_retire_only();
+create trigger oddsmaker_nba_permits_no_truncate before truncate on private.oddsmaker_nba_permits
+ for each statement execute function private.oddsmaker_nba_immutable();
+create trigger oddsmaker_nba_consumption_no_truncate before truncate on private.oddsmaker_nba_consumption
+ for each statement execute function private.oddsmaker_nba_immutable();
+create trigger oddsmaker_nba_revocation_no_truncate before truncate on private.oddsmaker_nba_revoked_receipts
+ for each statement execute function private.oddsmaker_nba_immutable();
+create trigger oddsmaker_nba_keys_no_truncate before truncate on private.oddsmaker_nba_keys
+ for each statement execute function private.oddsmaker_nba_immutable();
 -- Private tables do not need API access. Owner/superuser remains an explicitly trusted boundary.
 -- Existing publishers do not require DDL/erase powers; ordinary INSERT behavior in OFF is unchanged.
 revoke truncate, trigger on public.nba_research_legs from public, anon, authenticated, service_role;
@@ -137,10 +171,10 @@ begin
   or expiry>reviewed+policy.max_review_seconds*interval '1 second'
   or o.observed_at<t-policy.max_quote_seconds*interval '1 second'
  then raise exception 'ODDSMAKER_ATTEST_STALE'; end if;
- insert into private.oddsmaker_nba_permits(receipt_id,candidate_fingerprint,key_id,reviewer_principal,
+ insert into private.oddsmaker_nba_permits(receipt_id,candidate_fingerprint,key_id,reviewer_principal,attested_key_fingerprint,
  subject_id,game_id,observation_id,market,observation_fingerprint,expected_row,rpc_payload,signed_receipt,
  signature,reviewed_at,expires_at,availability_at)
- values(b->>1,b->>2,k.key_id,k.principal,subject_id,o.game_id,o.id,p->>'market',observation_fingerprint,
+ values(b->>1,b->>2,k.key_id,k.principal,k.key_fingerprint,subject_id,o.game_id,o.id,p->>'market',observation_fingerprint,
  expected,p,signed_receipt,signature,reviewed,expiry,availability_at);
  return b->>1;
 end $$;
@@ -150,7 +184,7 @@ grant usage on schema private to vq_oddsmaker_verifier;
 grant execute on function private.oddsmaker_attest_nba_research(jsonb,text,text,text,bytea,bytea,timestamptz) to vq_oddsmaker_verifier;
 
 -- Actual insertion boundary, catches existing RPC, direct SQL and legacy writer. No caller enable bit.
-create function private.oddsmaker_nba_research_before_insert() returns trigger
+create function private.oddsmaker_nba_research_after_insert() returns trigger
 language plpgsql security definer set search_path='' set timezone='UTC' as $$
 declare policy private.oddsmaker_nba_policy; permit private.oddsmaker_nba_permits; k private.oddsmaker_nba_keys;
  matching integer; expected jsonb; o public.nba_observations; t timestamptz;
@@ -179,6 +213,7 @@ begin
  if not found then raise exception 'ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT'; end if;
  select * into k from private.oddsmaker_nba_keys where key_id=permit.key_id for share;
  if not found or k.revoked_at is not null or k.principal is distinct from permit.reviewer_principal
+  or k.key_fingerprint is distinct from permit.attested_key_fingerprint
   or k.principal=policy.publisher_principal then raise exception 'ODDSMAKER_REVIEWER_REVOKED'; end if;
  -- SHARE locks serialize attestation and revocation insertions; row lock serializes receipt reuse.
  if exists(select 1 from private.oddsmaker_nba_revoked_receipts where receipt_id=permit.receipt_id)
@@ -196,15 +231,17 @@ begin
  then raise exception 'ODDSMAKER_STALE_RECEIPT'; end if;
  -- Any pre-gate legacy original for this exact game/market is conservatively held until
  -- authoritative athlete reconciliation. Do not implicitly invent IDs or overwrite legacy rows.
- if exists(select 1 from public.nba_research_legs l where l.game_id=new.game_id and l.market=new.market
+ if exists(select 1 from public.nba_research_legs l where l.game_id=new.game_id and l.market=new.market and l.id<>new.id
   and not exists(select 1 from private.oddsmaker_nba_consumption c where c.publication_id=l.id))
  then raise exception 'ODDSMAKER_LEGACY_IDENTITY_UNRECONCILED'; end if;
  insert into private.oddsmaker_nba_consumption(receipt_id,game_id,subject_id,market,publication_id)
  values(permit.receipt_id,new.game_id,permit.subject_id,new.market,new.id);
- -- FK deferred to transaction commit; actual row/receipt both commit or both rollback.
+ -- AFTER INSERT runs only if a new row was actually inserted (ON CONFLICT DO NOTHING
+ -- does not fire it). Immediate FK binds consumption to that now-existing row. Any
+ -- later failure rolls back both the publication and consumption.
  return new;
 end $$;
-revoke all on function private.oddsmaker_nba_research_before_insert() from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
-create trigger oddsmaker_nba_research_gate before insert on public.nba_research_legs
- for each row execute function private.oddsmaker_nba_research_before_insert();
+revoke all on function private.oddsmaker_nba_research_after_insert() from public, anon, authenticated, service_role, vq_oddsmaker_verifier;
+create trigger oddsmaker_nba_research_gate after insert on public.nba_research_legs
+ for each row execute function private.oddsmaker_nba_research_after_insert();
 commit;
