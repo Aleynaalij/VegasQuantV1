@@ -40,6 +40,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
     title = post.title,
     body = post.body;
   let gameReads = 0;
+  let unexpectedReads = 0;
   let membershipReceipt: unknown = undefined;
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
@@ -75,6 +76,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
       return Response.json([game]);
     }
     if (url.pathname.endsWith("/nba_observations")) return Response.json([]);
+    unexpectedReads++;
     throw Error(`Unexpected request ${url.pathname}`);
   };
   try {
@@ -116,6 +118,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
     assert.equal((await lineups()).status, 403);
     for (const r of await sheetRequests()) assert.equal(r.status, 403);
     assert.equal(gameReads, 0, "denied viewers do not read chart data");
+    assert.equal(unexpectedReads, 0, "no protected loader reads before valid authorization");
     age = true;
     for (const r of await sheetRequests()) assert.equal(r.status, 400);
     const response = await get();
