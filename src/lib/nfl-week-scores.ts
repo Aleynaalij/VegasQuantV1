@@ -45,7 +45,11 @@ export function parseNflWeekFinals(body: unknown, now: number): LiveGame[] {
       return [];
     const comp = object(event.competitions[0]);
     if (String(comp.id ?? "") !== id) return [];
-    const status = object(object(event.status ?? comp.status).type);
+    const eventStatus = object(object(event.status).type);
+    const compStatus = object(object(comp.status).type);
+    const status = event.status == null ? compStatus : eventStatus;
+    if (event.status != null && comp.status != null &&
+      ["state", "completed", "name"].some(k => eventStatus[k] !== compStatus[k])) return [];
     if (
       status.state !== "post" ||
       status.completed !== true ||
@@ -112,7 +116,9 @@ export function nflDeskScore(
   live: LiveGame[],
   stored: LiveGame | undefined,
   now: number,
+  blocked = false,
 ) {
+  if (blocked) return undefined;
   return (
     stored ??
     exactNflScore(
@@ -128,14 +134,26 @@ export function nflDeskScore(
   );
 }
 
+/** ESPN's NFL scoreboard accepts single-day requests; do not treat a failed day as empty. */
+export function nflWeekDates(now: number) {
+  const { from } = nflWeekScoreWindow(now);
+  const first = day(from), last = day(now);
+  const start = Date.UTC(+first.slice(0,4), +first.slice(4,6)-1, +first.slice(6));
+  const dates: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const date = new Date(start + i*86400000).toISOString().slice(0,10).replaceAll("-", "");
+    if (date > last) break;
+    dates.push(date);
+  }
+  return dates;
+}
 export async function fetchNflWeekFinals(now = Date.now()) {
-  const { dates } = nflWeekScoreWindow(now);
-  const r = await fetch(
-    "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=" +
-      dates +
-      "&limit=500",
-    { next: { revalidate: 60 }, signal: AbortSignal.timeout(8000) },
-  );
-  if (!r.ok) throw new Error("NFL scoreboard unavailable");
-  return parseNflWeekFinals(await r.json(), now);
+  const days = await Promise.all(nflWeekDates(now).map(async date => {
+    const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=" + date, { next: { revalidate: 60 }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error("NFL scoreboard unavailable");
+    const events = object(await r.json()).events;
+    if (!Array.isArray(events)) throw new Error("Unreadable NFL scoreboard");
+    return events;
+  }));
+  return parseNflWeekFinals({ events: days.flat() }, now);
 }

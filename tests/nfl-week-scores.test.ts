@@ -5,6 +5,8 @@ import {
   parseNflWeekFinals,
   nflDeskScore,
   exactNflScore,
+  nflWeekDates,
+  fetchNflWeekFinals,
 } from "../src/lib/nfl-week-scores";
 import type { MatchupGame } from "../src/lib/matchups";
 const now = Date.parse("2026-12-26T16:00:00Z");
@@ -122,4 +124,30 @@ test("verified stored correction wins over dated feed; ordinary scoreboard final
       ?.state,
     "in",
   );
+});
+
+test("competing terminal status and blocked stored evidence never fall back", () => {
+  const e = fixture();
+  const conflict = {...e, competitions: e.competitions.map(c => ({...c, status: {type: {...e.status.type, name: "STATUS_CANCELED"}}}))};
+  assert.deepEqual(parseNflWeekFinals({events:[conflict]}, now), []);
+  const rows = parseNflWeekFinals({events:[e]}, now);
+  assert.equal(nflDeskScore(game, rows, [{...rows[0], state:"in"}], undefined, now, true), undefined);
+});
+test("single-day scoreboard reads cover the Eastern week and fail as a unit", async () => {
+  const original = globalThis.fetch;
+  const days: string[] = [];
+  let fail = false;
+  globalThis.fetch = async input => {
+    const d = new URL(String(input)).searchParams.get("dates")!;
+    days.push(d);
+    if (fail && d === "20261224") return new Response(null, {status: 400});
+    return Response.json({events: d === "20261224" ? [fixture()] : []});
+  };
+  try {
+    assert.deepEqual(nflWeekDates(now), ["20261222","20261223","20261224","20261225","20261226"]);
+    assert.equal((await fetchNflWeekFinals(now)).length, 1);
+    assert.deepEqual(days.sort(), nflWeekDates(now));
+    fail = true;
+    await assert.rejects(fetchNflWeekFinals(now), /unavailable/);
+  } finally {globalThis.fetch = original;}
 });

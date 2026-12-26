@@ -11,7 +11,7 @@ import {
   CloudSun,
   Activity,
 } from "lucide-react";
-import { finalLine, storedFinal, pregameTotal } from "@/lib/nfl-finals";
+import { finalLine, storedFinalState, pregameTotal } from "@/lib/nfl-finals";
 import type { LiveGame } from "@/lib/live-scores";
 import { nflDeskScore, nflWeekScoreWindow } from "@/lib/nfl-week-scores";
 import {
@@ -57,8 +57,11 @@ const kick = (g: MatchupGame) =>
 
 // Replaces HomeGameList's batched moneyline read in the framed view.
 // Pull only the desk fields and use a bounded lookback in the same request.
-function useBoard(ids: string, history = "") {
-  const [rows, setRows] = useState<Stored[]>([]);
+function useBoardState(ids: string, history = "") {
+  const key = ids + "|" + history;
+  const [state, setState] = useState<{key: string; rows: Stored[]; ready: boolean}>({key, rows: [], ready: false});
+  const setRows = (rows: Stored[], ready = false) => setState({key, rows, ready});
+  const fail = () => setState(prior => ({key, rows: prior.key === key ? prior.rows : [], ready: false}));
   useEffect(() => {
     setRows([]);
     if (!ids) return;
@@ -82,7 +85,7 @@ function useBoard(ids: string, history = "") {
             .or(history)
             .order("recorded_at", { ascending: false })
             .limit(1000);
-          if (live && n === generation) setRows(error ? [] : (data ?? []));
+          if (live && n === generation) error || !Array.isArray(data) ? fail() : setRows(data, true);
           return;
         }
         const { data, error } = await supabase
@@ -95,9 +98,9 @@ function useBoard(ids: string, history = "") {
           .gte("recorded_at", new Date(Date.now() - 48 * 3600000).toISOString())
           .order("recorded_at", { ascending: false })
           .limit(1000);
-        if (live && n === generation) setRows(error ? [] : (data ?? []));
+        if (live && n === generation) error || !Array.isArray(data) ? fail() : setRows(data, true);
       } catch {
-        if (live && n === generation) setRows([]);
+        if (live && n === generation) fail();
       }
     }
     void refresh();
@@ -115,12 +118,13 @@ function useBoard(ids: string, history = "") {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [ids, history]);
-  return rows;
+  return state.key === key ? state : {key, rows: [], ready: false};
 }
+function useBoard(ids: string, history = "") { return useBoardState(ids, history).rows; }
 
 /** Public terminal scores only, separate from protected source observations. */
 function useWeekFinals(week: number) {
-  const [state, setState] = useState<{week: number; games: LiveGame[]}>({week, games: []});
+  const [state, setState] = useState<{week: number; games: LiveGame[]; ready: boolean}>({week, games: [], ready: false});
   useEffect(() => {
     let active = true;
     let polling = false;
@@ -134,9 +138,9 @@ function useWeekFinals(week: number) {
         const response = await fetch("/api/live?sport=nfl&scope=week", {signal: controller.signal});
         const data = await response.json();
         if (active && response.ok && !data.disabled && data.sport === "nfl" && data.scope === "week" && data.weekStart === week && Array.isArray(data.games)) {
-          setState({week, games: data.games});
-        }
-      } catch { /* retain the last confirmed weekly response on a transport failure */ }
+          setState({week, games: data.games, ready: true});
+        } else if (active) setState(prior => ({week, games: prior.week === week ? prior.games : [], ready: false}));
+      } catch { if (active) setState(prior => ({week, games: prior.week === week ? prior.games : [], ready: false})); }
       finally { clearTimeout(timer); polling = false; }
     }
     void load();
@@ -144,7 +148,7 @@ function useWeekFinals(week: number) {
     window.addEventListener("focus", load);
     return () => {active = false; controller?.abort(); clearInterval(timer); window.removeEventListener("focus", load);};
   }, [week]);
-  return state.week === week ? state.games : [];
+  return state.week === week ? state : {week, games: [], ready: false};
 }
 
 export default function NflSlate({
@@ -181,7 +185,7 @@ export default function NflSlate({
           /^[a-f0-9-]{36}$/i.test(g.id),
       )
     : [];
-  const finalRows = useBoard(
+  const finalBoard = useBoardState(
     started.map((g) => g.id).join(","),
     [
       "kind.eq.score",
@@ -191,13 +195,21 @@ export default function NflSlate({
       ),
     ].join(","),
   );
+  const finalRows = finalBoard.rows;
   const games = slate.map((game) => {
-    const score = nflDeskScore(game, weekFinals, scores ?? [],
-      member ? storedFinal(game, finalRows) : undefined, now);
+    const stored = storedFinalState(game, finalRows);
+    const hasStarted = !game.kickoff_tbd && Date.parse(game.kickoff) <= now;
+    const needsStored = member && started.some(g => g.id === game.id);
+    const blocked = hasStarted && ((needsStored && (!finalBoard.ready || stored.kind === "conflict" || stored.kind === "retracted")) || (!weekFinals.ready && stored.kind !== "verified"));
+    const lastVerified = blocked && stored.kind !== "conflict" && stored.kind !== "retracted" ? (needsStored && stored.kind === "verified" ? stored.score : undefined) : undefined;
+    const score = nflDeskScore(game, weekFinals.games, scores ?? [],
+      needsStored && finalBoard.ready && stored.kind === "verified" ? stored.score : undefined, now, blocked);
     return {
       game,
       board: snapshot(game, rows, now),
       score,
+      blocked,
+      lastVerified: finalLine(lastVerified)?.label,
       result: finalLine(score, member ? pregameTotal(game, finalRows) : undefined),
     };
   });
@@ -272,7 +284,7 @@ export default function NflSlate({
           <ChevronLeft />
         </button>
         <div ref={rail}>
-          {filtered.map(({ game, score, board, result }) => (
+          {filtered.map(({ game, score, board, result, blocked, lastVerified }) => (
             <button
               type="button"
               key={game.id}
@@ -289,7 +301,7 @@ export default function NflSlate({
                   className={score && score.state !== "pre" ? "game-phase" : undefined}
                   data-live={score?.state === "in"}
                 >
-                  {score?.state === "in"
+                  {blocked ? "Result unavailable" : score?.state === "in"
                     ? "LIVE"
                     : score?.state === "post"
                       ? "Final"
@@ -305,7 +317,7 @@ export default function NflSlate({
                 {code(game.home_team)}
               </strong>
               <span>
-                {result ? (
+                {blocked ? (lastVerified ? `Last verified ${lastVerified} · source unavailable` : "Score verification unavailable") : result ? (
                   <b
                     title={result.grade ? "Away–home · last stored FanDuel pregame total" : "Away–home · final score"}
                     style={{
@@ -324,7 +336,7 @@ export default function NflSlate({
                 ) : (
                   <span className="game-phase">{kick(game)}</span>
                 )}{" "}
-                {board.spreads && (!score || score.state === "pre") && (
+                {!blocked && board.spreads && (!score || score.state === "pre") && (
                   <>
                     {" "}
                     · {code(game.away_team)}{" "}
@@ -380,8 +392,8 @@ export default function NflSlate({
                 </div>
               ))}
             </div>
-            <p className={s.center}>{live?.detail || kick(g)}</p>
-            {active.board.h2h && !live && (
+            <p className={s.center}>{active.blocked ? (active.lastVerified ? `Last verified ${active.lastVerified} · source unavailable` : "Score verification unavailable") : live?.detail || kick(g)}</p>
+            {active.board.h2h && !live && !active.blocked && (
               <Split game={g} quote={active.board.h2h} />
             )}
             {/* Published player props sit right under the matchup pregame. */}
@@ -406,7 +418,7 @@ export default function NflSlate({
               board={active.board}
               analysis={a}
               market={market}
-              live={!!live}
+              live={!!live || active.blocked}
             />
             <button
               className={s.more}
@@ -436,7 +448,7 @@ export default function NflSlate({
                 board={active.board}
                 analysis={a}
                 market={market}
-                live={!!live}
+                live={!!live || active.blocked}
                 full
               />
               <Link href={"/matchups/" + g.slug}>Open Game Room →</Link>
