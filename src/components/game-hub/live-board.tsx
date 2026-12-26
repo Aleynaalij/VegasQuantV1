@@ -32,11 +32,23 @@ export default function LiveBoard({
       </p>
     );
   if (summary.state === "pre")
-    return <p className="gh-note">The box score, team stats and plays appear here at the start.</p>;
-  const periods = Math.max(summary.away.periods.length, summary.home.periods.length);
+    return (
+      <p className="gh-note">
+        The box score, team stats and plays appear here at the start.
+      </p>
+    );
+  const periods = Math.max(
+    summary.away.periods.length,
+    summary.home.periods.length,
+  );
   const team = summary.box.find((b) => b.side === side);
   return (
     <div className="gh-live-board">
+      {status === "unavailable" && (
+        <p className="gh-note" role="status">
+          Stats delayed · last available update, not a fresh box score.
+        </p>
+      )}
       <table className="gh-lines">
         <caption className="sr-only">Score by period</caption>
         <thead>
@@ -89,7 +101,12 @@ export default function LiveBoard({
             <h3>Box score</h3>
             <div className="gh-seg" role="group" aria-label="Team">
               {(["away", "home"] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={side === s}
+                  onClick={() => setSide(s)}
+                >
                   {summary[s].abbreviation}
                 </button>
               ))}
@@ -130,7 +147,10 @@ export default function LiveBoard({
           <h3>Latest plays</h3>
           <ol>
             {summary.plays.map((p, i) => (
-              <li key={i} className={p.scoring ? "gh-scoring" : undefined}>
+              <li
+                key={p.id ? "play-" + p.id : "row-" + i}
+                className={p.scoring ? "gh-scoring" : undefined}
+              >
                 <small>
                   {p.period ? PERIOD[sport](p.period) : ""} {p.clock || ""}
                   {p.team ? ` · ${p.team}` : ""}
@@ -141,7 +161,9 @@ export default function LiveBoard({
           </ol>
         </div>
       )}
-      <p className="gh-source">Live box score: ESPN. Refreshes every 20 seconds while the game is on.</p>
+      <p className="gh-source">
+        Live box score: ESPN. Refreshes every 20 seconds while the game is on.
+      </p>
     </div>
   );
 }

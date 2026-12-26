@@ -15,40 +15,67 @@ export function MatchupScoreboard({
   if (summary.state === "pre") return null;
   const final = summary.state === "post";
   const play = summary.plays[0];
-  const stateLabel = delayed ? "Feed delayed" : final ? "Final" : summary.halftime ? "Halftime" : "Live";
-  const timeLabel = summary.detail.trim() ||
+  const stateLabel = final
+    ? "Final"
+    : delayed
+      ? "Feed delayed"
+      : summary.halftime
+        ? "Halftime"
+        : "Live";
+  const timeLabel =
+    summary.detail.trim() ||
     (!final && !summary.halftime && summary.clock ? summary.clock : "");
 
   return (
     <section
       className="gh-room-scoreboard"
       aria-label="Game score and latest play"
-      data-state={delayed ? "delayed" : summary.state}
+      data-state={final ? "post" : delayed ? "delayed" : summary.state}
     >
       <div className="gh-room-scoreboard-head">
         <span className="gh-room-scoreboard-state">{stateLabel}</span>
-        {timeLabel && timeLabel.toLowerCase() !== stateLabel.toLowerCase()
-          ? <span>{timeLabel}</span>
-          : null}
+        {timeLabel && timeLabel.toLowerCase() !== stateLabel.toLowerCase() ? (
+          <span>{timeLabel}</span>
+        ) : null}
       </div>
       <div className="gh-room-scoreboard-teams">
-        {([["away", summary.away], ["home", summary.home]] as const).map(([side, team]) => (
+        {(
+          [
+            ["away", summary.away],
+            ["home", summary.home],
+          ] as const
+        ).map(([side, team]) => (
           <div key={side}>
             <span className="gh-room-scoreboard-side">{side}</span>
-            <strong>{team.name || team.abbreviation || fallbackNames[side]}</strong>
+            <strong>
+              {team.name || team.abbreviation || fallbackNames[side]}
+            </strong>
             <span className="gh-room-scoreboard-points">
               {team.score ?? <span aria-label="Score unavailable">—</span>}
             </span>
           </div>
         ))}
       </div>
-      {delayed && <p className="gh-room-scoreboard-note">Showing the last available update.</p>}
+      {delayed && (
+        <p className="gh-room-scoreboard-note">
+          {final
+            ? "Final retained · stats delayed."
+            : "Showing the last available update."}
+        </p>
+      )}
       {play ? (
         <div className="gh-room-scoreboard-play">
-          <span>{final ? "Last recorded play" : "Latest play"}{play.clock ? ` · ${play.clock}` : ""}</span>
+          <span>
+            {final ? "Last recorded play" : "Latest play"}
+            {play.clock ? ` · ${play.clock}` : ""}
+          </span>
           <p>{play.text}</p>
         </div>
-      ) : !final ? <p className="gh-room-scoreboard-note">Play-by-play is not available yet.</p> : null}
+      ) : !final ? (
+        <p className="gh-room-scoreboard-note">
+          Play-by-play is not available yet.
+        </p>
+      ) : null}
     </section>
   );
 }

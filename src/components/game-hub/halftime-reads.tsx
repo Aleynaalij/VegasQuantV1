@@ -3,7 +3,13 @@ import SaveCardImage from "../save-card-image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { LiveSummary } from "@/lib/live-game";
-import { halftimeReads, parlayPrice, type PregameLine, type Read } from "@/lib/halftime-reads";
+import { LIVE_ACTION_MAX_AGE_MS } from "@/lib/live-hub-state";
+import {
+  halftimeReads,
+  parlayPrice,
+  type PregameLine,
+  type Read,
+} from "@/lib/halftime-reads";
 import { loadPregameLines } from "@/lib/game-lines";
 import { CARD_SIZE, MAX_CARD_LEGS, drawParlayCard } from "@/lib/parlay-card";
 import type { HubGame } from "./game-hub";
@@ -53,30 +59,50 @@ export default function HalftimeReads({
   }, [sport, game.id, game.start, members, inPlay]);
 
   const reads = useMemo(
-    () => (summary && lines ? halftimeReads(summary.players, lines, summary.remaining) : []),
+    () =>
+      summary && lines
+        ? halftimeReads(summary.players, lines, summary.remaining)
+        : [],
     [summary, lines],
   );
 
   if (!members)
     return (
       <p className="gh-note">
-        <Link href="/membership">Sign in with research access</Link> for halftime reads: what each player
-        needs, his projected finish and the live line worth taking.
+        <Link href="/membership">Sign in with research access</Link> for
+        halftime reads: what each player needs, his projected finish and the
+        live line worth taking.
       </p>
     );
   if (!summary || summary.state === "pre")
-    return <p className="gh-note">Reads open once the game starts, sharpest at halftime.</p>;
-  if (summary.state === "post") return <p className="gh-note">Final. Reads are for games in progress.</p>;
-  if (lines === null) return <p className="gh-note" role="status">Loading pregame lines…</p>;
+    return (
+      <p className="gh-note">
+        Reads open once the game starts, sharpest at halftime.
+      </p>
+    );
+  if (summary.state === "post")
+    return <p className="gh-note">Final. Reads are for games in progress.</p>;
+  if (lines === null)
+    return (
+      <p className="gh-note" role="status">
+        Loading pregame lines…
+      </p>
+    );
   if (!reads.length)
-    return <p className="gh-note">No pregame player lines on file for this game, so there is nothing to read yet.</p>;
+    return (
+      <p className="gh-note">
+        No pregame player lines on file for this game, so there is nothing to
+        read yet.
+      </p>
+    );
 
   const toggle = (r: Read) =>
     setPicked((m) => {
       const n = new Map(m);
       if (n.has(keyOf(r))) n.delete(keyOf(r));
       // The card shows at most eight legs; selection stops there so its price matches its legs.
-      else if (n.size < MAX_CARD_LEGS) n.set(keyOf(r), { line: String(r.takeAtOrBelow), odds: "-115" });
+      else if (n.size < MAX_CARD_LEGS)
+        n.set(keyOf(r), { line: String(r.takeAtOrBelow), odds: "-115" });
       return n;
     });
   const edit = (k: string, field: keyof Leg, v: string) =>
@@ -86,7 +112,15 @@ export default function HalftimeReads({
   const price = chosen.length ? parlayPrice(odds) : null;
 
   async function makeCard() {
-    if (!summary || !chosen.length) throw Error("Empty card");
+    const stillFresh = () => {
+      const age = Date.now() - Date.parse(summary?.sourceReceivedAt || "");
+      return (
+        summary?.state === "in" && age >= 0 && age < LIVE_ACTION_MAX_AGE_MS
+      );
+    };
+    if (!summary || !chosen.length || !stillFresh())
+      throw Error("Live data delayed");
+
     const canvas = document.createElement("canvas");
     canvas.width = CARD_SIZE.width;
     canvas.height = CARD_SIZE.height;
@@ -95,24 +129,39 @@ export default function HalftimeReads({
     drawParlayCard(ctx, {
       title: `${summary.halftime ? "Halftime" : "Live"} ${chosen.length}-Leg Parlay`,
       subtitle: `${summary.away.abbreviation} @ ${summary.home.abbreviation} · Vegas Quant live reads`,
-      away: { abbreviation: summary.away.abbreviation, score: summary.away.score },
-      home: { abbreviation: summary.home.abbreviation, score: summary.home.score },
+      away: {
+        abbreviation: summary.away.abbreviation,
+        score: summary.away.score,
+      },
+      home: {
+        abbreviation: summary.home.abbreviation,
+        score: summary.home.score,
+      },
       status: summary.detail,
       legs: chosen.map((r) => {
         const leg = picked.get(keyOf(r))!;
-        return { player: r.player, label: r.label, line: `O ${leg.line}`, odds: leg.odds };
+        return {
+          player: r.player,
+          label: r.label,
+          line: `O ${leg.line}`,
+          odds: leg.odds,
+        };
       }),
       price: price == null ? null : signed(price),
     });
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
-    if (!blob) throw Error("no image");
+    const blob = await new Promise<Blob | null>((ok) =>
+      canvas.toBlob(ok, "image/png"),
+    );
+    if (!blob || !stillFresh()) throw Error("Live data delayed");
     return blob;
   }
   return (
     <div className="gh-reads">
       <p className="gh-reads-how">
-        Projected finish = what he has + his pregame line × the {Math.round((summary.remaining ?? 0) * 100)}% of the
-        game left. Take the over only if your book&rsquo;s live line is at or below the number on the right.
+        Projected finish = what he has + his pregame line × the{" "}
+        {Math.round((summary.remaining ?? 0) * 100)}% of the game left. Take the
+        over only if your book&rsquo;s live line is at or below the number on
+        the right.
       </p>
       <ul className="gh-reads-list">
         {reads.map((r) => {
@@ -151,14 +200,24 @@ export default function HalftimeReads({
                 <div className="gh-leg-edit">
                   <label>
                     Live line
-                    <input inputMode="decimal" value={leg.line} onChange={(e) => edit(k, "line", e.target.value)} />
+                    <input
+                      inputMode="decimal"
+                      value={leg.line}
+                      onChange={(e) => edit(k, "line", e.target.value)}
+                    />
                   </label>
                   <label>
                     Odds
-                    <input inputMode="numeric" value={leg.odds} onChange={(e) => edit(k, "odds", e.target.value)} />
+                    <input
+                      inputMode="numeric"
+                      value={leg.odds}
+                      onChange={(e) => edit(k, "odds", e.target.value)}
+                    />
                   </label>
                   {Number(leg.line) > r.takeAtOrBelow && (
-                    <em role="note">Above the cut-off: the book has priced this in.</em>
+                    <em role="note">
+                      Above the cut-off: the book has priced this in.
+                    </em>
                   )}
                 </div>
               )}
@@ -172,10 +231,15 @@ export default function HalftimeReads({
           {chosen.length >= MAX_CARD_LEGS ? ` (max ${MAX_CARD_LEGS})` : ""}
           {price != null ? ` · ≈ ${signed(price)} if independent` : ""}
         </span>
-        <SaveCardImage make={makeCard} disabled={!chosen.length} filename={`vq-${summary.away.abbreviation}-${summary.home.abbreviation}-parlay.png`}/>
+        <SaveCardImage
+          make={makeCard}
+          disabled={!chosen.length}
+          filename={`vq-${summary.away.abbreviation}-${summary.home.abbreviation}-parlay.png`}
+        />
       </div>
       <p className="gh-source">
-        Pace from FanDuel&rsquo;s pregame line, not a pick. Live lines move; a same-game parlay prices lower.
+        Pace from FanDuel&rsquo;s pregame line, not a pick. Live lines move; a
+        same-game parlay prices lower.
       </p>
     </div>
   );
