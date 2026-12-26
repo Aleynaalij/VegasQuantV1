@@ -13,7 +13,7 @@ import { attestationPick,prepareNbaResearchAttestation,type TrustedNbaSnapshot }
 import type { NbaResearchPayload } from "../src/lib/oddsmaker-nba-rehearsal.ts";
 import { prepareNflDatabaseReview,type Source } from "../src/lib/oddsmaker-nfl-db-attestation.ts";
 import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
-import {runProtectedShadowFixture,manifestBytes,approvalBytes,protectedScopeHash} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {runProtectedShadowFixture,manifestBytes,approvalBytes,protectedScopeHash,verifyProtectedDatabaseIdentity} from "../scripts/oddsmaker/protected-shadow-runner.ts";
 type FixtureDb={query<T=Record<string,unknown>>(statement:string,params?:unknown[]):Promise<{rows:T[]}>;exec(statement:string):Promise<unknown>};
 const gate=readFileSync(new URL("../scripts/operations/oddsmaker-nfl-gate.sql",import.meta.url),"utf8");
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
@@ -540,6 +540,23 @@ test("native PostgreSQL two-session actual writer and rollback acceptance",{skip
   await db.exec("reset role");await other.exec("reset role");
   assert.equal(requests,1);assert.equal(stored,1);assert.equal(result.batch.publisherPermit,false);assert.equal(result.batch.receipts[0].disposition,"SHADOW_RECHECK");
   assert.equal(await count(observe,"private.oddsmaker_shadow_reservations"),1);
+  // REAL identity gate only: no REAL authorization, no source request.
+  // Native elevated fixture owner using SET ROLE cannot masquerade as the login.
+  await db.exec("set role vq_oddsmaker_shadow_operator");
+  await assert.rejects(verifyProtectedDatabaseIdentity(adapt(db),"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator"),/DATABASE_ISOLATION/);
+  await db.exec("reset role");
+  // Ephemeral fixture logins are created only inside the disposable CI database.
+  await db.exec("alter role vq_oddsmaker_shadow_operator login password 'disposable-shadow-role-only';alter role vq_oddsmaker_shadow_observer login password 'disposable-shadow-role-only'");
+  const dedicated=(user:string)=>new Client({host:"127.0.0.1",port:55439,database:"oddsmaker_fixture",user,password:"disposable-shadow-role-only",ssl:false,connectionTimeoutMillis:5000,query_timeout:15000});
+  const opLogin=dedicated("vq_oddsmaker_shadow_operator"),obLogin=dedicated("vq_oddsmaker_shadow_observer");
+  await opLogin.connect();connected.push(opLogin);await obLogin.connect();connected.push(obLogin);
+  const realOp=await verifyProtectedDatabaseIdentity(adapt(dbFor(opLogin)),"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator");
+  const realOb=await verifyProtectedDatabaseIdentity(adapt(dbFor(obLogin)),"REAL","vq_oddsmaker_shadow_observer","vq_oddsmaker_shadow_observer");
+  assert.notEqual(realOp.pid,realOb.pid);
+  await db.exec("create role fixture_shadow_escape nologin;grant fixture_shadow_escape to vq_oddsmaker_shadow_operator with inherit false, set true");
+  await assert.rejects(verifyProtectedDatabaseIdentity(adapt(dbFor(opLogin)),"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator"),/DATABASE_ISOLATION/);
+  await db.exec("revoke fixture_shadow_escape from vq_oddsmaker_shadow_operator");
+  assert.equal(requests,1);assert.equal(stored,1);
  }finally{
   await Promise.allSettled(connected.map(c=>c.end()));
  }
