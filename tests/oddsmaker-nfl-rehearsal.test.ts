@@ -101,9 +101,9 @@ test("writer failure rolls back review consumption and outbox; same review can r
 function official():Extract<Input,{kind:"official_picks"}>{
  const s:Snapshot={...snapshot("Fixture A","athlete-a","fixture-a"),line:"49.5",side:"over",
  marketLabel:"Full game · Over 49.5 rushing yards",finalRuleIds:["fixture-rule"],selectionGate:{player_name:"Fixture A",market:"Full game · Over 49.5 rushing yards",
- threshold:49.5,direction:"over",phase:"pregame",quote_observed_at:"2026-12-26T16:50:00Z",copy_text:"Fixture A over 49.5 rushing yards",model_probability:0.7}};
+ threshold:49.5,direction:"over",phase:"pregame",quote_observed_at:"2026-12-26T16:50:00Z",copy_text:"Fixture A Over 49.5 rushing yards",model_probability:0.7}};
  const row={game_id:s.fixtureId,stage_id:"official-fixture-stage",analysis_id:"fixture-analysis",
- market:"Player Prop",selection:"Fixture A over 49.5 rushing yards",recommended_line:49.5,direction:"over",odds:-170,
+ market:"Player Prop",selection:"Fixture A Over 49.5 rushing yards",recommended_line:49.5,direction:"over",odds:-170,
  book:s.book,model_probability:70,edge:3,rule_ids:["fixture-rule"],known_at_publication:{analysis:{selection_gate:s.selectionGate!}}};
  const i:Extract<Input,{kind:"official_picks"}>={kind:"official_picks",official:row,reviewerAvailable:true,legs:[{row,original:s,latest:{...s}}]};
  i.legs[0].receipt=signLeg(i,0,"SUPPORT","official-receipt");return i;
