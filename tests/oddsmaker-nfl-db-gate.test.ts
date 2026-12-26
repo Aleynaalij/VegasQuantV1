@@ -133,10 +133,10 @@ test("official signed row consumption precedes derived edge and outbox; altered 
  const leg=seed.input.legs[0],old=leg.original,t=Date.now(),stamp=(n:number)=>new Date(t+n).toISOString();
  const source:Snapshot={...old,line:"49.5",side:"over",marketLabel:"Full game · Over 49.5 rushing yards",finalRuleIds:["fixture-rule"],
  selectionGate:{player_name:old.playerName,market:"Full game · Over 49.5 rushing yards",threshold:49.5,direction:"over",phase:"pregame",
- quote_observed_at:old.quoteObservedAt,copy_text:old.playerName+" over 49.5 rushing yards",model_probability:0.7}};
+ quote_observed_at:old.quoteObservedAt,copy_text:old.playerName+" Over 49.5 rushing yards",model_probability:0.7}};
  const analysis=randomUUID();
  await db.query("insert into public.analysis_versions values($1,$2,$3)",[analysis,old.fixtureId,JSON.stringify({selection_gate:source.selectionGate})]);
- const row={game_id:old.fixtureId,stage_id:seed.input.release.stage_id,analysis_id:analysis,market:"Player Prop",selection:old.playerName+" over 49.5 rushing yards",
+ const row={game_id:old.fixtureId,stage_id:seed.input.release.stage_id,analysis_id:analysis,market:"Player Prop",selection:old.playerName+" Over 49.5 rushing yards",
  recommended_line:49.5,direction:"over",odds:-170,book:"FanDuel",model_probability:70,rule_ids:["fixture-rule"]};
  const input:Extract<Input,{kind:"official_picks"}>={kind:"official_picks",official:row,legs:[{row,original:source,latest:{...source}}],reviewerAvailable:true};
  const ctx:ReviewContext={enabled:true,publisherId:"publisher",now:stamp(0),maxQuoteAgeMs:900000,maxReceiptAgeMs:900000,maxAvailabilityAgeMs:900000,maxEvidenceAgeMs:900000,reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])};
