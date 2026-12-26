@@ -1,3 +1,4 @@
+import { boxingCalendarWithReviewedCard } from "@/lib/boxing-reviewed-facts";
 import { boxingReviewedResults } from "@/lib/boxing-reviewed-events";
 import {
   boxingSchedule,
@@ -79,7 +80,7 @@ export async function GET(req: Request) {
   ].sort((a, b) => b.date.localeCompare(a.date));
   const data: Coverage = {
     news,
-    calendar,
+    calendar: boxing ? boxingCalendarWithReviewedCard(calendar, now) : calendar,
     results: boxing
       ? boxingReviewedResults(now)
       : results,
