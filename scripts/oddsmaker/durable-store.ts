@@ -72,6 +72,20 @@ type Material={pending:Pending;reviews:{pick:Pick;receipt:Receipt;proof:ReviewPr
  {kind:"nba";payload:NbaResearchPayload;original:TrustedNbaSnapshot;latest:TrustedNbaSnapshot;observation:Record<string,unknown>}};
 export type DurableEvidenceAdapter=(d:Readonly<DurableDraft>,signal:AbortSignal)=>Promise<Material|null>;
 type Registry=Parameters<typeof prepareBoundProof>[6];
+/** The caller must pass the immutable durable verifier outcome, not rerun a fresh
+ * proof on the same pick. SQL independently rechecks current scope, policy,
+ * all original versions, receipt bytes and expiry before linking. */
+export function prepareRawEnforcementProofs(d:DurableDraft,p:Pending,reviews:Material["reviews"],policy:SourcePolicy,registry:Registry,execution:"OFFLINE_SYNTHETIC"|"REAL",outcome:{name:string;evidence:Record<string,unknown>}){
+ const e=outcome.evidence;
+ if(outcome.name!=="REVIEW_SUPPORT"||e.execution!==execution||e.mode!=="ENFORCE"||
+  e.policyVersion!==policy.version||policy.version!==String(d.policyVersion)||e.sqlHash!==d.sqlHash||
+  e.pendingHash!==pendingDigest(p)||canonical(e.pending)!==canonical(p)||canonical(e.pickFingerprints)!==canonical(p.picks.map(fingerprint))||
+  Date.parse(d.expiresAt)<=Date.now()||reviews.length!==p.picks.length||
+  reviews.some((r,i)=>fingerprint(r.pick)!==fingerprint(p.picks[i])||r.proof.evidence.some(x=>!["SAME_UPSTREAM_RECHECK","INDEPENDENT_SOURCE","SYNTHETIC_FIXTURE"].includes(x.classification??"")||(execution==="REAL"&&(x.classification==="SYNTHETIC_FIXTURE"||(x.role==="MARKET"&&x.classification!=="INDEPENDENT_SOURCE"))))))throw Error("ODDSMAKER_RAW_ENFORCEMENT_SCOPE");
+ const proofs=reviews.map(r=>prepareBoundProof(p,r.pick,r.receipt,r.proof,policy,new Date().toISOString(),registry));
+ if(canonical(proofs)!==canonical(e.proofs)||e.support!==reviews.filter(x=>x.receipt.verdict==="SUPPORT").length||e.held!==reviews.filter(x=>x.receipt.verdict!=="SUPPORT").length||Number(e.support)<1)throw Error("ODDSMAKER_RAW_ENFORCEMENT_PROOF");
+ return proofs;
+}
 /** Evidence adapter can supply original source bytes/receipts, not a verdict.
  * Worker independently checks configured registry, exact pending and proofs.
  * Official body requires an independently materialized final row; until a
@@ -108,6 +122,13 @@ export async function reviewDurableShadowBatch(store:DurableShadowReader,adapter
     }else if(d.kind==="nba_research_legs"){
      if(material.source.kind!=="nba"||p.picks.length!==1||canonical(material.source.payload)!==canonical(d.payload))throw Error("SOURCE_CONTRACT_MISSING");
      const s=material.source,observed=s.observation,quote=observed.payload as Record<string,unknown>|undefined;
+     const captured=(d.hints as {observation?:Record<string,unknown>;game?:Record<string,unknown>})?.observation;
+     const capturedGame=(d.hints as {game?:Record<string,unknown>})?.game;
+     if(!captured||!capturedGame||captured.id!==observed.id||captured.game_id!==observed.game_id||captured.fingerprint!==observed.fingerprint||
+       captured.kind!==observed.kind||Date.parse(String(captured.observed_at))!==Date.parse(String(observed.observed_at))||
+       Date.parse(String(captured.recorded_at))!==Date.parse(String(observed.recorded_at))||canonical(captured.payload)!==canonical(observed.payload)||
+       capturedGame.id!==s.original.fixtureId||Date.parse(String(capturedGame.tipoff))!==Date.parse(s.original.startsAt))
+       throw Error("RAW_NBA_CAPTURED_SOURCE_MISMATCH");
      if(fingerprint(attestationPick(s.payload,s.original))!==fingerprint(p.picks[0])||observed.id!==s.original.observationId||
        observed.game_id!==s.original.fixtureId||observed.fingerprint!==s.original.observationFingerprint||
        Date.parse(String(observed.observed_at))!==Date.parse(s.original.quoteObservedAt)||!quote||quote.book!==s.original.book||quote.market!==s.original.market||
@@ -122,7 +143,7 @@ export async function reviewDurableShadowBatch(store:DurableShadowReader,adapter
     if(scope.execution==='REAL'&&classes.some(c=>c.role==='MARKET'&&c.classification!=='INDEPENDENT_SOURCE'))outcome='SHADOW_RECHECK';
     const proofs=material.reviews.map(x=>prepareBoundProof(p,x.pick,x.receipt,x.proof,policy,new Date().toISOString(),registry));
     const support=material.reviews.filter(x=>x.receipt.verdict==="SUPPORT").length;
-    if(!support)reason="ALL_HELD";else evidence={pendingHash:pendingDigest(p),pending:p,pickFingerprints:p.picks.map(fingerprint),sqlHash:d.sqlHash,jsHash:d.jsHash,execution:scope.execution,mode:scope.mode,proofs,support,held:material.reviews.length-support,sourceClasses:classes,externalMarketCorroboration:classes.filter(c=>c.role==='MARKET').every(c=>c.classification==='INDEPENDENT_SOURCE')};
+    if(!support)reason="ALL_HELD";else evidence={pendingHash:pendingDigest(p),pending:p,pickFingerprints:p.picks.map(fingerprint),sqlHash:d.sqlHash,jsHash:d.jsHash,execution:scope.execution,mode:scope.mode,policyVersion:policy.version,proofs,support,held:material.reviews.length-support,sourceClasses:classes,externalMarketCorroboration:classes.filter(c=>c.role==='MARKET').every(c=>c.classification==='INDEPENDENT_SOURCE')};
    }catch{reason="INDEPENDENT_PROOF_REJECTED";}
    if(evidence){await store.support(d,evidence,outcome);if(outcome==="SHADOW_RECHECK")counts.shadow_recheck++;else counts.shadow_support++;counts.reviewed++;continue;}
   }
