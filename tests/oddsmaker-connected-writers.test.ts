@@ -211,7 +211,7 @@ test("actual NBA RPC requires exact pending and proof linkage, no receipt or row
  {role:"MATCHUP",url:"https://example.test/matchup",retrievedAt:stamp(-40000),sha256:"c".repeat(64)}],reviewedAt:stamp(-30000),expiresAt:stamp(200000)};
  const receipt={...body,signature:sign(null,receiptBytes(body),privateKey).toString("base64")};
  const prepared=prepareNbaResearchAttestation({payload,original:s,latest:s,receipt,trustedContext:{enabled:true,publisherId:"nba-research-publisher",now:stamp(0),maxQuoteAgeMs:900000,maxAvailabilityAgeMs:900000,maxReceiptAgeMs:900000,maxEvidenceAgeMs:900000,consumedReceiptIds:new Set(),reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])}});
- assert.equal(prepared.ok,true);if(!prepared.ok)throw Error(prepared.reason);
+ if(!prepared.ok)throw Error(prepared.reason);assert.equal(prepared.ok,true);
  const [data,subject,obs,key,bytes,sig,avail]=prepared.sql;
  await role(db,"vq_oddsmaker_verifier",()=>db.query("select private.oddsmaker_attest_nba_research($1,$2,$3,$4,decode($5,'base64'),decode($6,'base64'),$7)",[data,subject,obs,key,bytes.toString("base64"),sig.toString("base64"),avail]));
  const rpc=()=>role(db,"service_role",()=>db.query("select private.publish_nba_research_leg($1)",[JSON.stringify(payload)]));
