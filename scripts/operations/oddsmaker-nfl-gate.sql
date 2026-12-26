@@ -196,7 +196,7 @@ end $$;
 -- Reject conflicting exact physical keys ahead of existing BEFORE gate side effects in ENFORCE.
 -- The existing uniqueness constraints still arbitrate concurrent inserts; full two-session
 -- no-op behavior is a release blocker (an ordinary conflict cannot consume an AFTER receipt).
-create function private.oddsmaker_nfl_conflict_guard() returns trigger language plpgsql security definer set search_path='' as $
+create function private.oddsmaker_nfl_conflict_guard() returns trigger language plpgsql security definer set search_path='' as $$
 declare p private.oddsmaker_nfl_policy; r jsonb:=to_jsonb(new); is_nfl boolean;
 begin
  select * into p from private.oddsmaker_nfl_policy where singleton for share;
@@ -210,7 +210,7 @@ begin
  if is_nfl and exists(select 1 from public.official_picks where id=new.id or stage_id=new.stage_id) then raise exception 'ODDSMAKER_EXISTING_PUBLICATION'; end if;
  end if;
  return new;
-end $;
+end $$;
 create trigger a00_oddsmaker_nfl_conflict_guard before insert on public.candidate_releases for each row execute function private.oddsmaker_nfl_conflict_guard();
 create trigger a00_oddsmaker_nfl_conflict_guard before insert on public.official_picks for each row execute function private.oddsmaker_nfl_conflict_guard();
 revoke all on function private.oddsmaker_nfl_conflict_guard() from public,anon,authenticated,service_role,vq_oddsmaker_nfl_verifier;
