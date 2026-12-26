@@ -87,7 +87,7 @@ export async function reviewDurableShadowBatch(store:DurableShadowReader,adapter
     if(p.id!==d.id||p.kind!==d.kind||new Date(p.submittedAt).toISOString()!==d.admittedAt||canonical(p.payload)!==canonical(d.payload)||material.reviews.length!==p.picks.length||p.picks.length<1||
       p.picks.some((x,i)=>fingerprint(x)!==fingerprint(material!.reviews[i].pick)))throw Error("PENDING_SCOPE_MISMATCH");
     const classes=material.reviews.flatMap(x=>x.proof.evidence.map(e=>({role:e.role,classification:e.classification})));
-    if(classes.some(c=>!c.classification))throw Error("SOURCE_CLASSIFICATION_REQUIRED");
+    if(classes.some(c=>!['SAME_UPSTREAM_RECHECK','INDEPENDENT_SOURCE','SYNTHETIC_FIXTURE'].includes(c.classification??'')))throw Error("SOURCE_CLASSIFICATION_REQUIRED");
     const proofs=material.reviews.map(x=>prepareBoundProof(p,x.pick,x.receipt,x.proof,policy,new Date().toISOString(),registry));
     const support=material.reviews.filter(x=>x.receipt.verdict==="SUPPORT").length;
     if(!support)reason="ALL_HELD";else evidence={pendingHash:pendingDigest(p),sqlHash:d.sqlHash,jsHash:d.jsHash,proofs,support,held:material.reviews.length-support,sourceClasses:classes,externalMarketCorroboration:classes.filter(c=>c.role==='MARKET').every(c=>c.classification==='INDEPENDENT_SOURCE')};
