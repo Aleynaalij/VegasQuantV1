@@ -119,7 +119,10 @@ test("isolated real research RPC/table writer gate, role separation and atomic c
  assert.deepEqual(await counts(),{publications:2,consumed:1});
  await db.exec("rollback"); assert.deepEqual(await counts(),{publications:1,consumed:0});
  await role("service_role",()=>rpc(a)); assert.deepEqual(await counts(),{publications:2,consumed:1});
- await assert.rejects(()=>role("service_role",()=>rpc(a)),/ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT/);
+ // Existing original-identity UNIQUE constraint correctly rejects an exact duplicate
+ // before AFTER INSERT is invoked. No new receipt consumed / publication inserted.
+ await assert.rejects(()=>role("service_role",()=>rpc(a)),/duplicate key value violates unique constraint "nba_research_legs_game_id_player_market_key"/);
+ assert.deepEqual(await counts(),{publications:2,consumed:1});
 
  // Stable original key is independent of bookmaker, display name and quote revision.
  const cross=fixture(Date.now(),a.snapshot.fixtureId,"Fixture player alias","other-book",a.snapshot.subjectId);
