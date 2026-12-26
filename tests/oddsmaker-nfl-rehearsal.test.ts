@@ -9,7 +9,7 @@ const ctx:ReviewContext={enabled:true,publisherId:"fixture-publisher",now:"2026-
  maxReceiptAgeMs:900000,maxAvailabilityAgeMs:900000,maxEvidenceAgeMs:900000,
  reviewerKeys:new Map([["fixture-key",{reviewerId:"independent-reviewer",publicKey}]])};
 const snapshot=(name:string,subject:string,game:string):Snapshot=>({fixtureId:game,subjectId:subject,playerName:name,
- market:"rushing_yards",marketLabel:"Full game · 50+ rushing yards",line:"50",providerLine:49.5,side:"at_least",period:"full",
+ matchup:"Synthetic @ Fixture",market:"rushing_yards",marketLabel:"Full game · 50+ rushing yards",line:"50",providerLine:49.5,side:"at_least",period:"full",
  observationId:"observation-"+subject,observationFingerprint:"a".repeat(64),book:"FanDuel",americanOdds:-170,
  quoteObservedAt:"2026-12-26T16:50:00Z",startsAt:"2026-12-26T18:00:00Z",availabilityVerifiedAt:"2026-12-26T16:52:00Z",availabilityConfirmed:true});
 const candidate=(s:Snapshot)=>({research:true,name:s.playerName,market:s.marketLabel,matchup:"Synthetic @ Fixture",game_id:s.fixtureId,
@@ -66,7 +66,7 @@ test("all-HOLD or CHALLENGE distinct from reviewer unavailable and stale/incompl
  r.legs[0].receipt=undefined;assert.equal(s.dispatch(r,ctx).status,"INFRASTRUCTURE_HOLD");
  const e=mixed();e.legs[0].latest={...e.legs[0].original,americanOdds:-200};
  assert.notEqual(s.dispatch(e,ctx).status,"MOCK_PUBLISHED");assert.equal(s.counts().writerAttempts,0);
- assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:0,consumedReceiptIds:0,outbox:0,writerAttempts:0});
+ assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:3,consumedReceiptIds:0,outbox:0,writerAttempts:0});
 });
 test("exact duplicate appears in inventory, never silently added; signed subset and duplicate counters",()=>{
  const r=mixed();
@@ -79,7 +79,7 @@ test("exact duplicate appears in inventory, never silently added; signed subset 
  const x=mixed(), changed={...x.release.candidates[0],why:"changed"};
  x.release.candidates.push(changed);x.legs.push({...x.legs[0],row:changed});
  assert.equal(planNflPublication(x,ctx).counts.invalid,1);
- assert.equal(s.dispatch(x,ctx).status,"INFRASTRUCTURE_HOLD");
+ assert.equal(new NflPublicationRehearsal().dispatch(x,ctx).status,"INFRASTRUCTURE_HOLD");
 });
 test("subset metadata, receipt tamper and distinct receipts reusing business identity do not silently publish",()=>{
  const r=mixed(),a=authorize(r),s=new NflPublicationRehearsal();
@@ -94,24 +94,24 @@ test("subset metadata, receipt tamper and distinct receipts reusing business ide
 test("writer failure rolls back review consumption and outbox; same review can retry exactly once",()=>{
  const r=mixed(),s=new NflPublicationRehearsal(),a=authorize(r);
  assert.equal(s.dispatch(r,ctx,a,{failWriter:true}).status,"WRITER_FAILED");
- assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:0,consumedReceiptIds:0,outbox:0,writerAttempts:1});
+ assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:3,consumedReceiptIds:0,outbox:0,writerAttempts:1});
  assert.equal(s.dispatch(r,ctx,a).newPublished,1);
  assert.deepEqual(s.counts(),{rows:1,reviewedReceiptIds:3,consumedReceiptIds:1,outbox:1,writerAttempts:2});
 });
 function official():Extract<Input,{kind:"official_picks"}>{
  const s:Snapshot={...snapshot("Fixture A","athlete-a","fixture-a"),line:"49.5",side:"over",
- marketLabel:"Full game · Over 49.5 rushing yards",selectionGate:{player_name:"Fixture A",market:"Full game · Over 49.5 rushing yards",
+ marketLabel:"Full game · Over 49.5 rushing yards",finalRuleIds:["fixture-rule"],selectionGate:{player_name:"Fixture A",market:"Full game · Over 49.5 rushing yards",
  threshold:49.5,direction:"over",phase:"pregame",quote_observed_at:"2026-12-26T16:50:00Z",copy_text:"Fixture A over 49.5 rushing yards",model_probability:0.7}};
  const row={game_id:s.fixtureId,stage_id:"official-fixture-stage",analysis_id:"fixture-analysis",
  market:"Player Prop",selection:"Fixture A over 49.5 rushing yards",recommended_line:49.5,direction:"over",odds:-170,
- book:s.book,model_probability:70,edge:3,known_at_publication:{analysis:{selection_gate:s.selectionGate!}}};
+ book:s.book,model_probability:70,edge:3,rule_ids:["fixture-rule"],known_at_publication:{analysis:{selection_gate:s.selectionGate!}}};
  const i:Extract<Input,{kind:"official_picks"}>={kind:"official_picks",official:row,reviewerAvailable:true,legs:[{row,original:s,latest:{...s}}]};
  i.legs[0].receipt=signLeg(i,0,"SUPPORT","official-receipt");return i;
 }
 test("official full-row and analysis receipt: derived unreviewed extras abort before mock commit",()=>{
  const i=official(),s=new NflPublicationRehearsal(),a=authorize(i,"official-batch");
  assert.equal(s.dispatch(i,ctx,a,{derivedEdgeExtras:[{selection:"Unreviewed target"}]}).status,"DERIVED_EDGE_GUARD_BLOCKED");
- assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:0,consumedReceiptIds:0,outbox:0,writerAttempts:1});
+ assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:1,consumedReceiptIds:0,outbox:0,writerAttempts:1});
  assert.equal(s.dispatch(i,ctx,a).newPublished,1);
  assert.deepEqual(s.counts(),{rows:1,reviewedReceiptIds:1,consumedReceiptIds:1,outbox:2,writerAttempts:2});
  assert.equal(s.dispatch(i,ctx,a).status,"EXACT_REPLAY");
@@ -130,4 +130,39 @@ test("parlay/sleeper, special or unpriced candidates are unsupported; never sile
  const x=mixed();const row={...x.release.candidates[0],parlay:true};
  x.release.candidates[0]=row;x.legs[0].row=row;
  const s=new NflPublicationRehearsal();assert.equal(s.dispatch(x,ctx).status,"UNSUPPORTED");assert.equal(s.counts().writerAttempts,0);
+});
+
+test("all-HOLD and infrastructure outcomes leave immutable review ledger, no consumed receipts or outbox; fresh review IDs may resume",()=>{
+ const r=release(),s=new NflPublicationRehearsal();
+ const unavailable={...r,reviewerAvailable:false};
+ assert.equal(s.dispatch(unavailable,ctx).status,"INFRASTRUCTURE_HOLD");
+ assert.equal(s.reviewOutcomes().length,1);
+ assert.equal(JSON.parse(s.reviewOutcomes()[0].inventory).length,3);
+ assert.equal(JSON.parse(s.reviewOutcomes()[0].reviewReceipts).length,0);
+ r.legs.forEach((l,i)=>l.receipt=signLeg(r,i,"HOLD"));
+ assert.equal(s.dispatch(r,ctx).status,"ALL_HELD");
+ const held=s.reviewOutcomes()[1];
+ assert.ok(Object.isFrozen(held));
+ assert.equal(JSON.parse(held.inventory).length,3);
+ assert.equal(JSON.parse(held.reviewReceipts).length,3);
+ assert.equal(JSON.parse(held.reviewReceipts)[0].signedBytes,receiptBytes(r.legs[0].receipt!).toString("base64"));
+ assert.deepEqual(s.counts(),{rows:0,reviewedReceiptIds:3,consumedReceiptIds:0,outbox:0,writerAttempts:0});
+ assert.equal(s.dispatch(r,ctx).status,"ALL_HELD");assert.equal(s.reviewOutcomes().length,2);
+ // A valid re-sign with a reused receipt ID cannot rewrite the prior HOLD.
+ r.legs[0].receipt=signLeg(r,0,"SUPPORT");
+ assert.equal(s.dispatch(r,ctx).status,"RECEIPT_OR_SELECTION_REUSED");
+ assert.equal(s.counts().writerAttempts,0);
+ // Fresh independent identities may review the same still-current original; old HOLD bytes remain.
+ r.legs.forEach((l,i)=>l.receipt=signLeg(r,i,i===0?"SUPPORT":"HOLD","fresh-"+i));
+ assert.equal(s.dispatch(r,ctx,authorize(r,"fresh-batch")).newPublished,1);
+ assert.equal(s.reviewOutcomes()[1].reviewReceipts,held.reviewReceipts);
+ assert.deepEqual(s.counts(),{rows:1,reviewedReceiptIds:6,consumedReceiptIds:1,outbox:1,writerAttempts:1});
+});
+test("inconsistent displayed quote/copy or final official rule IDs cannot enter signed candidate scope",()=>{
+ for(const patch of [{copy_text:"Different threshold"},{quote:"FanDuel +200"},{matchup:"Wrong matchup"}]){
+  const r=mixed(),bad={...r.release.candidates[0],...patch};r.release.candidates[0]=bad;r.legs[0].row=bad;
+  assert.throws(()=>nflReviewPick(r,0));assert.equal(new NflPublicationRehearsal().dispatch(r,ctx).status,"UNSUPPORTED");
+ }
+ const x=official();x.official={...x.official,rule_ids:["wrong-rule"]};x.legs[0].row=x.official;
+ assert.throws(()=>nflReviewPick(x,0));assert.equal(new NflPublicationRehearsal().dispatch(x,ctx).status,"UNSUPPORTED");
 });
