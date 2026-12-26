@@ -10,6 +10,7 @@ const gate=readFileSync(new URL("../scripts/operations/oddsmaker-nfl-gate.sql",i
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
 const fp=createHash("sha256").update(publicKey.export({type:"spki",format:"der"})).digest("hex");
 const schema=`
+set timezone='UTC';
 create role anon; create role authenticated; create role service_role; create schema private;
 create table public.games(id uuid primary key,sport text,kickoff timestamptz,kickoff_tbd boolean);
 create table public.challenge_stages(id uuid primary key,game_id uuid references public.games);
@@ -20,7 +21,7 @@ create table public.official_picks(id uuid primary key default gen_random_uuid()
 create table public.edge_releases(official_pick_id uuid primary key references public.official_picks,items jsonb);
 create table public.fixture_outbox(entity_id uuid);
 create table public.fixture_before(entity_id uuid);
-create function private.mock_legacy_before() returns trigger language plpgsql as $$ begin insert into public.fixture_before values(new.id); return new; end $$;
+create function private.mock_legacy_before() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.fixture_before values(new.id); return new; end $$;
 create function private.mock_after() returns trigger language plpgsql as $$ begin
  if tg_table_name='official_picks' then
  insert into public.edge_releases values(new.id,jsonb_build_array(jsonb_build_object('selection',new.selection,'odds',new.odds)));
