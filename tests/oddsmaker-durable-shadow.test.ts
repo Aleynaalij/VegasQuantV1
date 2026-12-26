@@ -12,6 +12,8 @@ import { pendingDigest,sourceProofBytes,type Pending,type ReviewProof,type Sourc
 import { attestationPick,prepareNbaResearchAttestation,type TrustedNbaSnapshot } from "../src/lib/oddsmaker-nba-attestation.ts";
 import type { NbaResearchPayload } from "../src/lib/oddsmaker-nba-rehearsal.ts";
 import { prepareNflDatabaseReview,type Source } from "../src/lib/oddsmaker-nfl-db-attestation.ts";
+import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
+import {runProtectedShadowFixture,manifestBytes,approvalBytes,protectedScopeHash} from "../scripts/oddsmaker/protected-shadow-runner.ts";
 type FixtureDb={query<T=Record<string,unknown>>(statement:string,params?:unknown[]):Promise<{rows:T[]}>;exec(statement:string):Promise<unknown>};
 const gate=readFileSync(new URL("../scripts/operations/oddsmaker-nfl-gate.sql",import.meta.url),"utf8");
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
@@ -288,9 +290,9 @@ test("actual NBA RPC payload and official manual request capture, real admin/rou
  }finally{await db.close();}
 });
 
-async function nbaRawFixture(db:FixtureDb){
+async function nbaRawFixture(db:FixtureDb,book="fixture"){
  const now=Date.now(),stamp=(d:number)=>new Date(now+d).toISOString(),game=randomUUID(),obs=randomUUID();
- const s:TrustedNbaSnapshot={observationId:obs,fixtureId:game,subjectId:"synthetic-athlete-"+game,athleteName:"Synthetic NBA",market:"player_rebounds",book:"fixture",line:"11.5",americanOdds:-170,side:"Over",period:"full",quoteObservedAt:stamp(-60000),startsAt:stamp(3600000),availabilityVerifiedAt:stamp(-50000),availabilityConfirmed:true,observationFingerprint:"a".repeat(64)};
+ const s:TrustedNbaSnapshot={observationId:obs,fixtureId:game,subjectId:"synthetic-athlete-"+game,athleteName:"Synthetic NBA",market:"player_rebounds",book,line:"11.5",americanOdds:-170,side:"Over",period:"full",quoteObservedAt:stamp(-60000),startsAt:stamp(3600000),availabilityVerifiedAt:stamp(-50000),availabilityConfirmed:true,observationFingerprint:"a".repeat(64)};
  const payload:NbaResearchPayload={observation_id:obs,player:s.athleteName,market:s.market,book:s.book,odds:-170,line:s.line,history:Array.from({length:5},(_,i)=>({date:stamp(-(i+2)*86400000).slice(0,10),value:14+i})),why:"Synthetic",risk:"Synthetic",sources:["https://example.test/research"]};
  await db.query("insert into public.nba_games values($1,2,false,$2,'STATUS_SCHEDULED')",[game,s.startsAt]);
  await db.query("insert into public.nba_observations values($1,$2,'prop',$3,$3,$4,$5)",[obs,game,s.quoteObservedAt,JSON.stringify({market:s.market,book:s.book,outcomes:[{name:"Over",description:s.athleteName,point:11.5,price:-170}]}),s.observationFingerprint]);
@@ -510,6 +512,34 @@ test("native PostgreSQL two-session actual writer and rollback acceptance",{skip
   assert.equal(await count(observe,"public.official_picks"),beforeOfficial[0]+1);
   assert.equal(await count(observe,"private.publish_receipts"),beforeOfficial[2]+1);
   assert.equal(await count(observe,"private.oddsmaker_exact_requests"),beforeOfficial[1]);
+  // Separately approved synthetic-only one-event mock-HTTP pilot using real PG17
+  // operator/observer sessions. The actual provider is never called.
+  await db.exec(readFileSync(new URL("../scripts/operations/oddsmaker-shadow-budget.sql",import.meta.url),"utf8"));
+  await db.exec(readFileSync(new URL("../scripts/operations/oddsmaker-protected-shadow-runner.sql",import.meta.url),"utf8"));
+  await db.exec("update private.oddsmaker_intake_policy set mode='SHADOW',version=4");
+  const freshNba=await nbaRawFixture(db,"fanduel");
+  const markerId=randomUUID(),approvalId=randomUUID(),expiry=new Date(Date.now()+10*60_000).toISOString(),issuedAt=new Date().toISOString();
+  const originalBytes=Buffer.from(JSON.stringify(freshNba.observation)),sha=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
+  const pick=attestationPick(freshNba.payload,freshNba.s);
+  const material:TrustedShadowMaterial={pick,rawDraftId:freshNba.id,sourceObservationId:freshNba.s.observationId,originalReceiptHash:sha(originalBytes),fixtureId:pick.fixtureId,subjectId:pick.subjectId,providerEventId:"a".repeat(32),athleteName:freshNba.s.athleteName,home:"Synthetic Home",away:"Synthetic Away",providerLine:pick.line,sourceBook:"fanduel",sourcePrice:pick.americanOdds,sourceStartsAt:pick.startsAt};
+  const plan=boundShadowPlan([[material]]);
+  const independent=generateKeyPairSync("ed25519"),owner=generateKeyPairSync("ed25519");
+  const manifest={version:"oddsmaker-shadow-material/v1" as const,execution:"OFFLINE_SYNTHETIC" as const,principal:"independent-fixture",material,issuedAt,expiresAt:expiry};
+  const approval={version:"oddsmaker-shadow-owner/v1" as const,principal:"owner-fixture",approvalId,environmentId:markerId,database:"oddsmaker_fixture" as const,execution:"OFFLINE_SYNTHETIC" as const,operatorSession:"oddsmaker_fixture_owner",observerSession:"oddsmaker_fixture_owner",policyVersion:4,manifestHash:sha(manifestBytes(manifest)),scopeHash:protectedScopeHash(material),issuedAt,expiresAt:expiry,maxCredits:1 as const};
+  await db.query("insert into private.oddsmaker_shadow_environment values(true,$1,'DISPOSABLE_SHADOW_ONLY')",[markerId]);
+  await db.query("insert into private.oddsmaker_shadow_approvals(id,policy_version,execution,scope,scope_hash,expires_at) select $1,4,'OFFLINE_SYNTHETIC',$2::jsonb,encode(sha256(convert_to(($2::jsonb)::text,'UTF8')),'hex'),$3",[approvalId,JSON.stringify(plan),expiry]);
+  const adapt=(c:FixtureDb)=>({query<T=Record<string,unknown>>(statement:string,params?:readonly unknown[]){return c.query<T>(statement,params?[...params]:undefined);}});
+  await db.exec("set role vq_oddsmaker_shadow_operator");await other.exec("set role vq_oddsmaker_shadow_observer");
+  let requests=0,stored=0;
+  const result=await runProtectedShadowFixture({approval:{body:approval,signature:sign(null,approvalBytes(approval),owner.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,manifestBytes(manifest),independent.privateKey).toString("base64")},originalBytes},{
+   mode:"MOCK_ONLY",operator:adapt(db),observer:adapt(other),owner:{principal:"owner-fixture",publicKey:owner.publicKey},independent:{principal:"independent-fixture",publicKey:independent.publicKey},clock:()=>new Date().toISOString(),
+   async resolveSecret(){assert.equal(await count(observe,"private.oddsmaker_shadow_reservations"),1);return "synthetic-fixture-only";},
+   async fetchOnce(url,init){requests++;assert.equal(init.redirect,"error");const response=new Response(JSON.stringify({id:material.providerEventId,sport_key:"basketball_nba",home_team:material.home,away_team:material.away,commence_time:material.sourceStartsAt,bookmakers:[{key:"fanduel",markets:[{key:"player_rebounds_alternate",last_update:new Date().toISOString(),outcomes:[{name:"Over",description:material.athleteName,point:Number(material.providerLine),price:material.sourcePrice}]}]}]}),{headers:{"x-requests-last":"1","x-requests-used":"1","x-requests-remaining":"99"}});Object.defineProperty(response,"url",{value:url});return response;},
+   async retainPrivate(r){stored++;assert(!r.redactedUrl.includes("synthetic-fixture-only"));assert.equal(sha(r.raw),r.sha256);return {sha256:r.sha256,retained:true};}
+  });
+  await db.exec("reset role");await other.exec("reset role");
+  assert.equal(requests,1);assert.equal(stored,1);assert.equal(result.batch.publisherPermit,false);assert.equal(result.batch.receipts[0].disposition,"SHADOW_RECHECK");
+  assert.equal(await count(observe,"private.oddsmaker_shadow_reservations"),1);
  }finally{
   await Promise.allSettled(connected.map(c=>c.end()));
  }
