@@ -17,12 +17,12 @@ const payload: NbaResearchPayload = { observation_id:source.observationId, playe
 const context: Omit<Context,"latestFingerprint"|"availabilityConfirmed"|"consumedReceiptIds"> = {
   enabled:true,publisherId:"fixture-publisher",now:"2026-12-26T16:50:00Z",maxQuoteAgeMs:900000,
   maxAvailabilityAgeMs:900000,maxReceiptAgeMs:900000,maxEvidenceAgeMs:900000,reviewerKeys:new Map([["fixture-key",{reviewerId:"fixture-reviewer",publicKey}]]) };
-function signed(p = payload, s = source, verdict: Receipt["verdict"] = "SUPPORT"): Receipt {
+function signed(p = payload, s = source, verdict: Receipt["verdict"] = "SUPPORT", changes: Partial<Omit<Receipt,"signature">> = {}): Receipt {
   const body: Omit<Receipt,"signature"> = {receiptId:"fixture-receipt",fingerprint:fingerprint(mapNbaResearchFixture(p,s)),
     reviewerId:"fixture-reviewer",keyId:"fixture-key",verdict,reasoning:"Synthetic independent evaluation",
     evidence:[{role:"MARKET",url:"https://example.com/fixture1",retrievedAt:"2026-12-26T16:43:00Z",sha256:"a".repeat(64)},
       {role:"AVAILABILITY",url:"https://example.org/fixture2",retrievedAt:"2026-12-26T16:43:00Z",sha256:"b".repeat(64)},{role:"MATCHUP",url:"https://example.net/fixture3",retrievedAt:"2026-12-26T16:43:00Z",sha256:"c".repeat(64)}],
-    reviewedAt:"2026-12-26T16:45:00Z",expiresAt:"2026-12-26T17:00:00Z"};
+    reviewedAt:"2026-12-26T16:45:00Z",expiresAt:"2026-12-26T17:00:00Z", ...changes};
   return {...body,signature:sign(null,receiptBytes(body),privateKey).toString("base64")};
 }
 const good={payload,source,latest:{...source},context,receipt:signed()};
@@ -65,11 +65,57 @@ test("same receipt ID signed for different payload cannot publish twice",()=>{
   const store=new NbaOddsmakerRehearsal();
   assert.equal(store.publish(good).published,true);
   const changed={...payload,why:"second candidate"};
-  assert.deepEqual(store.publish({...good,payload:changed,receipt:signed(changed)}),{published:false,reason:"RECEIPT_CONSUMED"});
+  assert.deepEqual(store.publish({...good,payload:changed,receipt:signed(changed)}),{published:false,reason:"RECEIPT_REWRITE"});
   assert.deepEqual(store.counts(),{published:1,consumed:1,mockPublisherCalls:1});
 });
 test("disabled synthetic baseline invokes writer without receipt but does not consume",()=>{
   const store=new NbaOddsmakerRehearsal();
   assert.equal(store.publish({...good,context:{...context,enabled:false},receipt:undefined}).published,true);
   assert.deepEqual(store.counts(),{published:1,consumed:0,mockPublisherCalls:1});
+});
+
+test("exact signed bytes, signature and actual payload survive independently of caller mutation",()=>{
+ const store=new NbaOddsmakerRehearsal();
+ const p=structuredClone(payload), r=signed(p);
+ const x=store.publish({...good,payload:p,receipt:r});
+ assert.equal(x.published,true);
+ if (!x.published) throw Error("fixture should publish");
+ const stored=store.getMockRecord(x.mockPublicationId);
+ assert.ok(stored);
+ assert.ok(Object.isFrozen(stored));
+ assert.equal(stored.signedReceiptBytes,receiptBytes(r).toString("base64"));
+ assert.equal(stored.signature,r.signature);
+ assert.ok(stored.payload.includes(p.why));
+ assert.deepEqual(JSON.parse(stored.payloadJson),p);
+ p.why="caller changed";
+ r.evidence[0].url="https://example.com/different";
+ assert.equal(store.getMockRecord(x.mockPublicationId)?.payload,stored.payload);
+ assert.equal(store.getMockRecord(x.mockPublicationId)?.signedReceiptBytes,stored.signedReceiptBytes);
+});
+test("altered and correctly re-signed content under same receipt ID is not exact replay",()=>{
+ const store=new NbaOddsmakerRehearsal();
+ assert.equal(store.publish(good).published,true);
+ const edited=signed(payload,source,"SUPPORT",{reasoning:"Different reviewed rationale"});
+ assert.deepEqual(store.publish({...good,receipt:edited}),{published:false,reason:"RECEIPT_REWRITE"});
+ const newEvidence=good.receipt.evidence.map((e,i)=>i===0?{...e,url:"https://example.com/fresh"}:e);
+ assert.deepEqual(store.publish({...good,receipt:signed(payload,source,"SUPPORT",{evidence:newEvidence})}),{published:false,reason:"RECEIPT_REWRITE"});
+ assert.deepEqual(store.counts(),{published:1,consumed:1,mockPublisherCalls:1});
+});
+test("refreshed availability requires re-sign, but cannot duplicate original even after re-sign",()=>{
+ const store=new NbaOddsmakerRehearsal();
+ assert.equal(store.publish(good).published,true);
+ const fresh={...source,availabilityVerifiedAt:"2026-12-26T16:43:00Z"};
+ assert.deepEqual(store.publish({...good,latest:fresh}),{published:false,reason:"CANDIDATE_CHANGED"});
+ assert.deepEqual(store.publish({...good,source:fresh,latest:fresh,receipt:good.receipt}),{published:false,reason:"RECEIPT_REWRITE"});
+ const newReceipt=signed(payload,fresh,"SUPPORT",{receiptId:"fresh-receipt"});
+ assert.deepEqual(store.publish({...good,source:fresh,latest:fresh,receipt:newReceipt}),{published:false,reason:"ALREADY_PUBLISHED"});
+ assert.deepEqual(store.counts(),{published:1,consumed:1,mockPublisherCalls:1});
+});
+test("fresh price or line and new signed receipt still requires correction, not a duplicate original",()=>{
+ const store=new NbaOddsmakerRehearsal();
+ assert.equal(store.publish(good).published,true);
+ const fresh={...source,line:"12.5",americanOdds:-190};
+ const changed={...payload,line:fresh.line,odds:fresh.americanOdds};
+ assert.deepEqual(store.publish({...good,payload:changed,source:fresh,latest:fresh,receipt:signed(changed,fresh,"SUPPORT",{receiptId:"price-receipt"})}),{published:false,reason:"ALREADY_PUBLISHED"});
+ assert.deepEqual(store.counts(),{published:1,consumed:1,mockPublisherCalls:1});
 });
