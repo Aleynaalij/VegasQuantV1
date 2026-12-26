@@ -12,7 +12,7 @@ const gateSql=readFileSync(new URL("../scripts/operations/oddsmaker-nba-research
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
 const keyFingerprint=createHash("sha256").update(publicKey.export({type:"spki",format:"der"})).digest("hex");
 const stamp=(n:number)=>new Date(n).toISOString();
-function fixture(t=Date.now(),gameId=randomUUID(),athlete="Fixture player",book="fixture-book",subjectId="athlete-1") {
+function fixture(t=Date.now(),gameId:string=randomUUID(),athlete="Fixture player",book="fixture-book",subjectId="athlete-1") {
  const snapshot:TrustedNbaSnapshot={observationId:randomUUID(),fixtureId:gameId,subjectId,
  athleteName:athlete,market:"player_rebounds",book,line:"11.5",americanOdds:-170,
  side:"Over",period:"full",quoteObservedAt:stamp(t-60000),startsAt:stamp(t+3600000),
@@ -82,8 +82,8 @@ test("isolated real research RPC/table writer gate, role separation and atomic c
  async function rpc(f:Fixture) { return db.query("select private.publish_nba_research_leg($1::jsonb)",[JSON.stringify(f.payload)]); }
  async function attest(f:Fixture, receipt=f.signed()) {
   const p=prepareNbaResearchAttestation({payload:f.payload,original:f.snapshot,latest:f.snapshot,receipt,trustedContext:f.context});
-  assert.equal(p.ok,true);
   if(!p.ok) throw Error(p.reason);
+  assert.equal(p.ok,true);
   const [payload,subject,observation,key,bytes,sig,avail]=p.sql;
   return db.query("select private.oddsmaker_attest_nba_research($1::jsonb,$2,$3,$4,decode($5,'base64'),decode($6,'base64'),$7::timestamptz)",
    [payload,subject,observation,key,bytes.toString("base64"),sig.toString("base64"),avail]);
@@ -104,6 +104,9 @@ test("isolated real research RPC/table writer gate, role separation and atomic c
  const cols="game_id,observation_id,player,market,line,book,odds,quote_observed_at,history,cleared,sample,median,break_even,edge_points,why,risk,sources,expires_at";
  await assert.rejects(()=>role("service_role",()=>db.query("insert into public.nba_research_legs("+cols+") select "+cols+" from jsonb_populate_record(null::public.nba_research_legs,$1::jsonb)",[JSON.stringify(exactExpected)])),/ODDSMAKER_MISSING_OR_AMBIGUOUS_PERMIT/);
  const aReceipt=a.signed(); await role("vq_oddsmaker_verifier",()=>attest(a,aReceipt));
+ const existingId=(await db.query<{id:string}>("select id::text from public.nba_research_legs limit 1")).rows[0].id;
+ await role("service_role",()=>db.query("insert into public.nba_research_legs(id,"+cols+") overriding system value select $2::bigint,"+cols+" from jsonb_populate_record(null::public.nba_research_legs,$1::jsonb) on conflict do nothing",[JSON.stringify(exactExpected),existingId]));
+ assert.deepEqual(await counts(),{publications:1,consumed:0});
 
  // Direct SQL insertion cannot change a field even with another valid permit for the candidate.
  const wrong={...a.payload,why:"tampered"};
@@ -135,7 +138,10 @@ test("isolated real research RPC/table writer gate, role separation and atomic c
  await seed(newer,true,stamp(Date.now()-1000));
  await assert.rejects(()=>role("service_role",()=>rpc(stale)),/newer snapshot|ODDSMAKER_NEW_OR_CONFLICTING_QUOTE/i);
  const revokedKey=fixture(); await seed(revokedKey); await role("vq_oddsmaker_verifier",()=>attest(revokedKey));
+ await assert.rejects(()=>db.exec("update private.oddsmaker_nba_keys set key_fingerprint='"+"f".repeat(64)+"'"),/ODDSMAKER_KEY_IMMUTABLE/);
+ await assert.rejects(()=>db.exec("delete from private.oddsmaker_nba_permits"),/ODDSMAKER_IMMUTABLE_LEDGER/);
  await db.exec("update private.oddsmaker_nba_keys set revoked_at=now()");
+ await assert.rejects(()=>db.exec("update private.oddsmaker_nba_keys set revoked_at=null"),/ODDSMAKER_KEY_IMMUTABLE/);
  await assert.rejects(()=>role("service_role",()=>rpc(revokedKey)),/ODDSMAKER_REVIEWER_REVOKED/);
  await db.exec("delete from private.oddsmaker_nba_policy");
  await assert.rejects(()=>role("service_role",()=>rpc(fixture())),/Unknown prop observation/); // source guard stays intact
