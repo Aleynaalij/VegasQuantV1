@@ -150,6 +150,7 @@
       "claude/db-retention": false,
       "claude/lh-capacity": false,
       "claude/db-probe": false,
+      "claude/lh-closeout": false,
       "claude/lh-sheet-states": false
     }
   },

@@ -1,6 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boxTeams, loadNbaBox, parseNbaBox, readNbaBox, resetNbaBoxMemo, validBoxTeam } from "../src/lib/nba-box";
+import {
+  boxTeams,
+  FAILURE_COOLDOWN_MS,
+  loadNbaBox,
+  ORIGIN_DEADLINE_MS,
+  parseNbaBox,
+  readNbaBox,
+  resetNbaBoxMemo,
+  SHARED_WAIT_MS,
+  validBoxTeam,
+} from "../src/lib/nba-box";
 import { GET } from "../src/app/api/nba/box/route";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -187,26 +197,52 @@ test("when the shared copy fails, a tab makes one direct read per slate, not one
   }
 });
 
-test("a failed read is not remembered: the next caller tries again", async () => {
+const failingClient = (reads: string[]) =>
+  ({
+    from: (table: string) => {
+      const q = {
+        select: () => q, in: () => q, eq: () => q, order: () => q,
+        range: async () => (reads.push(table), { data: null, error: new Error("db down") }),
+      };
+      return q;
+    },
+  }) as unknown as SupabaseClient;
+
+function withClock() {
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  return { advance: (ms: number) => (now += ms), restore: () => (Date.now = real) };
+}
+
+test("a failed read cools down: callers within a minute reuse the failure, then one retry", async () => {
+  const clock = withClock();
   const b = inBrowser(() => new Response("{}", { status: 503 }));
   try {
-    const failing = {
-      from: () => {
-        const q = {
-          select: () => q, in: () => q, eq: () => q, order: () => q,
-          range: async () => ({ data: null, error: new Error("db down") }),
-        };
-        return q;
-      },
-    } as unknown as SupabaseClient;
-    await assert.rejects(loadNbaBox(failing, ["Sample City"], true));
+    const bad: string[] = [];
+    await assert.rejects(loadNbaBox(failingClient(bad), ["Sample City"], true));
+    assert.equal(b.asked.length, 1);
+    assert.equal(bad.length, 1, "one direct read attempt");
+    // Staggered callers during the cooldown: no new shared fetch, no new database read.
+    for (const step of [1000, 20000, 30000]) {
+      clock.advance(step);
+      await assert.rejects(loadNbaBox(failingClient(bad), ["Sample City"], true));
+    }
+    assert.equal(b.asked.length, 1);
+    assert.equal(bad.length, 1);
+    clock.advance(FAILURE_COOLDOWN_MS);
     const reads: string[] = [];
     const r = await loadNbaBox(fakeClient(reads), ["Sample City"], true);
-    assert.equal(r.box.length, 1);
+    assert.equal(r.box.length, 1, "after the cooldown, one retry succeeds");
     assert.equal(b.asked.length, 2);
   } finally {
     b.done();
+    clock.restore();
   }
+});
+
+test("the origin gives up before the browser does, so the two reads never overlap", () => {
+  assert.ok(ORIGIN_DEADLINE_MS < SHARED_WAIT_MS, `${ORIGIN_DEADLINE_MS} < ${SHARED_WAIT_MS}`);
 });
 
 test("an origin read stops when its deadline passes", async () => {
