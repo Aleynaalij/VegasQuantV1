@@ -40,6 +40,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
     title = post.title,
     body = post.body;
   let gameReads = 0;
+  let membershipReceipt: unknown = undefined;
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.hostname === "a.espncdn.com")
@@ -54,7 +55,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
         email_confirmed_at: "2026-01-01T00:00:00Z",
       });
     if (url.pathname.endsWith("/membership_status"))
-      return Response.json({ allowed });
+      return Response.json(membershipReceipt === undefined ? { allowed } : membershipReceipt);
     if (url.pathname.endsWith("/age_verification_status"))
       return Response.json({ required: true, verified: age });
     if (url.pathname.endsWith("/community_posts"))
@@ -86,11 +87,25 @@ test("source-only matchup publications render the existing sheet with unchanged 
         { params: Promise.resolve({ id: postId }) },
       );
     assert.equal((await get(id, false)).status, 401);
+    const { GET: getLineups } = await import("../src/app/api/nba/lineups/route");
+    const lineups = () => getLineups(new Request("https://example.test/lineups", {
+      headers: { authorization: "Bearer synthetic" },
+    }));
+    for (membershipReceipt of [null, {}, [], { allowed: "true" }, { allowed: 1 }, { allowed: null }]) {
+      const unavailable = await get();
+      assert.equal(unavailable.status, 503, "malformed membership is not denial");
+      assert.equal(unavailable.headers.get("Cache-Control"), "private, no-store");
+      assert.equal((await lineups()).status, 503, "lineups fail closed too");
+      assert.equal(gameReads, 0);
+    }
+    membershipReceipt = undefined;
     allowed = false;
     assert.equal((await get()).status, 403);
+    assert.equal((await lineups()).status, 403);
     allowed = true;
     age = false;
     assert.equal((await get()).status, 403);
+    assert.equal((await lineups()).status, 403);
     assert.equal(gameReads, 0, "denied viewers do not read chart data");
     age = true;
     const response = await get();
