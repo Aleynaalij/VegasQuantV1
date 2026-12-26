@@ -16,7 +16,7 @@ const evidence:SourceEvidence[]=[
  {role:"AVAILABILITY",url:"https://example.test/availability",sourceId:"team",recordId:"active-1",sourceObservedAt:stamp(-50000),retrievedAt:stamp(-40000),sha256:"b".repeat(64),upstreamReceiptSha256:"2".repeat(64)},
  {role:"MATCHUP",url:"https://example.test/matchup",sourceId:"stats",recordId:"history-1",sourceObservedAt:stamp(-300000),retrievedAt:stamp(-40000),sha256:"c".repeat(64),upstreamReceiptSha256:"3".repeat(64)}];
 const signProof=(patch:Partial<Omit<ReviewProof,"signature">>={}):ReviewProof=>{
- const body:Omit<ReviewProof,"signature">={pendingHash:pendingDigest(pending),pickFingerprint:fingerprint(pick),reviewerId:"independent-fixture",keyId:"key",decision:"SUPPORT",reviewedAt:stamp(-30000),expiresAt:stamp(60000),policyVersion:policy.version,evidence,...patch};
+ const body:Omit<ReviewProof,"signature">={receiptId:"fixture-receipt",pendingHash:pendingDigest(pending),pickFingerprint:fingerprint(pick),reviewerId:"independent-fixture",keyId:"key",decision:"SUPPORT",reviewedAt:stamp(-30000),expiresAt:stamp(60000),policyVersion:policy.version,evidence,...patch};
  return {...body,signature:sign(null,sourceProofBytes(body),privateKey).toString("base64")};
 };
 test("source-observed time and upstream original receipt bound with role-specific expiry, fail closed",()=>{
