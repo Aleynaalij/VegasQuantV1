@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { boxTeams, readNbaBox, validBoxTeam, type NbaBox } from "@/lib/nba-box";
+import { boxTeams, ORIGIN_DEADLINE_MS, readNbaBox, validBoxTeam, type NbaBox } from "@/lib/nba-box";
 import { publishableKey, supabaseUrl } from "@/lib/supabase";
 
 // Season box scores for tonight's NBA teams, shared by every visitor through the edge cache, so the
 // database serves one read every few minutes instead of one per page view (outage, Dec 25). It reads
 // with the publishable key, exactly what a signed-out visitor's browser could read itself.
-/** Longest one origin read may run before it is abandoned (the edge keeps serving stale meanwhile). */
-const ORIGIN_DEADLINE_MS = 20000;
 
 // Concurrent cache misses for the same slate on one instance share a single database read.
 const inflight = new Map<string, Promise<NbaBox>>();
