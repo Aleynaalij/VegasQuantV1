@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { reports } from "../src/lib/nfl-report-batch";
 import { counter } from "../src/lib/nfl-counter";
 import { acceptDeskBox, deskEvents } from "../src/lib/nfl-desk-box";
-import { finalLine, pregameTotal, storedFinal } from "../src/lib/nfl-finals";
+import { finalLine, pregameTotal, storedFinal, storedFinalState } from "../src/lib/nfl-finals";
 import type { Stored } from "../src/lib/nfl-slate";
 const kickoff = "2026-12-19T22:00:00Z",
   start = Date.parse(kickoff);
@@ -281,4 +281,13 @@ test("exact source, valid kickoff and explicit terminal status are required", ()
     finalLine(storedFinal(game, [oldRetraction, final]))?.label,
     "25–17",
   );
+});
+
+test("terminal absence, conflict and retraction are different states", () => {
+  const conflict = {...stored, payload: {...stored.payload, home: {team: game.home_team, score: "18"}}} as Stored;
+  const retracted = {...stored, payload: {...stored.payload, status: {type: {name: "STATUS_CANCELED"}}}} as Stored;
+  assert.equal(storedFinalState(game, []).kind, "absent");
+  assert.equal(storedFinalState(game, [stored]).kind, "verified");
+  assert.equal(storedFinalState(game, [stored, conflict]).kind, "conflict");
+  assert.equal(storedFinalState(game, [retracted]).kind, "retracted");
 });
