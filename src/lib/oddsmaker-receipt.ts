@@ -6,7 +6,7 @@ export type Pick = {
   book: string; americanOdds: number; quoteObservedAt: string;
   startsAt: string; availabilityVerifiedAt: string;
 };
-export type Evidence = { url: string; retrievedAt: string; sha256: string };
+export type Evidence = { role: "MARKET" | "AVAILABILITY" | "MATCHUP"; url: string; retrievedAt: string; sha256: string };
 export type Receipt = {
   receiptId: string; fingerprint: string; reviewerId: string; keyId: string;
   verdict: "SUPPORT" | "CHALLENGE" | "HOLD"; reasoning: string;
@@ -15,7 +15,7 @@ export type Receipt = {
 export type Context = {
   // Only a trusted server adapter may construct this context.
   enabled?: boolean; publisherId: string; now: string; maxQuoteAgeMs: number;
-  maxAvailabilityAgeMs: number; maxReceiptAgeMs: number; availabilityConfirmed: boolean;
+  maxAvailabilityAgeMs: number; maxReceiptAgeMs: number; maxEvidenceAgeMs: number; availabilityConfirmed: boolean;
   latestFingerprint: string; reviewerKeys: ReadonlyMap<string, { reviewerId: string; publicKey: KeyObject }>;
   consumedReceiptIds: ReadonlySet<string>;
 };
@@ -42,25 +42,28 @@ export function fingerprint(pick: Pick): string {
 export function receiptBytes(r: Omit<Receipt, "signature">): Buffer {
   if (!["SUPPORT", "CHALLENGE", "HOLD"].includes(r.verdict) || !/^[a-f0-9]{64}$/.test(r.fingerprint)
       || typeof r.reasoning !== "string" || !r.reasoning.trim() || r.reasoning.length > 10000
-      || !Array.isArray(r.evidence) || r.evidence.length < 2 || r.evidence.length > 32) throw Error("receipt");
+      || !Array.isArray(r.evidence) || r.evidence.length < 3 || r.evidence.length > 32) throw Error("receipt");
   const sources = r.evidence.map(e => {
     const url = new URL(e.url);
     if (url.protocol !== "https:" || url.username || url.password || !/^[a-f0-9]{64}$/.test(e.sha256)) throw Error("source");
-    return [url.href, time(e.retrievedAt), e.sha256];
+    if (!["MARKET", "AVAILABILITY", "MATCHUP"].includes(e.role)) throw Error("source role");
+    url.hash = "";
+    return [e.role, url.href, time(e.retrievedAt), e.sha256];
   });
-  if (new Set(sources.map(s => s[0])).size < 2) throw Error("source");
+  if (new Set(sources.map(s => s[0])).size !== 3 || new Set(sources.map(s => s[1])).size !== sources.length
+      || new Set(sources.map(s => s[3])).size !== sources.length) throw Error("duplicate or missing independent source");
   return Buffer.from(JSON.stringify(["oddsmaker-receipt/v1", atom(r.receiptId), r.fingerprint,
     atom(r.reviewerId), atom(r.keyId), r.verdict, r.reasoning, sources, time(r.reviewedAt), time(r.expiresAt)]));
 }
 export type Decision = { allow: true; mode: "DISABLED" | "REVIEWED"; receiptId?: string } | { allow: false; reason: string };
 export function assess(pick: Pick, receipt: Receipt | undefined, context: Context): Decision {
-  if (context.enabled === undefined || context.enabled === false) return { allow: true, mode: "DISABLED" };
+  if (context.enabled === false) return { allow: true, mode: "DISABLED" };
   if (context.enabled !== true) return { allow: false, reason: "INVALID_MODE" };
   const hold = (reason: string): Decision => ({ allow: false, reason });
   try {
     const now = time(context.now), start = time(pick.startsAt), observed = time(pick.quoteObservedAt);
     const availability = time(pick.availabilityVerifiedAt);
-    const limits = [context.maxQuoteAgeMs, context.maxAvailabilityAgeMs, context.maxReceiptAgeMs];
+    const limits = [context.maxQuoteAgeMs, context.maxAvailabilityAgeMs, context.maxReceiptAgeMs, context.maxEvidenceAgeMs];
     if (limits.some(n => !Number.isSafeInteger(n) || n <= 0)) return hold("INVALID_POLICY");
     if (now >= start || observed > now || now - observed > context.maxQuoteAgeMs) return hold("CLOSED_OR_STALE_QUOTE");
     if (context.availabilityConfirmed !== true || availability > now || now - availability > context.maxAvailabilityAgeMs) return hold("AVAILABILITY_UNKNOWN");
@@ -71,11 +74,18 @@ export function assess(pick: Pick, receipt: Receipt | undefined, context: Contex
     const key = context.reviewerKeys.get(receipt.keyId);
     if (!key || key.reviewerId !== receipt.reviewerId || key.reviewerId === atom(context.publisherId)
         || key.publicKey.asymmetricKeyType !== "ed25519") return hold("UNTRUSTED_REVIEWER");
+    const fp = createHash("sha256").update(key.publicKey.export({ type: "spki", format: "der" })).digest("hex");
+    for (const other of context.reviewerKeys.values()) {
+      if (other.reviewerId !== key.reviewerId && createHash("sha256").update(other.publicKey.export({ type: "spki", format: "der" })).digest("hex") === fp) return hold("ALIASED_REVIEWER_KEY");
+    }
     const reviewed = time(receipt.reviewedAt), expires = time(receipt.expiresAt);
     if (reviewed < Math.max(observed, availability) || reviewed > now || now >= expires
         || expires > start || expires - reviewed > context.maxReceiptAgeMs || now - reviewed > context.maxReceiptAgeMs) return hold("STALE_REVIEW");
     const bytes = receiptBytes(receipt);
     if (receipt.evidence.some(e => time(e.retrievedAt) > reviewed)) return hold("FUTURE_SOURCE");
+    if (receipt.evidence.some(e => now - time(e.retrievedAt) > context.maxEvidenceAgeMs
+      || (e.role === "MARKET" && time(e.retrievedAt) < observed)
+      || (e.role === "AVAILABILITY" && time(e.retrievedAt) < availability))) return hold("STALE_SOURCE");
     if (typeof receipt.signature !== "string" || !/^[A-Za-z0-9+/]{86}==$/.test(receipt.signature)
         || !verify(null, bytes, key.publicKey, Buffer.from(receipt.signature, "base64"))) return hold("BAD_SIGNATURE");
     if (context.consumedReceiptIds.has(receipt.receiptId)) return hold("RECEIPT_CONSUMED");
