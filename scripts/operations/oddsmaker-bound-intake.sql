@@ -55,14 +55,14 @@ revoke all on function private.oddsmaker_read_pending_after(integer,timestamptz,
 -- deliberately avoids high-watermark gaps from concurrent commit order or backdated input.
 revoke execute on function private.oddsmaker_read_pending_after(integer,timestamptz,text) from vq_oddsmaker_intake_reader;
 create function private.oddsmaker_read_unresolved_pending(max_rows integer) returns setof private.oddsmaker_pending
-language plpgsql security definer set search_path='' as $
+language plpgsql security definer set search_path='' as $$
 begin
  if max_rows is null or max_rows not between 1 and 100 then raise exception 'ODDSMAKER_READER_RANGE';end if;
  return query select p.* from private.oddsmaker_pending p
  where not exists(select 1 from private.oddsmaker_intake_links l where l.pending_id=p.id)
  and not exists(select 1 from private.oddsmaker_intake_audit a where a.pending_id=p.id)
  order by p.admission_seq limit max_rows;
-end $;
+end $$;
 revoke all on function private.oddsmaker_read_unresolved_pending(integer) from public,anon,authenticated,service_role;
 grant execute on function private.oddsmaker_read_unresolved_pending(integer) to vq_oddsmaker_intake_reader;
 -- Registry caller is the independent verifier; no in-DB Ed25519 implementation.
