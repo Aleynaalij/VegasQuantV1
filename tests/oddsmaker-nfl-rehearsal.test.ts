@@ -159,8 +159,8 @@ test("all-HOLD and infrastructure outcomes leave immutable review ledger, no con
  assert.deepEqual(s.counts(),{rows:1,reviewedReceiptIds:6,consumedReceiptIds:1,outbox:1,writerAttempts:1});
 });
 test("inconsistent displayed quote/copy or final official rule IDs cannot enter signed candidate scope",()=>{
- for(const patch of [{copy_text:"Different threshold"},{quote:"FanDuel +200"},{matchup:"Wrong matchup"}]){
-  const r=mixed(),bad={...r.release.candidates[0],...patch};r.release.candidates[0]=bad;r.legs[0].row=bad;
+ for(const [field,value] of [["copy_text","Different threshold"],["quote","FanDuel +200"],["matchup","Wrong matchup"]] as const){
+  const r=mixed(),bad={...r.release.candidates[0],[field]:value};r.release.candidates[0]=bad;r.legs[0].row=bad;
   assert.throws(()=>nflReviewPick(r,0));assert.equal(new NflPublicationRehearsal().dispatch(r,ctx).status,"UNSUPPORTED");
  }
  const x=official();x.official={...x.official,rule_ids:["wrong-rule"]};x.legs[0].row=x.official;
