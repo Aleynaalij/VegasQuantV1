@@ -111,7 +111,7 @@ begin
  if p->>'outcome'='READY' then
  if jsonb_array_length(expected)=0 or exists(select 1 from jsonb_array_elements(p->'inventory') i where i->>'outcome' in ('INVALID','PENDING'))
  or (p->>'kind'='candidate_releases' and (p#>'{output,candidates}' is distinct from expected
- or (p->'output'-array['candidates','title']) is distinct from (p->'original'-array['candidates','title'])))
+ or ((p->'output')-array['candidates','title']) is distinct from ((p->'original')-array['candidates','title'])))
  or (p->>'kind'='official_picks' and p->'output' is distinct from orig->0)
  then raise exception 'ODDSMAKER_OUTPUT_MISMATCH'; end if;
  select * into k from private.oddsmaker_nfl_keys where key_id=a->>'keyId' for share;
