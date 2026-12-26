@@ -46,7 +46,7 @@ export async function reviewShadowBatch(store:WorkerStore,adapter:EvidenceAdapte
   }catch{result={status:"HOLD",reason:"REVIEWER_UNAVAILABLE"}}
   finally{if(timer!==undefined)clearTimeout(timer);controller.abort()}
   if(result.status!=="VERIFIED_SUPPORT"&&result.status!=="HOLD")result={status:"HOLD",reason:"INVALID_ADAPTER_OUTCOME"};
-  if(result.status==="VERIFIED_SUPPORT"&&result.evidence===undefined)result={status:"HOLD",reason:"MISSING_SOURCE"};
+  if(result.status==="VERIFIED_SUPPORT"&&(result.evidence===undefined||result.evidence===null))result={status:"HOLD",reason:"MISSING_SOURCE"};
   const audit:Audit=Object.freeze({draftId:draft.id,outcome:result.status==="VERIFIED_SUPPORT"?"SHADOW_SUPPORT":"HOLD",reason:result.status==="VERIFIED_SUPPORT"?"VERIFIED_FIXTURE_EVIDENCE":result.reason,at:new Date().toISOString(),publicationAllowed:false,...(result.status==="VERIFIED_SUPPORT"?{evidence:structuredClone(result.evidence)}:{})});
   await store.record(audit);counts.reviewed++;
   if(audit.outcome==="SHADOW_SUPPORT")counts.shadow_support++;else{counts.held++;if(audit.reason==="TIMEOUT")counts.timeout++}
