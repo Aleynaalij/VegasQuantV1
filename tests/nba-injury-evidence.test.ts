@@ -44,3 +44,11 @@ test("same-time disagreement remains unknown regardless of receipt/order and cle
   assert.equal(nbaInjuryEvidence([b,a],game,now).rows[0].conflict,true);
   assert.equal(nbaInjuryEvidence([a,b,row("3","Out",13)],game,now).rows[0].conflict,false);
 });
+
+test("nullable abbreviations preserve full-name reports without admitting an unknown team", () => {
+  const unknown = { ...game, away_abbreviation: null, home_abbreviation: null };
+  const result = nbaInjuryEvidence([row("1", "Out", 10), row("2", "Available", 11, 11, {team: "MIN"})], unknown, now);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].row.payload.status, "Out");
+  assert.equal(result.unresolved, 1);
+});

@@ -22,7 +22,8 @@ export function nbaInjuryEvidence(
   now: number,
 ) {
   const teams = new Map<string, string>();
-  for (const [name, abbreviation] of [[game.away_team, game.away_abbreviation], [game.home_team, game.home_abbreviation]]) {
+  const teamPairs = [[game.away_team, game.away_abbreviation], [game.home_team, game.home_abbreviation]] as const;
+  for (const [name, abbreviation] of teamPairs) {
     teams.set(key(name), key(name));
     if (abbreviation) teams.set(key(abbreviation), key(name));
   }
