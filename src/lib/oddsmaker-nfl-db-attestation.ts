@@ -26,7 +26,20 @@ export function prepareNflDatabaseReview(input:Input,ctx:ReviewContext,reviewId:
     s.observation.game_id!==leg.original.fixtureId||s.game.id!==leg.original.fixtureId||
     s.observation.observed_at===undefined||time(String(s.observation.observed_at))!==time(leg.original.quoteObservedAt)||
     time(String(s.game.kickoff))!==time(leg.original.startsAt))throw Error("SOURCE_INVENTORY_MISMATCH");
-  if(input.kind==="official_picks"&&(!s.analysis||s.analysis.id!==input.official.analysis_id))throw Error("ANALYSIS_MISMATCH");
+  const payload=s.observation.payload as Record<string,unknown>|undefined;
+  const market:Record<string,string>={rushing_yards:"player_rush_yds",receiving_yards:"player_reception_yds",passing_yards:"player_pass_yds",receptions:"player_receptions"};
+  const base=market[leg.original.market];
+  if(s.observation.kind!=="odds"||String(s.game.sport).toUpperCase()!=="NFL"||s.game.kickoff_tbd!==false||
+   !base||!payload||payload.book!==leg.original.book||![base,base+"_alternate"].includes(String(payload.market))||
+   !Array.isArray(payload.outcomes)||!payload.outcomes.some(o=>o&&typeof o==="object"&&o.name===(leg.original.side==="under"?"Under":"Over")&&
+    o.description===leg.original.playerName&&o.point===leg.original.providerLine&&o.price===leg.original.americanOdds))throw Error("SOURCE_QUOTE_MISMATCH");
+  if(input.kind==="official_picks"){
+   const sections=s.analysis?.sections as Record<string,unknown>|undefined;
+   const canonical=(v:unknown):string=>v===null||typeof v!=="object"?JSON.stringify(v)??"undefined":Array.isArray(v)?"["+v.map(canonical).join(",")+"]":
+    "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical((v as Record<string,unknown>)[k])).join(",")+"}";
+   if(!s.analysis||s.analysis.id!==input.official.analysis_id||s.analysis.game_id!==leg.original.fixtureId||
+    canonical(sections?.selection_gate)!==canonical(leg.original.selectionGate))throw Error("ANALYSIS_MISMATCH");
+  }
   const effective=Math.min(time(r.expiresAt),time(r.reviewedAt)+ctx.maxReceiptAgeMs,
    time(leg.original.quoteObservedAt)+ctx.maxQuoteAgeMs,time(leg.original.availabilityVerifiedAt)+ctx.maxAvailabilityAgeMs,
    ...r.evidence.map(e=>time(e.retrievedAt)+ctx.maxEvidenceAgeMs));
