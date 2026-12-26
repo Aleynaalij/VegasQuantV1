@@ -164,12 +164,16 @@ begin
  if not any_nfl then return new; end if;
  if new.created_at is distinct from transaction_timestamp() then raise exception 'ODDSMAKER_TIMESTAMP'; end if;
  lock table private.oddsmaker_nfl_reviews,private.oddsmaker_nfl_revocations in share mode;
+ begin
  select * into strict review from private.oddsmaker_nfl_reviews v where v.kind=tg_table_name and v.outcome='READY' and v.expires_at>clock_timestamp()
  and case when tg_table_name='candidate_releases' then to_jsonb(jsonb_populate_record(null::public.candidate_releases,v.output))-array['id','created_at']=r
  else to_jsonb(jsonb_populate_record(null::public.official_picks,v.output))-array['id','created_at']=r end
  and not exists(select 1 from private.oddsmaker_nfl_publications p where p.review_id=v.review_id)
  for update;
- if not found or review.policy is distinct from to_jsonb(pol) then raise exception 'ODDSMAKER_MISSING_PERMIT'; end if;
+ exception when no_data_found then raise exception 'ODDSMAKER_MISSING_PERMIT';
+ when too_many_rows then raise exception 'ODDSMAKER_AMBIGUOUS_PERMIT';
+ end;
+ if review.policy is distinct from to_jsonb(pol) then raise exception 'ODDSMAKER_MISSING_PERMIT'; end if;
  if (select count(*) from private.oddsmaker_nfl_reviews v where v.kind=tg_table_name and v.outcome='READY' and v.expires_at>clock_timestamp() and v.output=review.output and not exists(select 1 from private.oddsmaker_nfl_publications p where p.review_id=v.review_id))<>1 then raise exception 'ODDSMAKER_AMBIGUOUS_PERMIT'; end if;
  select * into k from private.oddsmaker_nfl_keys where key_id=review.batch_authorization->>'keyId' for share;
  if not found or k.revoked_at is not null or k.fingerprint is distinct from review.batch_authorization->>'keyFingerprint' then raise exception 'ODDSMAKER_BATCH_REVOKED'; end if;
