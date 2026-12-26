@@ -1,0 +1,103 @@
+import {createHash,verify,type KeyObject} from "node:crypto";
+import {boundShadowPlan,runApprovedShadowPilot,type TrustedShadowMaterial,type CommittedBudgetSql} from "./approved-shadow-pilot.ts";
+import {REVIEW_SECRET_REFERENCE,type ShadowBatch} from "./odds-api-shadow-evidence.ts";
+type Execution="OFFLINE_SYNTHETIC"|"REAL";
+type Manifest={version:"oddsmaker-shadow-material/v1";execution:Execution;principal:string;material:TrustedShadowMaterial;issuedAt:string;expiresAt:string};
+type Approval={version:"oddsmaker-shadow-owner/v1";principal:string;approvalId:string;environmentId:string;database:"oddsmaker_fixture";execution:Execution;operatorSession:string;observerSession:string;policyVersion:number;manifestHash:string;scopeHash:string;issuedAt:string;expiresAt:string;maxCredits:1};
+type Signed<T>={body:T;signature:string};
+type KeyPin={principal:string;publicKey:KeyObject};
+type Db={query<Row=Record<string,unknown>>(sql:string,params?:readonly unknown[]):Promise<{rows:Row[]}>};
+type Quota={last:number|null;used:number|null;remaining:number|null};
+type Custody={approvalId:string;manifestHash:string;redactedUrl:string;retrievedAt:string;raw:Uint8Array;sha256:string;quota:Quota;status:number};
+type Runtime={mode:"MOCK_ONLY"|"APPROVED_REAL";operator:Db;observer:Db;owner:KeyPin;independent:KeyPin;
+ // Deliberately no default fetch, env reader, database URL or credential factory.
+ // MOCK_ONLY injects a mock. APPROVED_REAL requires separate exact signed owner scope
+ // and isolated role/secret/custody setup; there is no automatic real dispatcher.
+ fetchOnce:(url:string,init:RequestInit)=>Promise<Response>;
+ resolveSecret:(ref:typeof REVIEW_SECRET_REFERENCE)=>Promise<string>;
+ retainPrivate:(r:Custody)=>Promise<{sha256:string;retained:true}>;
+ clock:()=>string};
+const MAX_BYTES=8*1024*1024,UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const canonical=(v:unknown):string=>{if(v===null||typeof v==="string"||typeof v==="boolean"||typeof v==="number"&&Number.isFinite(v))return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(canonical).join(",")+"]";if(!v||typeof v!=="object"||Object.getPrototypeOf(v)!==Object.prototype)throw Error("INVALID_JSON");const x=v as Record<string,unknown>;return "{"+Object.keys(x).sort().map(k=>JSON.stringify(k)+":"+canonical(x[k])).join(",")+"}"};
+const hash=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
+const keyHash=(k:KeyObject)=>hash(k.export({format:"der",type:"spki"}));
+export const manifestBytes=(m:Manifest)=>Buffer.from(canonical(m));
+export const approvalBytes=(a:Approval)=>Buffer.from(canonical(a));
+const validTime=(s:string)=>Number.isFinite(Date.parse(s))&&new Date(Date.parse(s)).toISOString()===s;
+function authentic<T extends {principal:string;issuedAt:string;expiresAt:string}>(s:Signed<T>,pin:KeyPin,bytes:Buffer,now:number){
+ if(pin.publicKey.asymmetricKeyType!=="ed25519"||s.body.principal!==pin.principal||!validTime(s.body.issuedAt)||!validTime(s.body.expiresAt)||Date.parse(s.body.issuedAt)>now||Date.parse(s.body.expiresAt)<=now||Date.parse(s.body.expiresAt)-Date.parse(s.body.issuedAt)>30*60_000||
+ !/^[A-Za-z0-9+/]{86}==$/.test(s.signature)||!verify(null,bytes,pin.publicKey,Buffer.from(s.signature,"base64")))throw Error("ODDSMAKER_SHADOW_SIGNATURE_OR_EXPIRY");
+}
+const identitySql="select current_database() db,current_user role,session_user session,pg_backend_pid() pid,current_setting('server_version_num') version,not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('candidate_releases','official_picks','nba_research_legs','nba_editorial_picks','sports_selections','edge_releases','research_feed_posts','community_posts') and (has_table_privilege(current_user,c.oid,'INSERT') or has_table_privilege(current_user,c.oid,'UPDATE') or has_table_privilege(current_user,c.oid,'DELETE') or has_table_privilege(current_user,c.oid,'TRUNCATE'))) and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname in ('publish','publish_nba_research_leg','sports_publish_selection','sports_publish_automated','publish_nba_editorial_zone','oddsmaker_nfl_register','oddsmaker_attest_nba_research','oddsmaker_record_raw_attempt') and has_function_privilege(current_user,p.oid,'EXECUTE')) denied";
+const preflightSql="select private.oddsmaker_shadow_preflight($1::uuid,$2::uuid,$3::jsonb,$4::timestamptz,$5::bigint,$6) ok";
+const claimSql="select private.oddsmaker_claim_shadow($1::uuid,$2::jsonb) claim";
+const reserveSql="select private.oddsmaker_reserve_shadow($1::uuid,$2::uuid,$3::integer,$4) credits";
+function quota(headers:Headers):Quota{
+ const n=(k:string)=>{const v=headers.get(k);return v!==null&&/^\d{1,12}$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):null};
+ return {last:n("x-requests-last"),used:n("x-requests-used"),remaining:n("x-requests-remaining")};
+}
+async function rawBody(response:Response,signal:AbortSignal){
+ const declared=response.headers.get("content-length");if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>MAX_BYTES))throw Error("ODDSMAKER_SHADOW_BODY_LIMIT");
+ if(!response.body)throw Error("ODDSMAKER_SHADOW_MISSING_BODY");
+ const r=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+ try{while(true){if(signal.aborted)throw Error("ODDSMAKER_SHADOW_ABORTED");const next=await r.read();if(next.done)break;size+=next.value.byteLength;if(size>MAX_BYTES)throw Error("ODDSMAKER_SHADOW_BODY_LIMIT");chunks.push(next.value);}}
+ catch{await r.cancel().catch(()=>{});throw Error("ODDSMAKER_SHADOW_BODY_FAILURE");}
+ finally{r.releaseLock();}
+ if(size<1)throw Error("ODDSMAKER_SHADOW_MISSING_BODY");
+ const output=new Uint8Array(size);let offset=0;for(const c of chunks){output.set(c,offset);offset+=c.byteLength;}return output;
+}
+export async function runProtectedShadowPilot(input:{approval:Signed<Approval>;manifest:Signed<Manifest>;originalBytes:Uint8Array},runtime:Runtime):Promise<{batch:ShadowBatch;quota:Quota|null;receiptHash:string|null}>{
+ const a=input.approval.body,m=input.manifest.body,now=Date.parse(runtime.clock());
+ if(!Number.isFinite(now)||a.version!=="oddsmaker-shadow-owner/v1"||m.version!=="oddsmaker-shadow-material/v1"||!["OFFLINE_SYNTHETIC","REAL"].includes(a.execution)||m.execution!==a.execution||runtime.mode!==(a.execution==="REAL"?"APPROVED_REAL":"MOCK_ONLY")||(a.execution==="REAL"&&(a.operatorSession===a.observerSession||a.operatorSession==="oddsmaker_fixture_owner"||a.observerSession==="oddsmaker_fixture_owner"))||a.database!=="oddsmaker_fixture"||a.maxCredits!==1||!UUID.test(a.approvalId)||!UUID.test(a.environmentId)||!Number.isSafeInteger(a.policyVersion)||a.policyVersion<1||runtime.owner.principal===runtime.independent.principal||keyHash(runtime.owner.publicKey)===keyHash(runtime.independent.publicKey))throw Error("ODDSMAKER_SHADOW_SCOPE");
+ authentic(input.approval,runtime.owner,approvalBytes(a),now);authentic(input.manifest,runtime.independent,manifestBytes(m),now);
+ if(Date.parse(a.expiresAt)>Date.parse(m.expiresAt)||a.manifestHash!==hash(manifestBytes(m))||!(input.originalBytes instanceof Uint8Array)||input.originalBytes.byteLength<1||input.originalBytes.byteLength>MAX_BYTES||hash(input.originalBytes)!==m.material.originalReceiptHash)throw Error("ODDSMAKER_SHADOW_ORIGINAL_CUSTODY");
+ const plan=boundShadowPlan([[m.material]]);
+ if(plan.length!==1||plan[0].credits!==1||a.scopeHash!==hash(canonical(plan)))throw Error("ODDSMAKER_SHADOW_APPROVAL_SCOPE");
+ type Identity={db:string;role:string;session:string;pid:number;version:string;denied:boolean};
+ const op=(await runtime.operator.query<Identity>(identitySql)).rows[0],ob=(await runtime.observer.query<Identity>(identitySql)).rows[0];
+ if(!op||!ob||op.db!==a.database||ob.db!==a.database||op.role!=="vq_oddsmaker_shadow_operator"||ob.role!=="vq_oddsmaker_shadow_observer"||op.session!==a.operatorSession||ob.session!==a.observerSession||op.pid===ob.pid||!/^17\d{4}$/.test(op.version)||!/^17\d{4}$/.test(ob.version)||op.denied!==true||ob.denied!==true)throw Error("ODDSMAKER_SHADOW_DATABASE_ISOLATION");
+ const pre=[a.environmentId,a.approvalId,JSON.stringify(plan),a.expiresAt,a.policyVersion,a.execution];
+ const validate=async(db:Db)=>{const v=(await db.query<{ok:boolean}>(preflightSql,pre)).rows[0];if(v?.ok!==true)throw Error("ODDSMAKER_SHADOW_PREFLIGHT");};
+ await validate(runtime.operator);await validate(runtime.observer);
+ const counts=async()=>{const c=(await runtime.observer.query<{counts:unknown}>("select private.oddsmaker_shadow_counts() counts")).rows[0]?.counts;if(!Array.isArray(c)||c.length!==5||c.some(x=>!Number.isSafeInteger(x)||x<0))throw Error("ODDSMAKER_SHADOW_COUNT_SCOPE");return c;};
+ const before=await counts();
+ let claim:string|null=null,observedReservation=false,reportedQuota:Quota|null=null,receiptHash:string|null=null, dispatched=false;
+ const sql:CommittedBudgetSql={async queryCommitted<T>(statement:string,params:readonly unknown[]){
+  if(statement!==claimSql&&statement!==reserveSql)throw Error("ODDSMAKER_SHADOW_SQL_SCOPE");
+  if(statement===reserveSql&&(params[1]!==claim||params[2]!==0||params[3]!==plan[0].url))throw Error("ODDSMAKER_SHADOW_RESERVATION_SCOPE");
+  await runtime.operator.query("BEGIN");
+  let result:{rows:T[]};try{result=await runtime.operator.query<T>(statement,params);await runtime.operator.query("COMMIT");}
+  catch{await runtime.operator.query("ROLLBACK").catch(()=>{});throw Error("ODDSMAKER_SHADOW_SQL_FAILURE");}
+  if(statement===claimSql){claim=(result.rows[0] as {claim?:string})?.claim??null;return result;}
+  const visible=(await runtime.observer.query<{ok:boolean}>("select private.oddsmaker_shadow_reservation_seen($1::uuid,$2::uuid,$3) ok",[a.approvalId,claim,plan[0].url])).rows[0]?.ok;
+  if(visible!==true)throw Error("ODDSMAKER_SHADOW_RESERVATION_NOT_COMMITTED");observedReservation=true;return result;
+ }};
+ const batch=await runApprovedShadowPilot(sql,a.approvalId,[[m.material]],async request=>{
+  if(!observedReservation||dispatched||request.signal.aborted||request.url!==plan[0].url||request.method!=="GET"||request.retry!==0||request.redirect!=="error"||request.secretReference!==REVIEW_SECRET_REFERENCE||Date.parse(runtime.clock())>=Date.parse(a.expiresAt))throw Error("ODDSMAKER_SHADOW_DISPATCH_SCOPE");
+  await validate(runtime.observer);
+  const url=new URL(request.url);
+  if(url.protocol!=="https:"||url.hostname!=="api.the-odds-api.com"||url.port||url.username||url.password||url.hash||url.searchParams.has("apiKey")||!/^\/v4\/sports\/(basketball_nba|americanfootball_nfl)\/events\/[a-f0-9]{32}\/odds$/.test(url.pathname))throw Error("ODDSMAKER_SHADOW_PROVIDER_SCOPE");
+  const secret=await runtime.resolveSecret(REVIEW_SECRET_REFERENCE);
+  if(typeof secret!=="string"||!secret.trim()||secret.length>256||request.signal.aborted)throw Error("ODDSMAKER_SHADOW_SECRET");
+  url.searchParams.set("apiKey",secret);dispatched=true;
+  const response=await runtime.fetchOnce(url.href,{method:"GET",redirect:"error",signal:request.signal,headers:{Accept:"application/json"},cache:"no-store"});
+  if(response.redirected||response.url!==url.href||request.signal.aborted)throw Error("ODDSMAKER_SHADOW_REDIRECT");
+  const raw=await rawBody(response,request.signal),sha=hash(raw),q=quota(response.headers),retrievedAt=runtime.clock();
+  if(!validTime(retrievedAt)||Date.parse(retrievedAt)<now)throw Error("ODDSMAKER_SHADOW_CLOCK");
+  const kept=await runtime.retainPrivate({approvalId:a.approvalId,manifestHash:a.manifestHash,redactedUrl:request.url,retrievedAt,raw,sha256:sha,quota:q,status:response.status});
+  if(kept?.retained!==true||kept.sha256!==sha)throw Error("ODDSMAKER_SHADOW_CUSTODY_FAILED");
+  receiptHash=sha;reportedQuota=q;
+  if(q.last===null||q.used===null||q.remaining===null||q.last>1||q.used<q.last)throw Error("ODDSMAKER_SHADOW_QUOTA_MISMATCH");
+  return {status:response.status,body:raw,redirected:false,finalRedactedUrl:request.url};
+ },runtime.clock,10000);
+ if(canonical(await counts())!==canonical(before))throw Error("ODDSMAKER_SHADOW_PUBLICATION_CHANGED");
+ if(batch.publisherPermit!==false||batch.receipts.some(r=>r.publisherPermit!==false||!["SHADOW_RECHECK","HOLD"].includes(r.disposition)))throw Error("ODDSMAKER_SHADOW_INVALID_OUTPUT");
+ return {batch,quota:reportedQuota,receiptHash};
+}
+
+// Safe executable fixture entry: cannot be pointed at a REAL authorization.
+export function runProtectedShadowFixture(input:Parameters<typeof runProtectedShadowPilot>[0],runtime:Runtime){
+ if(input.approval.body.execution!=="OFFLINE_SYNTHETIC"||runtime.mode!=="MOCK_ONLY")throw Error("ODDSMAKER_SHADOW_FIXTURE_ONLY");
+ return runProtectedShadowPilot(input,runtime);
+}
+export const protectedScopeHash=(m:TrustedShadowMaterial)=>hash(canonical(boundShadowPlan([[m]])));
