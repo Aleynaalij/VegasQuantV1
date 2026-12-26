@@ -178,19 +178,20 @@ export function ufcResults(body: unknown, now: number): Item[] {
       return card.bouts.flatMap((b) => {
         const winner = b.fighters.find((f) => f.id === b.winner);
         if (b.fighters[0].id === b.fighters[1].id) return [];
-        if (b.state !== "post" || !winner) return [];
+        const neutral = b.result === "No contest" || b.result === "Draw";
+        if (b.state !== "post" || !(Date.parse(b.start) <= now) || (!winner && !neutral)) return [];
         return [
           {
-            title:
-              winner.name +
-              " def. " +
-              b.fighters.find((f) => f !== winner)!.name,
+            title: winner
+              ? winner.name + " def. " + b.fighters.find((f) => f !== winner)!.name
+              : b.fighters.map((f) => f.name).join(" vs. "),
             date: card.date,
-            detail: [card.name, b.result].filter(Boolean).join(" · "),
-            url: "https://www.espn.com/mma/fightcenter/_/id/" + card.id,
+            detail: [card.name, b.result, b.resultSource ? "Official UFC scorecard" : null].filter(Boolean).join(" · "),
+            url: b.resultSource ?? ("https://www.espn.com/mma/fightcenter/_/id/" + card.id),
           },
         ];
       });
     })
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+

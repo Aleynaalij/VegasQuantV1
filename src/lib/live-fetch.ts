@@ -51,7 +51,12 @@ export async function fetchLiveBox(
  */
 export async function fetchGameSummary(
   sport: LiveSport,
-  game: { id?: string | null; away?: string | null; home?: string | null; start?: string | null },
+  game: {
+    id?: string | null;
+    away?: string | null;
+    home?: string | null;
+    start?: string | null;
+  },
 ): Promise<LiveSummary | null> {
   let id = game.id && /^\d{1,15}$/.test(game.id) ? game.id : null;
   if (!id && game.away && game.home && game.start) {
@@ -66,7 +71,10 @@ export async function fetchGameSummary(
       { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) },
     );
     if (!r.ok) throw Error(`Scores ${r.status}`);
-    id = parseScoreboard(await r.json()).find((g) => sameGame(g, ours))?.id ?? null;
+    const matches = parseScoreboard(await r.json()).filter((g) =>
+      sameGame(g, ours),
+    );
+    id = matches.length === 1 ? matches[0].id : null;
   }
   if (!id) return null;
   const r = await fetch(
@@ -75,9 +83,25 @@ export async function fetchGameSummary(
   );
   if (!r.ok) throw Error(`Summary ${r.status}`);
   const raw = await r.json();
+  // A successful HTTP response can still carry the wrong event or no identity.
+  const identities = [raw?.header?.id, raw?.header?.competitions?.[0]?.id]
+    .filter((value) => value != null)
+    .map(String);
+  if (!identities.length || identities.some((value) => value !== id))
+    return null;
   const summary = parseGameSummary(sport, raw);
+  if (summary) {
+    summary.eventId = id;
+    const received = Date.parse(r.headers.get("date") || "");
+    if (Number.isFinite(received))
+      summary.sourceReceivedAt = new Date(received).toISOString();
+  }
   if (summary && sport === "nfl") {
-    summary.nflCredits = parseCredits(raw, id, Date.parse(r.headers.get("date") || ""));
+    summary.nflCredits = parseCredits(
+      raw,
+      id,
+      Date.parse(r.headers.get("date") || ""),
+    );
   }
   return summary;
 }

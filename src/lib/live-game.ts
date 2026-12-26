@@ -18,7 +18,12 @@ export type LiveTeamLine = {
   periods: (number | null)[];
 };
 
-export type TeamStatRow = { key: string; label: string; away: string; home: string };
+export type TeamStatRow = {
+  key: string;
+  label: string;
+  away: string;
+  home: string;
+};
 
 export type BoxGroup = {
   /** ESPN's group name ("passing", "rushing", "forwards"…), or "players" for basketball. */
@@ -28,7 +33,11 @@ export type BoxGroup = {
   rows: { player: string; values: string[] }[];
 };
 
-export type BoxTeam = { side: HubSide; abbreviation: string; groups: BoxGroup[] };
+export type BoxTeam = {
+  side: HubSide;
+  abbreviation: string;
+  groups: BoxGroup[];
+};
 
 /** One player's numbers so far, in the units the prop markets use. Missing means not recorded. */
 export type PlayerNumbers = {
@@ -50,6 +59,7 @@ export type PlayerNumbers = {
 };
 
 export type LivePlay = {
+  id?: string;
   period: number | null;
   clock: string | null;
   text: string;
@@ -58,6 +68,10 @@ export type LivePlay = {
 };
 
 export type LiveSummary = {
+  /** Exact response event, verified by fetchGameSummary. */
+  eventId?: string;
+  /** HTTP source receipt time; not a provider correction or model timestamp. */
+  sourceReceivedAt?: string;
   nflCredits?: import("./nfl-credit").CreditBox;
   sport: LiveSport;
   /** pre: not started, in: in progress (halftime included), post: final. */
@@ -79,10 +93,13 @@ export type LiveSummary = {
 };
 
 const obj = (v: unknown): Record<string, any> =>
-  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, any>) : {};
+  v && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, any>)
+    : {};
 const list = (v: unknown): Record<string, any>[] =>
   Array.isArray(v) ? v.map(obj) : [];
-const str = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+const str = (v: unknown) =>
+  typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
 const int = (v: unknown): number | null => {
   const s = str(v).trim();
   return /^-?\d+$/.test(s) ? Number(s) : null;
@@ -93,7 +110,10 @@ const num = (v: unknown): number | undefined => {
 };
 
 /** Regulation periods and their length in seconds, by sport. */
-export const REGULATION: Record<LiveSport, { periods: number; seconds: number }> = {
+export const REGULATION: Record<
+  LiveSport,
+  { periods: number; seconds: number }
+> = {
   nba: { periods: 4, seconds: 12 * 60 },
   ncaab: { periods: 2, seconds: 20 * 60 },
   nfl: { periods: 4, seconds: 15 * 60 },
@@ -126,7 +146,9 @@ export function remainingShare(
   const left = clockSeconds(clock);
   if (left == null) return null;
   const total = reg.periods * reg.seconds;
-  const share = (Math.min(left, reg.seconds) + (reg.periods - period) * reg.seconds) / total;
+  const share =
+    (Math.min(left, reg.seconds) + (reg.periods - period) * reg.seconds) /
+    total;
   return Math.round(Math.max(0, Math.min(1, share)) * 1000) / 1000;
 }
 
@@ -177,7 +199,11 @@ const GROUP_TITLES: Record<string, string> = {
 /** Football groups the hub shows; the rest (returns, punting…) are noise for props. */
 const NFL_GROUPS = new Set(["passing", "rushing", "receiving"]);
 
-function parsePlayers(sport: LiveSport, data: Record<string, any>, sideOf: (id: string) => HubSide | null) {
+function parsePlayers(
+  sport: LiveSport,
+  data: Record<string, any>,
+  sideOf: (id: string) => HubSide | null,
+) {
   const box: BoxTeam[] = [];
   const players = new Map<string, PlayerNumbers>();
   for (const t of list(obj(data.boxscore).players)) {
@@ -188,10 +214,13 @@ function parsePlayers(sport: LiveSport, data: Record<string, any>, sideOf: (id: 
     for (const g of list(t.statistics)) {
       const name = str(g.name) || "players";
       if (sport === "nfl" && !NFL_GROUPS.has(name)) continue;
-      const columns: string[] = Array.isArray(g.labels) ? g.labels.map(str) : [];
+      const columns: string[] = Array.isArray(g.labels)
+        ? g.labels.map(str)
+        : [];
       let keys: string[] = Array.isArray(g.keys) ? g.keys.map(str) : [];
       // ESPN lists a passer's adjusted QBR key without a column or value; the rest line up.
-      if (keys.length !== columns.length) keys = keys.filter((k) => k !== "adjQBR");
+      if (keys.length !== columns.length)
+        keys = keys.filter((k) => k !== "adjQBR");
       if (!columns.length || keys.length !== columns.length) continue;
       const rows: BoxGroup["rows"] = [];
       for (const a of list(g.athletes)) {
@@ -203,7 +232,11 @@ function parsePlayers(sport: LiveSport, data: Record<string, any>, sideOf: (id: 
           const i = keys.indexOf(k);
           return i < 0 ? undefined : num(stats[i]);
         };
-        const p = players.get(player) || { name: player, side, team: abbreviation };
+        const p = players.get(player) || {
+          name: player,
+          side,
+          team: abbreviation,
+        };
         const set = (field: keyof PlayerNumbers, v: number | undefined) => {
           if (v !== undefined) (p as Record<string, unknown>)[field] = v;
         };
@@ -213,7 +246,12 @@ function parsePlayers(sport: LiveSport, data: Record<string, any>, sideOf: (id: 
           set("rebounds", at("rebounds"));
           set("assists", at("assists"));
           set("fouls", at("fouls"));
-          const three = stats[keys.indexOf("threePointFieldGoalsMade-threePointFieldGoalsAttempted")];
+          const three =
+            stats[
+              keys.indexOf(
+                "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+              )
+            ];
           set("threes", num((three || "").split("-")[0]));
         } else if (sport === "nfl") {
           if (name === "passing") set("passYds", at("passingYards"));
@@ -226,11 +264,13 @@ function parsePlayers(sport: LiveSport, data: Record<string, any>, sideOf: (id: 
           set("goals", at("goals"));
           set("assists", at("assists"));
           set("shots", at("shotsTotal") ?? at("shots"));
-          if (p.goals !== undefined && p.assists !== undefined) p.points = p.goals + p.assists;
+          if (p.goals !== undefined && p.assists !== undefined)
+            p.points = p.goals + p.assists;
         }
         players.set(player, p);
       }
-      if (rows.length) groups.push({ name, title: GROUP_TITLES[name] || name, columns, rows });
+      if (rows.length)
+        groups.push({ name, title: GROUP_TITLES[name] || name, columns, rows });
     }
     box.push({ side, abbreviation, groups });
   }
@@ -238,12 +278,17 @@ function parsePlayers(sport: LiveSport, data: Record<string, any>, sideOf: (id: 
   return { box, players: [...players.values()] };
 }
 
-function parsePlays(data: Record<string, any>, abbrOf: (id: string) => string | null): LivePlay[] {
+function parsePlays(
+  data: Record<string, any>,
+  abbrOf: (id: string) => string | null,
+): LivePlay[] {
   const plays: LivePlay[] = [];
   const push = (p: Record<string, any>, team: string | null) => {
     const text = str(p.text).trim();
     if (!text) return;
+    const id = str(p.id).trim();
     plays.push({
+      ...(id ? { id } : {}),
       period: int(obj(p.period).number),
       clock: str(obj(p.clock).displayValue) || null,
       text,
@@ -262,21 +307,39 @@ function parsePlays(data: Record<string, any>, abbrOf: (id: string) => string | 
       for (const p of list(d.plays)) push(p, team);
     }
   }
-  return plays.slice(-15).reverse();
+  const seen = new Set<string>();
+  return plays
+    .reverse()
+    .filter((play) => !play.id || (!seen.has(play.id) && seen.add(play.id)))
+    .slice(0, 15);
 }
 
 /** ESPN summary → the hub's live view. Null when the header is unreadable. */
-export function parseGameSummary(sport: LiveSport, data: unknown): LiveSummary | null {
+export function parseGameSummary(
+  sport: LiveSport,
+  data: unknown,
+): LiveSummary | null {
   const d = obj(data);
   const comp = obj(list(obj(d.header).competitions)[0]);
   const status = obj(comp.status);
   const type = obj(status.type);
-  const state = type.state === "in" || type.state === "post" ? type.state : type.state === "pre" ? "pre" : null;
-  if (!state) return null;
+  const state =
+    type.state === "in" || type.state === "post"
+      ? type.state
+      : type.state === "pre"
+        ? "pre"
+        : null;
+  if (
+    !state ||
+    (state === "post" &&
+      (type.completed !== true || !/^STATUS_FINAL(?:_|$)/.test(str(type.name))))
+  )
+    return null;
   const sides = new Map<string, HubSide>();
   const lines: Partial<Record<HubSide, LiveTeamLine>> = {};
   for (const c of list(comp.competitors)) {
-    const side = c.homeAway === "home" ? "home" : c.homeAway === "away" ? "away" : null;
+    const side =
+      c.homeAway === "home" ? "home" : c.homeAway === "away" ? "away" : null;
     if (!side) continue;
     const team = obj(c.team);
     sides.set(str(team.id), side);
@@ -287,7 +350,17 @@ export function parseGameSummary(sport: LiveSport, data: unknown): LiveSummary |
       periods: list(c.linescores).map((l) => int(l.displayValue)),
     };
   }
-  if (!lines.away || !lines.home) return null;
+  if (
+    !lines.away ||
+    !lines.home ||
+    !lines.away.name ||
+    !lines.home.name ||
+    (state === "post" &&
+      [lines.away.score, lines.home.score].some(
+        (score) => score == null || score < 0,
+      ))
+  )
+    return null;
   const period = int(status.period);
   const clock = str(status.displayClock) || null;
   const halftime = type.name === "STATUS_HALFTIME";
@@ -297,18 +370,27 @@ export function parseGameSummary(sport: LiveSport, data: unknown): LiveSummary |
     const t = teams.find((x) => sides.get(str(obj(x.team).id)) === side);
     const m = new Map<string, { label: string; value: string }>();
     for (const s of list(t?.statistics))
-      if (!m.has(str(s.name))) m.set(str(s.name), { label: str(s.label), value: str(s.displayValue) });
+      if (!m.has(str(s.name)))
+        m.set(str(s.name), { label: str(s.label), value: str(s.displayValue) });
     return m;
   };
   const a = statOf("away"),
     h = statOf("home");
-  const wanted = TEAM_STATS[sport].length ? TEAM_STATS[sport] : [...a.keys()].slice(0, 8);
+  const wanted = TEAM_STATS[sport].length
+    ? TEAM_STATS[sport]
+    : [...a.keys()].slice(0, 8);
   const teamStats: TeamStatRow[] = wanted.flatMap((key) => {
     const x = a.get(key),
       y = h.get(key);
-    return x && y ? [{ key, label: x.label || y.label, away: x.value, home: y.value }] : [];
+    return x && y
+      ? [{ key, label: x.label || y.label, away: x.value, home: y.value }]
+      : [];
   });
-  const { box, players } = parsePlayers(sport, d, (id) => sides.get(id) || null);
+  const { box, players } = parsePlayers(
+    sport,
+    d,
+    (id) => sides.get(id) || null,
+  );
   return {
     sport,
     state,

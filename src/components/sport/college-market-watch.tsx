@@ -3,7 +3,7 @@
 import { gameHubPath } from "@/lib/game-hub-path";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { collegeMarketWatch } from "@/lib/college-market-watch";
+import { collegeMarketCoverage, collegeMarketWatch } from "@/lib/college-market-watch";
 import type { SportPage } from "@/lib/sport-contract";
 import "./college-market-watch.css";
 
@@ -24,8 +24,9 @@ export default function CollegeMarketWatch({
   now: number;
 }) {
   const games = useMemo(() => collegeMarketWatch(page, now), [page, now]);
+  const coverage = useMemo(() => collegeMarketCoverage(page, now), [page, now]);
   const [expanded, setExpanded] = useState(false);
-  if (page.sport !== "ncaab" || !page.access) return null;
+  if (!coverage) return null;
   return (
     <section className="college-watch" aria-labelledby="college-watch-title">
       <header>
@@ -34,12 +35,18 @@ export default function CollegeMarketWatch({
           FanDuel moneylines, spreads and game totals for upcoming games. These
           are sportsbook prices, not Vegas Quant picks or projections.
         </p>
+        <p className="tabular-nums">
+          {coverage.current} of {coverage.eligible} eligible upcoming games in the loaded schedule have
+          a current paired FanDuel market. Moneyline {coverage.moneyline} · Spread {coverage.spread} ·
+          Total {coverage.total}. {coverage.olderOnly > 0 && `${coverage.olderOnly} older-only.`}
+        </p>
       </header>
       {!games.length ? (
         <p role="status">
           {/* On the tabbed desk the schedule is on another tab, so don't point "below". */}
-          No FanDuel prices are posted for upcoming games yet. Lines usually
-          appear a day or two before tip-off.
+          {coverage.eligible === 0
+            ? "No eligible upcoming games in the loaded schedule."
+            : "No usable paired FanDuel prices in the loaded data. This does not establish whether the book has posted lines."}
         </p>
       ) : (
         <ul className="college-watch-games">
@@ -143,3 +150,4 @@ export default function CollegeMarketWatch({
     </section>
   );
 }
+
