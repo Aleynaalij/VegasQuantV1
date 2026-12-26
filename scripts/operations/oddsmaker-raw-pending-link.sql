@@ -1,0 +1,48 @@
+-- Review-only raw proposal to independently re-reviewed actual permit linkage.
+begin;
+alter table private.oddsmaker_pending add column raw_draft_id text unique references private.oddsmaker_producer_drafts(draft_id);
+create or replace function private.oddsmaker_submit_pending(p jsonb) returns text language plpgsql security definer set search_path='' as $$
+declare pol private.oddsmaker_intake_policy; prior private.oddsmaker_pending; raw private.oddsmaker_producer_drafts; fp text[]; ts timestamptz;
+begin
+ select * into pol from private.oddsmaker_intake_policy where singleton for share;
+ if not found then raise exception 'ODDSMAKER_INTAKE_POLICY_MISSING'; end if;
+ if pol.mode='OFF' then return 'OFF'; end if;
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'ODDSMAKER_UNSAFE_SNAPSHOT';end if;
+ if p->>'kind' is null or p->>'kind' not in ('nba_research_legs','candidate_releases','official_picks')
+ or p->>'id' is null or trim(p->>'id')='' or p->>'publisher' is distinct from pol.publisher_principal
+ or p->>'pendingHash' is null or p->>'pendingHash'!~'^[a-f0-9]{64}$'
+ or jsonb_typeof(p->'fullPicks') is distinct from 'array' or jsonb_array_length(p->'fullPicks')<>jsonb_array_length(p->'pickFingerprints') or p->'payload' is null or jsonb_typeof(p->'pickFingerprints') is distinct from 'array' then raise exception 'ODDSMAKER_PENDING_INVALID';end if;
+ select array_agg(value order by ordinality) into fp from jsonb_array_elements_text(p->'pickFingerprints') with ordinality;
+ if fp is null or cardinality(fp) not between 1 and 32 or exists(select 1 from unnest(fp) f where f!~'^[a-f0-9]{64}$') or cardinality(fp)<>(select count(distinct f) from unnest(fp) f)
+ then raise exception 'ODDSMAKER_PENDING_INVENTORY';end if;
+ ts:=(p->>'submittedAt')::timestamptz;
+ if ts is null or ts>clock_timestamp() then raise exception 'ODDSMAKER_PENDING_TIME'; end if;
+ if pol.mode='ENFORCE' then
+  select * into raw from private.oddsmaker_producer_drafts where draft_id=p->>'rawDraftId' for share;
+  if not found or raw.draft_id is distinct from p->>'id' or raw.kind is distinct from p->>'kind' or raw.kind='official_picks'
+  or raw.payload is distinct from p->'payload' or ts<date_trunc('milliseconds',raw.admitted_at)
+  or not exists(select 1 from private.oddsmaker_producer_draft_outcomes a where a.draft_id=raw.draft_id and a.outcome='SHADOW_SUPPORT')
+  then raise exception 'ODDSMAKER_RAW_PENDING_NOT_RECONCILED';end if;
+ end if;
+ perform pg_advisory_xact_lock(hashtextextended('oddsmaker-intake:'||(p->>'id'),0));
+ select * into prior from private.oddsmaker_pending where id=p->>'id';
+ if found then
+ if prior.kind=p->>'kind' and prior.pending_hash=p->>'pendingHash' and prior.payload=p->'payload' and prior.pick_fingerprints=fp and prior.full_picks=p->'fullPicks' and prior.raw_draft_id is not distinct from raw.draft_id and prior.submitted_at=ts and prior.submitted_by=p->>'publisher' and prior.policy_version=pol.version then return 'EXACT_REPLAY';end if;
+ raise exception 'ODDSMAKER_PENDING_REWRITE';end if;
+ insert into private.oddsmaker_pending(id,kind,pending_hash,payload,pick_fingerprints,submitted_at,submitted_by,policy_version,full_picks,raw_draft_id) values(p->>'id',p->>'kind',p->>'pendingHash',p->'payload',fp,ts,p->>'publisher',pol.version,p->'fullPicks',raw.draft_id);
+ return 'QUEUED';
+end $$;
+
+create function private.oddsmaker_require_raw_pending() returns trigger language plpgsql security definer set search_path='' as $$
+declare p private.oddsmaker_pending; raw private.oddsmaker_producer_drafts;
+begin
+ select * into p from private.oddsmaker_pending where id=new.pending_id for share;
+ select * into raw from private.oddsmaker_producer_drafts where draft_id=p.raw_draft_id for share;
+ if not found or raw.draft_id is distinct from p.id or raw.kind is distinct from p.kind or raw.kind='official_picks' or raw.payload is distinct from p.payload
+ or not exists(select 1 from private.oddsmaker_producer_draft_outcomes a where a.draft_id=raw.draft_id and a.outcome='SHADOW_SUPPORT')
+ then raise exception 'ODDSMAKER_RAW_PENDING_NOT_RECONCILED';end if;
+ return new;
+end $$;
+revoke all on function private.oddsmaker_require_raw_pending() from public,anon,authenticated,service_role;
+create trigger raw_pending_required before insert on private.oddsmaker_intake_links for each row execute function private.oddsmaker_require_raw_pending();
+commit;
