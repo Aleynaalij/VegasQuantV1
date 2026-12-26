@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isScoreSport } from "@/lib/live-scores";
+import { fetchNflWeekFinals, nflWeekScoreWindow } from "@/lib/nfl-week-scores";
 import { fetchLiveGames } from "@/lib/live-fetch";
 
 export const runtime = "nodejs";
@@ -9,24 +10,36 @@ export const runtime = "nodejs";
  * seconds so every visitor shares one upstream read. Scores only; no member data.
  */
 export async function GET(req: Request) {
-  const sport = new URL(req.url).searchParams.get("sport");
+  const params = new URL(req.url).searchParams;
+  const sport = params.get("sport");
+  const weekly = params.get("scope") === "week";
+  if (weekly && sport !== "nfl")
+    return NextResponse.json({ error: "Unknown scope" }, { status: 400 });
   if (!isScoreSport(sport))
     return NextResponse.json({ error: "Unknown sport" }, { status: 400 });
   // UI checks run against synthetic data; real live games would make them depend on the clock.
   if (process.env.LIVE_SCORES_DISABLED === "1")
     return NextResponse.json({ sport, games: [], disabled: true });
   try {
-    const games = await fetchLiveGames(sport);
+    const now = Date.now();
+    const games = weekly
+      ? await fetchNflWeekFinals(now)
+      : await fetchLiveGames(sport);
     return NextResponse.json(
       {
         sport,
         games,
+        ...(weekly
+          ? { scope: "week", weekStart: nflWeekScoreWindow(now).from }
+          : {}),
         retrievedAt: new Date().toISOString(),
         source: "ESPN",
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=20, stale-while-revalidate=40",
+          "Cache-Control": weekly
+            ? "public, s-maxage=60, stale-while-revalidate=60"
+            : "public, s-maxage=20, stale-while-revalidate=40",
         },
       },
     );

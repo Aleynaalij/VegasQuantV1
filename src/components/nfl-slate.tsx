@@ -12,7 +12,8 @@ import {
   Activity,
 } from "lucide-react";
 import { finalLine, storedFinal, pregameTotal } from "@/lib/nfl-finals";
-import { sameGame, type LiveGame } from "@/lib/live-scores";
+import type { LiveGame } from "@/lib/live-scores";
+import { nflDeskScore, nflWeekScoreWindow } from "@/lib/nfl-week-scores";
 import {
   searchMatchup,
   type MatchupAnalysis,
@@ -117,6 +118,35 @@ function useBoard(ids: string, history = "") {
   return rows;
 }
 
+/** Public terminal scores only, separate from protected source observations. */
+function useWeekFinals(week: number) {
+  const [state, setState] = useState<{week: number; games: LiveGame[]}>({week, games: []});
+  useEffect(() => {
+    let active = true;
+    let polling = false;
+    let controller: AbortController | undefined;
+    async function load() {
+      if (polling || !active || document.hidden) return;
+      polling = true;
+      controller = new AbortController();
+      const timer = setTimeout(() => controller?.abort(), 12000);
+      try {
+        const response = await fetch("/api/live?sport=nfl&scope=week", {signal: controller.signal});
+        const data = await response.json();
+        if (active && response.ok && !data.disabled && data.sport === "nfl" && data.scope === "week" && data.weekStart === week && Array.isArray(data.games)) {
+          setState({week, games: data.games});
+        }
+      } catch { /* retain the last confirmed weekly response on a transport failure */ }
+      finally { clearTimeout(timer); polling = false; }
+    }
+    void load();
+    const timer = setInterval(load, 60000);
+    window.addEventListener("focus", load);
+    return () => {active = false; controller?.abort(); clearInterval(timer); window.removeEventListener("focus", load);};
+  }, [week]);
+  return state.week === week ? state.games : [];
+}
+
 export default function NflSlate({
   desk,
   member,
@@ -133,6 +163,7 @@ export default function NflSlate({
   const slug = params.get("game");
   const now = Date.now();
   const slate = weekly(desk.games, now, slug);
+  const weekFinals = useWeekFinals(nflWeekScoreWindow(now).from);
   const rows = useBoard(
     member
       ? slate
@@ -161,15 +192,13 @@ export default function NflSlate({
     ].join(","),
   );
   const games = slate.map((game) => {
-    const feed = scores?.find((x) => sameGame(x, fixture(game)));
-    const score = finalLine(feed)
-      ? feed
-      : (storedFinal(game, finalRows) ?? feed);
+    const score = nflDeskScore(game, weekFinals, scores ?? [],
+      member ? storedFinal(game, finalRows) : undefined, now);
     return {
       game,
       board: snapshot(game, rows, now),
       score,
-      result: finalLine(score, pregameTotal(game, finalRows)),
+      result: finalLine(score, member ? pregameTotal(game, finalRows) : undefined),
     };
   });
   const filtered = games.filter(
@@ -278,7 +307,7 @@ export default function NflSlate({
               <span>
                 {result ? (
                   <b
-                    title="Away–home · last stored FanDuel pregame total"
+                    title={result.grade ? "Away–home · last stored FanDuel pregame total" : "Away–home · final score"}
                     style={{
                       color:
                         result.grade === "Over"
@@ -694,3 +723,4 @@ function Conditions({
     </Card>
   );
 }
+

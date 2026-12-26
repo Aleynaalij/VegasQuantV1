@@ -1,0 +1,125 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  nflWeekScoreWindow,
+  parseNflWeekFinals,
+  nflDeskScore,
+  exactNflScore,
+} from "../src/lib/nfl-week-scores";
+import type { MatchupGame } from "../src/lib/matchups";
+const now = Date.parse("2026-12-26T16:00:00Z");
+const date = "2026-12-25T01:15:00Z";
+const id = "401873140";
+const away = "Houston Texans",
+  home = "Philadelphia Eagles";
+const fixture = (
+  status = "STATUS_FINAL",
+  completed = true,
+  kickoff = date,
+  eventId = id,
+) => ({
+  id: eventId,
+  date: kickoff,
+  status: {
+    type: { state: "post", name: status, completed, shortDetail: "Final" },
+  },
+  competitions: [
+    {
+      id: eventId,
+      date: kickoff,
+      competitors: [
+        {
+          homeAway: "away",
+          score: "17",
+          team: { displayName: away, abbreviation: "HOU" },
+        },
+        {
+          homeAway: "home",
+          score: "13",
+          team: { displayName: home, abbreviation: "PHI" },
+        },
+      ],
+    },
+  ],
+});
+const game = {
+  id: "db-id",
+  provider_id: id,
+  kickoff: date,
+  away_team: away,
+  home_team: home,
+} as MatchupGame;
+
+test("the week is Eastern Tuesday noon through now, not today's date", () => {
+  assert.equal(nflWeekScoreWindow(now).dates, "20261222-20261226");
+  assert.equal(
+    nflWeekScoreWindow(now).from,
+    Date.parse("2026-12-22T17:00:00Z"),
+  );
+  assert.equal(
+    nflWeekScoreWindow(Date.parse("2026-12-22T16:59Z")).dates,
+    "20261215-20261222",
+  );
+});
+test("dated public result supports HOU-PHI after Thursday, without private odds", () => {
+  // Synthetic ESPN-shaped test using independently verified event and final.
+  const rows = parseNflWeekFinals({ events: [fixture()] }, now);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].away.score, 17);
+  assert.equal(rows[0].home.score, 13);
+  assert.deepEqual(nflDeskScore(game, rows, [], undefined, now), rows[0]);
+  assert.equal(
+    exactNflScore({ ...game, provider_id: "123" }, rows, now),
+    undefined,
+  );
+  assert.equal(
+    exactNflScore({ ...game, kickoff: "2026-12-26T01:15:00Z" }, rows, now),
+    undefined,
+  );
+  assert.equal(
+    exactNflScore({ ...game, away_team: home }, rows, now),
+    undefined,
+  );
+  // Actual guest projection omits provider_id; exact public team+tip identity is required.
+  const guest = { ...game, provider_id: undefined };
+  assert.deepEqual(exactNflScore(guest, rows, now), rows[0]);
+  assert.equal(
+    exactNflScore({ ...guest, kickoff: "2026-12-25T01:20:00Z" }, rows, now),
+    undefined,
+  );
+  assert.equal(
+    exactNflScore(guest, [...rows, { ...rows[0], id: "999" }], now),
+    undefined,
+  );
+});
+test("cancellation, false completion, conflicting duplicate IDs, previous week, future and missing identity are held", () => {
+  for (const e of [
+    fixture("STATUS_CANCELED"),
+    fixture("STATUS_FINAL", false),
+    fixture("STATUS_FINAL", true, "2026-12-20T17:00Z"),
+    fixture("STATUS_FINAL", true, "2026-12-27T17:00Z"),
+  ])
+    assert.deepEqual(parseNflWeekFinals({ events: [e] }, now), []);
+  const first = fixture(),
+    second = fixture();
+  second.competitions[0].competitors[0].score = "21";
+  assert.deepEqual(parseNflWeekFinals({ events: [first, second] }, now), []);
+  const wrong = fixture();
+  wrong.competitions[0].id = "999";
+  assert.deepEqual(parseNflWeekFinals({ events: [wrong] }, now), []);
+  const missing = fixture();
+  missing.competitions[0].competitors[0].score = "";
+  assert.deepEqual(parseNflWeekFinals({ events: [missing] }, now), []);
+  assert.throws(() => parseNflWeekFinals({ error: "timeout" }, now));
+});
+test("verified stored correction wins over dated feed; ordinary scoreboard final cannot authorize a result", () => {
+  const rows = parseNflWeekFinals({ events: [fixture()] }, now);
+  const corrected = { ...rows[0], away: { ...rows[0].away, score: 20 } };
+  assert.equal(nflDeskScore(game, rows, [], corrected, now)?.away.score, 20);
+  assert.equal(nflDeskScore(game, [], rows, undefined, now), undefined);
+  assert.equal(
+    nflDeskScore(game, [], [{ ...rows[0], state: "in" }], undefined, now)
+      ?.state,
+    "in",
+  );
+});

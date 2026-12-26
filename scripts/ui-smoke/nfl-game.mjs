@@ -48,6 +48,65 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
     );
   };
   await ctx.addInitScript(initMember);
+  // Synthetic guest and member projections differ: only members get provider_id
+  // and stored receipts. This scope runs on both Burgundy widths.
+  if (weatherOnly) {
+    const at = new Date("2026-12-26T16:00:00Z");
+    const kickoff = "2026-12-25T01:15:00Z";
+    const provider = "401873140";
+    const dated = {
+      id: "81eb5122-fa19-4e8d-8f49-f967c66ad3a0",
+      slug: "hou-phi-2026-2-16",
+      away_team: "Houston Texans", home_team: "Philadelphia Eagles",
+      kickoff, venue: "Sample Stadium", slot: "Thursday", created_at: kickoff,
+    };
+    for (const member of [false,true]) {
+      const scope = await browser.newContext({viewport:{width,height:950}});
+      if (member) await scope.addInitScript(initMember);
+      const p = await scope.newPage();
+      await p.clock.setFixedTime(at);
+      let historyReads = 0;
+      await p.route("**/rest/v1/rpc/desk_data*", async route => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.games = [member ? {...dated, provider_id:provider, season:2026,week:16} : dated];
+        await route.fulfill({response,json:data});
+      });
+      await p.route("**/rest/v1/source_observations*", route => {
+        if (!decodeURIComponent(route.request().url()).includes("kind.eq.score")) return route.fulfill({json:[]});
+        historyReads++;
+        return route.fulfill({json: member ? [
+          {game_id:dated.id,kind:"score",source:"https://www.espn.com/nfl/game/_/gameId/"+provider,
+            recorded_at:"2026-12-25T04:30:13Z",observed_at:null,
+            payload:{away:{team:dated.away_team,score:20},home:{team:dated.home_team,score:13},status:{type:{name:"STATUS_FINAL",state:"post",completed:true}}}},
+          {game_id:dated.id,kind:"odds",source:"synthetic",recorded_at:"2026-12-25T00:31:00Z",
+            observed_at:"2026-12-25T00:30:00Z",
+            payload:{market:"totals",book:"FanDuel",outcomes:[{name:"Over",point:31.5},{name:"Under",point:31.5}]}},
+        ] : []});
+      });
+      await p.route("**/api/live?*", route => {
+        const q = new URL(route.request().url()).searchParams;
+        return route.fulfill({json:q.get("scope")==="week" ? {
+          sport:"nfl",scope:"week",weekStart:Date.parse("2026-12-22T17:00Z"),games:[
+            {id:provider,start:kickoff,state:"post",detail:"Final",
+              away:{name:dated.away_team,abbreviation:"HOU",score:17},
+              home:{name:dated.home_team,abbreviation:"PHI",score:13}}
+          ]
+        } : {sport:"nfl",games:[]}});
+      });
+      await p.goto(base + "/nfl?tab=games&game="+dated.slug);
+      const card = p.getByRole("region",{name:"Weekly matchups"}).getByRole("button",{name:/Houston Texans at Philadelphia Eagles/});
+      await card.getByText(member ? "20–13 · Over 31.5" : "17–13",{exact:true}).waitFor();
+      assert.match(await card.innerText(), /Final/);
+      if (!member) {
+        assert.equal(historyReads,0,"guest must never request protected history");
+        assert.doesNotMatch(await card.innerText(), /Over 31.5/);
+      } else assert.ok(historyReads > 0);
+      await scope.close();
+    }
+    console.log("NFL dated weekly finals: guest public score, member verified stored correction and protected total @"+width);
+  }
+
   // Render the dated reader output against the existing local member fixture.
   // Playwright's fixed time applies to every page in the context. Isolate it
   // from Game Room, which compares quote freshness against the current clock.
@@ -776,3 +835,4 @@ await browser.close();
 console.log(
   "NFL game loading: member research, pending access, retry, denied access, game-scoped reads and mobile/desktop passed.",
 );
+
