@@ -60,27 +60,59 @@ const eastern = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 class SheetChangedError extends Error {}
+/**
+ * Why tonight's data did not load. Sign-in and denial keep their sign-in/access link; a transient
+ * failure (503, network, timeout, a membership lookup that could not run) offers Try again and never
+ * a buy-again prompt; a preview build says it is off.
+ */
+export type SheetLoadKind = "signin" | "denied" | "preview" | "transient";
+export class SheetLoadError extends Error {
+  constructor(
+    message: string,
+    readonly kind: SheetLoadKind,
+  ) {
+    super(message);
+  }
+}
+/** Map a failed cheat-sheet response to what the visitor can do about it. */
+export function sheetLoadKind(status: number): SheetLoadKind {
+  if (status === 401) return "signin";
+  if (status === 403) return "denied";
+  if (status === 404) return "preview";
+  return "transient";
+}
+const TRANSIENT = "Tonight’s data didn’t load. This is a temporary problem, not your membership.";
 async function readSheet(
   sport: "nba" | "nhl",
   q: URLSearchParams,
   signal?: AbortSignal,
 ) {
   if (process.env.VQ_COMBINED_STAGE_BUILD === "1")
-    throw Error("Cheat sheets aren’t enabled in this preview.");
+    throw new SheetLoadError("Cheat sheets aren’t enabled in this preview.", "preview");
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) throw Error("Sign in to build your cheat sheet.");
-  const r = await fetch(`/api/${sport}/cheat-sheet?` + q, {
-    cache: "no-store",
-    redirect: "error",
-    signal,
-    headers: { Authorization: "Bearer " + session.access_token },
-  });
+  if (!session) throw new SheetLoadError("Sign in to build your cheat sheet.", "signin");
+  let r: Response;
+  try {
+    r = await fetch(`/api/${sport}/cheat-sheet?` + q, {
+      cache: "no-store",
+      redirect: "error",
+      signal,
+      headers: { Authorization: "Bearer " + session.access_token },
+    });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new SheetLoadError(TRANSIENT, "transient");
+  }
   if (r.status === 409) throw new SheetChangedError();
   if (!r.ok) {
+    const kind = sheetLoadKind(r.status);
     const body = await r.json().catch(() => ({}));
-    throw Error(body.error || "The cheat sheet could not load.");
+    throw new SheetLoadError(
+      kind === "transient" ? TRANSIENT : body.error || "The cheat sheet could not load.",
+      kind,
+    );
   }
   return r;
 }
@@ -161,6 +193,9 @@ export default function NbaCheatSheet({
   /** A render that failed for another reason (network, 503) waits for "Try again". */
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  /** Set when tonight's data failed to load; cleared by a successful load or Try again. */
+  const [loadFailed, setLoadFailed] = useState<SheetLoadKind | null>(null);
+  const [reloading, setReloading] = useState(false);
   /** One quiet data refresh is tried when lines change mid-generation; a second change asks. */
   const autoRefreshed = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -180,6 +215,8 @@ export default function NbaCheatSheet({
       setMoved({});
       setAdjusting(false);
       setSheet(null);
+      setLoadFailed(null);
+      setReloading(false);
       autoRefreshed.current = false;
       void readSheet(sport, new URLSearchParams(), ac.signal)
         .then((r) => r.json())
@@ -190,8 +227,10 @@ export default function NbaCheatSheet({
           }
         })
         .catch((e: Error) => {
-          if (!ac.signal.aborted && generation.current === index)
+          if (!ac.signal.aborted && generation.current === index) {
             setError(e.message);
+            setLoadFailed(e instanceof SheetLoadError ? e.kind : "transient");
+          }
         });
     }
     load();
@@ -219,6 +258,28 @@ export default function NbaCheatSheet({
   useEffect(() => {
     heading.current?.focus();
   }, [step, phase]);
+
+  /** Try tonight's data again once, keeping the visitor's answers and where they are. */
+  async function retryLoad() {
+    if (reloading) return;
+    const index = generation.current;
+    setReloading(true);
+    setError("");
+    try {
+      const r = await readSheet(sport, new URLSearchParams());
+      const payload: CheatSheetPayload = await r.json();
+      if (generation.current !== index) return;
+      setData(payload);
+      setVersion((v) => v + 1);
+      setLoadFailed(null);
+    } catch (e) {
+      if (generation.current !== index) return;
+      setError(e instanceof Error ? e.message : TRANSIENT);
+      setLoadFailed(e instanceof SheetLoadError ? e.kind : "transient");
+    } finally {
+      if (generation.current === index) setReloading(false);
+    }
+  }
 
   // NBA rows are built here from the slate data, for the chosen basis and line type.
   const built = useMemo(() => new Map<string, CheatSheetRow[]>(), [data]);
@@ -396,7 +457,7 @@ export default function NbaCheatSheet({
 
   function pick(id: string) {
     setNotice("");
-    if (!needsRefresh) setError("");
+    if (!needsRefresh && !loadFailed) setError("");
     setPage(0);
     setAdjusting(false);
     setFilters((f) => {
@@ -419,7 +480,7 @@ export default function NbaCheatSheet({
     setMoved({});
   }
   function preset(p: Preset) {
-    setError("");
+    if (!loadFailed) setError("");
     setNotice("");
     setPage(0);
     setMoved({});
@@ -563,6 +624,10 @@ export default function NbaCheatSheet({
           >
             <span aria-hidden="true">←</span> Edit answers
           </button>
+        ) : phase === "looking" ? (
+          <button type="button" className="cs-back" onClick={() => setPhase("menu")}>
+            <span aria-hidden="true">←</span> Back
+          </button>
         ) : (
           <span />
         )}
@@ -588,9 +653,11 @@ export default function NbaCheatSheet({
 
       {error && <p role="alert" className="cs-alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      {!data && error && (
+      {!data && (loadFailed === "signin" || loadFailed === "denied") && (
         <p>
-          <Link href="/membership">Sign in or check research access</Link>
+          <Link href="/membership">
+            {loadFailed === "signin" ? "Sign in to build your cheat sheet" : "Check research access"}
+          </Link>
         </p>
       )}
 
@@ -646,14 +713,30 @@ export default function NbaCheatSheet({
           <h1 id="cs-title" ref={heading} tabIndex={-1}>
             Building your cheat sheet
           </h1>
-          <ul role="status">
-            {lookingAt.slice(0, Math.max(1, looked)).map((t) => (
-              <li key={t}>Looking at {t}…</li>
-            ))}
-          </ul>
+          {loadFailed && !data ? (
+            <p className="cs-sub">Your answers are kept. Nothing was built from missing data.</p>
+          ) : (
+            <ul role="status">
+              {lookingAt.slice(0, Math.max(1, looked)).map((t) => (
+                <li key={t}>Looking at {t}…</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
+      {!data && loadFailed === "transient" && (
+        <div className="cs-foot">
+          <button
+            type="button"
+            className="vq-btn cs-continue"
+            disabled={reloading}
+            onClick={() => void retryLoad()}
+          >
+            {reloading ? "Trying again…" : "Try again"}
+          </button>
+        </div>
+      )}
       {phase === "sheet" && !data && !error && (
         <p role="status">Loading tonight’s {label} slate…</p>
       )}
@@ -666,6 +749,12 @@ export default function NbaCheatSheet({
           <p className="cs-sub">
             {data.slate} · {sheetFilterLabel(filters, rows)}
           </p>
+          {rows.length === 0 && (
+            <p className="cs-note" role="status">
+              No {label} lines are posted for tonight’s slate yet. This isn’t your answers: there is
+              nothing to filter.
+            </p>
+          )}
           {filters.period === "q1" && (
             <p className="cs-note">
               {data.quarterUnavailable
@@ -852,7 +941,7 @@ export default function NbaCheatSheet({
                   </button>
                 </div>
               )}
-              {loosen.length > 0 && (
+              {rows.length > 0 && loosen.length > 0 && (
                 <div className="cs-list" role="group" aria-label="Widen your sheet">
                   {loosen.slice(0, 3).map((o) => (
                     <button

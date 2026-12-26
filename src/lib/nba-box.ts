@@ -142,7 +142,17 @@ export function parseNbaBox(body: unknown): NbaBox | null {
  * never one per component or retry.
  */
 const MEMO_MS = 5 * 60 * 1000;
-const memo = new Map<string, { at: number; value: Promise<NbaBox> }>();
+/** After a failed read, callers get the same failure for this long instead of retrying at once. */
+export const FAILURE_COOLDOWN_MS = 60 * 1000;
+/** How long the browser waits for the shared copy. */
+export const SHARED_WAIT_MS = 15000;
+/**
+ * Longest one origin read in /api/nba/box may run before it is abandoned (the edge keeps serving
+ * stale meanwhile). Shorter than SHARED_WAIT_MS, so a slow origin read has ended before any browser
+ * falls back to its own direct read: the two never hit the database at once.
+ */
+export const ORIGIN_DEADLINE_MS = 12000;
+const memo = new Map<string, { at: number; value: Promise<NbaBox>; failedAt?: number }>();
 
 /** Test hook: forget memoized reads. */
 export function resetNbaBoxMemo() {
@@ -156,7 +166,7 @@ async function sharedOrDirect(
   try {
     const q = new URLSearchParams();
     for (const t of sorted) q.append("team", t);
-    const res = await fetch(`/api/nba/box?${q}`, { signal: AbortSignal.timeout(15000) });
+    const res = await fetch(`/api/nba/box?${q}`, { signal: AbortSignal.timeout(SHARED_WAIT_MS) });
     if (res.ok) {
       const parsed = parseNbaBox(await res.json());
       if (parsed) return parsed;
@@ -178,12 +188,17 @@ export async function loadNbaBox(
     return readNbaBox(client, sorted);
   const key = sorted.join("|");
   const hit = memo.get(key);
-  if (hit && Date.now() - hit.at < MEMO_MS) return hit.value;
+  const now = Date.now();
+  if (hit) {
+    if (hit.failedAt === undefined ? now - hit.at < MEMO_MS : now - hit.failedAt < FAILURE_COOLDOWN_MS)
+      return hit.value;
+  }
   const value = sharedOrDirect(client, sorted);
-  memo.set(key, { at: Date.now(), value });
-  // A failed read is not kept: the next caller tries again.
+  const entry: { at: number; value: Promise<NbaBox>; failedAt?: number } = { at: now, value };
+  memo.set(key, entry);
+  // A failed read is kept only for the cooldown, so callers retry once a minute, not in a burst.
   value.catch(() => {
-    if (memo.get(key)?.value === value) memo.delete(key);
+    entry.failedAt = Date.now();
   });
   return value;
 }
