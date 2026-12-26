@@ -46,52 +46,125 @@ async function all<T>(
 export const boxTeams = (teams: readonly string[]) => [...new Set(teams)].sort();
 export const validBoxTeam = (team: string) => /^[A-Za-z0-9 .'&-]{2,40}$/.test(team);
 
+/** Hard bounds on one origin read: tonight's teams can't have more players than this. */
+export const MAX_BOX_ATHLETES = 900;
+
 export async function readNbaBox(
   client: SupabaseClient,
   teams: readonly string[],
+  signal?: AbortSignal,
 ): Promise<NbaBox> {
-  const onTeams = await all<{ athlete_id: string | number }>((from, to) =>
-    client
+  const onTeams = await all<{ athlete_id: string | number }>((from, to) => {
+    const q = client
       .from("nba_player_results")
       .select("athlete_id")
       .in("team", [...teams])
       .eq("played", true)
       .order("game_id")
       .order("athlete_id")
-      .range(from, to),
-  );
+      .range(from, to);
+    return signal ? q.abortSignal(signal) : q;
+  });
   // Everyone who has played for tonight's teams, then each of those players' full history (traded
   // players keep the games they played elsewhere).
-  const athletes = [...new Set(onTeams.map((r) => String(r.athlete_id)))];
+  const athletes = [...new Set(onTeams.map((r) => String(r.athlete_id)))].slice(
+    0,
+    MAX_BOX_ATHLETES,
+  );
   const box: BoxResultRow[] = [];
   const attempts: NbaBox["attempts"] = [];
   for (let i = 0; i < athletes.length; i += 150) {
     const ids = athletes.slice(i, i + 150);
     const [shots, results] = await Promise.all([
-      all<{ game_id: string; athlete_id: string | number; attempts: number }>((from, to) =>
-        client
+      all<{ game_id: string; athlete_id: string | number; attempts: number }>((from, to) => {
+        const q = client
           .from("nba_player_three_attempts")
           .select("game_id,athlete_id,attempts")
           .in("athlete_id", ids)
           .order("game_id")
           .order("athlete_id")
-          .range(from, to),
-      ),
-      all<BoxResultRow>((from, to) =>
-        client
+          .range(from, to);
+        return signal ? q.abortSignal(signal) : q;
+      }),
+      all<BoxResultRow>((from, to) => {
+        const q = client
           .from("nba_player_results")
           .select(COLUMNS)
           .in("athlete_id", ids)
           .eq("played", true)
           .order("game_id")
           .order("athlete_id")
-          .range(from, to),
-      ),
+          .range(from, to);
+        return signal ? q.abortSignal(signal) : q;
+      }),
     ]);
     for (const a of shots) attempts.push([a.game_id, String(a.athlete_id), a.attempts]);
     box.push(...results);
   }
   return { box, attempts };
+}
+
+const isRow = (r: unknown): r is BoxResultRow => {
+  if (!r || typeof r !== "object") return false;
+  const o = r as Record<string, unknown>;
+  const num = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v));
+  return (
+    typeof o.game_id === "string" &&
+    (typeof o.athlete_id === "string" || typeof o.athlete_id === "number") &&
+    typeof o.player === "string" &&
+    typeof o.team === "string" &&
+    typeof o.played === "boolean" &&
+    [o.minutes, o.points, o.rebounds, o.assists, o.threes].every(num) &&
+    (o.position === null || typeof o.position === "string")
+  );
+};
+const isAttempt = (a: unknown): a is [string, string, number] =>
+  Array.isArray(a) &&
+  a.length === 3 &&
+  typeof a[0] === "string" &&
+  typeof a[1] === "string" &&
+  typeof a[2] === "number" &&
+  Number.isFinite(a[2]);
+
+/** A shared copy is used only when every row has the shape the projections need. */
+export function parseNbaBox(body: unknown): NbaBox | null {
+  if (!body || typeof body !== "object") return null;
+  const { box, attempts } = body as Partial<NbaBox>;
+  if (!Array.isArray(box) || !Array.isArray(attempts)) return null;
+  if (!box.every(isRow) || !attempts.every(isAttempt)) return null;
+  return { box, attempts };
+}
+
+/**
+ * One read per slate per tab: Home, the props board and the player page share it, and it is reused
+ * for five minutes (the edge cache's own freshness). The same memo bounds the fallback: if the
+ * shared copy fails, a tab makes at most one direct database read per slate per five minutes,
+ * never one per component or retry.
+ */
+const MEMO_MS = 5 * 60 * 1000;
+const memo = new Map<string, { at: number; value: Promise<NbaBox> }>();
+
+/** Test hook: forget memoized reads. */
+export function resetNbaBoxMemo() {
+  memo.clear();
+}
+
+async function sharedOrDirect(
+  client: SupabaseClient,
+  sorted: string[],
+): Promise<NbaBox> {
+  try {
+    const q = new URLSearchParams();
+    for (const t of sorted) q.append("team", t);
+    const res = await fetch(`/api/nba/box?${q}`, { signal: AbortSignal.timeout(15000) });
+    if (res.ok) {
+      const parsed = parseNbaBox(await res.json());
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Fall through to the one direct read below.
+  }
+  return readNbaBox(client, sorted);
 }
 
 /** In the browser, read the shared edge-cached copy; anywhere else, or if it fails, read directly. */
@@ -101,19 +174,16 @@ export async function loadNbaBox(
   shared: boolean,
 ): Promise<NbaBox> {
   const sorted = boxTeams(teams);
-  if (shared && typeof window !== "undefined" && sorted.every(validBoxTeam)) {
-    try {
-      const q = new URLSearchParams();
-      for (const t of sorted) q.append("team", t);
-      const res = await fetch(`/api/nba/box?${q}`, { signal: AbortSignal.timeout(15000) });
-      if (res.ok) {
-        const body = (await res.json()) as Partial<NbaBox>;
-        if (Array.isArray(body.box) && Array.isArray(body.attempts))
-          return { box: body.box, attempts: body.attempts };
-      }
-    } catch {
-      // Fall through to the direct read below.
-    }
-  }
-  return readNbaBox(client, sorted);
+  if (!(shared && typeof window !== "undefined" && sorted.every(validBoxTeam)))
+    return readNbaBox(client, sorted);
+  const key = sorted.join("|");
+  const hit = memo.get(key);
+  if (hit && Date.now() - hit.at < MEMO_MS) return hit.value;
+  const value = sharedOrDirect(client, sorted);
+  memo.set(key, { at: Date.now(), value });
+  // A failed read is not kept: the next caller tries again.
+  value.catch(() => {
+    if (memo.get(key)?.value === value) memo.delete(key);
+  });
+  return value;
 }
