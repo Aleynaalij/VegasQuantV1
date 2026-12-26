@@ -28,7 +28,17 @@ function authentic<T extends {principal:string;issuedAt:string;expiresAt:string}
  if(pin.publicKey.asymmetricKeyType!=="ed25519"||s.body.principal!==pin.principal||!validTime(s.body.issuedAt)||!validTime(s.body.expiresAt)||Date.parse(s.body.issuedAt)>now||Date.parse(s.body.expiresAt)<=now||Date.parse(s.body.expiresAt)-Date.parse(s.body.issuedAt)>30*60_000||
  !/^[A-Za-z0-9+/]{86}==$/.test(s.signature)||!verify(null,bytes,pin.publicKey,Buffer.from(s.signature,"base64")))throw Error("ODDSMAKER_SHADOW_SIGNATURE_OR_EXPIRY");
 }
-const identitySql="select current_database() db,current_user role,session_user session,pg_backend_pid() pid,current_setting('server_version_num') version,not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('candidate_releases','official_picks','nba_research_legs','nba_editorial_picks','sports_selections','edge_releases','research_feed_posts','community_posts') and (has_table_privilege(current_user,c.oid,'INSERT') or has_table_privilege(current_user,c.oid,'UPDATE') or has_table_privilege(current_user,c.oid,'DELETE') or has_table_privilege(current_user,c.oid,'TRUNCATE'))) and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname in ('publish','publish_nba_research_leg','sports_publish_selection','sports_publish_automated','publish_nba_editorial_zone','oddsmaker_nfl_register','oddsmaker_attest_nba_research','oddsmaker_record_raw_attempt') and has_function_privilege(current_user,p.oid,'EXECUTE')) denied";
+const identitySql="select current_database() db,current_user role,session_user session,pg_backend_pid() pid,current_setting('server_version_num') version,not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname in ('candidate_releases','official_picks','nba_research_legs','nba_editorial_picks','sports_selections','edge_releases','research_feed_posts','community_posts') and (has_table_privilege(current_user,c.oid,'INSERT') or has_table_privilege(current_user,c.oid,'UPDATE') or has_table_privilege(current_user,c.oid,'DELETE') or has_table_privilege(current_user,c.oid,'TRUNCATE'))) and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname in ('publish','publish_nba_research_leg','sports_publish_selection','sports_publish_automated','publish_nba_editorial_zone','oddsmaker_nfl_register','oddsmaker_attest_nba_research','oddsmaker_record_raw_attempt') and has_function_privilege(current_user,p.oid,'EXECUTE')) denied, exists(select 1 from pg_roles r where r.rolname=current_user and current_user=session_user and r.rolcanlogin and not(r.rolsuper or r.rolcreaterole or r.rolcreatedb or r.rolreplication or r.rolbypassrls) and not exists(select 1 from pg_auth_members m where m.member=r.oid) and not exists(select 1 from pg_database d where d.datname=current_database() and d.datdba=r.oid)) restricted_login";
+type Identity={db:string;role:string;session:string;pid:number;version:string;denied:boolean;restricted_login:boolean};
+/** The REAL gate never accepts SET ROLE from an elevated or unrelated login.
+ * Dedicated login itself must have no elevated attributes, memberships (including
+ * non-inheriting SET ROLE grants), DB ownership or publisher capabilities. */
+export async function verifyProtectedDatabaseIdentity(db:Db,execution:Execution,expectedRole:"vq_oddsmaker_shadow_operator"|"vq_oddsmaker_shadow_observer",expectedSession:string){
+ const row=(await db.query<Identity>(identitySql)).rows[0];
+ if(!row||row.db!=="oddsmaker_fixture"||row.role!==expectedRole||row.session!==expectedSession||!Number.isSafeInteger(row.pid)||row.pid<1||!/^17\d{4}$/.test(row.version)||row.denied!==true||
+  (execution==="REAL"&&(expectedSession!==expectedRole||row.session!==row.role||row.restricted_login!==true)))throw Error("ODDSMAKER_SHADOW_DATABASE_ISOLATION");
+ return row;
+}
 const preflightSql="select private.oddsmaker_shadow_preflight($1::uuid,$2::uuid,$3::jsonb,$4::timestamptz,$5::bigint,$6) ok";
 const claimSql="select private.oddsmaker_claim_shadow($1::uuid,$2::jsonb) claim";
 const reserveSql="select private.oddsmaker_reserve_shadow($1::uuid,$2::uuid,$3::integer,$4) credits";
@@ -48,14 +58,13 @@ async function rawBody(response:Response,signal:AbortSignal){
 }
 export async function runProtectedShadowPilot(input:{approval:Signed<Approval>;manifest:Signed<Manifest>;originalBytes:Uint8Array},runtime:Runtime):Promise<{batch:ShadowBatch;quota:Quota|null;receiptHash:string|null}>{
  const a=input.approval.body,m=input.manifest.body,now=Date.parse(runtime.clock());
- if(!Number.isFinite(now)||a.version!=="oddsmaker-shadow-owner/v1"||m.version!=="oddsmaker-shadow-material/v1"||!["OFFLINE_SYNTHETIC","REAL"].includes(a.execution)||m.execution!==a.execution||runtime.mode!==(a.execution==="REAL"?"APPROVED_REAL":"MOCK_ONLY")||(a.execution==="REAL"&&(a.operatorSession===a.observerSession||a.operatorSession==="oddsmaker_fixture_owner"||a.observerSession==="oddsmaker_fixture_owner"))||a.database!=="oddsmaker_fixture"||a.maxCredits!==1||!UUID.test(a.approvalId)||!UUID.test(a.environmentId)||!Number.isSafeInteger(a.policyVersion)||a.policyVersion<1||runtime.owner.principal===runtime.independent.principal||keyHash(runtime.owner.publicKey)===keyHash(runtime.independent.publicKey))throw Error("ODDSMAKER_SHADOW_SCOPE");
+ if(!Number.isFinite(now)||a.version!=="oddsmaker-shadow-owner/v1"||m.version!=="oddsmaker-shadow-material/v1"||!["OFFLINE_SYNTHETIC","REAL"].includes(a.execution)||m.execution!==a.execution||runtime.mode!==(a.execution==="REAL"?"APPROVED_REAL":"MOCK_ONLY")||(a.execution==="REAL"&&(a.operatorSession!=="vq_oddsmaker_shadow_operator"||a.observerSession!=="vq_oddsmaker_shadow_observer"))||a.database!=="oddsmaker_fixture"||a.maxCredits!==1||!UUID.test(a.approvalId)||!UUID.test(a.environmentId)||!Number.isSafeInteger(a.policyVersion)||a.policyVersion<1||runtime.owner.principal===runtime.independent.principal||keyHash(runtime.owner.publicKey)===keyHash(runtime.independent.publicKey))throw Error("ODDSMAKER_SHADOW_SCOPE");
  authentic(input.approval,runtime.owner,approvalBytes(a),now);authentic(input.manifest,runtime.independent,manifestBytes(m),now);
  if(Date.parse(a.expiresAt)>Date.parse(m.expiresAt)||a.manifestHash!==hash(manifestBytes(m))||!(input.originalBytes instanceof Uint8Array)||input.originalBytes.byteLength<1||input.originalBytes.byteLength>MAX_BYTES||hash(input.originalBytes)!==m.material.originalReceiptHash)throw Error("ODDSMAKER_SHADOW_ORIGINAL_CUSTODY");
  const plan=boundShadowPlan([[m.material]]);
  if(plan.length!==1||plan[0].credits!==1||a.scopeHash!==hash(canonical(plan)))throw Error("ODDSMAKER_SHADOW_APPROVAL_SCOPE");
- type Identity={db:string;role:string;session:string;pid:number;version:string;denied:boolean};
- const op=(await runtime.operator.query<Identity>(identitySql)).rows[0],ob=(await runtime.observer.query<Identity>(identitySql)).rows[0];
- if(!op||!ob||op.db!==a.database||ob.db!==a.database||op.role!=="vq_oddsmaker_shadow_operator"||ob.role!=="vq_oddsmaker_shadow_observer"||op.session!==a.operatorSession||ob.session!==a.observerSession||op.pid===ob.pid||!/^17\d{4}$/.test(op.version)||!/^17\d{4}$/.test(ob.version)||op.denied!==true||ob.denied!==true)throw Error("ODDSMAKER_SHADOW_DATABASE_ISOLATION");
+ const op=await verifyProtectedDatabaseIdentity(runtime.operator,a.execution,"vq_oddsmaker_shadow_operator",a.operatorSession),ob=await verifyProtectedDatabaseIdentity(runtime.observer,a.execution,"vq_oddsmaker_shadow_observer",a.observerSession);
+ if(op.pid===ob.pid)throw Error("ODDSMAKER_SHADOW_DATABASE_ISOLATION");
  const pre=[a.environmentId,a.approvalId,JSON.stringify(plan),a.expiresAt,a.policyVersion,a.execution];
  const validate=async(db:Db)=>{const v=(await db.query<{ok:boolean}>(preflightSql,pre)).rows[0];if(v?.ok!==true)throw Error("ODDSMAKER_SHADOW_PREFLIGHT");};
  await validate(runtime.operator);await validate(runtime.observer);
@@ -72,14 +81,23 @@ export async function runProtectedShadowPilot(input:{approval:Signed<Approval>;m
   const visible=(await runtime.observer.query<{ok:boolean}>("select private.oddsmaker_shadow_reservation_seen($1::uuid,$2::uuid,$3) ok",[a.approvalId,claim,plan[0].url])).rows[0]?.ok;
   if(visible!==true)throw Error("ODDSMAKER_SHADOW_RESERVATION_NOT_COMMITTED");observedReservation=true;return result;
  }};
+ const assertDispatchDeadline=(signal:AbortSignal)=>{
+  const current=Date.parse(runtime.clock());
+  if(signal.aborted||!Number.isFinite(current)||current<now||current>=Date.parse(a.expiresAt)||current>=Date.parse(m.material.sourceStartsAt))throw Error("ODDSMAKER_SHADOW_DISPATCH_DEADLINE");
+ };
  const batch=await runApprovedShadowPilot(sql,a.approvalId,[[m.material]],async request=>{
-  if(!observedReservation||dispatched||request.signal.aborted||request.url!==plan[0].url||request.method!=="GET"||request.retry!==0||request.redirect!=="error"||request.secretReference!==REVIEW_SECRET_REFERENCE||Date.parse(runtime.clock())>=Date.parse(a.expiresAt))throw Error("ODDSMAKER_SHADOW_DISPATCH_SCOPE");
+  assertDispatchDeadline(request.signal);
+  if(!observedReservation||dispatched||request.signal.aborted||request.url!==plan[0].url||request.method!=="GET"||request.retry!==0||request.redirect!=="error"||request.secretReference!==REVIEW_SECRET_REFERENCE )throw Error("ODDSMAKER_SHADOW_DISPATCH_SCOPE");
   await validate(runtime.observer);
+  assertDispatchDeadline(request.signal);
   const url=new URL(request.url);
   if(url.protocol!=="https:"||url.hostname!=="api.the-odds-api.com"||url.port||url.username||url.password||url.hash||url.searchParams.has("apiKey")||!/^\/v4\/sports\/(basketball_nba|americanfootball_nfl)\/events\/[a-f0-9]{32}\/odds$/.test(url.pathname))throw Error("ODDSMAKER_SHADOW_PROVIDER_SCOPE");
+  assertDispatchDeadline(request.signal);
   const secret=await runtime.resolveSecret(REVIEW_SECRET_REFERENCE);
+  assertDispatchDeadline(request.signal);
   if(typeof secret!=="string"||!secret.trim()||secret.length>256||request.signal.aborted)throw Error("ODDSMAKER_SHADOW_SECRET");
-  url.searchParams.set("apiKey",secret);dispatched=true;
+  url.searchParams.set("apiKey",secret);
+  assertDispatchDeadline(request.signal);dispatched=true;
   const response=await runtime.fetchOnce(url.href,{method:"GET",redirect:"error",signal:request.signal,headers:{Accept:"application/json"},cache:"no-store"});
   if(response.redirected||response.url!==url.href||request.signal.aborted)throw Error("ODDSMAKER_SHADOW_REDIRECT");
   const raw=await rawBody(response,request.signal),sha=hash(raw),q=quota(response.headers),retrievedAt=runtime.clock();
