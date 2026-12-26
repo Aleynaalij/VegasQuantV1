@@ -7,6 +7,7 @@ import { playerName, type Contract, type Game } from "../../supabase/functions/r
 import { bookQuotes, type Observation } from "../../supabase/functions/result-sync/prices.ts";
 import { breakEven, checkLeg, verdict, bestPrices } from "../../src/lib/leg-rules.ts";
 import type { Scout } from "./scouting";
+import { marketContext, type MarketContext } from "./market-context";
 import { NGS_SOURCE, type NgsContext } from "./ngs.ts";
 
 /** Provider market -> contract metric and the wording the grader parses. */
@@ -38,6 +39,7 @@ export type BoardLeg = {
   position: string | null;
   edge: number;
   scouting?: Scout;
+  marketContext?: MarketContext | null;
 };
 
 /** The published book; its exact line is what members can copy and what grading tracks. */
@@ -129,6 +131,7 @@ export function gameLegs(
       median: h.median,
       position: h.position,
       edge,
+      marketContext: marketContext(c, own, observations, at, game.kickoff),
     };
     const k = `${playerName(c.player)}|${c.metric}`;
     const prior = best.get(k);
@@ -187,6 +190,7 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
   const rate = Math.round((l.cleared / l.sample) * 100);
   const matchup = `${l.game.away_team} @ ${l.game.home_team}`;
   const scout = l.scouting;
+  const watch = l.marketContext;
   return {
     research: true,
     name: l.player,
@@ -199,7 +203,7 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
     quote_observed_at: l.observedAt,
     copy_text: `${l.player} ${l.threshold}+ ${l.market.replace(/^Full game · \d+\+ /, "")}`,
     gambly_url: "https://gambly.com/",
-    why: `Cleared ${l.threshold}+ in ${l.cleared} of the last ${l.sample} games (median ${Math.round(l.median * 10) / 10}${unit(l.metric)}): ${rate}% against the ${be}% this price needs.${l.best ? ` Best price: ${l.best.book} ${signed(l.best.price)}.` : ""}${ngs?.why ? ` ${ngs.why}` : ""}${scout ? ` Scouting research: ${scout.notes.join(" ")}` : ""}`,
+    why: `Cleared ${l.threshold}+ in ${l.cleared} of the last ${l.sample} games (median ${Math.round(l.median * 10) / 10}${unit(l.metric)}): ${rate}% against the ${be}% this price needs.${l.best ? ` Best price: ${l.best.book} ${signed(l.best.price)}.` : ""}${ngs?.why ? ` ${ngs.why}` : ""}${scout ? ` Scouting research: ${scout.notes.join(" ")}` : ""}${watch ? ` Market watch: same-line ${watch.book} price ${signed(watch.priorPrice)} → ${signed(watch.price)} (${watch.direction}; ${signed(watch.breakEvenChangePoints)} percentage points in price break-even). Prior observation ${watch.priorAt}; current ${watch.observedAt}. Price movement is not model confidence.` : l.marketContext === null ? " Market watch: no comparable earlier exact-line quote." : ""}`,
     risk: scout ? scout.risk : BASE_RISK,
     analysis_kind: "RESEARCH_BOARD",
     pick_of_day: false,
@@ -223,6 +227,7 @@ export function candidate(l: BoardLeg, ngs: NgsContext | null = null) {
       source: "nflverse weekly player stats; The Odds API prop snapshots",
       ngs: ngs?.evidence ?? null,
       ...(scout ? {scouting:scout} : {}),
+      ...(l.marketContext !== undefined ? {market_context:l.marketContext} : {}),
     },
   };
 }

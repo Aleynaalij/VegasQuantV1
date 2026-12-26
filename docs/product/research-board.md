@@ -112,3 +112,23 @@ commit. To disable, simply stop invoking the operator block; no schema changes
 to roll back. The automatic schedule is a separate release decision. A no-ready
 result is not a successful publication, and unmapped or stale games are not
 silently fabricated.
+
+### Phase 3: exact-line market watch and opportunity trend
+
+New research legs can describe the immediately preceding FanDuel observation for
+the same game, player, market key, side and exact line, within the existing
+seven-hour quote retrieval window. The market watch shows both observed prices
+and timestamps plus the change in price break-even, not an inferred probability,
+EV, steam signal or causal attribution. It does not alter candidate selection.
+A withdrawn line, ambiguous duplicate, missing prior snapshot or switch between
+standard and alternate markets cannot be represented as a continuous quote.
+No additional odds requests or historical backfill.
+
+Player opportunity now compares the five most recent appearances against the
+preceding five only when both have unique, valid volume rows on the same team in
+the current season. Missing values, trades, duplicate rows and cross-season
+samples remain unavailable, not zero; sample coverage is explicit. This
+describes observed role, never a projected workload. Existing price/form,
+injury hold, weather and official/model gates are unchanged. The existing
+candidate case and structured evidence carry these fields; old posts are not
+rewritten.
