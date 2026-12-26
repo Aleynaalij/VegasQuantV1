@@ -156,7 +156,7 @@ test("NBA negative control: valid live reads still open, wrong event never carri
 
 test("cold null and invalid or future receipts never become ready", () => {
   const key = "nfl:401873140";
-  const responses = [{ok: true, summary: null}, ...(["pre", "in", "post"] as const).flatMap(state => ["", "invalid", new Date(now+1).toISOString()].map(sourceReceivedAt => good({...summary(), state, sourceReceivedAt})))];
+  const responses = [{ok: true, summary: null}, ...(["pre", "in", "post"] as const).flatMap(state => ["", "invalid", new Date(now+1).toISOString()].map(sourceReceivedAt => ({ok: true, summary: {...summary(), state, sourceReceivedAt}})))];
   for (const response of responses) {
     const s = applyHubResponse(initialHub(key), key, "nfl", "401873140", response, now);
     assert.equal(s.status, "unavailable");
