@@ -14,11 +14,11 @@ create table private.oddsmaker_nfl_keys (
 create table private.oddsmaker_nfl_reviews (
  review_id text primary key, kind text not null check(kind in ('candidate_releases','official_picks')),
  original jsonb not null, inventory jsonb not null, outcome text not null check(outcome in ('READY','ALL_HELD','INFRASTRUCTURE_HOLD','UNSUPPORTED')),
- output jsonb, manifest text not null, authorization jsonb, policy jsonb not null,
+ output jsonb, manifest text not null, batch_authorization jsonb, policy jsonb not null,
  expires_at timestamptz, created_at timestamptz not null default clock_timestamp(),
- check((outcome='READY')=(output is not null and authorization is not null and expires_at is not null))
+ check((outcome='READY')=(output is not null and batch_authorization is not null and expires_at is not null))
 );
-create unique index oddsmaker_nfl_batch_id on private.oddsmaker_nfl_reviews((authorization->>'id')) where authorization is not null;
+create unique index oddsmaker_nfl_batch_id on private.oddsmaker_nfl_reviews((batch_authorization->>'id')) where batch_authorization is not null;
 create table private.oddsmaker_nfl_receipts (
  receipt_id text primary key, review_id text not null references private.oddsmaker_nfl_reviews,
  disposition text not null check(disposition in ('SUPPORT','HOLD','CHALLENGE')),
@@ -123,7 +123,7 @@ begin
  exp:=(p->>'expires_at')::timestamptz;
  if exp is null or exp<=clock_timestamp() or exp>(a->>'expiresAt')::timestamptz then raise exception 'ODDSMAKER_EXPIRED'; end if;
  elsif p->'output' is not null or a is not null then raise exception 'ODDSMAKER_WITHHELD_OUTPUT'; end if;
- insert into private.oddsmaker_nfl_reviews(review_id,kind,original,inventory,outcome,output,manifest,authorization,policy,expires_at)
+ insert into private.oddsmaker_nfl_reviews(review_id,kind,original,inventory,outcome,output,manifest,batch_authorization,policy,expires_at)
  values(p->>'review_id',p->>'kind',p->'original',p->'inventory',p->>'outcome',p->'output',p->>'manifest',a,to_jsonb(pol),exp);
  for x in select value from jsonb_array_elements(p->'receipts') loop
  select * into k from private.oddsmaker_nfl_keys where key_id=x->>'key_id' for share;
@@ -171,8 +171,8 @@ begin
  for update;
  if not found or review.policy is distinct from to_jsonb(pol) then raise exception 'ODDSMAKER_MISSING_PERMIT'; end if;
  if (select count(*) from private.oddsmaker_nfl_reviews v where v.kind=tg_table_name and v.outcome='READY' and v.expires_at>clock_timestamp() and v.output=review.output and not exists(select 1 from private.oddsmaker_nfl_publications p where p.review_id=v.review_id))<>1 then raise exception 'ODDSMAKER_AMBIGUOUS_PERMIT'; end if;
- select * into k from private.oddsmaker_nfl_keys where key_id=review.authorization->>'keyId' for share;
- if not found or k.revoked_at is not null or k.fingerprint is distinct from review.authorization->>'keyFingerprint' then raise exception 'ODDSMAKER_BATCH_REVOKED'; end if;
+ select * into k from private.oddsmaker_nfl_keys where key_id=review.batch_authorization->>'keyId' for share;
+ if not found or k.revoked_at is not null or k.fingerprint is distinct from review.batch_authorization->>'keyFingerprint' then raise exception 'ODDSMAKER_BATCH_REVOKED'; end if;
  insert into private.oddsmaker_nfl_publications values(review.review_id,case when tg_table_name='candidate_releases' then new.id end,case when tg_table_name='official_picks' then new.id end);
  for rec in select q.* from private.oddsmaker_nfl_receipts q where q.review_id=review.review_id order by original_index loop
  select * into k from private.oddsmaker_nfl_keys where key_id=rec.key_id for share;
