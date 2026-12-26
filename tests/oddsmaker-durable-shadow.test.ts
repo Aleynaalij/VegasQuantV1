@@ -224,13 +224,30 @@ test("durable producer admission and independent shadow worker: source receipt, 
  const freshBatch:Omit<BatchAuthorization,"signature">={id:randomUUID(),manifest:freshPlan.manifest,reviewerId:"reviewer",keyId:"key",reviewedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+100000).toISOString()};
  const freshAuth={...freshBatch,signature:sign(null,batchAuthorizationBytes(freshBatch),privateKey).toString("base64")};freshContext.now=new Date().toISOString();
  const freshPrepared=prepareNflDatabaseReview(freshInput,freshContext,randomUUID(),freshMaterial.source.sources,freshAuth);assert.equal(freshPrepared.outcome,"READY");
- await register(db,freshPrepared);
  const bound={...serializeBoundPending(freshMaterial.pending),rawDraftId:freshDraft.id};
  for(const altered of [{...bound,pendingHash:"f".repeat(64)},{...bound,pickFingerprints:[...bound.pickFingerprints].reverse()},{...bound,fullPicks:[...bound.fullPicks].reverse()},{...bound,submittedAt:new Date(Date.parse(bound.submittedAt)-1).toISOString()},{...bound,pickFingerprints:bound.pickFingerprints.slice(0,1),fullPicks:bound.fullPicks.slice(0,1)}]){
   await assert.rejects(role(db,"vq_oddsmaker_intake_producer",()=>db.query("select private.oddsmaker_submit_pending($1)",[JSON.stringify(altered)])),/ODDSMAKER_RAW_PENDING_NOT_RECONCILED/);
  }
  await role(db,"vq_oddsmaker_intake_producer",()=>db.query("select private.oddsmaker_submit_pending($1)",[JSON.stringify(bound)]));
  const freshProofs=freshMaterial.reviews.map(x=>prepareBoundProof(freshMaterial.pending,x.pick,x.receipt,x.proof,{...sourcePolicy,version:"3"},new Date().toISOString(),proofRegistry));
+ // Legitimately re-sign an altered rationale under the same receipt ID and exact pick.
+ const changedInput=structuredClone(freshInput);
+ const oldReceipt=changedInput.legs[0].receipt!;
+ const changedReceipt={...oldReceipt,reasoning:"Altered signed rationale"};
+ changedReceipt.signature=sign(null,receiptBytes(changedReceipt),privateKey).toString("base64");
+ changedInput.legs[0].receipt=changedReceipt;
+ const changedPlan=planNflPublication(changedInput,freshContext);
+ const changedBatch={...freshBatch,manifest:changedPlan.manifest};
+ const changedAuth={...changedBatch,signature:sign(null,batchAuthorizationBytes(changedBatch),privateKey).toString("base64")};
+ const changedPrepared=prepareNflDatabaseReview(changedInput,freshContext,randomUUID(),freshMaterial.source.sources,changedAuth);
+ assert.equal(changedPrepared.outcome,"READY");
+ assert.equal(changedPrepared.receipts[0].effective_expires_at,freshPrepared.receipts[0].effective_expires_at);
+ await db.exec("set role vq_oddsmaker_nfl_verifier;begin");
+ try{
+  await db.query("select private.oddsmaker_nfl_register($1)",[JSON.stringify(changedPrepared)]);
+  await assert.rejects(db.query("select private.oddsmaker_link_nfl_pending($1,$2,$3)",[freshDraft.id,changedPrepared.review_id,JSON.stringify(freshProofs)]),/ODDSMAKER_RAW_DECISION_RECEIPT_MISMATCH/);
+ }finally{await db.exec("rollback;reset role");}
+ await register(db,freshPrepared);
  await role(db,"vq_oddsmaker_nfl_verifier",()=>db.query("select private.oddsmaker_link_nfl_pending($1,$2,$3)",[freshDraft.id,freshPrepared.review_id,JSON.stringify(freshProofs)]));
  await insert(db,freshPrepared.output);
  await assert.rejects(insert(db,freshPrepared.output,"on conflict do nothing"),/ODDSMAKER_EXISTING_PUBLICATION/);
@@ -324,12 +341,21 @@ test("NBA exact raw materialization positive, unrelated signed pick/source/princ
  const prepared=prepareNbaResearchAttestation({payload:fresh.payload,original:fresh.s,latest:fresh.s,receipt,trustedContext:{enabled:true,publisherId:"nba-research-publisher",now:new Date().toISOString(),maxQuoteAgeMs:900000,maxAvailabilityAgeMs:900000,maxReceiptAgeMs:900000,maxEvidenceAgeMs:900000,consumedReceiptIds:new Set(),reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])}});
  if(!prepared.ok)throw Error(prepared.reason);
  const [data,subject,obs,key,bytes,sig,avail]=prepared.sql;
- await role(db,"vq_oddsmaker_verifier",()=>db.query("select private.oddsmaker_attest_nba_research($1,$2,$3,$4,decode($5,'base64'),decode($6,'base64'),$7)",[data,subject,obs,key,bytes.toString("base64"),sig.toString("base64"),avail]));
  const rpc=()=>role(db,"service_role",()=>db.query("select private.publish_nba_research_leg($1)",[JSON.stringify(fresh.payload)]));
- await assert.rejects(rpc(),/ODDSMAKER_PENDING_LINK_MISSING/);
  await role(db,"vq_oddsmaker_intake_producer",()=>db.query("select private.oddsmaker_submit_pending($1)",[JSON.stringify({...serializeBoundPending(material.pending),rawDraftId:fresh.id})]));
  const rawOutcome=(await db.query<{name:string;evidence:Record<string,unknown>}>("select outcome name,evidence from private.oddsmaker_producer_draft_outcomes where draft_id=$1",[fresh.id])).rows[0];
  const linked=prepareRawEnforcementProofs(draft,material.pending,material.reviews,{...sourcePolicy,version:"4"},proofRegistry,"REAL",rawOutcome)[0];
+ const changedReceipt={...receipt,reasoning:"Altered signed rationale",evidence:receipt.evidence.map((e,i)=>i===2?{...e,sha256:"e".repeat(64)}:e)};
+ changedReceipt.signature=sign(null,receiptBytes(changedReceipt),privateKey).toString("base64");
+ assert.throws(()=>prepareRawEnforcementProofs(draft,material.pending,[{pick,receipt:changedReceipt,proof}],{...sourcePolicy,version:"4"},proofRegistry,"REAL",rawOutcome),/ODDSMAKER_RAW_ENFORCEMENT_PROOF/);
+ const changedBytes=receiptBytes(changedReceipt).toString("base64");
+ await db.exec("set role vq_oddsmaker_verifier;begin");
+ try{
+  await db.query("select private.oddsmaker_attest_nba_research($1,$2,$3,$4,decode($5,'base64'),decode($6,'base64'),$7)",[data,subject,obs,key,changedBytes,changedReceipt.signature,avail]);
+  await assert.rejects(db.query("select private.oddsmaker_link_nba_pending($1,$2,$3)",[fresh.id,receipt.receiptId,JSON.stringify(linked)]),/ODDSMAKER_RAW_DECISION_RECEIPT_MISMATCH/);
+ }finally{await db.exec("rollback;reset role");}
+ await role(db,"vq_oddsmaker_verifier",()=>db.query("select private.oddsmaker_attest_nba_research($1,$2,$3,$4,decode($5,'base64'),decode($6,'base64'),$7)",[data,subject,obs,key,bytes.toString("base64"),sig.toString("base64"),avail]));
+ await assert.rejects(rpc(),/ODDSMAKER_PENDING_LINK_MISSING/);
  assert.throws(()=>prepareRawEnforcementProofs(draft,material.pending,material.reviews,{...sourcePolicy,version:"4"},proofRegistry,"OFFLINE_SYNTHETIC",rawOutcome),/ODDSMAKER_RAW_ENFORCEMENT_SCOPE/);
  assert.throws(()=>prepareRawEnforcementProofs({...draft,expiresAt:new Date(Date.now()-1).toISOString()},material.pending,material.reviews,{...sourcePolicy,version:"4"},proofRegistry,"REAL",rawOutcome),/ODDSMAKER_RAW_ENFORCEMENT_SCOPE/);
  const sameUpstream={...proof,evidence:proof.evidence.map(e=>e.role==="MARKET"?{...e,classification:"SAME_UPSTREAM_RECHECK" as const}:e)};
