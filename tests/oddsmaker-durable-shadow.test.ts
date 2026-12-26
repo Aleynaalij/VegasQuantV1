@@ -278,6 +278,13 @@ test("actual NBA RPC payload and official manual request capture, real admin/rou
  assert.equal(result.held,2);assert.equal(result.publication_attempts,0);
  assert.equal(await count(db,"public.official_picks"),0);assert.equal(await count(db,"public.nba_research_legs"),0);
  assert.equal(await count(db,"private.oddsmaker_producer_draft_outcomes"),2);
+ // Actual official RPC in enforce mode: no exact permit means explicit denial,
+ // not a leaked SELECT INTO STRICT no-data exception or partial receipt/write.
+ await db.exec("update private.oddsmaker_intake_policy set mode='ENFORCE',version=3;update private.oddsmaker_nfl_policy set mode='ENFORCE',version=2");
+ const tables=["public.official_picks","private.oddsmaker_exact_requests","private.publish_receipts","public.audit_events","private.push_deliveries","public.edge_releases"];
+ const before=await Promise.all(tables.map(x=>count(db,x)));
+ await assert.rejects(callOfficial(db,o.row,o.request),/ODDSMAKER_MISSING_PERMIT/);
+ assert.deepEqual(await Promise.all(tables.map(x=>count(db,x))),before);
  }finally{await db.close();}
 });
 
@@ -486,7 +493,7 @@ test("native PostgreSQL two-session actual writer and rollback acceptance",{skip
   // materialization, so an unlinked request must roll back all legacy side effects.
   const official=await officialFixture(db);
   const beforeOfficial=await Promise.all(["public.official_picks","private.oddsmaker_exact_requests","private.publish_receipts","public.audit_events","private.push_deliveries","public.edge_releases"].map(t=>count(observe,t)));
-  await assert.rejects(callOfficial(db,official.row,official.request),/ODDSMAKER_/);
+  await assert.rejects(callOfficial(db,official.row,official.request),/ODDSMAKER_MISSING_PERMIT/);
   assert.deepEqual(await Promise.all(["public.official_picks","private.oddsmaker_exact_requests","private.publish_receipts","public.audit_events","private.push_deliveries","public.edge_releases"].map(t=>count(observe,t))),beforeOfficial);
   // OFF preserves existing same-request RPC replay. This is a compatibility test,
   // not approval to enable legacy publication or claim enforced official coverage.
