@@ -40,5 +40,10 @@ test("empty states and times read correctly", () => {
   const fear = read("src/components/vegas-fear.tsx");
   assert.match(fear, /kickoff\(Date\.parse\(item\.start\)\)/);
   assert.match(read("src/components/membership.tsx"), /dateStyle: "medium", timeStyle: "short" \}\)\} ET/);
-  assert.match(read("src/components/sport/nhl-dashboard.tsx"), /hasn’t posted NHL player props/);
+  const nhl = read("src/components/sport/nhl-dashboard.tsx");
+  assert.match(nhl, /const coverage = allowed \? nhlFinderCoverageText\(/);
+  assert.doesNotMatch(nhl, /hasn’t posted NHL player props/);
+  const coverage = read("src/lib/nhl-finder-coverage.ts");
+  assert.match(coverage, /current displayed FanDuel props/);
+  assert.match(coverage, /Coverage incomplete/);
 });

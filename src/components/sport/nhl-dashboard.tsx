@@ -10,6 +10,7 @@ import { isLiveStatus, isDoneStatus } from "@/lib/desk-stats";
 import { gameMarkets, marketLine, sportFace, isStale } from "@/lib/sport-page";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
+import { nhlFinderCoverageText } from "@/lib/nhl-finder-coverage";
 import {
   finderRows,
   easternDay,
@@ -498,6 +499,11 @@ export default function NhlDashboard({
         : [],
     [allowed, chosen, games, scorers, failed, model, clock],
   );
+  const coverage = allowed ? nhlFinderCoverageText(
+    (chosen ? [chosen] : games).filter(g => openGame(g, clock)).map(g => g.id),
+    rows,
+    { scorer: failed ? "failed" : scorers === null ? "pending" : "ready", roster: model.failed ? "failed" : !model.ready ? "pending" : "ready" },
+  ) : "";
   const host = mounted && document.getElementById("nhl-search");
   const date = mounted && document.getElementById("nhl-date");
   const context = error
@@ -545,6 +551,7 @@ export default function NhlDashboard({
           Show slip ({active.length})
         </button>
       )}
+      {coverage && rows.length > 0 && <p role="status" className="tabular-nums">{coverage}</p>}
       <div className={s.grid} aria-busy={!page && !error}>
         <Finder
           key={selection + ":" + query}
@@ -561,12 +568,9 @@ export default function NhlDashboard({
                 ? "Loading props…"
                 : !page.access
                   ? "Sign in with research access to view props."
-                  : !model.ready && !model.failed
-                    ? "Loading player data…"
-                    : !rows.length
-                      ? // Not a filter result: nothing is posted yet (an off day or early morning).
-                        "FanDuel hasn’t posted NHL player props for the next games yet. They usually appear on game day."
-                      : ""
+                  : !rows.length
+                    ? coverage
+                    : ""
           }
         />
         {game && <Match game={game} page={allowed} now={clock} />}
