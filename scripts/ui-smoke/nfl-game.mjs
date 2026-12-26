@@ -51,7 +51,7 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
   // Synthetic guest and member projections differ: only members get provider_id
   // and stored receipts. This scope runs on both Burgundy widths.
   if (weatherOnly) {
-    const at = new Date("2026-12-26T16:00:00Z");
+    const at = new Date("2026-12-25T04:45:00Z");
     const kickoff = "2026-12-25T01:15:00Z";
     const provider = "401873140";
     const dated = {
@@ -66,6 +66,7 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       const p = await scope.newPage();
       await p.clock.setFixedTime(at);
       let historyReads = 0;
+      let phase = held ? "hold" : "final";
       await p.route("**/rest/v1/rpc/desk_data*", async route => {
         const response = await route.fetch();
         const data = await response.json();
@@ -87,12 +88,15 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       await p.route("**/api/live?*", route => {
         const q = new URL(route.request().url()).searchParams;
         return route.fulfill({json:q.get("scope")==="week" ? {
-          sport:"nfl",scope:"week",weekStart:Date.parse("2026-12-22T17:00Z"),holds:held ? [{id:provider,starts:[kickoff],away:dated.away_team,home:dated.home_team}] : [],games:held ? [] : [
+          sport:"nfl",scope:"week",weekStart:Date.parse("2026-12-22T17:00Z"),holds:phase === "hold" ? [{id:provider,starts:[kickoff],away:dated.away_team,home:dated.home_team}] : [],games:phase !== "final" ? [] : [
             {id:provider,start:kickoff,state:"post",detail:"Final",
               away:{name:dated.away_team,abbreviation:"HOU",score:17},
               home:{name:dated.home_team,abbreviation:"PHI",score:13}}
           ]
-        } : {sport:"nfl",games:held ? [{id:provider,start:kickoff,state:"in",detail:"Q4",away:{name:dated.away_team,abbreviation:"HOU",score:17},home:{name:dated.home_team,abbreviation:"PHI",score:13}}] : []}});
+        } : {sport:"nfl",games:[
+          {id:provider,start:kickoff,state:held ? "in" : "post",detail:held ? "Q4" : "Final",away:{name:dated.away_team,abbreviation:"HOU",score:17},home:{name:dated.home_team,abbreviation:"PHI",score:13}},
+          {id:"999999",start:kickoff,state:"in",detail:"Q3",away:{name:"Buffalo Bills",abbreviation:"BUF",score:10},home:{name:"Miami Dolphins",abbreviation:"MIA",score:7}}
+        ]}});
       });
       await p.goto(base + "/nfl?tab=games&game="+dated.slug);
       const card = p.getByRole("region",{name:"Weekly matchups"}).getByRole("button",{name:/Houston Texans at Philadelphia Eagles/});
@@ -103,6 +107,25 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
       } else {
         await card.getByText(member ? "20–13 · Over 31.5" : "17–13",{exact:true}).waitFor();
         assert.match(await card.innerText(), /\bFINAL\b/i);
+      }
+      const strip = p.getByRole("region", {name:"Live scores",exact:true});
+      await strip.getByLabel("Buffalo Bills 10",{exact:true}).waitFor();
+      assert.equal(await strip.getByLabel("Houston Texans 17",{exact:true}).count(), 0);
+      if (!member && !held) {
+        const refreshWeek = async (next) => {
+          phase = next;
+          const fetched = p.waitForResponse(r => new URL(r.url()).searchParams.get("scope") === "week");
+          await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+          await fetched;
+        };
+        await refreshWeek("omitted");
+        await card.getByText("Result unavailable",{exact:true}).waitFor();
+        assert.equal(await strip.getByLabel("Houston Texans 17",{exact:true}).count(), 0);
+        await refreshWeek("hold");
+        await card.getByText("Result unavailable",{exact:true}).waitFor();
+        await refreshWeek("final");
+        await card.getByText("17–13",{exact:true}).waitFor();
+        assert.equal(await strip.getByLabel("Houston Texans 17",{exact:true}).count(), 0);
       }
       if (!member) {
         assert.equal(historyReads,0,"guest must never request protected history");

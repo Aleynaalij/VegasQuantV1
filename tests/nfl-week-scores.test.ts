@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   nflWeekScoreWindow,
   parseNflWeekFinals,
-  parseNflWeekCoverage, isNflWeekCoverage, mergeNflWeekCoverage, nflWeekHeld,
+  parseNflWeekCoverage, isNflWeekCoverage, mergeNflWeekCoverage, nflWeekHeld, nflDeskStripScore,
   nflDeskScore,
   exactNflScore,
   nflWeekDates,
@@ -190,4 +190,16 @@ test("a missing prior final or hold stays held until an explicit verified final 
   assert.deepEqual(mergeNflWeekCoverage(held,verified),verified);
   const other = {...game,provider_id:"123",away_team:"Other Away",home_team:"Other Home"};
   assert.equal(nflWeekHeld(other,held.holds,[],now),false);
+});
+
+
+test("the generic strip cannot contradict a canonical final or held game", () => {
+  const final = parseNflWeekFinals({events:[fixture()]},now)[0];
+  const correction = {...final, away:{...final.away, score:20}};
+  const staleLive = {...final,state:"in" as const};
+  const desk = [{game,blocked:false,score:correction}];
+  assert.equal(nflDeskStripScore(final,[],desk,now),false);
+  assert.equal(nflDeskStripScore(staleLive,[],desk,now),false);
+  assert.equal(nflDeskStripScore(final,[],[{game,blocked:true}],now),false);
+  assert.equal(nflDeskStripScore({...staleLive,id:"999",away:{...staleLive.away,name:"Other Away"}},[],desk,now),true);
 });

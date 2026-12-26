@@ -157,6 +157,14 @@ export function nflWeekHeld(game: MatchupGame, holds: NflWeekHold[], live: LiveG
       key(h.away) === key(game.away_team) && key(h.home) === key(game.home_team)));
 }
 
+/** A canonical desk final owns its result on this surface; never render a
+ * duplicate ordinary scoreboard result (live OR final) beside it. */
+export function nflDeskStripScore(candidate: LiveGame, holds: NflWeekHold[],
+  desk: {game: MatchupGame; blocked: boolean; score?: LiveGame}[], now: number) {
+  return !holds.some(h => h.id === candidate.id) && !desk.some(({game, blocked, score}) =>
+    (blocked || score?.state === "post") && !!exactNflScore(game, [candidate], now));
+}
+
 /** Public weekly scores are separate from the ordinary live feed and member odds.
  * Stored finals must already have passed storedFinal's canonical provenance gate. */
 export function nflDeskScore(

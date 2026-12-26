@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { finalLine, storedFinalState, pregameTotal } from "@/lib/nfl-finals";
 import type { LiveGame } from "@/lib/live-scores";
-import { nflDeskScore, nflWeekScoreWindow, exactNflScore, nflWeekHeld, isNflWeekCoverage, mergeNflWeekCoverage, type NflWeekCoverage } from "@/lib/nfl-week-scores";
+import { nflDeskScore, nflWeekScoreWindow, nflDeskStripScore, nflWeekHeld, isNflWeekCoverage, mergeNflWeekCoverage, type NflWeekCoverage } from "@/lib/nfl-week-scores";
 import {
   searchMatchup,
   type MatchupAnalysis,
@@ -466,9 +466,7 @@ export default function NflSlate({
             ...fixture(x),
             href: "/matchups/" + x.slug,
           }))}
-          filterScore={(candidate) => !weekFinals.holds.some(h => h.id === candidate.id) &&
-            !games.some(({game, blocked, score}) =>
-              (blocked || (candidate.state === "in" && score?.state === "post")) && !!exactNflScore(game, [candidate], now))}
+          filterScore={(candidate) => nflDeskStripScore(candidate, weekFinals.holds, games, now)}
           onScores={setScores}
         />
       </SectionBoundary>
