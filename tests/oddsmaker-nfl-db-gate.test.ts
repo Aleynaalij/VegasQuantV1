@@ -94,6 +94,20 @@ test("NFL disposable SQL boundary: OFF, exact signed mixed subset, withholding, 
  assert.equal(await count(db,"public.fixture_outbox"),2);
  await assert.rejects(insert(db,mixed.prepared.output,"on conflict do nothing"),/ODDSMAKER_EXISTING_PUBLICATION/);
  assert.equal(await count(db,"public.fixture_before"),2);
+ // The nullable leaf must resolve the locked stage before sport classification,
+ // even when the original physical key would have produced a no-op.
+ const fallback={...mixed.input.release,candidates:mixed.input.release.candidates.map(row=>({...row,game_id:null}))};
+ await assert.rejects(insert(db,fallback,"on conflict do nothing"),/ODDSMAKER_EXISTING_PUBLICATION/);
+ await assert.rejects(insert(db,{...fallback,stage_id:randomUUID(),publication_key:randomUUID()}),/ODDSMAKER_UNKNOWN_STAGE_GAME/);
+ await db.exec("begin isolation level repeatable read");
+ try{
+  await assert.rejects(insert(db,fallback,"on conflict do nothing"),/ODDSMAKER_UNSAFE_SNAPSHOT/);
+ }finally{await db.exec("rollback");}
+ await db.exec("begin isolation level serializable");
+ try{
+  await assert.rejects(insert(db,mixed.prepared.output,"on conflict do nothing"),/ODDSMAKER_UNSAFE_SNAPSHOT/);
+ }finally{await db.exec("rollback");}
+ assert.equal(await count(db,"public.fixture_before"),2);
  const held=await fixture(db,["HOLD","CHALLENGE"]);await register(db,held.prepared);
  assert.equal(held.prepared.outcome,"ALL_HELD");assert.equal(await count(db,"private.oddsmaker_nfl_reviews"),2);
  assert.equal(await count(db,"private.oddsmaker_nfl_consumption"),1);
