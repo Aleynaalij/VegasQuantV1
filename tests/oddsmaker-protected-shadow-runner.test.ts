@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,randomUUID,sign} from "node:crypto";
 import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
-import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity} from "../scripts/oddsmaker/protected-shadow-runner.ts";
 const now="2026-12-26T20:00:00.000Z",tip="2026-12-26T21:00:00.000Z",expires="2026-12-26T20:10:00.000Z";
 const sha=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
 const canonical=(v:unknown):string=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical((v as Record<string,unknown>)[k])).join(",")+"}";
@@ -15,12 +15,12 @@ function fixture(){
  const approval={version:"oddsmaker-shadow-owner/v1" as const,principal:"owner",approvalId:randomUUID(),environmentId:randomUUID(),database:"oddsmaker_fixture" as const,execution:"OFFLINE_SYNTHETIC" as const,operatorSession:"fixture-op",observerSession:"fixture-obs",policyVersion:2,manifestHash:sha(manifestBytes(manifest)),scopeHash:sha(canonical(plan)),issuedAt:now,expiresAt:expires,maxCredits:1 as const};
  return {input:{approval:{body:approval,signature:sign(null,approvalBytes(approval),key1.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,manifestBytes(manifest),key2.privateKey).toString("base64")},originalBytes:original},plan};
 }
-function mock(f=fixture(),opts:{uncommitted?:boolean;quota?:string|null;wrongRole?:boolean;redirect?:boolean;wrongCost?:boolean;failedCustody?:boolean;changedCounts?:boolean}={}){
- const calls:string[]=[],committed:string[]=[],claim=randomUUID();let pending="",dispatch=0,retained=0,secretReads=0;
+function mock(f=fixture(),opts:{uncommitted?:boolean;quota?:string|null;wrongRole?:boolean;redirect?:boolean;wrongCost?:boolean;failedCustody?:boolean;changedCounts?:boolean;latePreflight?:boolean;lateSecret?:boolean;restrictedLogin?:boolean;dedicatedLogin?:boolean}={}){
+ const calls:string[]=[],committed:string[]=[],claim=randomUUID();let pending="",dispatch=0,retained=0,secretReads=0,clockNow=now;
  const db=(role:"operator"|"observer")=>({async query<T=Record<string,unknown>>(s:string,p?:readonly unknown[]):Promise<{rows:T[]}>{
   calls.push(role+":"+s.slice(0,22));let row:unknown;
-  if(s.includes("current_database() db"))row={db:"oddsmaker_fixture",role:opts.wrongRole&&role==="operator"?"service_role":"vq_oddsmaker_shadow_"+role,session:role==="operator"?"fixture-op":"fixture-obs",pid:role==="operator"?101:102,version:"170012",denied:true};
-  else if(s.includes("shadow_preflight"))row={ok:true};
+  if(s.includes("current_database() db"))row={db:"oddsmaker_fixture",role:opts.wrongRole&&role==="operator"?"service_role":"vq_oddsmaker_shadow_"+role,session:opts.dedicatedLogin?"vq_oddsmaker_shadow_"+role:role==="operator"?"fixture-op":"fixture-obs",restricted_login:opts.restrictedLogin===true,pid:role==="operator"?101:102,version:"170012",denied:true};
+  else if(s.includes("shadow_preflight")){if(opts.latePreflight&&role==="observer"&&committed.includes("reserve"))clockNow=expires;row={ok:true};}
   else if(s.includes("shadow_counts"))row={counts:opts.changedCounts&&dispatch?[1,0,0,0,0]:[0,0,0,0,0]};
   else if(s==="BEGIN")pending="";
   else if(s==="COMMIT"){committed.push(pending);pending="";}
@@ -31,8 +31,8 @@ function mock(f=fixture(),opts:{uncommitted?:boolean;quota?:string|null;wrongRol
   else throw Error("UNEXPECTED_SQL");
   return {rows:row?[row as T]:[]};
  }});
- const runtime={mode:"MOCK_ONLY" as const,operator:db("operator"),observer:db("observer"),owner:{principal:"owner",publicKey:key1.publicKey},independent:{principal:"independent",publicKey:key2.publicKey},clock:()=>now,
- async resolveSecret(ref:string){assert.equal(ref,"ODDS_API_REVIEWER_SECRET");assert(committed.includes("reserve"));secretReads++;return "fixture-secret-not-real";},
+ const runtime={mode:"MOCK_ONLY" as const,operator:db("operator"),observer:db("observer"),owner:{principal:"owner",publicKey:key1.publicKey},independent:{principal:"independent",publicKey:key2.publicKey},clock:()=>clockNow,
+ async resolveSecret(ref:string){assert.equal(ref,"ODDS_API_REVIEWER_SECRET");assert(committed.includes("reserve"));secretReads++;if(opts.lateSecret)clockNow=expires;return "fixture-secret-not-real";},
  async fetchOnce(url:string,init:RequestInit){assert(committed.includes("reserve"));assert.equal(init.method,"GET");assert.equal(init.redirect,"error");assert.equal(new URL(url).searchParams.get("apiKey"),"fixture-secret-not-real");dispatch++;
  const m=f.input.manifest.body.material,raw=JSON.stringify({id:m.providerEventId,sport_key:"basketball_nba",home_team:m.home,away_team:m.away,commence_time:m.sourceStartsAt,bookmakers:[{key:m.sourceBook,markets:[{key:"player_points_alternate",last_update:now,outcomes:[{name:"Over",description:m.athleteName,point:11.5,price:-175}]}]}]});
  const headers=new Headers({"x-requests-used":"10","x-requests-remaining":"90"});if(opts.quota!==null)headers.set("x-requests-last",opts.wrongCost?"2":opts.quota??"1");
@@ -67,4 +67,21 @@ test("missing or over-budget quota, redirect, failed private custody and publica
   const m=mock(f,opts),r=await runProtectedShadowFixture(f.input,m.runtime);assert.equal(r.batch.receipts[0].disposition,"HOLD");assert.equal(r.batch.publisherPermit,false);assert.equal(m.stats().dispatch,1);
  }
  const changed=mock(f,{changedCounts:true});await assert.rejects(runProtectedShadowFixture(f.input,changed.runtime),/PUBLICATION_CHANGED/);assert.equal(changed.stats().dispatch,1);
+});
+
+test("approval expiry crosses awaited preflight or secret read: committed debit remains, zero outbound",async()=>{
+ const f=fixture();
+ for(const opts of [{latePreflight:true},{lateSecret:true}]){
+  const m=mock(f,opts),r=await runProtectedShadowFixture(f.input,m.runtime);
+  assert.equal(r.batch.receipts[0].disposition,"HOLD");assert.equal(r.batch.publisherPermit,false);
+  assert.deepEqual(m.committed,["claim","reserve"]);assert.equal(m.stats().dispatch,0);assert.equal(m.stats().secretReads,opts.lateSecret?1:0);
+ }
+});
+test("REAL role preflight refuses SET ROLE/elevated membership; exact dedicated restricted login accepted",async()=>{
+ const f=fixture(),elevated=mock(f),denied=mock(f,{dedicatedLogin:true,restrictedLogin:false}),good=mock(f,{dedicatedLogin:true,restrictedLogin:true});
+ await assert.rejects(verifyProtectedDatabaseIdentity(elevated.runtime.operator,"REAL","vq_oddsmaker_shadow_operator","fixture-op"),/DATABASE_ISOLATION/);
+ await assert.rejects(verifyProtectedDatabaseIdentity(denied.runtime.operator,"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator"),/DATABASE_ISOLATION/);
+ const op=await verifyProtectedDatabaseIdentity(good.runtime.operator,"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator");
+ const ob=await verifyProtectedDatabaseIdentity(good.runtime.observer,"REAL","vq_oddsmaker_shadow_observer","vq_oddsmaker_shadow_observer");
+ assert.notEqual(op.pid,ob.pid);assert.equal(good.stats().dispatch,0);
 });
