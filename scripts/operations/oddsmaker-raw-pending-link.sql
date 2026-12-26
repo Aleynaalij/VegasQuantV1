@@ -54,7 +54,7 @@ begin
 end $$;
 
 create function private.oddsmaker_require_raw_pending() returns trigger language plpgsql security definer set search_path='' as $$
-declare p private.oddsmaker_pending; raw private.oddsmaker_producer_drafts; pol private.oddsmaker_intake_policy; e jsonb; actual_proofs jsonb;
+declare p private.oddsmaker_pending; raw private.oddsmaker_producer_drafts; pol private.oddsmaker_intake_policy; e jsonb; actual_proofs jsonb; actual_receipts jsonb; expected_receipt jsonb; actual_receipt jsonb; idx integer;
 begin
  select * into p from private.oddsmaker_pending where id=new.pending_id for share;
  select * into raw from private.oddsmaker_producer_drafts where draft_id=p.raw_draft_id for share;
@@ -65,6 +65,20 @@ begin
  e:=private.oddsmaker_current_raw_review(raw,pol,jsonb_build_object('id',p.id,'kind',p.kind,'publisher',p.submitted_by,'submittedAt',p.submitted_at,'payload',p.payload,'pendingHash',p.pending_hash,'fullPicks',p.full_picks,'pickFingerprints',to_jsonb(p.pick_fingerprints)));
  actual_proofs:=case when p.kind='nba_research_legs' then jsonb_build_array(new.proof) else new.proof end;
  if actual_proofs is distinct from e->'proofs' then raise exception 'ODDSMAKER_RAW_REVIEW_PROOF_MISMATCH';end if;
+ -- Compare exact decision receipt bytes and signature, not just source proof or receipt ID.
+ if p.kind='nba_research_legs' then
+  select jsonb_build_array(jsonb_build_object('receiptId',r.receipt_id,'signedBytes',encode(r.signed_receipt,'base64'),'signature',encode(r.signature,'base64'))) into actual_receipts from private.oddsmaker_nba_permits r where r.receipt_id=new.nba_receipt_id;
+ else
+  select jsonb_agg(jsonb_build_object('receiptId',r.receipt_id,'signedBytes',r.signed_bytes,'signature',r.signature) order by r.original_index) into actual_receipts from private.oddsmaker_nfl_receipts r where r.review_id=new.nfl_review_id;
+ end if;
+ if jsonb_array_length(actual_receipts) is distinct from jsonb_array_length(e->'decisionReceipts') then raise exception 'ODDSMAKER_RAW_DECISION_RECEIPT_MISMATCH';end if;
+ for expected_receipt,idx in select value,(ordinality-1)::int from jsonb_array_elements(e->'decisionReceipts') with ordinality loop
+  actual_receipt:=actual_receipts->idx;
+  if expected_receipt->>'receiptId' is distinct from actual_receipt->>'receiptId'
+   or decode(expected_receipt->>'signedBytes','base64') is distinct from decode(actual_receipt->>'signedBytes','base64')
+   or decode(expected_receipt->>'signature','base64') is distinct from decode(actual_receipt->>'signature','base64')
+   then raise exception 'ODDSMAKER_RAW_DECISION_RECEIPT_MISMATCH';end if;
+ end loop;
  if new.effective_expires_at>raw.expires_at then raise exception 'ODDSMAKER_RAW_REVIEW_EXPIRES';end if;
  return new;
 end $$;
