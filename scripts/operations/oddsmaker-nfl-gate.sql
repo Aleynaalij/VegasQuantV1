@@ -197,11 +197,12 @@ end $$;
 -- The existing uniqueness constraints still arbitrate concurrent inserts; full two-session
 -- no-op behavior is a release blocker (an ordinary conflict cannot consume an AFTER receipt).
 create function private.oddsmaker_nfl_conflict_guard() returns trigger language plpgsql security definer set search_path='' as $$
-declare p private.oddsmaker_nfl_policy; r jsonb:=to_jsonb(new); is_nfl boolean; lock_key bigint;
+declare p private.oddsmaker_nfl_policy; r jsonb:=to_jsonb(new); is_nfl boolean; lock_key bigint; fallback_game uuid;
 begin
  select * into p from private.oddsmaker_nfl_policy where singleton for share;
  if not found then raise exception 'ODDSMAKER_POLICY_MISSING'; end if;
  if p.mode='OFF' then return new; end if;
+ if current_setting('transaction_isolation') is distinct from 'read committed' then raise exception 'ODDSMAKER_UNSAFE_SNAPSHOT'; end if;
  -- Serialize both physical unique keys across all candidate/official writers in ENFORCE.
  -- Deterministic key order avoids inversion; collisions only over-serialize.
  for lock_key in select distinct hashtextextended(tg_table_name||':'||v,0) from unnest(array['id:'||new.id::text,
@@ -209,11 +210,19 @@ begin
  perform pg_advisory_xact_lock(lock_key);
  end loop;
  if tg_table_name='candidate_releases' then
- perform g.id from jsonb_array_elements(r->'candidates') c join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,(select game_id from public.challenge_stages where id=(r->>'stage_id')::uuid)) order by g.id for share of g;
- select exists(select 1 from jsonb_array_elements(r->'candidates') c join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,(select game_id from public.challenge_stages where id=(r->>'stage_id')::uuid)) where upper(g.sport)='NFL') into is_nfl;
+ -- The existing gate resolves nullable leaf game_id via the stage. Freeze that
+ -- mapping before the first sport classification (and through the AFTER trigger).
+ if exists(select 1 from jsonb_array_elements(r->'candidates') c where nullif(c->>'game_id','') is null) then
+  select s.game_id into fallback_game from public.challenge_stages s where s.id=(r->>'stage_id')::uuid for share;
+  if not found or fallback_game is null then raise exception 'ODDSMAKER_UNKNOWN_STAGE_GAME'; end if;
+ end if;
+ perform g.id from jsonb_array_elements(r->'candidates') c join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,fallback_game) order by g.id for share of g;
+ if exists(select 1 from jsonb_array_elements(r->'candidates') c left join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,fallback_game) where g.id is null or g.sport is null) then raise exception 'ODDSMAKER_UNKNOWN_SPORT'; end if;
+ select exists(select 1 from jsonb_array_elements(r->'candidates') c join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,fallback_game) where upper(g.sport)='NFL') into is_nfl;
  if is_nfl and exists(select 1 from public.candidate_releases where id=new.id or publication_key=new.publication_key) then raise exception 'ODDSMAKER_EXISTING_PUBLICATION'; end if;
  else
- perform g.id from public.games g where g.id=new.game_id for share;
+ perform g.id from public.games g where g.id=new.game_id and g.sport is not null for share;
+ if not found then raise exception 'ODDSMAKER_UNKNOWN_SPORT'; end if;
  select exists(select 1 from public.games g where g.id=new.game_id and upper(g.sport)='NFL') into is_nfl;
  if is_nfl and exists(select 1 from public.official_picks where id=new.id or stage_id=new.stage_id) then raise exception 'ODDSMAKER_EXISTING_PUBLICATION'; end if;
  end if;
