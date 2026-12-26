@@ -28,7 +28,7 @@ test("producer OFF preserves exact callback; shadow admission, bounded worker an
 });
 test("durable raw draft roles, immutable outcome and unresolved queue reconcile late admission",async()=>{
  const db=new PGlite();try{
- await db.exec("create role anon;create role authenticated;create role service_role;create role vq_oddsmaker_nfl_verifier;create schema private;");
+ await db.exec("create role anon;create role authenticated;create role service_role;create role vq_oddsmaker_nfl_verifier;create role vq_oddsmaker_verifier;create schema private;");
  await db.exec(readFileSync(new URL("../scripts/operations/oddsmaker-private-intake.sql",import.meta.url),"utf8"));
  await db.exec(readFileSync(new URL("../scripts/operations/oddsmaker-raw-producer-inbox.sql",import.meta.url),"utf8"));
  const submit=async(p:unknown)=>(await db.query<{id:string}>("select private.oddsmaker_admit_raw_draft($1,$2) id",[JSON.stringify(p),JSON.stringify({unverified:true})])).rows[0].id;
