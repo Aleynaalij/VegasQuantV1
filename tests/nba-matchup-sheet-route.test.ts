@@ -40,6 +40,8 @@ test("source-only matchup publications render the existing sheet with unchanged 
     title = post.title,
     body = post.body;
   let gameReads = 0;
+  let unexpectedReads = 0;
+  let membershipReceipt: unknown = undefined;
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     if (url.hostname === "a.espncdn.com")
@@ -54,7 +56,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
         email_confirmed_at: "2026-01-01T00:00:00Z",
       });
     if (url.pathname.endsWith("/membership_status"))
-      return Response.json({ allowed });
+      return Response.json(membershipReceipt === undefined ? { allowed } : membershipReceipt);
     if (url.pathname.endsWith("/age_verification_status"))
       return Response.json({ required: true, verified: age });
     if (url.pathname.endsWith("/community_posts"))
@@ -74,6 +76,7 @@ test("source-only matchup publications render the existing sheet with unchanged 
       return Response.json([game]);
     }
     if (url.pathname.endsWith("/nba_observations")) return Response.json([]);
+    unexpectedReads++;
     throw Error(`Unexpected request ${url.pathname}`);
   };
   try {
@@ -86,13 +89,38 @@ test("source-only matchup publications render the existing sheet with unchanged 
         { params: Promise.resolve({ id: postId }) },
       );
     assert.equal((await get(id, false)).status, 401);
+    const { GET: getLineups } = await import("../src/app/api/nba/lineups/route");
+    const lineups = () => getLineups(new Request("https://example.test/lineups", {
+      headers: { authorization: "Bearer synthetic" },
+    }));
+    const sheets = await Promise.all([import("../src/app/api/nba/cheat-sheet/route"), import("../src/app/api/nhl/cheat-sheet/route")]);
+    const sheetRequests = (auth = true) => Promise.all(sheets.map(({ GET }) => GET(new Request("https://example.test/sheet?page=-1", { headers: auth ? { authorization: "Bearer synthetic" } : {} }))));
+    for (const r of await sheetRequests(false)) assert.equal(r.status, 401);
+    for (membershipReceipt of [null, {}, [], { allowed: "true" }, { allowed: 1 }, { allowed: null }]) {
+      const unavailable = await get();
+      assert.equal(unavailable.status, 503, "malformed membership is not denial");
+      assert.equal(unavailable.headers.get("Cache-Control"), "private, no-store");
+      assert.equal((await lineups()).status, 503, "lineups fail closed too");
+      for (const r of await sheetRequests()) {
+        assert.equal(r.status, 503);
+        assert.equal(r.headers.get("Cache-Control"), "private, no-store");
+      }
+      assert.equal(gameReads, 0);
+    }
+    membershipReceipt = undefined;
     allowed = false;
     assert.equal((await get()).status, 403);
+    assert.equal((await lineups()).status, 403);
+    for (const r of await sheetRequests()) assert.equal(r.status, 403);
     allowed = true;
     age = false;
     assert.equal((await get()).status, 403);
+    assert.equal((await lineups()).status, 403);
+    for (const r of await sheetRequests()) assert.equal(r.status, 403);
     assert.equal(gameReads, 0, "denied viewers do not read chart data");
+    assert.equal(unexpectedReads, 0, "no protected loader reads before valid authorization");
     age = true;
+    for (const r of await sheetRequests()) assert.equal(r.status, 400);
     const response = await get();
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Cache-Control"), "private, no-store");
