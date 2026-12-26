@@ -15,12 +15,12 @@ const text=(v:Json|undefined)=>{if(typeof v!=="string"||!v.trim()||v!==v.trim())
 const moment=(v:Json|undefined)=>{const n=Date.parse(text(v));if(!Number.isFinite(n))throw Error("time");return n};
 const sameTime=(a:Json|undefined,b:string)=>moment(a)===moment(b);
 export type Snapshot = {
-  fixtureId:string; subjectId:string; playerName:string; market:string; marketLabel:string;
+  fixtureId:string; subjectId:string; playerName:string; matchup:string; market:string; marketLabel:string;
   observationId:string; observationFingerprint:string; book:string; americanOdds:number;
   line:string; providerLine:number; side:"at_least"|"over"|"under"; period:"full";
   quoteObservedAt:string; startsAt:string; availabilityVerifiedAt:string; availabilityConfirmed:boolean;
   // Exact authoritative input, independently read, not caller-derived name-based identity.
-  selectionGate?:Row;
+  selectionGate?:Row; finalRuleIds?:string[];
 };
 export type Leg = { row:Row; original:Snapshot; latest?:Snapshot; receipt?:Receipt };
 export type CandidateRelease = { stage_id:string; title:string; expires_at:string; publication_key:string; candidates:Row[] };
@@ -46,14 +46,16 @@ function pickFor(input:Input, row:Row, s:Snapshot):Pick {
   if(!m||s.market!==marketMap[m[2]]||row.market!==s.marketLabel||s.line!==m[1]||s.providerLine!==Number(m[1])-.5||
    s.side!=="at_least"||row.research!==true||row.analysis_kind!=="RESEARCH_BOARD"||
    row.pick_of_day!==false||row.fun_play!==false||row.parlay===true||row.parlay_group||row.supersedes_release_id||row.original_leg_key||
-   row.name!==s.playerName||row.game_id!==s.fixtureId||row.book!==s.book||s.book!=="FanDuel"||
+   row.copy_text!==s.playerName+' '+m[1]+'+ '+m[2]||row.quote!==s.book+' '+String(s.americanOdds)||
+   s.americanOdds> -150||s.americanOdds<= -300||row.matchup!==s.matchup||row.name!==s.playerName||row.game_id!==s.fixtureId||row.book!==s.book||s.book!=="FanDuel"||
    row.odds!==s.americanOdds||!sameTime(row.quote_observed_at,s.quoteObservedAt)||!row.research_evidence)
    throw Error("unmatched or unsupported research candidate");
  }else{
   const gate=s.selectionGate;
   const m=/^Full game · (Over|Under) ([0-9]+(?:\.[0-9]+)?) (rushing yards|receiving yards|passing yards|receptions)$/i.exec(s.marketLabel);
   const stat:Record<string,string>={"rushing yards":"rushing_yards","receiving yards":"receiving_yards","passing yards":"passing_yards","receptions":"receptions"};
-  if(!m||m[1].toLowerCase()!==s.side||m[2]!==s.line||stat[m[3].toLowerCase()]!==s.market||!gate||!row.analysis_id||row.market!=="Player Prop"||row.selection!==gate.copy_text||
+  if(!m||m[1].toLowerCase()!==s.side||m[2]!==s.line||stat[m[3].toLowerCase()]!==s.market||!gate||!Array.isArray(s.finalRuleIds)||!Array.isArray(row.rule_ids)||canonical(row.rule_ids)!==canonical(s.finalRuleIds)||
+    row.selection!==s.playerName+' '+s.side+' '+s.line+' '+m[3].toLowerCase()||!row.analysis_id||row.market!=="Player Prop"||row.selection!==gate.copy_text||
     row.game_id!==s.fixtureId||row.book!==s.book||row.odds!==s.americanOdds||
     row.direction!==s.side||s.side==="at_least"||String(row.recommended_line)!==s.line||Number(s.line)!==s.providerLine||
     gate.player_name!==s.playerName||gate.market!==s.marketLabel||String(gate.threshold)!==s.line||
@@ -64,7 +66,7 @@ function pickFor(input:Input, row:Row, s:Snapshot):Pick {
    stage_id:input.release.stage_id,title:input.release.title,expires_at:input.release.expires_at,publication_key:input.release.publication_key
  }:{stage_id:input.official.stage_id,analysis_id:input.official.analysis_id};
  return {...base,candidateId:hash(["nfl-publisher-fixture/v1",input.kind,reviewScope,row,
-   s.observationId,s.observationFingerprint,s.selectionGate??null])};
+   s.observationId,s.observationFingerprint,s.selectionGate??null,s.finalRuleIds??null,s.matchup])};
 }
 export function nflReviewPick(input:Input,index:number):Pick {
  const row=input.kind==="candidate_releases"?input.release.candidates[index]:input.official;
@@ -148,29 +150,56 @@ function authorized(plan:Plan,a:BatchAuthorization,ctx:ReviewContext):boolean{
  }catch{return false;}
 }
 type Stored=Readonly<{manifest:string;authorizationBytes:string;signature:string;publicationId:string;output:string;count:number;inventory:string;reviewReceipts:string}>;
+type ReviewRecord=Readonly<{rawHash:string;version:string;digest:string;signedBytes:string;signature:string}>;
+type OutcomeRecord=Readonly<{status:string;manifest:string;rawHash:string;inventory:string;reviewReceipts:string;candidateOutput:string;registryAccepted:boolean;newPublished:number;replayed:number}>;
 export class NflPublicationRehearsal{
- private rows=new Map<string,Stored>();private receiptIds=new Set<string>();private supportReceiptIds=new Set<string>();private identities=new Set<string>();private batchIds=new Set<string>();
+ private rows=new Map<string,Stored>();private reviewRegistry=new Map<string,ReviewRecord>();
+ private publishedReviewIds=new Set<string>();private supportReceiptIds=new Set<string>();private identities=new Set<string>();private batchIds=new Set<string>();
+ private outcomes=new Map<string,OutcomeRecord>();
  private outbox:{publicationId:string;kind:string}[]=[];public writerAttempts=0;
  dispatch(input:Input,ctx:ReviewContext,a?:BatchAuthorization,options:{failWriter?:boolean;derivedEdgeExtras?:Row[]}={}){
-  const plan=planNflPublication(input,ctx);const result=(status:string,newPublished=0,replayed=0)=>({status,counts:plan.counts,extraReviewEntries:plan.extraReviewEntries,newPublished,replayed});
+  const plan=planNflPublication(input,ctx);
+  const allReviewed=plan.inventory.filter(x=>["SUPPORT","CHALLENGE","HOLD"].includes(x.outcome));
+  // Persist the actual signed verified review evidence independent of any publication decision.
+  // Invalid/unavailable entries retain their indexed disposition but are never registered as valid receipts.
+  const receipts=allReviewed.map(x=>{const r=input.legs[x.index].receipt!;
+   return {index:x.index,receiptId:r.receiptId,signedBytes:receiptBytes(r).toString("base64"),signature:r.signature,
+    rowHash:x.rowHash,version:x.version,digest:x.receiptDigest};});
+  const ids=receipts.map(r=>r.receiptId);
+  const registryAccepted=new Set(ids).size===ids.length&&receipts.every(r=>{
+   const prior=this.reviewRegistry.get(r.receiptId);
+   return !prior||(prior.rawHash===plan.rawHash&&prior.version===r.version&&prior.digest===r.digest
+      &&prior.signedBytes===r.signedBytes&&prior.signature===r.signature);
+  });
+  if(registryAccepted)for(const r of receipts)if(!this.reviewRegistry.has(r.receiptId))
+   this.reviewRegistry.set(r.receiptId,Object.freeze({rawHash:plan.rawHash,version:r.version,digest:r.digest,signedBytes:r.signedBytes,signature:r.signature}));
+  const result=(status:string,newPublished=0,replayed=0)=>{
+   const evidence=canonical(receipts),inventory=canonical(plan.inventory),output=canonical(plan.output);
+   // The audit is independent of the synthetic publication/outbox transaction. Keep each
+   // distinct outcome once; same exact repeated check is not a new decision. No consumed bit
+   // or outbox is recorded for HOLD, infra failure, unsigned subset or writer failure.
+   const auditId=hash(["nfl-review-outcome/v1",plan.kind,plan.key,plan.rawHash,plan.manifest,status,inventory,evidence,output,
+     a&&typeof a.id==="string"?a.id:"",a&&typeof a.signature==="string"?a.signature:"",registryAccepted,newPublished,replayed]);
+   if(!this.outcomes.has(auditId))this.outcomes.set(auditId,Object.freeze({status,manifest:plan.manifest,rawHash:plan.rawHash,
+     inventory,reviewReceipts:evidence,candidateOutput:output,registryAccepted,newPublished,replayed}));
+   return {status,counts:plan.counts,extraReviewEntries:plan.extraReviewEntries,newPublished,replayed};
+  };
+  if(!registryAccepted)return result("RECEIPT_OR_SELECTION_REUSED");
   if(plan.state!=="READY")return result(plan.state);
   if(!a||!authorized(plan,a,ctx))return result("BATCH_AUTHORIZATION_REQUIRED");
   const saved=this.rows.get(plan.key);const authBytes=batchAuthorizationBytes(a).toString("base64");
   if(saved){if(saved.manifest===plan.manifest&&saved.authorizationBytes===authBytes&&saved.signature===a.signature)return result("EXACT_REPLAY",0,saved.count);return result("ORIGINAL_ALREADY_PUBLISHED");}
-  const supports=plan.inventory.filter(x=>x.outcome==="SUPPORT"),allReviewed=plan.inventory.filter(x=>["SUPPORT","CHALLENGE","HOLD"].includes(x.outcome));
-  const ids=allReviewed.map(x=>x.receiptId);
-  if(new Set(ids).size!==ids.length||ids.some(x=>this.receiptIds.has(x))||supports.some(x=>this.identities.has(x.identity))||this.batchIds.has(a.id))return result("RECEIPT_OR_SELECTION_REUSED");
+  const supports=plan.inventory.filter(x=>x.outcome==="SUPPORT");
+  if(ids.some(x=>this.publishedReviewIds.has(x))||supports.some(x=>this.identities.has(x.identity))||this.batchIds.has(a.id))return result("RECEIPT_OR_SELECTION_REUSED");
   // Existing official edge gate prohibits unreviewed additional target legs. Fixture stages
   // derived effects but commits neither if the original or derived writer fails.
   this.writerAttempts++;
   if(input.kind==="official_picks"&&(options.derivedEdgeExtras?.length??0)>0)return result("DERIVED_EDGE_GUARD_BLOCKED");
   if(options.failWriter)return result("WRITER_FAILED");
   const publicationId="mock-"+plan.manifest;
-  const receipts=allReviewed.map(x=>{const r=input.legs[x.index].receipt!;
-   return {index:x.index,receiptId:r.receiptId,signedBytes:receiptBytes(r).toString("base64"),signature:r.signature,rowHash:x.rowHash};});
   this.rows.set(plan.key,Object.freeze({manifest:plan.manifest,authorizationBytes:authBytes,signature:a.signature,publicationId,
    output:canonical(plan.output!),count:supports.length,inventory:canonical(plan.inventory),reviewReceipts:canonical(receipts)}));
-  for(const id of ids)this.receiptIds.add(id);
+  for(const id of ids)this.publishedReviewIds.add(id);
   for(const s of supports){this.identities.add(s.identity);this.supportReceiptIds.add(s.receiptId);}
   this.batchIds.add(a.id);
   // Synthetic DB outbox only. No notifications, network or actual writer.
@@ -180,5 +209,6 @@ export class NflPublicationRehearsal{
   return result("MOCK_PUBLISHED",supports.length);
  }
  audit(key:string){const row=this.rows.get(key);return row&&Object.freeze({...row});}
- counts(){return {rows:this.rows.size,reviewedReceiptIds:this.receiptIds.size,consumedReceiptIds:this.supportReceiptIds.size,outbox:this.outbox.length,writerAttempts:this.writerAttempts};}
+ reviewOutcomes(){return [...this.outcomes.values()].map(x=>Object.freeze({...x}));}
+ counts(){return {rows:this.rows.size,reviewedReceiptIds:this.reviewRegistry.size,consumedReceiptIds:this.supportReceiptIds.size,outbox:this.outbox.length,writerAttempts:this.writerAttempts};}
 }
