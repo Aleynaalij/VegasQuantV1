@@ -1,3 +1,4 @@
+import { boxingReviewedResults } from "@/lib/boxing-reviewed-events";
 import {
   boxingSchedule,
   directory,
@@ -80,7 +81,7 @@ export async function GET(req: Request) {
     news,
     calendar,
     results: boxing
-      ? primary.filter((i) => i.detail.endsWith(" · Results"))
+      ? boxingReviewedResults(now)
       : results,
     profiles,
   };

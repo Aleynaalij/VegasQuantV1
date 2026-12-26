@@ -186,7 +186,7 @@ export function CombatUpdates({
             </small>
           ) : null}
           {tab === "Results" && boxing ? (
-            <small>BoxingScene result reports · Publication dates</small>
+            <small>Verified promoter results · Event-local dates · Reviewed cards only. News reports are in News.</small>
           ) : null}
           {rows.length > 3 || q ? (
             <input
