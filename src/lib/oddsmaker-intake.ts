@@ -15,9 +15,9 @@ export function pendingDigest(p:Pending){
 }
 export type SourceEvidence={role:EvidenceRole;url:string;sourceId:string;recordId:string;sourceObservedAt:string;retrievedAt:string;sha256:string;upstreamReceiptSha256:string};
 export type SourcePolicy=Readonly<{maxAgeMs:Readonly<Record<EvidenceRole,number>>;maxReviewAgeMs:number;version:string}>;
-export type ReviewProof={pendingHash:string;pickFingerprint:string;reviewerId:string;keyId:string;decision:"SUPPORT"|"CHALLENGE"|"HOLD";reviewedAt:string;expiresAt:string;policyVersion:string;evidence:SourceEvidence[];signature:string};
+export type ReviewProof={receiptId:string;pendingHash:string;pickFingerprint:string;reviewerId:string;keyId:string;decision:"SUPPORT"|"CHALLENGE"|"HOLD";reviewedAt:string;expiresAt:string;policyVersion:string;evidence:SourceEvidence[];signature:string};
 export function sourceProofBytes(p:Omit<ReviewProof,"signature">):Buffer{
- return Buffer.from(stringify(["oddsmaker-source-proof/v1",p.pendingHash,p.pickFingerprint,atom(p.reviewerId),atom(p.keyId),p.decision,time(p.reviewedAt),time(p.expiresAt),atom(p.policyVersion),p.evidence.map(e=>[e.role,e.url,atom(e.sourceId),atom(e.recordId),time(e.sourceObservedAt),time(e.retrievedAt),e.sha256,e.upstreamReceiptSha256])]));
+ return Buffer.from(stringify(["oddsmaker-source-proof/v2",p.pendingHash,p.pickFingerprint,atom(p.reviewerId),atom(p.keyId),p.decision,time(p.reviewedAt),time(p.expiresAt),atom(p.policyVersion),p.evidence.map(e=>[e.role,e.url,atom(e.sourceId),atom(e.recordId),time(e.sourceObservedAt),time(e.retrievedAt),e.sha256,e.upstreamReceiptSha256]),atom(p.receiptId)]));
 }
 export function verifySourceProof(pending:Pending,pick:Pick,proof:ReviewProof,policy:SourcePolicy,now:string,registry:ReadonlyMap<string,{principal:string;key:KeyObject;revoked:boolean}>){
  try{
