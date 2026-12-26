@@ -39,6 +39,14 @@ begin
  return 'QUEUED';
 end $$;
 alter table private.oddsmaker_intake_policy add column market_max_seconds integer not null default 900 check(market_max_seconds>0),add column availability_max_seconds integer not null default 900 check(availability_max_seconds>0),add column matchup_max_seconds integer not null default 86400 check(matchup_max_seconds>0);
+-- Policy rollback must be a new, monotonic version so old linked permits never revive.
+create function private.oddsmaker_intake_policy_transition() returns trigger language plpgsql set search_path='' as $$
+begin
+ if tg_op<>'UPDATE' or new.version<=old.version then raise exception 'ODDSMAKER_INTAKE_POLICY_VERSION';end if;return new;
+end $$;
+create trigger monotonic before update or delete on private.oddsmaker_intake_policy for each row execute function private.oddsmaker_intake_policy_transition();
+create trigger no_erase before truncate on private.oddsmaker_intake_policy for each statement execute function private.oddsmaker_intake_immutable();
+revoke all on function private.oddsmaker_intake_policy_transition() from public,anon,authenticated,service_role;
 -- Bounded cursor. Existing reader is revoked from reviewer so progress does not repeat oldest rows.
 revoke execute on function private.oddsmaker_read_pending(integer) from vq_oddsmaker_intake_reader;
 create function private.oddsmaker_read_pending_after(max_rows integer,after_at timestamptz,after_id text) returns setof private.oddsmaker_pending
