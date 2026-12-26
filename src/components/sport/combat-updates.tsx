@@ -146,14 +146,14 @@ export function CombatUpdates({
             <section className="fight-related tabular-nums" aria-label="Dated promoter records">
               <b>Dated promoter records · not a live tally</b>
               {records.map((r) => (
-                <a key={r.discipline} href={r.url} target="_blank" rel="noopener noreferrer">
+                <a key={`${foldName(r.name)}|${r.discipline}`} href={r.url} target="_blank" rel="noopener noreferrer">
                   <small>{r.discipline} · {r.date} · {r.source}</small>
                   {r.name} · {r.record} ↗
                 </a>
               ))}
             </section>
           )}
-          {boxing && records.length > 0 && <p role="note">Archive profile and fight history below are older or unverified snapshots (Wikipedia where available), not a current career tally. Their as-of date may be unknown; where totals conflict, use the dated promoter record above for that discipline.</p>}
+          {boxing && <p role="note">Archive profile and fight history below are older or unverified snapshots (Wikipedia where available), not a current career tally. Their as-of date may be unknown.{records.length > 0 && " Where totals conflict, use the dated promoter record above only for the same full fighter name and discipline."}</p>}
           {children?.(query)}
           {related.length > 0 && (
             <section className="fight-related" aria-label="Matching coverage">

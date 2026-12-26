@@ -46,5 +46,6 @@ const records = [
 ] as const;
 export function reviewedBoxingRecords(query: string) {
   const name = foldName(query);
-  return records.filter(r => foldName(r.name) === name);
+  // Discovery follows the ordinary profile search; each returned row retains its own identity and discipline.
+  return name ? records.filter(r => foldName(r.name).includes(name)) : [];
 }

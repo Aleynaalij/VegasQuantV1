@@ -17,11 +17,35 @@ test("conflicting newer calendar rows are not overwritten", () => {
   assert.ok(rows.includes(conflict));
   assert.ok(!rows.some(r => r.title.includes("Joey Canoy")));
 });
-test("dated promoter records require exact fighter identity and distinguish disciplines", () => {
-  assert.equal(reviewedBoxingRecords("Skye Falzon")[0].record, "12–2–0");
-  assert.equal(reviewedBoxingRecords("Devin Haney")[0].record, "34–0 · 15 KOs");
-  assert.deepEqual(reviewedBoxingRecords("Cedric Doumbe").map(r => r.discipline), ["Professional boxing", "MMA", "Kickboxing"]);
-  assert.deepEqual(reviewedBoxingRecords("Doumbe"), []);
+test("surname, full name and folded query discover the same dated evidence without changing identities", () => {
+  for (const [surname, full, tally] of [
+    ["Falzon", "Skye Falzon", "12–2–0"],
+    ["Haney", "Devin Haney", "34–0 · 15 KOs"],
+  ]) {
+    const rows = reviewedBoxingRecords(full);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].name, full);
+    assert.equal(rows[0].record, tally);
+    assert.deepEqual(reviewedBoxingRecords(surname), rows);
+    assert.deepEqual(reviewedBoxingRecords(surname.toUpperCase()), rows);
+    assert.ok(rows[0].date && rows[0].source && rows[0].url.startsWith("https://"));
+  }
+  const doumbe = reviewedBoxingRecords("Cedric Doumbe");
+  assert.deepEqual(doumbe.map(r => r.discipline), ["Professional boxing", "MMA", "Kickboxing"]);
+  for (const query of ["Doumbe", "DOUMBÉ", "Cédric Doumbé"]) {
+    assert.deepEqual(reviewedBoxingRecords(query), doumbe);
+  }
+  assert.ok(doumbe.every(r => r.name === "Cédric Doumbé"));
+});
+test("broad discovery retains distinct full identities and rejects blank or unrelated names", () => {
+  const broad = reviewedBoxingRecords("a");
+  assert.deepEqual(broad.map(r => r.name), ["Skye Falzon", "Devin Haney"]);
+  assert.equal(new Set(broad.map(r => r.name + "|" + r.discipline)).size, broad.length);
+  assert.deepEqual(reviewedBoxingRecords("de").map(r => r.name), ["Devin Haney"]);
+  assert.deepEqual(reviewedBoxingRecords("d").map(r => r.name), ["Devin Haney", "Cédric Doumbé", "Cédric Doumbé", "Cédric Doumbé"]);
+  for (const query of ["", "  ", "!!!", "David Haney", "Skyler Falzon", "unknown boxer"]) {
+    assert.deepEqual(reviewedBoxingRecords(query), []);
+  }
 });
 
 test("cross-date rescheduling or substitution suppresses the conflicting reviewed pairing", () => {
