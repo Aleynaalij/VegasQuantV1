@@ -21,7 +21,7 @@ begin
   select * into raw from private.oddsmaker_producer_drafts where draft_id=p->>'rawDraftId' for share;
   if not found or raw.draft_id is distinct from p->>'id' or raw.kind is distinct from p->>'kind' or raw.kind='official_picks'
   or raw.payload is distinct from p->'payload' or ts<date_trunc('milliseconds',raw.admitted_at)
-  or not exists(select 1 from private.oddsmaker_producer_draft_outcomes a where a.draft_id=raw.draft_id and a.outcome='SHADOW_SUPPORT')
+  or not exists(select 1 from private.oddsmaker_producer_draft_outcomes a where a.draft_id=raw.draft_id and a.outcome in ('SHADOW_SUPPORT','REVIEW_SUPPORT'))
   then raise exception 'ODDSMAKER_RAW_PENDING_NOT_RECONCILED';end if;
  end if;
  perform pg_advisory_xact_lock(hashtextextended('oddsmaker-intake:'||(p->>'id'),0));
@@ -39,7 +39,7 @@ begin
  select * into p from private.oddsmaker_pending where id=new.pending_id for share;
  select * into raw from private.oddsmaker_producer_drafts where draft_id=p.raw_draft_id for share;
  if not found or raw.draft_id is distinct from p.id or raw.kind is distinct from p.kind or raw.kind='official_picks' or raw.payload is distinct from p.payload
- or not exists(select 1 from private.oddsmaker_producer_draft_outcomes a where a.draft_id=raw.draft_id and a.outcome='SHADOW_SUPPORT')
+ or not exists(select 1 from private.oddsmaker_producer_draft_outcomes a where a.draft_id=raw.draft_id and a.outcome in ('SHADOW_SUPPORT','REVIEW_SUPPORT'))
  then raise exception 'ODDSMAKER_RAW_PENDING_NOT_RECONCILED';end if;
  return new;
 end $$;
