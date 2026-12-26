@@ -12,6 +12,7 @@ import { pendingDigest,sourceProofBytes,type Pending,type ReviewProof,type Sourc
 import { attestationPick,prepareNbaResearchAttestation,type TrustedNbaSnapshot } from "../src/lib/oddsmaker-nba-attestation.ts";
 import type { NbaResearchPayload } from "../src/lib/oddsmaker-nba-rehearsal.ts";
 import { prepareNflDatabaseReview,type Source } from "../src/lib/oddsmaker-nfl-db-attestation.ts";
+type FixtureDb={query<T=Record<string,unknown>>(statement:string,params?:unknown[]):Promise<{rows:T[]}>;exec(statement:string):Promise<unknown>};
 const gate=readFileSync(new URL("../scripts/operations/oddsmaker-nfl-gate.sql",import.meta.url),"utf8");
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
 const fp=createHash("sha256").update(publicKey.export({type:"spki",format:"der"})).digest("hex");
@@ -24,7 +25,7 @@ const replaySql=readFileSync(new URL("../scripts/operations/oddsmaker-exact-requ
 const rawSql=readFileSync(new URL("../scripts/operations/oddsmaker-raw-producer-inbox.sql",import.meta.url),"utf8");
 const captureSql=readFileSync(new URL("../scripts/operations/oddsmaker-raw-writer-capture.sql",import.meta.url),"utf8");
 const rawPendingSql=readFileSync(new URL("../scripts/operations/oddsmaker-raw-pending-link.sql",import.meta.url),"utf8");
-async function fixture(db:PGlite,verdicts:Receipt["verdict"][],title="Synthetic mixed subset"){
+async function fixture(db:FixtureDb,verdicts:Receipt["verdict"][],title="Synthetic mixed subset"){
  const now=Date.now(),stamp=(offset:number)=>new Date(now+offset).toISOString();
  const ctx:ReviewContext={enabled:true,publisherId:"publisher",now:stamp(0),maxQuoteAgeMs:900000,maxReceiptAgeMs:900000,maxAvailabilityAgeMs:900000,maxEvidenceAgeMs:900000,reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])};
  const sources:Source[]=[],snapshots:Snapshot[]=[];
@@ -58,16 +59,16 @@ async function fixture(db:PGlite,verdicts:Receipt["verdict"][],title="Synthetic 
  const prepared=prepareNflDatabaseReview(input,ctx,randomUUID(),sources,plan.state==="READY"?auth:undefined);
  return {input,prepared};
 }
-async function register(db:PGlite,p:unknown){
+async function register(db:FixtureDb,p:unknown){
  await db.exec("set role vq_oddsmaker_nfl_verifier");
  try{await db.query("select private.oddsmaker_nfl_register($1)",[JSON.stringify(p)]);}finally{await db.exec("reset role");}
 }
-async function insert(db:PGlite,p:unknown,suffix=""){
+async function insert(db:FixtureDb,p:unknown,suffix=""){
  await db.query("insert into public.candidate_releases(stage_id,title,candidates,expires_at,publication_key) select stage_id,title,candidates,expires_at,publication_key from jsonb_populate_record(null::public.candidate_releases,$1) "+suffix,[JSON.stringify(p)]);
 }
-async function count(db:PGlite,t:string){return Number((await db.query<{n:number}>("select count(*)::int n from "+t)).rows[0].n);}
+async function count(db:FixtureDb,t:string){return Number((await db.query<{n:number}>("select count(*)::int n from "+t)).rows[0].n);}
 
-async function officialFixture(db:PGlite,extra=false){
+async function officialFixture(db:FixtureDb,extra=false){
  const seed=await fixture(db,["SUPPORT"]),leg=seed.input.legs[0],old=leg.original,t=Date.now(),stamp=(n:number)=>new Date(t+n).toISOString();
  const selection=old.playerName+" Over 49.5 rushing yards";
  const source:Snapshot={...old,line:"49.5",side:"over",marketLabel:"Full game · Over 49.5 rushing yards",finalRuleIds:["R-01"],
@@ -98,13 +99,13 @@ async function officialFixture(db:PGlite,extra=false){
  if(extra)await db.query("insert into public.target_legs(id,game_id,analysis_version_id,selection,status,current_number,current_odds,edge,model_probability,market_probability,confidence,created_at) values($1,$2,$3,'Unreviewed synthetic edge extra','BETTABLE','49.5',-170,10,75,65,80,now())",[randomUUID(),old.fixtureId,analysis]);
  return {input,prepared,row,request:randomUUID()};
 }
-async function callOfficial(db:PGlite,row:unknown,request:string,role="fixture_admin"){
+async function callOfficial(db:FixtureDb,row:unknown,request:string,role="fixture_admin"){
  await db.exec("set role "+role);
  try{return (await db.query<{response:unknown}>("select private.publish('pick',$1,$2) response",[JSON.stringify(row),request])).rows[0].response;}
  finally{await db.exec("reset role");}
 }
 
-async function boot(db:PGlite){
+async function boot(db:FixtureDb){
  await db.exec(schema);
  await db.exec(`create role vq_oddsmaker_verifier;create role fixture_admin2;create schema auth;
  create function auth.uid() returns uuid language sql as $$select case current_setting('role') when 'fixture_admin' then '00000000-0000-4000-8000-000000000001'::uuid when 'fixture_admin2' then '00000000-0000-4000-8000-000000000002'::uuid else null end$$;
@@ -120,7 +121,7 @@ async function boot(db:PGlite){
  await db.query("insert into private.oddsmaker_nfl_keys values('key','reviewer',$1,null)",[fp]);
  await db.query("insert into private.oddsmaker_nba_keys values('key','reviewer',$1,null)",[fp]);
 }
-async function role<T>(db:PGlite,name:string,fn:()=>Promise<T>){await db.exec("set role "+name);try{return await fn()}finally{await db.exec("reset role")}}
+async function role<T>(db:FixtureDb,name:string,fn:()=>Promise<T>){await db.exec("set role "+name);try{return await fn()}finally{await db.exec("reset role")}}
 const sourcePolicy:SourcePolicy={version:"2",maxAgeMs:{MARKET:900000,AVAILABILITY:900000,MATCHUP:86400000},maxReviewAgeMs:900000};
 const proofRegistry=new Map([["key",{principal:"reviewer",key:publicKey,revoked:false}]]);
 function makeLink(p:Pending,pick:ReturnType<typeof nflReviewPick>,receipt:Receipt){
@@ -133,7 +134,7 @@ function makeLink(p:Pending,pick:ReturnType<typeof nflReviewPick>,receipt:Receip
  const proof={...proofBody,signature:sign(null,sourceProofBytes(proofBody),privateKey).toString("base64")};
  return prepareBoundProof(p,pick,receipt,proof,sourcePolicy,new Date().toISOString(),proofRegistry);
 }
-async function submitBound(db:PGlite,p:Pending){
+async function submitBound(db:FixtureDb,p:Pending){
  return role(db,"vq_oddsmaker_intake_producer",()=>db.query("select private.oddsmaker_submit_pending($1)",[JSON.stringify(serializeBoundPending(p))]));
 }
 function nflPending(input:Input):Pending{
@@ -141,7 +142,7 @@ function nflPending(input:Input):Pending{
  const submitted=Math.min(...input.legs.map(l=>Date.parse(l.receipt!.reviewedAt)))-1000;
  return {id:randomUUID(),kind:input.kind,publisher:"fixture-publisher",payload:JSON.parse(JSON.stringify(input.kind==="candidate_releases"?input.release:input.official)),picks,submittedAt:new Date(submitted).toISOString()};
 }
-async function linkNfl(db:PGlite,input:Input,prepared:ReturnType<typeof prepareNflDatabaseReview>){
+async function linkNfl(db:FixtureDb,input:Input,prepared:ReturnType<typeof prepareNflDatabaseReview>){
  const p=nflPending(input);await submitBound(db,p);
  const proofs=input.legs.map((leg,i)=>makeLink(p,p.picks[i],leg.receipt!));
  await role(db,"vq_oddsmaker_nfl_verifier",()=>db.query("select private.oddsmaker_link_nfl_pending($1,$2,$3)",[p.id,prepared.review_id,JSON.stringify(proofs)]));
@@ -149,7 +150,7 @@ async function linkNfl(db:PGlite,input:Input,prepared:ReturnType<typeof prepareN
 }
 
 
-function scoped(db:PGlite,name:string):ScopedSql{
+function scoped(db:FixtureDb,name:string):ScopedSql{
  return {query:async<T>(statement:string,params?:readonly unknown[])=>role(db,name,()=>db.query<T>(statement,params?[...params]:[]))};
 }
 function materialFor(d:DurableDraft,input:Input,sources:readonly Source[],version="2",marketClass:"SYNTHETIC_FIXTURE"|"SAME_UPSTREAM_RECHECK"|"INDEPENDENT_SOURCE"="SYNTHETIC_FIXTURE"){
@@ -169,7 +170,7 @@ function materialFor(d:DurableDraft,input:Input,sources:readonly Source[],versio
  return {pending,reviews,source:{kind:'nfl' as const,input:exact,sources}};
 }
 
-async function nflSources(db:PGlite,input:Input){const sources:Source[]=[];for(const leg of input.legs)sources.push((await db.query<Source>("select to_jsonb(o) observation,to_jsonb(g) game from public.source_observations o join public.games g on g.id=o.game_id where o.id=$1",[leg.original.observationId])).rows[0]);return sources;}
+async function nflSources(db:FixtureDb,input:Input){const sources:Source[]=[];for(const leg of input.legs)sources.push((await db.query<Source>("select to_jsonb(o) observation,to_jsonb(g) game from public.source_observations o join public.games g on g.id=o.game_id where o.id=$1",[leg.original.observationId])).rows[0]);return sources;}
 const shadowScope={execution:"OFFLINE_SYNTHETIC" as const,mode:"SHADOW" as const,publisherPrincipal:"fixture-publisher"};
 const enforceScope={...shadowScope,mode:"ENFORCE" as const};
 test("durable producer admission and independent shadow worker: source receipt, missing/timeout retries, actual isolated publication only after independent re-review",async()=>{
@@ -280,7 +281,7 @@ test("actual NBA RPC payload and official manual request capture, real admin/rou
  }finally{await db.close();}
 });
 
-async function nbaRawFixture(db:PGlite){
+async function nbaRawFixture(db:FixtureDb){
  const now=Date.now(),stamp=(d:number)=>new Date(now+d).toISOString(),game=randomUUID(),obs=randomUUID();
  const s:TrustedNbaSnapshot={observationId:obs,fixtureId:game,subjectId:"synthetic-athlete-"+game,athleteName:"Synthetic NBA",market:"player_rebounds",book:"fixture",line:"11.5",americanOdds:-170,side:"Over",period:"full",quoteObservedAt:stamp(-60000),startsAt:stamp(3600000),availabilityVerifiedAt:stamp(-50000),availabilityConfirmed:true,observationFingerprint:"a".repeat(64)};
  const payload:NbaResearchPayload={observation_id:obs,player:s.athleteName,market:s.market,book:s.book,odds:-170,line:s.line,history:Array.from({length:5},(_,i)=>({date:stamp(-(i+2)*86400000).slice(0,10),value:14+i})),why:"Synthetic",risk:"Synthetic",sources:["https://example.test/research"]};
@@ -368,4 +369,141 @@ test("NBA exact raw materialization positive, unrelated signed pick/source/princ
  await assert.rejects(rpc(),/duplicate key value violates unique constraint/);
  assert.equal(await count(db,"public.nba_research_legs"),1);
  }finally{await db.close();}
+});
+
+/** Runs ONLY in the disposable GitHub PR postgres:17 service. Never reads a
+ * database URL, Supabase config, secrets or production credentials. */
+test("native PostgreSQL two-session actual writer and rollback acceptance",{skip:process.env.ODDSMAKER_NATIVE_PG!=="1",timeout:90000},async()=>{
+ assert.equal(process.env.GITHUB_ACTIONS,"true","native fixture requires dedicated Actions runner");
+ const {Client}=await import("pg");
+ const client=()=>new Client({host:"127.0.0.1",port:55439,database:"oddsmaker_fixture",user:"oddsmaker_fixture_owner",password:"disposable-fixture-only",ssl:false,connectionTimeoutMillis:5000,query_timeout:15000,application_name:"oddsmaker-synthetic-fixture"});
+ const a=client(),b=client(),monitor=client();
+ const connected:InstanceType<typeof Client>[]=[];
+ const dbFor=(c:InstanceType<typeof Client>):FixtureDb=>({
+  async query<T=Record<string,unknown>>(statement:string,params?:unknown[]){const r=await c.query(statement,params);return {rows:r.rows as T[]};},
+  async exec(statement:string){return c.query(statement);}
+ });
+ const db=dbFor(a),other=dbFor(b),observe=dbFor(monitor);
+ const waitForBlock=async(waiter:number,blocker:number)=>{
+  const deadline=Date.now()+5000;
+  do{
+   const r=await observe.query<{blocked:boolean}>("select $1::int=any(pg_blocking_pids($2::int)) blocked",[blocker,waiter]);
+   if(r.rows[0].blocked)return;
+   await new Promise(resolve=>setTimeout(resolve,50));
+  }while(Date.now()<deadline);
+  assert.fail("Expected independent backend to wait on the first transaction");
+ };
+ try{
+  for(const c of [a,b,monitor]){await c.connect();connected.push(c);}
+  for(const c of [db,other,observe]){
+   const row=(await c.query<{db:string;username:string;version:string;pid:number;clean:boolean}>("select current_database() db,current_user username,current_setting('server_version_num') version,pg_backend_pid() pid,not exists(select 1 from pg_namespace where nspname='private') clean")).rows[0];
+   assert.equal(row.db,"oddsmaker_fixture");assert.equal(row.username,"oddsmaker_fixture_owner");assert.match(row.version,/^17[0-9]{4}$/);assert.equal(row.clean,true);
+   await c.exec("set statement_timeout='12s';set lock_timeout='8s';set timezone='UTC'");
+  }
+  const pa=(await db.query<{pid:number}>("select pg_backend_pid() pid")).rows[0].pid,pb=(await other.query<{pid:number}>("select pg_backend_pid() pid")).rows[0].pid;
+  assert.notEqual(pa,pb);
+  await boot(db);
+  await db.exec("update private.oddsmaker_intake_policy set mode='ENFORCE',version=2;update private.oddsmaker_nfl_policy set mode='ENFORCE',version=2");
+  const admission=durableResearchAdmission(scoped(db,"vq_oddsmaker_intake_producer"));
+  const reader=new DurableShadowReader(scoped(db,"vq_oddsmaker_intake_reader"),scoped(db,"vq_oddsmaker_intake_auditor"),scoped(db,"vq_oddsmaker_nfl_verifier"));
+  const prepare=async()=>{
+   const f=await fixture(db,["SUPPORT","HOLD"]);
+   const route=await dispatchResearchBoardRelease("SHADOW",f.input.release,{fixtureOnly:true},()=>{throw Error("PUBLISHER_FORBIDDEN")},admission);
+   const d=(await reader.unresolved(10)).find(d=>d.id===route.draft.id)!;assert.ok(d);
+   const material=materialFor(d,f.input,await nflSources(db,f.input),"2");
+   const result=await reviewDurableShadowBatch(reader,async r=>r.id===d.id?material:null,sourcePolicy,proofRegistry,10,1000,enforceScope);
+   assert.equal(result.shadow_support,1);assert.equal(result.publication_attempts,0);
+   const input=material.source.input,ctx:ReviewContext={enabled:true,publisherId:"publisher",now:new Date().toISOString(),maxQuoteAgeMs:900000,maxReceiptAgeMs:900000,maxAvailabilityAgeMs:900000,maxEvidenceAgeMs:900000,reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])};
+   const plan=planNflPublication(input,ctx);
+   assert.equal(plan.state,"READY");
+   const signed:Omit<BatchAuthorization,"signature">={id:randomUUID(),manifest:plan.manifest,reviewerId:"reviewer",keyId:"key",reviewedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+100000).toISOString()};
+   const auth={...signed,signature:sign(null,batchAuthorizationBytes(signed),privateKey).toString("base64")};ctx.now=new Date().toISOString();
+   const prepared=prepareNflDatabaseReview(input,ctx,randomUUID(),material.source.sources,auth);
+   assert.equal(prepared.outcome,"READY");
+   await register(db,prepared);
+   await role(db,"vq_oddsmaker_intake_producer",()=>db.query("select private.oddsmaker_submit_pending($1)",[JSON.stringify({...serializeBoundPending(material.pending),rawDraftId:d.id})]));
+   const outcome=(await db.query<{name:string;evidence:Record<string,unknown>}>("select outcome name,evidence from private.oddsmaker_producer_draft_outcomes where draft_id=$1",[d.id])).rows[0];
+   const proofs=prepareRawEnforcementProofs(d,material.pending,material.reviews,sourcePolicy,proofRegistry,"OFFLINE_SYNTHETIC",outcome);
+   await role(db,"vq_oddsmaker_nfl_verifier",()=>db.query("select private.oddsmaker_link_nfl_pending($1,$2,$3)",[d.id,prepared.review_id,JSON.stringify(proofs)]));
+   return prepared;
+  };
+  const counts=async()=>Promise.all(["public.candidate_releases","private.oddsmaker_nfl_consumption","private.oddsmaker_nfl_publications","private.research_identities","private.nfl_selection_gate_decisions","private.push_deliveries","public.audit_events"].map(t=>count(observe,t)));
+  await db.query("insert into public.push_subscriptions values($1,$2)",[randomUUID(),randomUUID()]);
+  const first=await prepare(),before=await counts();
+  await assert.rejects(role(db,"service_role",()=>db.query("select * from private.oddsmaker_producer_draft_outcomes")),/permission denied/);
+  await assert.rejects(role(db,"service_role",()=>db.query("select private.oddsmaker_nfl_register($1)",[JSON.stringify(first)])),/permission denied/);
+  await db.exec("begin;set local role service_role");
+  await insert(db,first.output);
+  // Independent session cannot see uncommitted publication or receipt consumption.
+  assert.deepEqual(await counts(),before);
+  await other.exec("set role service_role");
+  const secondInsert=insert(other,first.output,"on conflict do nothing").then(()=>({ok:true as const}),error=>({ok:false as const,error}));
+  await waitForBlock(pb,pa);
+  await db.exec("rollback");
+  const won=await secondInsert;assert.equal(won.ok,true,"rollback must free exact reviewed candidate for waiting writer");
+  await other.exec("reset role");
+  const one=await counts();assert.equal(one[0],before[0]+1);assert.equal(one[1],before[1]+1);assert.equal(one[2],before[2]+1);
+  const second=await prepare();
+  const beforeCommit=await counts();
+  await db.exec("begin;set local role service_role");
+  await insert(db,second.output);
+  await other.exec("set role service_role");
+  const duplicate=insert(other,second.output,"on conflict do nothing").then(()=>({ok:true as const}),error=>({ok:false as const,error}));
+  await waitForBlock(pb,pa);
+  await db.exec("commit");
+  const denied=await duplicate;assert.equal(denied.ok,false);
+  if(denied.ok===false)assert.match(String(denied.error),/ODDSMAKER_EXISTING_PUBLICATION/);
+  await other.exec("reset role");
+  const two=await counts();assert.equal(two[0],beforeCommit[0]+1);assert.equal(two[1],beforeCommit[1]+1);assert.equal(two[2],beforeCommit[2]+1);
+  // A no-op conflict must not emit duplicate legacy decisions or pushes.
+  for(let i=3;i<two.length;i++)assert.equal(two[i]-beforeCommit[i],one[i]-before[i]);
+  // Actual NBA research RPC: hold one publication open and prove one-consume
+  // rollback/retry across the same immutable observation and signed receipt.
+  await db.exec("update private.oddsmaker_nba_policy set mode='ENFORCE',policy_version=policy_version+1");
+  const nbaReader=new DurableShadowReader(scoped(db,"vq_oddsmaker_intake_reader"),scoped(db,"vq_oddsmaker_intake_auditor"),scoped(db,"vq_oddsmaker_verifier"));
+  const n=await nbaRawFixture(db),nd=(await nbaReader.unresolved(10)).find(d=>d.id===n.id)!;
+  const nm=nbaMaterial(nd,n,"2");const nr=await reviewDurableShadowBatch(nbaReader,async d=>d.id===n.id?nm:null,sourcePolicy,proofRegistry,10,1000,enforceScope);assert.equal(nr.shadow_support,1);
+  const rec=nm.reviews[0].receipt,np=prepareNbaResearchAttestation({payload:n.payload,original:n.s,latest:n.s,receipt:rec,trustedContext:{enabled:true,publisherId:"nba-research-publisher",now:new Date().toISOString(),maxQuoteAgeMs:900000,maxAvailabilityAgeMs:900000,maxReceiptAgeMs:900000,maxEvidenceAgeMs:900000,consumedReceiptIds:new Set(),reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])}});
+  if(!np.ok)throw Error(np.reason);
+  const [data,subject,obs,key,bytes,sig,avail]=np.sql;
+  await role(db,"vq_oddsmaker_verifier",()=>db.query("select private.oddsmaker_attest_nba_research($1,$2,$3,$4,decode($5,'base64'),decode($6,'base64'),$7)",[data,subject,obs,key,bytes.toString("base64"),sig.toString("base64"),avail]));
+  await role(db,"vq_oddsmaker_intake_producer",()=>db.query("select private.oddsmaker_submit_pending($1)",[JSON.stringify({...serializeBoundPending(nm.pending),rawDraftId:n.id})]));
+  const no=(await db.query<{name:string;evidence:Record<string,unknown>}>("select outcome name,evidence from private.oddsmaker_producer_draft_outcomes where draft_id=$1",[n.id])).rows[0];
+  const nproof=prepareRawEnforcementProofs(nd,nm.pending,nm.reviews,sourcePolicy,proofRegistry,"OFFLINE_SYNTHETIC",no)[0];
+  await role(db,"vq_oddsmaker_verifier",()=>db.query("select private.oddsmaker_link_nba_pending($1,$2,$3)",[n.id,rec.receiptId,JSON.stringify(nproof)]));
+  const nbaRpc=(c:FixtureDb)=>c.query("select private.publish_nba_research_leg($1)",[JSON.stringify(n.payload)]);
+  await db.exec("begin;set local role service_role");await nbaRpc(db);
+  assert.equal(await count(observe,"public.nba_research_legs"),0);assert.equal(await count(observe,"private.oddsmaker_nba_consumption"),0);
+  await other.exec("set role service_role");
+  const nbaWaiting=nbaRpc(other).then(()=>({ok:true as const}),error=>({ok:false as const,error}));
+  await waitForBlock(pb,pa);await db.exec("rollback");
+  const nbaWon=await nbaWaiting;assert.equal(nbaWon.ok,true);
+  await other.exec("reset role");
+  assert.equal(await count(observe,"public.nba_research_legs"),1);assert.equal(await count(observe,"private.oddsmaker_nba_consumption"),1);
+  await assert.rejects(role(db,"service_role",()=>nbaRpc(db)),/(duplicate key|ODDSMAKER_)/);
+  assert.equal(await count(observe,"public.nba_research_legs"),1);assert.equal(await count(observe,"private.oddsmaker_nba_consumption"),1);
+  // Actual authenticated official request path: ENFORCE lacks reviewed raw→final
+  // materialization, so an unlinked request must roll back all legacy side effects.
+  const official=await officialFixture(db);
+  const beforeOfficial=await Promise.all(["public.official_picks","private.oddsmaker_exact_requests","private.publish_receipts","public.audit_events","private.push_deliveries","public.edge_releases"].map(t=>count(observe,t)));
+  await assert.rejects(callOfficial(db,official.row,official.request),/ODDSMAKER_/);
+  assert.deepEqual(await Promise.all(["public.official_picks","private.oddsmaker_exact_requests","private.publish_receipts","public.audit_events","private.push_deliveries","public.edge_releases"].map(t=>count(observe,t))),beforeOfficial);
+  // OFF preserves existing same-request RPC replay. This is a compatibility test,
+  // not approval to enable legacy publication or claim enforced official coverage.
+  await db.exec("update private.oddsmaker_intake_policy set mode='OFF',version=3;update private.oddsmaker_nfl_policy set mode='OFF',version=3");
+  await db.exec("begin;set local role fixture_admin");
+  const call=(c:FixtureDb)=>c.query<{response:unknown}>("select private.publish('pick',$1,$2) response",[JSON.stringify(official.row),official.request]);
+  const reply=await call(db);
+  await other.exec("set role fixture_admin");
+  const replay=call(other).then(value=>({ok:true as const,value}),error=>({ok:false as const,error}));
+  await waitForBlock(pb,pa);
+  await db.exec("commit");
+  const replayed=await replay;assert.equal(replayed.ok,true);if(replayed.ok)assert.deepEqual(replayed.value.rows,reply.rows);
+  await other.exec("reset role");
+  assert.equal(await count(observe,"public.official_picks"),beforeOfficial[0]+1);
+  assert.equal(await count(observe,"private.publish_receipts"),beforeOfficial[2]+1);
+  assert.equal(await count(observe,"private.oddsmaker_exact_requests"),beforeOfficial[1]);
+ }finally{
+  await Promise.allSettled(connected.map(c=>c.end()));
+ }
 });
