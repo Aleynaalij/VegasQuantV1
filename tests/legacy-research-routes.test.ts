@@ -1,4 +1,5 @@
 import test from "node:test";
+import type React from "react";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Page from "../src/app/game/[sport]/[slug]/page";
@@ -35,25 +36,27 @@ test("a sport-scoped lounge link opens that sport's own desk; college basketball
   const list = await rules();
   const to = (sport: string) =>
     list.find((r) => r.has?.some((h) => h.key === "sport" && h.value === sport))?.destination;
-  assert.equal(to("ncaab"), "/ncaab#ncaab-reports");
   assert.equal(to("nba"), "/nba?tab=props#nba-research");
-  assert.equal(to("nhl"), "/nhl#nhl-research");
-  assert.equal(to("nfl"), "/nfl#nfl-research");
-  assert.equal(to("soccer"), "/soccer#soccer-research");
+  // Other desks open at their top: their section fragments differ by layout and access, so a
+  // fragment could point at nothing (checked in a browser in both layouts).
+  for (const sport of ["nfl", "nhl", "ncaab", "soccer"]) assert.equal(to(sport), `/${sport}`, sport);
+  assert.equal(list.at(-1)?.destination, "/nfl");
   assert.equal(list.at(-1)?.has, undefined, "the unscoped default stays last");
 });
 
-/** Run the /game page and return where it redirected (or "404"). */
-async function open(sport: string, slug: string, rows: unknown[]) {
+/** Run the /game page and return where it redirected (or "404", or "rendered" with its markup). */
+async function open(sport: string, slug: string, rows: unknown[] | Response) {
   const real = globalThis.fetch;
   const asked: string[] = [];
   globalThis.fetch = (async (url: string) => {
     asked.push(decodeURIComponent(String(url)));
+    if (rows instanceof Response) return rows.clone();
     return new Response(JSON.stringify(rows), { headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
   try {
-    await Page({ params: Promise.resolve({ sport, slug }), searchParams: Promise.resolve({}) });
-    return { to: "no redirect", asked };
+    const el = await Page({ params: Promise.resolve({ sport, slug }), searchParams: Promise.resolve({}) });
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    return { to: "rendered", html: renderToStaticMarkup(el as React.ReactElement), asked };
   } catch (e) {
     const digest = String((e as { digest?: string }).digest ?? "");
     if (digest.startsWith("NEXT_REDIRECT")) return { to: digest.split(";")[2], asked };
@@ -80,6 +83,20 @@ test("a game id opens that game's hub, looked up in that sport's own table", asy
 
 test("an unknown game id is a 404, never another game or a guessed desk", async () => {
   for (const sport of ["nba", "nfl", "nhl", "ncaab"]) assert.equal((await open(sport, ID, [])).to, "404", sport);
+});
+
+test("a lookup that could not run says so and offers a retry, not a false not-found", async () => {
+  const down = new Response(JSON.stringify({ message: "upstream timeout" }), {
+    status: 503,
+    headers: { "Content-Type": "application/json" },
+  });
+  for (const sport of ["nba", "nfl", "nhl", "ncaab"]) {
+    const r = await open(sport, ID, down);
+    assert.equal(r.to, "rendered", sport);
+    assert.match(r.html!, /couldn’t be opened right now/);
+    assert.match(r.html!, new RegExp(`href="/game/${sport}/${ID}">Try again`));
+    assert.doesNotMatch(r.html!, /isn’t on the board/);
+  }
 });
 
 test("a slug still opens directly without a database read", async () => {

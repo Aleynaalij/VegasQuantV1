@@ -14,7 +14,7 @@ const retired: [string, string][] = [
   ["/nba/props", "/nba?tab=props"],
   ["/matchups", "/nfl"],
   ["/games", "/nfl"],
-  ["/research", "/nfl#nfl-research"],
+  ["/research", "/nfl"],
   ["/simulator", "/"],
   ["/replays", "/"],
 ];

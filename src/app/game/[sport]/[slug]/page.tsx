@@ -30,7 +30,18 @@ export default async function Page({
         : sport === "nfl"
           ? db.from("games").select("slug").eq("id", id)
           : db.from("sports_games").select("slug").eq("id", id).eq("sport", sport);
-    const { data } = await q.maybeSingle();
+    const { data, error } = await q.maybeSingle();
+    // A lookup that could not run is not "no such game": say so and offer a retry.
+    if (error)
+      return (
+        <main className="vq-page" role="alert">
+          <h1>This game couldn’t be opened right now</h1>
+          <p>The game list didn’t answer. This is temporary; the link itself is fine.</p>
+          <p>
+            <a href={`/game/${sport}/${id}`}>Try again</a> · <a href={`/${sport}`}>Open the {sport.toUpperCase()} desk</a>
+          </p>
+        </main>
+      );
     if (!data?.slug || UUID.test(data.slug)) notFound();
     redirect(gameHubPath(sport, data.slug, tab));
   }
