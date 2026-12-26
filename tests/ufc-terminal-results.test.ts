@@ -48,3 +48,21 @@ test("results catalog displays explicit neutral outcome, not a fictitious defeat
   assert.deepEqual(ufcResults(board("Withdrawn"), now), []);
   assert.deepEqual(ufcResults(board("No Contest"), now - 2*86400000), []);
 });
+
+test("official UFC 335 no-contest corroboration is bound to exact event, bout, named fighters and date", async () => {
+  const raw = board("");
+  const event = raw.events[0], bout = event.competitions[0];
+  event.id = "600061401"; bout.id = "401937587";
+  bout.competitors[0].id = "4354421"; bout.competitors[0].athlete.displayName = "Chase Hooper";
+  // Synthetic second athlete ID, not a captured ESPN identifier.
+  bout.competitors[1].athlete.displayName = "Chris Padilla";
+  const parsed = parseCard(raw)!.bouts[0];
+  assert.equal(parsed.result, "No contest"); assert.equal(parsed.winner, null);
+  const {ufcResults} = await import("../src/lib/combat-coverage");
+  assert.match(ufcResults(raw, Date.parse("2026-12-13T20:00Z"))[0].url, /ufc.com/);
+  for (const mutate of [(x: typeof raw) => {x.events[0].id = "99";}, (x: typeof raw) => {x.events[0].competitions[0].id = "99";}, (x: typeof raw) => {x.events[0].competitions[0].competitors[1].athlete.displayName = "Other";}, (x: typeof raw) => {x.events[0].competitions[0].status.result.name = "Decision";}, (x: typeof raw) => {x.events[0].competitions[0].competitors[0].winner = true;}]) {
+    const copy = structuredClone(raw); mutate(copy); assert.equal(parseCard(copy)!.bouts[0].result, null);
+  }
+  const explicit = board(""); Object.assign(explicit.events[0].competitions[0].status.type, {name:"STATUS_NO_CONTEST"});
+  assert.equal(parseCard(explicit)!.bouts[0].result, "No contest");
+});

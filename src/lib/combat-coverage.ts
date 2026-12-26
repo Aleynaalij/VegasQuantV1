@@ -186,8 +186,8 @@ export function ufcResults(body: unknown, now: number): Item[] {
               ? winner.name + " def. " + b.fighters.find((f) => f !== winner)!.name
               : b.fighters.map((f) => f.name).join(" vs. "),
             date: card.date,
-            detail: [card.name, b.result].filter(Boolean).join(" · "),
-            url: "https://www.espn.com/mma/fightcenter/_/id/" + card.id,
+            detail: [card.name, b.result, b.resultSource ? "Official UFC scorecard" : null].filter(Boolean).join(" · "),
+            url: b.resultSource ?? ("https://www.espn.com/mma/fightcenter/_/id/" + card.id),
           },
         ];
       });

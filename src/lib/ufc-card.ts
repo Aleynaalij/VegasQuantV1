@@ -50,6 +50,8 @@ export type Bout = {
   winner: string | null;
   /** How a finished fight ended, e.g. "KO/TKO · R2 1:27". */
   result: string | null;
+  /** Official corroboration when ESPN lacks an explicit result. */
+  resultSource?: string;
   fighters: [Fighter, Fighter];
 };
 export type FightCard = {
@@ -76,7 +78,7 @@ const ESPN_IMG = /^https:\/\/a\.espncdn\.com\/[\w./-]+\.png$/;
 /** Explicit non-winning outcomes only; do not infer one from a missing winner. */
 function neutralOutcome(text: string | null): "NC" | "D" | null {
   const t = (text ?? "").trim().toLowerCase()
-    .replace(/^unofficial winner\s+/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ");
+    .replace(/^unofficial winner\s+/, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").replace(/^status /, "");
   if (/^(no contest|nc)$/.test(t)) return "NC";
   if (/^(decision )?(?:(?:split|majority|unanimous|technical) )?draw$/.test(t)) return "D";
   return null;
@@ -185,14 +187,26 @@ export function parseCard(body: unknown): FightCard | null {
     if (!Number.isFinite(Date.parse(start))) return;
     const resultStatus = obj(obj(c.status).result);
     const neutrals = neutralOutcomes([
-      str(resultStatus.name), str(resultStatus.displayName),
+      str(resultStatus.name), str(resultStatus.displayName), str(t.name), str(t.shortDetail),
       ...arr(c.details).map((x) => str(obj(obj(x).type).text)),
     ]);
     const final = state === "post" && t.completed !== false &&
       !/cancel|postpon|withdraw/i.test([str(t.name), str(t.shortDetail)].filter(Boolean).join(" "));
+    // UFC 335 official scorecard: exact ESPN event/bout, named pairing and local
+    // event day. Never use as a general winnerless-bout inference.
+    const officialUrl = "https://www.ufc.com/news/ufc-335-oliveira-vs-lopes-official-judges-scorecards";
+    const localDay = (value: string) => new Date(value).toLocaleDateString("en-CA", {timeZone: "America/Los_Angeles"});
+    const official = final && id === "600061401" && bid === "401937587" &&
+      Number.isFinite(Date.parse(str(e.date) ?? "")) &&
+      localDay(start) === "2026-12-12" && localDay(str(e.date)!) === "2026-12-12" &&
+      f.some(v => v?.name === "Chase Hooper" && v.id === "4354421") &&
+      f.some(v => v?.name === "Chris Padilla") &&
+      ordered.every(v => v.winner === false) &&
+      neutrals.length === 0 && !str(resultStatus.name) && !str(resultStatus.displayName) &&
+      !finishText(c);
     const win = final && neutrals.length === 0 && winners.length === 1 ? winners[0] : null;
     const result = !final ? null : win ? finishText(c) :
-      winners.length === 0 && neutrals.length === 1 ? (neutrals[0] === "NC" ? "No contest" : "Draw") : null;
+      winners.length === 0 && neutrals.length === 1 ? (neutrals[0] === "NC" ? "No contest" : "Draw") : official ? "No contest" : null;
     bouts.push({
       id: bid,
       weightClass: str(obj(c.type).abbreviation) ?? "Bout",
@@ -204,6 +218,7 @@ export function parseCard(body: unknown): FightCard | null {
       status: str(t.shortDetail) ?? "",
       winner: win ? str(win.id) : null,
       result,
+      ...(official ? {resultSource: officialUrl} : {}),
       fighters: [f[0], f[1]],
     });
   });
