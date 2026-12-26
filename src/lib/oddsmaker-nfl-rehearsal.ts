@@ -55,7 +55,7 @@ function pickFor(input:Input, row:Row, s:Snapshot):Pick {
   const m=/^Full game · (Over|Under) ([0-9]+(?:\.[0-9]+)?) (rushing yards|receiving yards|passing yards|receptions)$/i.exec(s.marketLabel);
   const stat:Record<string,string>={"rushing yards":"rushing_yards","receiving yards":"receiving_yards","passing yards":"passing_yards","receptions":"receptions"};
   if(!m||m[1].toLowerCase()!==s.side||m[2]!==s.line||stat[m[3].toLowerCase()]!==s.market||!gate||!Array.isArray(s.finalRuleIds)||!Array.isArray(row.rule_ids)||canonical(row.rule_ids)!==canonical(s.finalRuleIds)||
-    row.selection!==s.playerName+' '+s.side+' '+s.line+' '+m[3].toLowerCase()||!row.analysis_id||row.market!=="Player Prop"||row.selection!==gate.copy_text||
+    row.selection!==s.playerName+' '+(s.side==='over'?'Over':'Under')+' '+s.line+' '+m[3].toLowerCase()||!row.analysis_id||row.market!=="Player Prop"||row.selection!==gate.copy_text||
     row.game_id!==s.fixtureId||row.book!==s.book||row.odds!==s.americanOdds||
     row.direction!==s.side||s.side==="at_least"||String(row.recommended_line)!==s.line||Number(s.line)!==s.providerLine||
     gate.player_name!==s.playerName||gate.market!==s.marketLabel||String(gate.threshold)!==s.line||
