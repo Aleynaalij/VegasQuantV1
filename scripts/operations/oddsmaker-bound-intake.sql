@@ -1,7 +1,7 @@
 -- Disposable connection only. Prerequisites: all three reviewed offline SQL scripts.
 begin;
 -- Retain original complete candidate versions and exact source proof, not caller-selected hashes only.
-alter table private.oddsmaker_pending add column full_picks jsonb;
+alter table private.oddsmaker_pending add column full_picks jsonb, add column admission_seq bigint generated always as identity unique, add column admitted_at timestamptz not null default clock_timestamp();
 create table private.oddsmaker_intake_links(
  pending_id text primary key references private.oddsmaker_pending,
  kind text not null check(kind in ('nba_research_legs','candidate_releases','official_picks')),
@@ -35,10 +35,18 @@ begin
  if found then
  if prior.kind=p->>'kind' and prior.pending_hash=p->>'pendingHash' and prior.payload=p->'payload' and prior.pick_fingerprints=fp and prior.full_picks=p->'fullPicks' and prior.submitted_at=ts and prior.submitted_by=p->>'publisher' and prior.policy_version=pol.version then return 'EXACT_REPLAY';end if;
  raise exception 'ODDSMAKER_PENDING_REWRITE';end if;
- insert into private.oddsmaker_pending values(p->>'id',p->>'kind',p->>'pendingHash',p->'payload',fp,ts,p->>'publisher',pol.version,p->'fullPicks');
+ insert into private.oddsmaker_pending(id,kind,pending_hash,payload,pick_fingerprints,submitted_at,submitted_by,policy_version,full_picks) values(p->>'id',p->>'kind',p->>'pendingHash',p->'payload',fp,ts,p->>'publisher',pol.version,p->'fullPicks');
  return 'QUEUED';
 end $$;
 alter table private.oddsmaker_intake_policy add column market_max_seconds integer not null default 900 check(market_max_seconds>0),add column availability_max_seconds integer not null default 900 check(availability_max_seconds>0),add column matchup_max_seconds integer not null default 86400 check(matchup_max_seconds>0);
+-- Policy rollback must be a new, monotonic version so old linked permits never revive.
+create function private.oddsmaker_intake_policy_transition() returns trigger language plpgsql set search_path='' as $$
+begin
+ if tg_op<>'UPDATE' or new.version<=old.version then raise exception 'ODDSMAKER_INTAKE_POLICY_VERSION';end if;return new;
+end $$;
+create trigger monotonic before update or delete on private.oddsmaker_intake_policy for each row execute function private.oddsmaker_intake_policy_transition();
+create trigger no_erase before truncate on private.oddsmaker_intake_policy for each statement execute function private.oddsmaker_intake_immutable();
+revoke all on function private.oddsmaker_intake_policy_transition() from public,anon,authenticated,service_role;
 -- Bounded cursor. Existing reader is revoked from reviewer so progress does not repeat oldest rows.
 revoke execute on function private.oddsmaker_read_pending(integer) from vq_oddsmaker_intake_reader;
 create function private.oddsmaker_read_pending_after(max_rows integer,after_at timestamptz,after_id text) returns setof private.oddsmaker_pending
@@ -50,7 +58,21 @@ begin
  order by p.submitted_at,p.id limit max_rows;
 end $$;
 revoke all on function private.oddsmaker_read_pending_after(integer,timestamptz,text) from public,anon,authenticated,service_role;
-grant execute on function private.oddsmaker_read_pending_after(integer,timestamptz,text) to vq_oddsmaker_intake_reader;
+-- Historic caller timestamp cursor is no longer authorized for reviewer use.
+-- Always reconcile unresolved state by server-assigned admission sequence. This
+-- deliberately avoids high-watermark gaps from concurrent commit order or backdated input.
+revoke execute on function private.oddsmaker_read_pending_after(integer,timestamptz,text) from vq_oddsmaker_intake_reader;
+create function private.oddsmaker_read_unresolved_pending(max_rows integer) returns setof private.oddsmaker_pending
+language plpgsql security definer set search_path='' as $$
+begin
+ if max_rows is null or max_rows not between 1 and 100 then raise exception 'ODDSMAKER_READER_RANGE';end if;
+ return query select p.* from private.oddsmaker_pending p
+ where not exists(select 1 from private.oddsmaker_intake_links l where l.pending_id=p.id)
+ and not exists(select 1 from private.oddsmaker_intake_audit a where a.pending_id=p.id)
+ order by p.admission_seq limit max_rows;
+end $$;
+revoke all on function private.oddsmaker_read_unresolved_pending(integer) from public,anon,authenticated,service_role;
+grant execute on function private.oddsmaker_read_unresolved_pending(integer) to vq_oddsmaker_intake_reader;
 -- Registry caller is the independent verifier; no in-DB Ed25519 implementation.
 -- Preserve exact signed source proof bytes, receipt ID, expiry and key fingerprint.
 create function private.oddsmaker_confirm_source_proof(proof jsonb,pending private.oddsmaker_pending,pol private.oddsmaker_intake_policy,receipt_id text,version text,principal text,key_id text,key_fp text,verdict text) returns timestamptz

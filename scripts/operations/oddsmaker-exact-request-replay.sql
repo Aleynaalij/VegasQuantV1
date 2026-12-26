@@ -27,7 +27,10 @@ begin
  select mode into gate_mode from private.oddsmaker_nfl_policy where singleton for share;
  if not found then raise exception 'ODDSMAKER_POLICY_MISSING';end if;
  if gate_mode='ENFORCE' and p_action='pick' then
-  select exists(select 1 from public.games where id=(p_payload->>'game_id')::uuid and upper(sport)='NFL') into scoped_nfl;
+  select * into g from public.games where id=(p_payload->>'game_id')::uuid for update;
+  if not found then raise exception 'ODDSMAKER_REQUEST_GAME_UNKNOWN';end if;
+  scoped_nfl:=upper(g.sport)='NFL';
+  if scoped_nfl is null then raise exception 'ODDSMAKER_REQUEST_SPORT_UNKNOWN';end if;
  end if;
  select response into receipt from private.publish_receipts where request_id=p_request_id;
  if found then

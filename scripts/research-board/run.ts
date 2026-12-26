@@ -5,6 +5,7 @@
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/research-board/run.ts [--dry-run]
 //     [--limit=N] [--per-game=N]   (manual runs only: raise the board caps, at most 60 and 12)
 import { createClient } from "@supabase/supabase-js";
+import { dispatchResearchBoardRelease } from "../oddsmaker/producer-worker.ts";
 import { csvRows } from "../../supabase/functions/result-sync/grade.ts";
 import type { Observation } from "../../supabase/functions/result-sync/prices.ts";
 import { BOARD_MARKETS, candidate, gameLegs, pickBoard, selectionKey, type BoardGame } from "./select.ts";
@@ -20,6 +21,16 @@ const NFLVERSE = (season: number) =>
   `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${season}.csv`;
 
 async function main() {
+  // Explicit offline synthetic shadow uses the real producer boundary before any
+  // credentials, weather collection, provider requests or live client creation.
+  const fixtureArg=process.argv.find(a=>a.startsWith("--oddsmaker-shadow-fixture="));
+  if(fixtureArg){
+    if(process.argv.includes("--scheduled"))throw Error("ODDSMAKER_SHADOW_FIXTURE_NOT_SCHEDULED");
+    const path=fixtureArg.slice("--oddsmaker-shadow-fixture=".length);
+    const {runSyntheticShadowFixture}=await import("../oddsmaker/synthetic-shadow-fixture.ts");
+    return report(await runSyntheticShadowFixture(path));
+  }
+  if(process.argv.some(a=>a.startsWith("--oddsmaker-")&&a!=="--oddsmaker-mode=OFF"))throw Error("ODDSMAKER_LIVE_SHADOW_OR_ENFORCE_NOT_PROVISIONED");
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
     console.log("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not configured; nothing to do.");
@@ -162,13 +173,15 @@ async function main() {
       continue;
     }
     attempted++;
-    const r = await db.from("candidate_releases").insert({
+    const release = {
       stage_id: stageId,
       title: `Research board · ${g.away_abbreviation} @ ${g.home_abbreviation}`,
       candidates: mine.map((l) => candidate(l, ngsContext({ ...l, team: currentTeam(rows, l.player, l.game.season, l.game.week) }, ngs, schedule))),
       expires_at: g.kickoff,
       publication_key: `research-board-${g.id}-${hour}`,
-    });
+    };
+    // OFF default: exact existing live insert, no pending writes or additional reads.
+    const {result:r}=await dispatchResearchBoardRelease("OFF",release,null,()=>db.from("candidate_releases").insert(release));
     // A validator rejection (23514, e.g. a quote that moved since the read) or a rerun within the
     // same hour (23505) is expected; anything else is an operational failure.
     if (r.error) {
