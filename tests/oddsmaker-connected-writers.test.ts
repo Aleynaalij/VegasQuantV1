@@ -199,6 +199,7 @@ test("actual connected NFL pending-to-writer, replay conflict and rollback",asyn
  const rollback=await fixture(db,["SUPPORT"]);await insert(db,rollback.input.release);
  assert.equal(await count(db,"private.oddsmaker_nfl_consumption"),2);
  await db.exec("update private.oddsmaker_intake_policy set mode='ENFORCE',version=4");
+ await assert.rejects(db.exec("update private.oddsmaker_intake_policy set mode='ENFORCE',version=2"),/ODDSMAKER_INTAKE_POLICY_VERSION/);
  const mismatch=await fixture(db,["SUPPORT"]);
  await assert.rejects(insert(db,mismatch.input.release),/ODDSMAKER_BOUND_GATE_NOT_ENFORCING/);
  assert.equal(await count(db,"private.oddsmaker_nfl_consumption"),2);
