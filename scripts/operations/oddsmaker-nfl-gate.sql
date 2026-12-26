@@ -197,15 +197,23 @@ end $$;
 -- The existing uniqueness constraints still arbitrate concurrent inserts; full two-session
 -- no-op behavior is a release blocker (an ordinary conflict cannot consume an AFTER receipt).
 create function private.oddsmaker_nfl_conflict_guard() returns trigger language plpgsql security definer set search_path='' as $$
-declare p private.oddsmaker_nfl_policy; r jsonb:=to_jsonb(new); is_nfl boolean;
+declare p private.oddsmaker_nfl_policy; r jsonb:=to_jsonb(new); is_nfl boolean; lock_key bigint;
 begin
  select * into p from private.oddsmaker_nfl_policy where singleton for share;
  if not found then raise exception 'ODDSMAKER_POLICY_MISSING'; end if;
  if p.mode='OFF' then return new; end if;
+ -- Serialize both physical unique keys across all candidate/official writers in ENFORCE.
+ -- Deterministic key order avoids inversion; collisions only over-serialize.
+ for lock_key in select distinct hashtextextended(tg_table_name||':'||v,0) from unnest(array['id:'||new.id::text,
+ case when tg_table_name='candidate_releases' then 'publication_key:'||(r->>'publication_key') else 'stage_id:'||(r->>'stage_id') end]) v where v is not null order by 1 loop
+ perform pg_advisory_xact_lock(lock_key);
+ end loop;
  if tg_table_name='candidate_releases' then
+ perform g.id from jsonb_array_elements(r->'candidates') c join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,(select game_id from public.challenge_stages where id=(r->>'stage_id')::uuid)) order by g.id for share of g;
  select exists(select 1 from jsonb_array_elements(r->'candidates') c join public.games g on g.id=coalesce(nullif(c->>'game_id','')::uuid,(select game_id from public.challenge_stages where id=(r->>'stage_id')::uuid)) where upper(g.sport)='NFL') into is_nfl;
  if is_nfl and exists(select 1 from public.candidate_releases where id=new.id or publication_key=new.publication_key) then raise exception 'ODDSMAKER_EXISTING_PUBLICATION'; end if;
  else
+ perform g.id from public.games g where g.id=new.game_id for share;
  select exists(select 1 from public.games g where g.id=new.game_id and upper(g.sport)='NFL') into is_nfl;
  if is_nfl and exists(select 1 from public.official_picks where id=new.id or stage_id=new.stage_id) then raise exception 'ODDSMAKER_EXISTING_PUBLICATION'; end if;
  end if;
