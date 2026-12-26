@@ -54,6 +54,7 @@ declare g public.nba_games; o public.nba_observations; price integer; line numer
  vals numeric[]; v numeric; cleared integer:=0; med numeric; be numeric; first_price integer; h jsonb;
  exact_keys constant text[]:=array['observation_id','player','market','book','odds','line','history','why','risk','sources'];
 begin
+ if current_setting('transaction_isolation') is distinct from 'read committed' then raise exception 'ODDSMAKER_UNSAFE_SNAPSHOT'; end if;
  if jsonb_typeof(p) is distinct from 'object' or (select count(*) from jsonb_object_keys(p))<>10
    or not (p ?& exact_keys) then raise exception 'ODDSMAKER_INVALID_PAYLOAD'; end if;
  lock table public.nba_observations in share mode;
@@ -126,6 +127,7 @@ begin
  if not found or k.revoked_at is not null or k.principal is distinct from b->>3
   or k.principal=policy.publisher_principal or k.key_fingerprint is distinct from key_fingerprint
  then raise exception 'ODDSMAKER_ATTEST_SIGNER'; end if;
+ t:=clock_timestamp();
  reviewed:=to_timestamp((b->>8)::double precision/1000);
  expiry:=to_timestamp((b->>9)::double precision/1000);
  if availability_at is null or reviewed is null or expiry is null or availability_at>reviewed
@@ -157,6 +159,7 @@ begin
  if not found then raise exception 'ODDSMAKER_POLICY_NOT_VERIFIED'; end if;
  if policy.mode='OFF' then return new; end if;
  if policy.mode is distinct from 'ENFORCE' then raise exception 'ODDSMAKER_POLICY_NOT_VERIFIED'; end if;
+ if current_setting('transaction_isolation') is distinct from 'read committed' then raise exception 'ODDSMAKER_UNSAFE_SNAPSHOT'; end if;
  t:=clock_timestamp(); expected:=to_jsonb(new)-array['id','published_at'];
  if new.published_at is distinct from transaction_timestamp() then raise exception 'ODDSMAKER_PUBLICATION_TIMESTAMP'; end if;
  -- Freeze relevant observations before selecting the permit and validating the current row.
