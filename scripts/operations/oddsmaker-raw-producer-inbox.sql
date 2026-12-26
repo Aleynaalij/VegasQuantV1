@@ -71,7 +71,7 @@ $$;
 -- but rejects an unbound/empty outcome and validates signed exact identity schema.
 create function private.oddsmaker_validate_raw_positive(d private.oddsmaker_producer_drafts,pol private.oddsmaker_intake_policy,o text,e jsonb) returns void
 language plpgsql security definer set search_path='' as $$
-declare pr jsonb; b jsonb; src jsonb; idx integer; n integer; support integer:=0; market_same boolean:=false; cls text; signer_ok boolean;
+declare pr jsonb; b jsonb; dec jsonb; receipt jsonb; src jsonb; idx integer; n integer; support integer:=0; market_same boolean:=false; cls text; signer_ok boolean;
 begin
  if e->>'sqlHash' is distinct from d.canonical_hash or coalesce(e->>'jsHash','')!~'^[a-f0-9]{64}$' or coalesce(e->>'pendingHash','')!~'^[a-f0-9]{64}$'
  or e->>'execution' is distinct from pol.raw_execution_scope or e->>'mode' is distinct from pol.mode or e->>'policyVersion' is distinct from pol.version::text or d.policy_version<>pol.version
@@ -79,15 +79,23 @@ begin
  or e#>>'{pending,id}' is distinct from d.draft_id or e#>>'{pending,kind}' is distinct from d.kind
  or e#>>'{pending,publisher}' is distinct from pol.publisher_principal or e#>'{pending,payload}' is distinct from d.payload
  or jsonb_typeof(e#>'{pending,picks}') is distinct from 'array' or jsonb_typeof(e->'pickFingerprints') is distinct from 'array'
- or jsonb_typeof(e->'proofs') is distinct from 'array' or d.kind='official_picks'
+ or jsonb_typeof(e->'proofs') is distinct from 'array' or jsonb_typeof(e->'decisionReceipts') is distinct from 'array' or d.kind='official_picks'
  then raise exception 'ODDSMAKER_RAW_POSITIVE_SCOPE';end if;
  n:=case when d.kind='candidate_releases' then jsonb_array_length(d.payload->'candidates') else 1 end;
- if n<1 or jsonb_array_length(e->'proofs')<>n or jsonb_array_length(e->'pickFingerprints')<>n or jsonb_array_length(e#>'{pending,picks}')<>n
+ if n<1 or jsonb_array_length(e->'proofs')<>n or jsonb_array_length(e->'decisionReceipts')<>n or jsonb_array_length(e->'pickFingerprints')<>n or jsonb_array_length(e#>'{pending,picks}')<>n
  or (select count(distinct x->>'receiptId') from jsonb_array_elements(e->'proofs') x)<>n then raise exception 'ODDSMAKER_RAW_POSITIVE_INVENTORY';end if;
  for pr,idx in select value,(ordinality-1)::int from jsonb_array_elements(e->'proofs') with ordinality loop
  if octet_length(decode(pr->>'signature','base64')) is distinct from 64 or coalesce(pr->>'keyFingerprint','')!~'^[a-f0-9]{64}$'
  or pr->>'effectiveExpiresAt' is null or (pr->>'effectiveExpiresAt')::timestamptz<=clock_timestamp() then raise exception 'ODDSMAKER_RAW_POSITIVE_SIGNATURE';end if;
  b:=convert_from(decode(pr->>'signedBytes','base64'),'UTF8')::jsonb;
+ dec:=e->'decisionReceipts'->idx;
+ if dec->>'receiptId' is distinct from pr->>'receiptId' or octet_length(decode(dec->>'signature','base64')) is distinct from 64 then raise exception 'ODDSMAKER_RAW_DECISION_RECEIPT';end if;
+ receipt:=convert_from(decode(dec->>'signedBytes','base64'),'UTF8')::jsonb;
+ if receipt->>0 is distinct from 'oddsmaker-receipt/v1' or receipt->>1 is distinct from pr->>'receiptId'
+ or receipt->>2 is distinct from b->>2 or receipt->>3 is distinct from b->>3 or receipt->>4 is distinct from b->>4 or receipt->>5 is distinct from b->>5
+ or coalesce(trim(receipt->>6),'')='' or jsonb_typeof(receipt->7) is distinct from 'array'
+ or to_timestamp((receipt->>9)::double precision/1000)<=clock_timestamp() or receipt->>9 is null
+ then raise exception 'ODDSMAKER_RAW_DECISION_RECEIPT';end if;
  if b->>0 is distinct from 'oddsmaker-source-proof/v2' or b->>1 is distinct from e->>'pendingHash' or b->>2 is distinct from (e->'pickFingerprints'->>idx)
  or b->>3 is null or b->>3=pol.publisher_principal or b->>4 is null or b->>10 is distinct from pr->>'receiptId' or b->>8 is distinct from pol.version::text
  or coalesce(b->>5,'') not in ('SUPPORT','HOLD','CHALLENGE') or jsonb_typeof(b->9) is distinct from 'array' or jsonb_array_length(b->9) not between 3 and 32
