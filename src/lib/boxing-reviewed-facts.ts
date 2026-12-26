@@ -21,12 +21,11 @@ const key = (values: string[]) => [...values].sort().join("|");
 
 export function boxingCalendarWithReviewedCard(rows: Item[], now: number): Item[] {
   if (!(now >= reviewDate && now < Date.parse("2027-01-10T04:00:00Z"))) return rows;
-  const sameDate = rows.filter(r => r.date === cardDate);
   const reviewed = names.flatMap(([a,b]) => {
     const participants = [foldName(a), foldName(b)];
     // Keep a newer schedule conflict instead of overriding it with a historic review.
-    if (sameDate.some(r => pair(r).some(n => participants.includes(n)) &&
-        (key(pair(r)) !== key(participants) || !/san juan|puerto rico/i.test(r.detail)))) return [];
+    if (rows.some(r => pair(r).some(n => participants.includes(n)) &&
+        (r.date !== cardDate || key(pair(r)) !== key(participants) || !/san juan|puerto rico/i.test(r.detail)))) return [];
     return [{
       title: `${a} vs. ${b}`, date: cardDate,
       detail: "San Juan, Puerto Rico · MVP announced card (reviewed Dec 26)",

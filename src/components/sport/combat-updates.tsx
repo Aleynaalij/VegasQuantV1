@@ -153,6 +153,7 @@ export function CombatUpdates({
               ))}
             </section>
           )}
+          {boxing && records.length > 0 && <p role="note">Archive profile and fight history below are older or unverified snapshots (Wikipedia where available), not a current career tally. Their as-of date may be unknown; where totals conflict, use the dated promoter record above for that discipline.</p>}
           {children?.(query)}
           {related.length > 0 && (
             <section className="fight-related" aria-label="Matching coverage">

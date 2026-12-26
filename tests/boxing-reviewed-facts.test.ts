@@ -23,3 +23,12 @@ test("dated promoter records require exact fighter identity and distinguish disc
   assert.deepEqual(reviewedBoxingRecords("Cedric Doumbe").map(r => r.discipline), ["Professional boxing", "MMA", "Kickboxing"]);
   assert.deepEqual(reviewedBoxingRecords("Doumbe"), []);
 });
+
+test("cross-date rescheduling or substitution suppresses the conflicting reviewed pairing", () => {
+  for (const title of ["Amanda Serrano vs. Skye Falzon", "Skye Falzon vs. Replacement"]) {
+    const row = {title, date:"2027-01-16", detail:"San Juan", url:"https://www.espn.com/"};
+    const rows = boxingCalendarWithReviewedCard([row], now);
+    assert.ok(rows.includes(row));
+    assert.ok(!rows.some(r => r.date === "2027-01-09" && r.title.includes("Falzon")));
+  }
+});
