@@ -176,9 +176,17 @@ test("actual connected NFL pending-to-writer, replay conflict and rollback",asyn
  await role(db,"vq_oddsmaker_intake_auditor",()=>db.query("select private.oddsmaker_record_hold($1,'fixture-timeout','TIMEOUT',array['MARKET'])",[heldPending.id]));
  await assert.rejects(insert(db,withheld.input.release),/query returned no rows|ODDSMAKER/);
  assert.equal(await count(db,"private.oddsmaker_intake_audit"),1);
- const page1=await role(db,"vq_oddsmaker_intake_reader",()=>db.query<{id:string;submitted_at:string}>("select * from private.oddsmaker_read_pending_after(1,null,null)"));
- const page2=await role(db,"vq_oddsmaker_intake_reader",()=>db.query<{id:string}>("select * from private.oddsmaker_read_pending_after(1,$1,$2)",[page1.rows[0].submitted_at,page1.rows[0].id]));
- assert.notEqual(page1.rows[0].id,page2.rows[0].id);
+ // A delayed producer timestamp must not sort behind a permanent reader high watermark.
+ const late=await fixture(db,["SUPPORT"]),latePending=nflPending(late.input);
+ const later=await fixture(db,["SUPPORT"]),laterPending=nflPending(later.input);
+ await submitBound(db,laterPending);
+ const page1=await role(db,"vq_oddsmaker_intake_reader",()=>db.query<{id:string}>("select * from private.oddsmaker_read_unresolved_pending(1)"));
+ assert.equal(page1.rows[0].id,laterPending.id);
+ await role(db,"vq_oddsmaker_intake_auditor",()=>db.query("select private.oddsmaker_record_hold($1,'fixture-later-hold','MISSING_SOURCE',array['MARKET'])",[laterPending.id]));
+ await submitBound(db,{...latePending,submittedAt:"2020-01-01T00:00:00.000Z"});
+ const page2=await role(db,"vq_oddsmaker_intake_reader",()=>db.query<{id:string}>("select * from private.oddsmaker_read_unresolved_pending(1)"));
+ assert.equal(page2.rows[0].id,latePending.id);
+ await assert.rejects(role(db,"vq_oddsmaker_intake_reader",()=>db.query("select * from private.oddsmaker_read_pending_after(1,null,null)")),/permission denied/);
  assert.equal((await db.query<{n:number}>("select jsonb_array_length(full_picks)::int n from private.oddsmaker_pending where id=$1",[pending.id])).rows[0].n,1);
  const extra=await officialFixture(db,true);await register(db,extra.prepared);await linkNfl(db,extra.input,extra.prepared);
  await assert.rejects(callOfficial(db,extra.row,extra.request),/NFL_SELECTION_GATE_BLOCKED/);
