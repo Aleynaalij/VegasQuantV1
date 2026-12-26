@@ -109,3 +109,36 @@ test("NFL disposable SQL boundary: OFF, exact signed mixed subset, withholding, 
  assert.equal(await count(db,"private.oddsmaker_nfl_consumption"),1);
  }finally{await db.close();}
 });
+
+test("official signed row consumption precedes derived edge and outbox; altered or historical direct edge denied",async()=>{
+ const db=new PGlite();try{
+ await db.exec(schema);await db.exec(gate);
+ await db.query("insert into private.oddsmaker_nfl_keys values('key','reviewer',$1,null)",[fp]);
+ const seed=await fixture(db,["SUPPORT"]);
+ const leg=seed.input.legs[0],old=leg.original,t=Date.now(),stamp=(n:number)=>new Date(t+n).toISOString();
+ const source:Snapshot={...old,line:"49.5",side:"over",marketLabel:"Full game · Over 49.5 rushing yards",finalRuleIds:["fixture-rule"],
+ selectionGate:{player_name:old.playerName,market:"Full game · Over 49.5 rushing yards",threshold:49.5,direction:"over",phase:"pregame",
+ quote_observed_at:old.quoteObservedAt,copy_text:old.playerName+" over 49.5 rushing yards",model_probability:0.7}};
+ const analysis=randomUUID();
+ await db.query("insert into public.analysis_versions values($1,$2,$3)",[analysis,old.fixtureId,JSON.stringify({selection_gate:source.selectionGate})]);
+ const row={game_id:old.fixtureId,stage_id:seed.input.release.stage_id,analysis_id:analysis,market:"Player Prop",selection:old.playerName+" over 49.5 rushing yards",
+ recommended_line:49.5,direction:"over",odds:-170,book:"FanDuel",model_probability:70,rule_ids:["fixture-rule"]};
+ const input:Extract<Input,{kind:"official_picks"}>={kind:"official_picks",official:row,legs:[{row,original:source,latest:{...source}}],reviewerAvailable:true};
+ const ctx:ReviewContext={enabled:true,publisherId:"publisher",now:stamp(0),maxQuoteAgeMs:900000,maxReceiptAgeMs:900000,maxAvailabilityAgeMs:900000,maxEvidenceAgeMs:900000,reviewerKeys:new Map([["key",{reviewerId:"reviewer",publicKey}]])};
+ const body:Omit<Receipt,"signature">={...leg.receipt!,receiptId:randomUUID(),fingerprint:fingerprint(nflReviewPick(input,0))};
+ input.legs[0].receipt={...body,signature:sign(null,receiptBytes(body),privateKey).toString("base64")};
+ const plan=planNflPublication(input,ctx);assert.equal(plan.state,"READY");
+ const batch:Omit<BatchAuthorization,"signature">={id:randomUUID(),manifest:plan.manifest,reviewerId:"reviewer",keyId:"key",reviewedAt:stamp(-10000),expiresAt:stamp(200000)};
+ const auth={...batch,signature:sign(null,batchAuthorizationBytes(batch),privateKey).toString("base64")};
+ const sources=(await db.query<Source>("select to_jsonb(o) observation,to_jsonb(g) game,to_jsonb(a) analysis from public.source_observations o join public.games g on g.id=o.game_id join public.analysis_versions a on a.game_id=g.id where a.id=$1",[analysis])).rows;
+ const prepared=prepareNflDatabaseReview(input,ctx,randomUUID(),sources,auth);
+ assert.equal(prepared.outcome,"READY");
+ await db.exec("update private.oddsmaker_nfl_policy set mode='ENFORCE',version=2");
+ await register(db,prepared);
+ const write=(p:unknown)=>db.query("insert into public.official_picks(game_id,stage_id,analysis_id,market,selection,recommended_line,direction,odds,book,model_probability,rule_ids) select game_id,stage_id,analysis_id,market,selection,recommended_line,direction,odds,book,model_probability,rule_ids from jsonb_populate_record(null::public.official_picks,$1)",[JSON.stringify(p)]);
+ await assert.rejects(write({...row,odds:-190}),/query returned no rows|ODDSMAKER/);
+ await write(row);
+ assert.equal(await count(db,"public.edge_releases"),1);assert.equal(await count(db,"private.oddsmaker_nfl_consumption"),1);
+ assert.equal(await count(db,"public.fixture_outbox"),1);
+ }finally{await db.close();}
+});
