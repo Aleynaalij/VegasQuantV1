@@ -200,7 +200,7 @@ export function parseCard(body: unknown): FightCard | null {
       Number.isFinite(Date.parse(str(e.date) ?? "")) &&
       localDay(start) === "2026-12-12" && localDay(str(e.date)!) === "2026-12-12" &&
       f.some(v => v?.name === "Chase Hooper" && v.id === "4354421") &&
-      f.some(v => v?.name === "Chris Padilla") &&
+      f.some(v => v?.name === "Chris Padilla" && v.id === "3163772") &&
       ordered.every(v => v.winner === false) &&
       neutrals.length === 0 && !str(resultStatus.name) && !str(resultStatus.displayName) &&
       !finishText(c);
