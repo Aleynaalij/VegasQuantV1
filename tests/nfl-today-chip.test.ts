@@ -35,7 +35,7 @@ const context = (r: ReturnType<typeof row>, hold = false) => ({
   quoteMatchCount: 1,
   quoteReceipt: {
     id: "33333333-3333-4333-8333-333333333333", fingerprint: "a".repeat(64), isLatest: true, matchesCurrentPrice: true,
-    observedAt: r.quote_observed_at, recordedAt: "2026-12-27T16:51:00Z", sourceUrl: "https://www.nfl.com/synthetic-fixture/quote",
+    observedAt: r.quote_observed_at, recordedAt: "2026-12-27T16:51:00Z", sourceRecorded: true,
   },
   scouting: { hold, risky: false, availability: null, matchup: { rank: 30, of: 32, games: 14, allowed: 78 }, volume: 6.2, comparableSample: 5 },
 });
@@ -86,10 +86,13 @@ test("TODAY: an invalid quote receipt cannot retain a caution on the displayed r
   assert.equal(todayAssessments([receptions], [valid], now).get(receptions.leg_key)?.status, "CAUTION");
   for (const quoteReceipt of [
     { ...valid.quoteReceipt, matchesCurrentPrice: false },
+    { ...valid.quoteReceipt, sourceRecorded: false },
     { ...valid.quoteReceipt, sourceUrl: "https://example.test/quote" },
     { ...valid.quoteReceipt, sourceUrl: "https://www.nfl.com/synthetic-fixture/quote?api_key=secret" },
+    { ...valid.quoteReceipt, sourceUrl: "https://github.com/private/SYNTHETIC_SECRET" },
   ]) {
     const x = todayAssessments([receptions], [{ ...valid, quoteReceipt }], now);
     assert.equal(x.get(receptions.leg_key)?.status, "UNVERIFIED");
+    assert.doesNotMatch(JSON.stringify(x.get(receptions.leg_key)), /https:|SYNTHETIC_SECRET/);
   }
 });

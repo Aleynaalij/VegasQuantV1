@@ -145,6 +145,12 @@
   background: #ffffff1f;
   color: #c9d1cc;
 }
+/* A score that could not be refreshed: never red or blinking like LIVE. */
+.live-pill.is-stale {
+  background: transparent;
+  border: 1px solid #ffffff4d;
+  color: #e3d9a8;
+}
 .live-clock {
   font-variant-numeric: tabular-nums;
   color: #fff;

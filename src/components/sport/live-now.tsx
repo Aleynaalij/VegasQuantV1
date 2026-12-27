@@ -225,7 +225,7 @@ export default function LiveNow({
   const finals = liveOnly ? [] : finished;
   const soccer = sport === "soccer";
   // In-game prices for the games in progress on the board (members; the hook checks).
-  const quotes = useLiveLines(sport, scoped || scoreboard ? [] : live.map((g) => g.id));
+  const quotes = useLiveLines(sport, scoped || scoreboard || stale ? [] : live.map((g) => g.id));
   // A score just went up: flash that team's row and pop the points for a few seconds.
   const lastScores = useRef(new Map<string, [number | null, number | null]>());
   const mounted = useRef(true);
@@ -361,12 +361,16 @@ export default function LiveNow({
             ? "home"
             : null
         : null;
-    const lines = !scoreboard && g.state === "in" ? liveLines(quotes.rows, g.id, clock) : null;
+    // After a failed refresh an in-progress score is the last one we had, not a live one.
+    const held = stale && g.state === "in";
+    const lines = !scoreboard && !held && g.state === "in" ? liveLines(quotes.rows, g.id, clock) : null;
     const hit = scored[g.id];
     const body = (
       <>
         <span className="live-card-top">
-          {g.state === "in" ? (
+          {held ? (
+            <b className="live-pill is-stale">NOT CURRENT</b>
+          ) : g.state === "in" ? (
             <b className="live-pill">
               <i aria-hidden="true" />
               LIVE
@@ -483,13 +487,16 @@ export default function LiveNow({
   const updated = Math.max(0, Math.round((clock - loadedAt) / 1000));
   return (
     <section
-      className={`live-now live-board${live.length ? " is-live" : ""}`}
+      className={`live-now live-board${live.length && !stale ? " is-live" : ""}`}
       aria-label="Live scores"
       data-sport={sport}
+      data-stale={stale || undefined}
     >
       <header className="live-board-head">
         <h2 className="live-now-title">
-          {live.length ? (
+          {live.length && stale ? (
+            "Live scores unavailable"
+          ) : live.length ? (
             <>
               <i className="live-beacon" aria-hidden="true" />
               Live now
@@ -499,7 +506,7 @@ export default function LiveNow({
             "Today’s finals"
           )}
         </h2>
-        {live.length && quotes.state === "members" ? (
+        {live.length && !stale && quotes.state === "members" ? (
           <Link prefetch={false} className="live-members" href="/membership">
             Live lines for members →
           </Link>
@@ -512,11 +519,12 @@ export default function LiveNow({
       <p className="live-now-note">
         {more ? `${more} more games live. ` : ""}
         {scoreboard ? "ESPN · Checking scores every minute" : "ESPN scores every 30 seconds"}
-        {live.length && quotes.state === "ready"
+        {live.length && !stale && quotes.state === "ready"
           ? " · in-game sportsbook prices every 20 seconds, best price across books, not picks"
           : ""}
-        {stale ? "; the last refresh failed, so scores may be behind" : ""}
-        {updated > 45 ? ` · updated ${updated}s ago` : ""}.
+        {stale
+          ? `; the last refresh failed. Games still in progress show their last score from ${new Date(loadedAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET, which may be behind`
+          : updated > 45 ? ` · updated ${updated}s ago` : ""}.
       </p>
     </section>
   );

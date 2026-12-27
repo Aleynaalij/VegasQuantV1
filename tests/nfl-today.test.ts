@@ -35,13 +35,12 @@ const context = () => ({
     matchesCurrentPrice: true,
     observedAt: key.quoteObservedAt,
     recordedAt: "2026-12-27T16:51:00Z",
-    sourceUrl: "https://www.nfl.com/synthetic-fixture/quote",
+    sourceRecorded: true,
   },
   scouting: {
     hold: false,
     risky: false,
     availability: null,
-    injurySource: "https://www.nfl.com/synthetic-fixture/injury",
     matchup: { rank: 30, of: 32, games: 14, allowed: 78 },
     volume: 6.2,
     comparableSample: 5,
@@ -159,7 +158,7 @@ test("current warning is caution with incomplete verification, never clearance",
   c.quoteReceipt.observedAt = "2026-12-20T16:50:00Z";
   assert.equal(assessNflToday(key, c, now).status, "UNVERIFIED");
 });
-test("receipt identity, malformed URLs, ambiguity and chronology are fail closed", () => {
+test("receipt identity, unexpected legacy URLs, ambiguity and chronology are fail closed", () => {
   const bad = [
     { quoteMatchCount: 0 },
     { quoteMatchCount: 2 },
@@ -167,11 +166,14 @@ test("receipt identity, malformed URLs, ambiguity and chronology are fail closed
       { fingerprint: "not-a-hash" },
       { isLatest: false },
       { matchesCurrentPrice: false },
+      { sourceRecorded: false },
+      { sourceRecorded: undefined },
       { recordedAt: "2026-12-27T16:49:00Z" },
       { sourceUrl: "http://example.test" },
       { sourceUrl: "https://127.0.0.1/private" },
       { sourceUrl: "https://www.nfl.com/quote?api_key=secret" },
       { sourceUrl: "https://user:secret@example.test" },
+      { sourceUrl: "https://github.com/private-repo/SYNTHETIC_SECRET" },
       { observedAt: "2026-12-27" },
       { observedAt: "2026-12-27T17:01:00Z" },
       { recordedAt: "2026-12-27T16:56:00Z" },
@@ -257,4 +259,43 @@ test("expected identity comes from displayed row, not scouting or player name", 
     nflTodayIdentity({ ...row, market: "Q1 · 5+ receptions" }),
     null,
   );
+});
+
+test("member assessment cannot echo source links or arbitrary availability text", () => {
+  const c = context();
+  Object.assign(c.scouting, {
+    injurySource: "https://raw.githubusercontent.com/private/SYNTHETIC_SECRET",
+    availability: "Inactive",
+  });
+  const a = assessNflToday(key, c, now);
+  assert.equal(a.status, "CAUTION");
+  assert(a.evidence.every((e) => e.sourceUrl === null));
+  assert.doesNotMatch(JSON.stringify(a), /https:|SYNTHETIC_SECRET/);
+  Object.assign(c.scouting, { availability: "OUT https://example.test/SYNTHETIC_SECRET" });
+  const invalid = assessNflToday(key, c, now);
+  assert.equal(invalid.status, "UNVERIFIED");
+  assert(!invalid.evidence.some((e) => e.id === "availability"));
+  assert.doesNotMatch(JSON.stringify(invalid), /https:|SYNTHETIC_SECRET/);
+});
+
+test("team report completeness and missing athlete are not current active status", () => {
+  for (const availability of [null, "ACTIVE", "AVAILABLE", "HEALTHY"]) {
+    const c = context();
+    Object.assign(c.scouting, {
+      availability, availabilityFresh: true, coverageComplete: true,
+      evidenceCount: 4, teamReport: { complete: true, athletes: [] },
+    });
+    const a = assessNflToday(key, c, now);
+    assert.equal(a.status, "UNVERIFIED");
+    assert(a.gaps.some((g) => g.includes("absence from a report is not clearance")));
+  }
+});
+
+test("offline coverage audit counts gaps without treating report presence as athlete confirmation", () => {
+  const r = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./sql/nfl-today-evidence-audit.mjs", import.meta.url))],
+    { encoding: "utf8", timeout: 60000 },
+  );
+  assert.equal(r.status, 0, r.stdout + r.stderr);
 });

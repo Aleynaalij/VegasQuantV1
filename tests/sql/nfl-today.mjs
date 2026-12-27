@@ -158,6 +158,9 @@ assert.equal(result[0].quoteMatchCount, 1);
 assert.equal(result[1].quoteMatchCount, 0); // Same player, different market cannot inherit receipt.
 assert.equal(result[2].quoteMatchCount, 1); // Same observation, exact separate threshold.
 assert.equal(result[0].quoteReceipt.id, oid);
+assert.equal(result[0].quoteReceipt.sourceRecorded, true);
+assert(!("sourceUrl" in result[0].quoteReceipt));
+assert(!("injurySource" in result[0].scouting));
 assert(!JSON.stringify(result).includes("NEVER_EXPOSE"));
 assert(!JSON.stringify(result).includes("edge_points"));
 assert(!JSON.stringify(result).includes("comparableCleared"));
@@ -211,9 +214,31 @@ for (const url of [
   "https://127.0.0.1/internal",
   "https://www.nfl.com/injury?api_key=SECRET",
   "https://private.internal/x",
+  "https://github.com/private-repo/SYNTHETIC_SECRET",
+  "https://raw.githubusercontent.com/private-repo/SYNTHETIC_SECRET",
+  "https://user:SYNTHETIC_SECRET@www.nfl.com/injury",
+  "https://www.nfl.com/synthetic%2FSECRET",
 ]) {
   await db.query("update source_observations set source=$1", [url]);
-  assert.equal((await invoke([key(1)]))[0].quoteReceipt.sourceUrl, null);
+  const projected = (await invoke([key(1)]))[0];
+  assert.equal(projected.quoteReceipt.sourceRecorded, true);
+  assert(!("sourceUrl" in projected.quoteReceipt));
+  assert(!("injurySource" in projected.scouting));
+  assert.doesNotMatch(JSON.stringify(projected), /https:|SECRET|private-repo/);
+}
+for (const absent of [null, "", "http://example.test/", "https://example.test/" + "x".repeat(1200)]) {
+  await db.query("update source_observations set source=$1", [absent]);
+  assert.equal((await invoke([key(1)]))[0].quoteReceipt.sourceRecorded, false);
+}
+for (const status of ["Inactive", "OUT https://example.test/SYNTHETIC_SECRET"]) {
+  candidates[0].research_evidence.scouting = { ...rawScouting, availability: status,
+    injurySource: "https://github.com/private-repo/SYNTHETIC_SECRET" };
+  await db.query("update candidate_releases set candidates=$1::jsonb", [JSON.stringify(candidates)]);
+  await db.query("update private.nfl_selection_gate_decisions set evidence=$1::jsonb", [JSON.stringify(candidates)]);
+  const projected = (await invoke([key(1)]))[0];
+  assert.equal(projected.scouting.availability, status === "Inactive" ? "INACTIVE" : null);
+  assert(!("injurySource" in projected.scouting));
+  assert.doesNotMatch(JSON.stringify(projected), /https:|SYNTHETIC_SECRET/);
 }
 await db.query(
   "update source_observations set source='https://www.nfl.com/synthetic-fixture/quote'",

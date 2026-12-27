@@ -47,34 +47,20 @@ const time = (v: unknown) => {
     ? s
     : null;
 };
-const https = (v: unknown) => {
-  if (typeof v !== "string" || v.length > 1200) return null;
-  try {
-    const u = new URL(v);
-    const publicHosts = new Set([
-      "www.nfl.com",
-      "nfl.com",
-      "static.www.nfl.com",
-      "github.com",
-      "raw.githubusercontent.com",
-      "api.weather.gov",
-      "www.espn.com",
-      "site.api.espn.com",
-    ]);
-    return u.protocol === "https:" &&
-      !u.username &&
-      !u.password &&
-      !u.port &&
-      publicHosts.has(u.hostname) &&
-      !u.hash &&
-      (!u.search ||
-        (u.hostname === "site.api.espn.com" &&
-          /^\?event=[0-9]+$/.test(u.search)))
-      ? v
-      : null;
-  } catch {
-    return null;
-  }
+// No source URL is a member field. Even a public-looking host/path can carry secrets.
+const AVAILABILITY = new Set([
+  "Q", "O", "D", "IR", "PUP", "OUT", "DOUBTFUL", "QUESTIONABLE",
+  "INACTIVE", "INJURED RESERVE", "SUSPENDED", "PHYSICALLY UNABLE TO PERFORM",
+  "ACTIVE", "AVAILABLE", "HEALTHY", "PROBABLE",
+]);
+const ADVERSE = new Set([
+  "Q", "O", "D", "IR", "PUP", "OUT", "DOUBTFUL", "QUESTIONABLE",
+  "INACTIVE", "INJURED RESERVE", "SUSPENDED", "PHYSICALLY UNABLE TO PERFORM",
+]);
+const publishedAvailability = (v: unknown) => {
+  if (typeof v !== "string" || v.length > 80) return null;
+  const status = v.trim().toUpperCase();
+  return AVAILABILITY.has(status) ? status : null;
 };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export function nflTodayTarget(market: string) {
@@ -185,7 +171,10 @@ export function assessNflToday(
     receipt.matchesCurrentPrice !== true ||
     !uuid.test(String(receipt.id)) ||
     !/^[a-f0-9]{64}$/.test(String(receipt.fingerprint)) ||
-    !https(receipt.sourceUrl) ||
+    // Source location stays private; this marker is only a bounded recorded locator,
+    // NOT public-resource validation or source-byte authentication.
+    receipt.sourceRecorded !== true ||
+    receipt.sourceUrl != null ||
     !observed ||
     !recorded ||
     Date.parse(observed) !== Date.parse(expected.quoteObservedAt) ||
@@ -205,7 +194,7 @@ export function assessNflToday(
     label: "Published book / line / price",
     value: `${expected.book} · ${expected.market} · ${expected.odds > 0 ? "+" : ""}${expected.odds}`,
     observedAt: observed,
-    sourceUrl: https(receipt.sourceUrl),
+    sourceUrl: null,
   });
   // As-of belongs only to the verified quote receipt, never to the whole assessment.
   result.quoteAsOf = observed;
@@ -253,18 +242,18 @@ export function assessNflToday(
       ? "Comparable-opponent sample is missing or thinner than three games."
       : "Comparable-opponent game dates and source receipts are not retained.",
   );
-  const availability = txt(scout.availability);
+  const availability = publishedAvailability(scout.availability);
   if (availability)
     result.evidence.push({
       id: "availability",
       label: "Published availability report",
       value: availability + " · current status unverified",
       observedAt: null,
-      sourceUrl: https(scout.injurySource),
+      sourceUrl: null,
     });
   // availabilityFresh/evidenceCount are producer summaries, not independently dated receipts.
   result.gaps.push(
-    "No independently bound, timestamped official availability confirmation.",
+    "No independently bound, timestamped official availability confirmation; absence from a report is not clearance.",
   );
   result.gaps.push(
     "Current team/subject and exact opponent binding are not independently retained.",
@@ -275,10 +264,7 @@ export function assessNflToday(
   if (
     scout.hold === true ||
     scout.risky === true ||
-    (availability &&
-      /^(Q|O|D|IR|PUP)$|out|doubtful|inactive|questionable|injured reserve|suspend/i.test(
-        availability,
-      ))
+    (availability !== null && ADVERSE.has(availability))
   ) {
     result.status = "CAUTION";
     result.reason =

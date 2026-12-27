@@ -2,13 +2,8 @@
 -- Requires independent contract/security review and exact owner release authorization.
 -- Bounded read projection over existing records. No producer, action, write or policy changes.
 begin;
-create function private.nfl_today_public_url_v1(v text)
-returns text language sql immutable set search_path='' as $safe$
- select case when length(v)<=1200 and v ~
- '^https://(www[.]nfl[.]com|nfl[.]com|static[.]www[.]nfl[.]com|github[.]com|raw[.]githubusercontent[.]com|api[.]weather[.]gov|www[.]espn[.]com|site[.]api[.]espn[.]com)/[A-Za-z0-9/._~%+-]*(\?event=[0-9]+)?$'
- and (position('?' in v)=0 or v like 'https://site.api.espn.com/%') then v else null end;
-$safe$;
-revoke all on function private.nfl_today_public_url_v1(text) from public,anon,authenticated;
+-- Original source locations are never projected. A syntactically bounded recorded
+-- locator is not proof that its path is public or that source bytes are authenticated.
 create function private.member_nfl_today_context_v1(p_keys text[])
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare answer jsonb;
@@ -61,7 +56,9 @@ begin
   'quoteMatchCount',q.n,'quoteReceipt',case when q.n=1 then q.receipts->0 else null end,
   'scouting',jsonb_build_object(
    'hold',case when jsonb_typeof(s->'hold')='boolean' then s->'hold' else null end,'risky',case when jsonb_typeof(s->'risky')='boolean' then s->'risky' else null end,'volume',case when jsonb_typeof(s->'volume')='number' and private.nfl_gate_number(s->'volume') between 0 and 1000 then s->'volume' else null end,
-   'availability',case when jsonb_typeof(s->'availability')='string' and length(s->>'availability') between 1 and 80 and (s->>'availability') !~ '[[:cntrl:]]' then s->'availability' else null end,'injurySource',to_jsonb(private.nfl_today_public_url_v1(s->>'injurySource')),
+   'availability',case when jsonb_typeof(s->'availability')='string' and length(s->>'availability') between 1 and 80
+    and upper(btrim(s->>'availability')) in ('Q','O','D','IR','PUP','OUT','DOUBTFUL','QUESTIONABLE','INACTIVE','INJURED RESERVE','SUSPENDED','PHYSICALLY UNABLE TO PERFORM','ACTIVE','AVAILABLE','HEALTHY','PROBABLE')
+    then upper(btrim(s->>'availability')) else null end,
    'comparableSample',case when jsonb_typeof(s->'comparableSample')='number' and private.nfl_gate_number(s->'comparableSample') between 0 and 1000 then s->'comparableSample' else null end,
    'matchup',jsonb_build_object('rank',case when jsonb_typeof(s#>'{matchup,rank}')='number' and private.nfl_gate_number(s#>'{matchup,rank}') between 0 and 1000 then s#>'{matchup,rank}' else null end,'of',case when jsonb_typeof(s#>'{matchup,of}')='number' and private.nfl_gate_number(s#>'{matchup,of}') between 0 and 1000 then s#>'{matchup,of}' else null end,
      'games',case when jsonb_typeof(s#>'{matchup,games}')='number' and private.nfl_gate_number(s#>'{matchup,games}') between 0 and 1000 then s#>'{matchup,games}' else null end,'allowed',case when jsonb_typeof(s#>'{matchup,allowed}')='number' and private.nfl_gate_number(s#>'{matchup,allowed}') between 0 and 1000 then s#>'{matchup,allowed}' else null end)
@@ -70,7 +67,8 @@ begin
  from exact e cross join lateral (
   select count(*) n,jsonb_agg(jsonb_build_object(
    'id',o.id,'observedAt',o.observed_at,'recordedAt',o.recorded_at,
-   'fingerprint',case when o.fingerprint ~ '^[a-f0-9]{64}$' then o.fingerprint else null end,'sourceUrl',private.nfl_today_public_url_v1(o.source),
+   'fingerprint',case when o.fingerprint ~ '^[a-f0-9]{64}$' then o.fingerprint else null end,
+   'sourceRecorded',coalesce(length(o.source) between 9 and 1200 and o.source ~ '^https://[^[:space:]]+$',false),
    'isLatest',not exists(select 1 from public.source_observations newer
     where newer.game_id=o.game_id and newer.kind='odds'
      and newer.payload->>'book'=o.payload->>'book'
