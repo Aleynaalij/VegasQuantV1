@@ -158,7 +158,8 @@
       "claude/lh-coverage-labels": false,
       "claude/nfl-weather-tile": false,
       "claude/nfl-today-chip": false,
-      "claude/live-score-stale-ui": false
+      "claude/live-score-stale-ui": false,
+      "claude/live-score-cold-start": false
     }
   },
   "headers": [
