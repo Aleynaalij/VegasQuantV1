@@ -197,6 +197,14 @@ test("independent scoped broker validates both signed stages and only spends aft
  const second:BrokerDispatchRequest={...request,approval:{body:ra,signature:sign(null,approvalBytes(ra),key1.privateKey).toString("base64")},manifest:{body:rm,signature:sign(null,manifestBytes(rm),key2.privateKey).toString("base64")},stage:"RECHECK",sourceHash:saved.hash,claimId:randomUUID(),plan:rp,redactedUrl:rp[0].url};
  const wrongCustody={...boundary,ledger:new DatabaseSync(":memory:")};await assert.rejects(createScopedBroker(wrongCustody).dispatchAuthorized(second),/RECEIPT_MISSING/);assert.equal(network,1);
  const out=await brokerBridgeClient(brokerBridgeHandler(restarted)).dispatchAuthorized(second);assert.equal(await out.text(),"original provider fixture bytes");assert.equal(network,2);assert.equal(secretReads,2);
+ // Same raw bytes are not interchangeable between authenticated stages: simulate
+ // a storage owner copying whole encrypted baseline row to the recheck key.
+ const transplant=new DatabaseSync(":memory:");initializeBrokerLedger(transplant);
+ const dispatch=db.prepare("SELECT * FROM broker_dispatch WHERE stage='RECHECK'").get() as {pilot:string;stage:string;approval:string;claim:string;proof_hash:string};
+ transplant.prepare("INSERT INTO broker_dispatch VALUES (?,?,?,?,?)").run(dispatch.pilot,dispatch.stage,dispatch.approval,dispatch.claim,dispatch.proof_hash);
+ const sealed=db.prepare("SELECT * FROM broker_receipt WHERE stage='BASELINE'").get() as {raw_hash:string;iv:Uint8Array;tag:Uint8Array;ciphertext:Uint8Array;aad:string};
+ transplant.prepare("INSERT INTO broker_receipt VALUES (?,?,?,?,?,?,?)").run(dispatch.pilot,"RECHECK",sealed.raw_hash,sealed.iv,sealed.tag,sealed.ciphertext,sealed.aad);
+ assert.throws(()=>readBrokerReceipt(transplant,key,dispatch.pilot,"RECHECK"),/RECEIPT_BINDING/);transplant.close();
  await assert.rejects(restarted.dispatchAuthorized({...second,claimId:randomUUID()}),/ALREADY_CONSUMED/);assert.equal(network,2);
  // Admission is irreversible even when the resolver expires or network errors.
  const lateDb=new DatabaseSync(":memory:");late=true;const lateBroker=createScopedBroker({...boundary,ledger:lateDb});
