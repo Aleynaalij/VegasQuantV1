@@ -181,7 +181,7 @@ html[data-theme] body .shell main :is(.builder-sports, .pf-chips, .box-chips, .s
   font-weight: 600;
   line-height: 1.4;
 }
-.shell main :is(.live-pill:not(.is-final), .h3-live, .game-phase[data-live="true"], .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live) {
+.shell main :is(.live-pill:not(.is-final):not(.is-stale), .h3-live, .game-phase[data-live="true"], .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -191,7 +191,7 @@ html[data-theme] body .shell main :is(.builder-sports, .pf-chips, .box-chips, .s
   font-weight: 800;
   text-transform: uppercase;
 }
-.shell main :is(.live-pill:not(.is-final), .h3-live) i,
+.shell main :is(.live-pill:not(.is-final):not(.is-stale), .h3-live) i,
 .shell main :is(.game-phase[data-live="true"], .sd-live, .ufc-kicker .ufc-live, .ufc-bout-class .ufc-live)::before {
   content: "";
   flex: none;
