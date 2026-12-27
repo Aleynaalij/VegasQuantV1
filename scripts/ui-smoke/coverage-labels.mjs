@@ -59,27 +59,31 @@ try {
       // Framed NHL opens on Prop Finder (its own coverage line); game lines live on its Games (schedule) tab.
       const path = sport === "nhl" ? "/nhl?tab=schedule" : "/" + sport;
       let r = await label(path, sport, json(sportPage(sport)), viewport);
-      assert.match(r.text, /^FanDuel lines for 1 of 2 open games\. Newest captured /, `${sport} ${w}: partial`);
-      if (sport === "ncaab") assert.match(r.text, /may still be posted at sportsbooks; only lines Vegas Quant has verified are counted\./);
+      assert.match(r.text, /^FanDuel moneylines for 1 of 2 open games\. Newest captured /, `${sport} ${w}: partial`);
+      if (sport === "ncaab") assert.match(r.text, /Only lines Vegas Quant has verified are counted; an uncounted game may still be posted at sportsbooks\./);
       else assert.doesNotMatch(r.text, /may still be posted/);
       r = await label(path, sport, json(sportPage(sport, { covered: 2 })), viewport);
-      assert.match(r.text, /^FanDuel lines for 2 of 2 open games\./, `${sport} ${w}: full`);
+      assert.match(r.text, /^FanDuel moneylines for 2 of 2 open games\./, `${sport} ${w}: full`);
       assert.doesNotMatch(r.text, /may still be posted/);
+      const started = sportPage(sport, { covered: 2 });
+      started.games[1] = { ...started.games[1], start_time: iso(-30), status: "STATUS_IN_PROGRESS" };
+      r = await label(path, sport, json(started), viewport);
+      assert.match(r.text, /^FanDuel moneylines for 1 of 1 open game\./, `${sport} ${w}: started game not eligible`);
       r = await label(path, sport, json(sportPage(sport, { covered: 0 })), viewport);
-      assert.match(r.text, /^No FanDuel lines yet for 2 open games\./, `${sport} ${w}: genuine zero`);
+      assert.match(r.text, /^No verified current FanDuel moneylines in Vegas Quant for 2 open games\./, `${sport} ${w}: genuine zero`);
       r = await label(path, sport, json(sportPage(sport, { games: 0, covered: 0 })), viewport);
       assert.match(r.text, /^No open games on this slate\./, `${sport} ${w}: no slate`);
       r = await label(path, sport, json(sportPage(sport, { access: false })), viewport);
-      assert.equal(r.text, "FanDuel lines are for members. The schedule stays open to everyone.", `${sport} ${w}: guest`);
+      assert.equal(r.text, "FanDuel moneylines are for members. The schedule stays open to everyone.", `${sport} ${w}: guest`);
       r = await label(path, sport, (route) => route.fulfill({ status: 503, json: { message: "Synthetic outage" } }), viewport);
-      assert.equal(r.text, "FanDuel lines couldn’t be loaded right now, so coverage is unknown.", `${sport} ${w}: unavailable`);
+      assert.equal(r.text, "FanDuel moneylines couldn’t be loaded right now, so coverage is unknown.", `${sport} ${w}: unavailable`);
       assert.doesNotMatch(r.body, /every game/i, `${sport} ${w}: no blanket claim`);
       console.log(`ok ${sport} ${w}: partial, full, zero, no slate, guest and unavailable read differently`);
     }
     let r = await label("/soccer", "soccer", json(sportPage("soccer")), viewport);
-    assert.match(r.text, /^Sportsbook lines for 1 of 2 open matches\./, `soccer ${w}: partial`);
+    assert.match(r.text, /^Sportsbook match odds for 1 of 2 open matches\./, `soccer ${w}: partial`);
     r = await label("/soccer", "soccer", json(sportPage("soccer", { access: false })), viewport);
-    assert.equal(r.text, "Sportsbook lines are for members. The schedule stays open to everyone.", `soccer ${w}: guest`);
+    assert.equal(r.text, "Sportsbook match odds are for members. The schedule stays open to everyone.", `soccer ${w}: guest`);
     console.log(`ok soccer ${w}: counts matches; guest gate`);
   }
 } finally {

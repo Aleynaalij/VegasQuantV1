@@ -280,19 +280,20 @@ function groups(matches: SoccerMatch[], now: number) {
 
 function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode }) {
   const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
-  // How many of this week's open matches have a current line (Elo, Dec 27), from the loaded page.
+  // How many of this week's matches yet to kick off have match odds (Elo, Dec 27), from the loaded page.
   const coverage = useMemo(() => {
     const load: DeskLoad = !page ? (error ? "unavailable" : "loading") : !page.access ? "locked" : error ? "stale" : "ready";
     const open = (page?.games || [])
       .filter((g) => !g.completed && !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status || "") && Date.parse(g.start_time) > now)
       .map((g) => g.id);
     const times: Record<string, QuoteTime> = {};
-    for (const m of page?.markets || []) {
+    // The fixtures show match odds: only those rows count toward coverage.
+    for (const m of (page?.markets || []).filter((m) => m.market === "h2h")) {
       const t = times[m.game_id], stale = isStale(m, now);
       if (!t || (t.stale && !stale) || (t.stale === stale && Date.parse(m.observed_at) > Date.parse(t.observedAt)))
         times[m.game_id] = { observedAt: m.observed_at, stale };
     }
-    return { load, text: deskCoverageNote(load, lineCoverage(times, open), { book: "Sportsbook", now, noun: "match" }) };
+    return { load, text: deskCoverageNote(load, lineCoverage(times, open), { book: "Sportsbook", now, noun: "match", market: "match odds" }) };
   }, [page, error, now]);
   const { filter, choose, buttonRef } = useFixtureFilter();
   const [scores, setScores] = useState<LiveGame[] | null>(null);

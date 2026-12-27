@@ -1,11 +1,6 @@
 "use client";
 import CheckLine from "./check-line";
-import {
-  deskCoverageNote,
-  lineCoverage,
-  type DeskLoad,
-  type QuoteTime,
-} from "@/lib/data-state";
+import { propCoverageNote, type DeskLoad } from "@/lib/data-state";
 import { DashboardContext, NbaDashboard } from "./nba-dashboard";
 import {
   useContext,
@@ -857,7 +852,8 @@ export function NbaPropsBoardView({
     [slate, now],
   );
   const staleCount = rows.filter((r) => r.stale).length;
-  // How much of tonight's slate has a line (Elo, Dec 27): never "every line", only what loaded.
+  // How much of tonight's slate has a line (Elo, Dec 27): only games yet to tip, each timed by its
+  // own captured quotes, points and rebounds counted separately; never "every line".
   const propCoverage = useMemo(() => {
     const load: DeskLoad = !slate
       ? error
@@ -868,17 +864,28 @@ export function NbaPropsBoardView({
         : error
           ? "stale"
           : "ready";
-    const upcoming = (slate?.games || [])
-      .filter((g) => Date.parse(g.tipoff) > now)
+    const open = (slate?.games || [])
+      .filter(
+        (g) =>
+          Date.parse(g.tipoff) > now &&
+          !/FINAL|IN_PROGRESS|HALFTIME|END_PERIOD|CANCEL|POSTPON/i.test(g.status || ""),
+      )
       .map((g) => g.id);
-    const times: Record<string, QuoteTime> = {};
-    for (const r of rows)
-      if (!times[r.game.id] || times[r.game.id].stale)
-        times[r.game.id] = { observedAt: slate?.propsAt || "", stale: !!r.stale };
-    return deskCoverageNote(load, lineCoverage(times, upcoming), {
-      book: "FanDuel points and rebounds",
-      now,
-    });
+    return propCoverageNote(
+      load,
+      open,
+      rows.map((r) => ({
+        gameId: r.game.id,
+        market: r.trend.market,
+        observedAt: r.trend.observedAt,
+        stale: !!r.stale,
+      })),
+      [
+        ["player_points", "points"],
+        ["player_rebounds", "rebounds"],
+      ],
+      { now },
+    );
   }, [slate, error, access.allowed, rows, now]);
   // Likely late scratches: FanDuel pulled the player while the injury report still lists him.
   const news = useMemo(

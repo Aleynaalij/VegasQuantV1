@@ -125,18 +125,21 @@ export default function SportDesk({
         : null;
     return deskStats([...slate, ...(extra ?? [])], now, scores);
   }, [games, page?.games, now, scores, sport]);
-  // Coverage and freshness are separate numbers: a stored line is not a current one.
+  // Coverage and freshness are separate numbers: a stored line is not a current one. Only games
+  // yet to start are eligible, and only the moneylines the slate shows are counted (Elo, Dec 27).
   const coverage = useMemo(
     () =>
       lineCoverage(
         quoteTimes,
         games
           .filter(
-            (g) => !g.status || !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status),
+            (g) =>
+              Date.parse(g.start) > now &&
+              !/FINAL|CANCEL|POSTPON|SUSPEND|IN_PROGRESS|HALFTIME|END_PERIOD/i.test(g.status || ""),
           )
           .map((g) => g.id),
       ),
-    [quoteTimes, games],
+    [quoteTimes, games, now],
   );
   // Guests never load markets, and a failed refresh keeps the last page: each reads differently.
   const load: DeskLoad = !page
@@ -150,10 +153,11 @@ export default function SportDesk({
         : "ready";
   const coverageLine = deskCoverageNote(load, coverage, {
     now,
+    market: "moneylines",
     // College books post unevenly; only verified stored lines are counted here.
     gapNote:
       sport === "ncaab"
-        ? "A game without a line here may still be posted at sportsbooks; only lines Vegas Quant has verified are counted."
+        ? "Only lines Vegas Quant has verified are counted; an uncounted game may still be posted at sportsbooks."
         : "",
   });
   const previews = useMemo(
