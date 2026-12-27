@@ -303,7 +303,7 @@ export default function ResearchDeskShell({
                       ) : data === "locked" ? (
                         <MembersOnly title="Player research">
                           Each player&rsquo;s recent games against tonight&rsquo;s
-                          lines, for every game on the slate.
+                          lines, for the games on the slate that have posted lines.
                         </MembersOnly>
                       ) : (
                         <button onClick={() => setRetry((n) => n + 1)}>

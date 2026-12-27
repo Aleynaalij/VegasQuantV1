@@ -71,7 +71,9 @@ test("a desk with one tab shows its panel with no tab bar", () => {
 test("guests see one members-only card, not 'unavailable', on desk lines", () => {
   const nba = readFileSync("src/components/nba-dashboard.tsx", "utf8");
   assert.doesNotMatch(nba, /Current pregame lines unavailable/);
-  assert.match(nba, /<MembersOnly title="FanDuel lines for every game"/);
+  // A members card, without a blanket "every game" coverage claim (Elo, Dec 27).
+  assert.match(nba, /<MembersOnly title="FanDuel game lines"/);
+  assert.doesNotMatch(nba, /for every game/);
   const nhl = readFileSync("src/components/sport/nhl-dashboard.tsx", "utf8");
   assert.doesNotMatch(nhl, /Markets unavailable/);
   for (const f of [
