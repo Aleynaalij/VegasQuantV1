@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.approved_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Assert exact reviewed checkout and disabled default
         env:
@@ -48,14 +48,16 @@ jobs:
           ODDSMAKER_PROTECTED_LIVE_ENABLED: ${{ vars.ODDSMAKER_PROTECTED_LIVE_ENABLED }}
         run: |
           test "${#APPROVED_SHA}" = 40
-          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$ODDSMAKER_PROTECTED_LIVE_ENABLED" = exact-owner-approved-one-pilot
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22"
       - run: npm ci --ignore-scripts
       # Intentionally no unverified remote download or production secret.
-      # Reviewed private control plane must inject the module and provision the
+      # Reviewed private control plane must inject the audited self-contained bundle,
+      # independently controlled credential broker (no key in this job) and provision the
       # isolated fixture, pinned signer identities and private receipt bridge.
       # This draft has no injection mechanism/default and therefore fails closed.
       - name: Execute one protected two-step pilot only if private runtime is established
@@ -63,5 +65,5 @@ jobs:
           ODDSMAKER_PILOT_ID: ${{ inputs.pilot_id }}
           ODDSMAKER_REVIEW_RUNTIME_SHA256: ${{ vars.ODDSMAKER_REVIEW_RUNTIME_SHA256 }}
           ODDSMAKER_PROTECTED_LIVE_ENABLED: ${{ vars.ODDSMAKER_PROTECTED_LIVE_ENABLED }}
-          ODDS_API_REVIEWER_SECRET: ${{ secrets.ODDS_API_REVIEWER_SECRET }}
+          ODDSMAKER_APPROVED_SHA: ${{ inputs.approved_sha }}
         run: node --import tsx scripts/oddsmaker/run-protected-two-step.ts

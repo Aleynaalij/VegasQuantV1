@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,randomUUID,sign} from "node:crypto";
 import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
-import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity,runProtectedBaselineCapture,baselineManifestBytes,baselineApprovalBytes,baselineScopeHash,protectedScopeHash} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity,runProtectedBaselineCapture,baselineManifestBytes,baselineApprovalBytes,baselineScopeHash,protectedScopeHash,type BrokerDispatchRequest} from "../scripts/oddsmaker/protected-shadow-runner.ts";
 import {runProtectedTwoStep} from "../scripts/oddsmaker/protected-two-step.ts";
+import {loadBrokerOnlyRuntime} from "../scripts/oddsmaker/protected-runtime-boundary.ts";
+import {readFileSync} from "node:fs";
 const now="2026-12-26T20:00:00.000Z",tip="2026-12-26T21:00:00.000Z",expires="2026-12-26T20:10:00.000Z";
 const sha=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
 const canonical=(v:unknown):string=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical((v as Record<string,unknown>)[k])).join(",")+"}";
@@ -122,4 +124,38 @@ test("REAL signed baseline cannot be replayed in another run or attempt",async()
  await assert.rejects(runProtectedBaselineCapture(signed,{...m.runtime,mode:"APPROVED_REAL",executionId:"124:1"}),/BASELINE_SCOPE/);
  await assert.rejects(runProtectedBaselineCapture(signed,{...m.runtime,mode:"APPROVED_REAL",executionId:"123:2"}),/BASELINE_SCOPE/);
  assert.equal(m.stats().dispatch,0);assert.equal(m.stats().secretReads,0);
+});
+
+test("REAL policy with fake broker: no raw secret in loader, exact committed witness before broker, no default fetch",async()=>{
+ const f=fixture(),b=baseline(f),m=mock(f,{dedicatedLogin:true,restrictedLogin:true});
+ const code="a".repeat(40),artifact="b".repeat(64),manifest={...b.manifest.body,execution:"REAL" as const};
+ const approval={...b.approval.body,execution:"REAL" as const,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",runtimeRunId:"123:1",reviewedCodeSha:code,runtimeArtifactSha:artifact,manifestHash:sha(baselineManifestBytes(manifest))};
+ const signed={approval:{body:approval,signature:sign(null,baselineApprovalBytes(approval),key1.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,baselineManifestBytes(manifest),key2.privateKey).toString("base64")},normalizedObservationBytes:b.normalizedObservationBytes};
+ let brokerCalls=0,loaderCalls=0;
+ const broker={async dispatchAuthorized(req:BrokerDispatchRequest){
+  // This synthetic independent broker insists on committed witness before its fake dispatch.
+  if(!m.committed.includes("reserve"))throw Error("BROKER_RESERVATION_NOT_COMMITTED");
+  assert.equal(req.approval.body.approvalId,approval.approvalId);assert.equal(req.approval.body.reviewedCodeSha,code);assert.equal(req.approval.body.runtimeArtifactSha,artifact);
+  assert.equal(req.stage,"BASELINE");assert.equal(req.credits,1);assert.equal(req.ordinal,0);assert.equal(req.method,"GET");assert.equal(req.redirect,"error");assert.equal(req.retry,0);assert(!new URL(req.redactedUrl).searchParams.has("apiKey"));
+  brokerCalls++;const c=manifest.material;
+  const raw=JSON.stringify({id:c.providerEventId,sport_key:"basketball_nba",home_team:c.home,away_team:c.away,commence_time:c.sourceStartsAt,bookmakers:[{key:c.sourceBook,markets:[{key:"player_points_alternate",last_update:now,outcomes:[{name:"Over",description:c.athleteName,point:11.5,price:-175}]}]}]});
+  const response=new Response(raw,{headers:{"x-requests-last":"1","x-requests-used":"1","x-requests-remaining":"99"}});
+  Object.defineProperty(response,"url",{value:req.redactedUrl});return response;
+ }};
+ const {resolveSecret:_,fetchOnce:__,...rest}=m.runtime;
+ const runtime={...rest,mode:"APPROVED_REAL" as const,executionId:"123:1",reviewedCodeSha:code,runtimeArtifactSha:artifact,broker};
+ const fakeEnv:Record<string,string|undefined>={};
+ const loader=async()=>{loaderCalls++;assert.equal(fakeEnv.ODDS_API_REVIEWER_SECRET,undefined);return {baseline:signed,runtime,async awaitRecheck(){return null;}};};
+ // Reject secret-bearing loader before import/invocation, and mock direct broker attack.
+ await assert.rejects(loadBrokerOnlyRuntime({ODDS_API_REVIEWER_SECRET:"must-never-enter-loader"},loader),/PROVIDER_SECRET_FORBIDDEN/);assert.equal(loaderCalls,0);
+ await assert.rejects(broker.dispatchAuthorized({} as BrokerDispatchRequest),/NOT_COMMITTED/);assert.equal(brokerCalls,0);
+ const input=await loadBrokerOnlyRuntime(fakeEnv,loader);assert.equal(loaderCalls,1);
+ await assert.rejects(runProtectedBaselineCapture(signed,{...runtime,reviewedCodeSha:"c".repeat(40)}),/BASELINE_SCOPE/);assert.equal(brokerCalls,0);
+ const result=await runProtectedBaselineCapture(input.baseline,input.runtime);
+ assert.equal(result.baselineOutcome,"BASELINE_CAPTURED");assert.equal(result.publisherPermit,false);assert.equal(result.outboundRequests,1);assert.equal(brokerCalls,1);
+ assert.equal(m.stats().secretReads,0);assert.equal(m.stats().dispatch,0);
+ const noBroker={...runtime,broker:undefined};
+ await assert.rejects(runProtectedBaselineCapture(signed,noBroker),/BASELINE_SCOPE/);
+ const workflow=readFileSync(new URL("../.github/workflows/oddsmaker-protected-two-step.yml",import.meta.url),"utf8");
+ assert(!workflow.includes("secrets.ODDS_API_REVIEWER_SECRET"));assert(workflow.includes("ref: ${{ github.sha }}"));assert(workflow.includes('test "$APPROVED_SHA" = "$GITHUB_SHA"'));
 });
