@@ -11,9 +11,10 @@ import { serializeBoundPending,prepareBoundProof, } from "../src/lib/oddsmaker-b
 import { pendingDigest,sourceProofBytes,type Pending,type ReviewProof,type SourcePolicy } from "../src/lib/oddsmaker-intake.ts";
 import { attestationPick,prepareNbaResearchAttestation,type TrustedNbaSnapshot } from "../src/lib/oddsmaker-nba-attestation.ts";
 import type { NbaResearchPayload } from "../src/lib/oddsmaker-nba-rehearsal.ts";
+import {runProtectedTwoStep} from "../scripts/oddsmaker/protected-two-step.ts";
 import { prepareNflDatabaseReview,type Source } from "../src/lib/oddsmaker-nfl-db-attestation.ts";
 import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
-import {runProtectedShadowFixture,manifestBytes,approvalBytes,protectedScopeHash,verifyProtectedDatabaseIdentity} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {runProtectedShadowFixture,manifestBytes,approvalBytes,protectedScopeHash,verifyProtectedDatabaseIdentity,baselineScope,baselineScopeHash,baselineManifestBytes,baselineApprovalBytes} from "../scripts/oddsmaker/protected-shadow-runner.ts";
 type FixtureDb={query<T=Record<string,unknown>>(statement:string,params?:unknown[]):Promise<{rows:T[]}>;exec(statement:string):Promise<unknown>};
 const gate=readFileSync(new URL("../scripts/operations/oddsmaker-nfl-gate.sql",import.meta.url),"utf8");
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
@@ -557,6 +558,36 @@ test("native PostgreSQL two-session actual writer and rollback acceptance",{skip
   await assert.rejects(verifyProtectedDatabaseIdentity(adapt(dbFor(opLogin)),"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator"),/DATABASE_ISOLATION/);
   await db.exec("revoke fixture_shadow_escape from vq_oddsmaker_shadow_operator");
   assert.equal(requests,1);assert.equal(stored,1);
+  // Actual disposable PG17 two-phase ledger with distinct signed approvals,
+  // synthetic mock HTTP only, no source credential and no REAL execution.
+  await db.exec(readFileSync(new URL("../scripts/operations/oddsmaker-two-step-shadow.sql",import.meta.url),"utf8"));
+  const pairId=randomUUID(),baseId=randomUUID(),pairExpiry=new Date(Date.now()+10*60_000).toISOString(),baseIssued=new Date().toISOString();
+  const {originalReceiptHash:_,...baseMaterial}=material;
+  const baseManifest={version:"oddsmaker-shadow-baseline-material/v1" as const,execution:"OFFLINE_SYNTHETIC" as const,principal:"independent-fixture",material:baseMaterial,normalizedObservationHash:sha(originalBytes),issuedAt:baseIssued,expiresAt:pairExpiry};
+  const baseApproval={...approval,version:"oddsmaker-shadow-baseline-owner/v1" as const,pilotId:pairId,approvalId:baseId,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",manifestHash:sha(baselineManifestBytes(baseManifest)),scopeHash:baselineScopeHash(baseManifest),issuedAt:baseIssued,expiresAt:pairExpiry};
+  const seedApproval=async(id:string,scope:unknown)=>db.query("insert into private.oddsmaker_shadow_approvals(id,policy_version,execution,scope,scope_hash,expires_at) select $1,4,'OFFLINE_SYNTHETIC',$2::jsonb,encode(sha256(convert_to(($2::jsonb)::text,'UTF8')),'hex'),$3",[id,JSON.stringify(scope),pairExpiry]);
+  await seedApproval(baseId,baselineScope(baseManifest));
+  await db.query("insert into private.oddsmaker_two_step_pilots(id,baseline_approval_id,expires_at) values($1,$2,$3)",[pairId,baseId,pairExpiry]);
+  let pairRequests=0,pairStored=0,pairRaw:Uint8Array|null=null;
+  const pairResult=await runProtectedTwoStep({
+   baseline:{approval:{body:baseApproval,signature:sign(null,baselineApprovalBytes(baseApproval),owner.privateKey).toString("base64")},manifest:{body:baseManifest,signature:sign(null,baselineManifestBytes(baseManifest),independent.privateKey).toString("base64")},normalizedObservationBytes:originalBytes},
+   runtime:{mode:"MOCK_ONLY",operator:adapt(dbFor(opLogin)),observer:adapt(dbFor(obLogin)),owner:{principal:"owner-fixture",publicKey:owner.publicKey},independent:{principal:"independent-fixture",publicKey:independent.publicKey},clock:()=>new Date().toISOString(),
+    async resolveSecret(){return "synthetic-fixture-only";},
+    async fetchOnce(url,init){pairRequests++;assert.equal(init.redirect,"error");const response=new Response(JSON.stringify({id:material.providerEventId,sport_key:"basketball_nba",home_team:material.home,away_team:material.away,commence_time:material.sourceStartsAt,bookmakers:[{key:"fanduel",markets:[{key:"player_rebounds_alternate",last_update:new Date().toISOString(),outcomes:[{name:"Over",description:material.athleteName,point:Number(material.providerLine),price:material.sourcePrice}]}]}]}),{headers:{"x-requests-last":"1","x-requests-used":String(pairRequests),"x-requests-remaining":String(100-pairRequests)}});Object.defineProperty(response,"url",{value:url});return response;},
+    async retainPrivate(r){pairStored++;pairRaw=Uint8Array.from(r.raw);return {sha256:sha(r.raw),retained:true};}},
+   async awaitRecheck(notice){
+    if(pairRaw===null)throw Error("MISSING_PRIVATE_READBACK");
+    const bytes=pairRaw as Uint8Array;assert.equal(sha(bytes),notice.baselineReceiptHash);assert.equal(pairRequests,1);
+    const reMaterial={...material,originalReceiptHash:notice.baselineReceiptHash},at=new Date().toISOString(),reId=randomUUID();
+    const reManifest={...manifest,material:reMaterial,issuedAt:at,expiresAt:pairExpiry};
+    const reApproval={...approval,pilotId:pairId,approvalId:reId,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",manifestHash:sha(manifestBytes(reManifest)),scopeHash:protectedScopeHash(reMaterial),issuedAt:at,expiresAt:pairExpiry};
+    await db.query("insert into private.oddsmaker_two_step_baseline_receipts(pilot_id,raw_sha256,matched) values($1,$2,true)",[pairId,notice.baselineReceiptHash]);
+    await seedApproval(reId,boundShadowPlan([[reMaterial]]));await db.query("insert into private.oddsmaker_two_step_rechecks values($1,$2)",[pairId,reId]);
+    return {approval:{body:reApproval,signature:sign(null,approvalBytes(reApproval),owner.privateKey).toString("base64")},manifest:{body:reManifest,signature:sign(null,manifestBytes(reManifest),independent.privateKey).toString("base64")},originalBytes:bytes};
+   }
+  });
+  assert.equal(pairResult.outcome,"SHADOW_RECHECK");assert.equal(pairResult.publisherPermit,false);assert.equal(pairResult.creditsReserved,2);assert.equal(pairRequests,2);assert.equal(pairStored,2);
+  assert.equal((await db.query<{n:number}>("select sum(r.credits)::int n from private.oddsmaker_shadow_reservations r where r.approval_id=$1 or r.approval_id=(select approval_id from private.oddsmaker_two_step_rechecks where pilot_id=$2)",[baseId,pairId])).rows[0].n,2);
  }finally{
   await Promise.allSettled(connected.map(c=>c.end()));
  }

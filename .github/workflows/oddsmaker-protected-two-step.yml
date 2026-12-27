@@ -1,0 +1,67 @@
+name: Oddsmaker protected two-step pilot (manual review only)
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: Exact owner-reviewed source SHA
+        required: true
+        type: string
+      pilot_id:
+        description: Exact owner-approved pilot UUID (not a credential or raw receipt)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: oddsmaker-protected-single-pilot
+  cancel-in-progress: false
+jobs:
+  protected-shadow-only:
+    if: github.event_name == 'workflow_dispatch'
+    # Must be separately configured with required owner review, exact reviewed
+    # branch/tag restriction and no admin bypass. Do not enable from this draft.
+    environment: oddsmaker-shadow-two-step
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+        env:
+          POSTGRES_DB: oddsmaker_fixture
+          POSTGRES_USER: oddsmaker_fixture_owner
+          POSTGRES_PASSWORD: disposable-fixture-only
+        ports:
+          - 55439:5432
+        options: >-
+          --health-cmd "pg_isready -U oddsmaker_fixture_owner -d oddsmaker_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.approved_sha }}
+          persist-credentials: false
+      - name: Assert exact reviewed checkout and disabled default
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+          ODDSMAKER_PROTECTED_LIVE_ENABLED: ${{ vars.ODDSMAKER_PROTECTED_LIVE_ENABLED }}
+        run: |
+          test "${#APPROVED_SHA}" = 40
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          test "$ODDSMAKER_PROTECTED_LIVE_ENABLED" = exact-owner-approved-one-pilot
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      # Intentionally no unverified remote download or production secret.
+      # Reviewed private control plane must inject the module and provision the
+      # isolated fixture, pinned signer identities and private receipt bridge.
+      # This draft has no injection mechanism/default and therefore fails closed.
+      - name: Execute one protected two-step pilot only if private runtime is established
+        env:
+          ODDSMAKER_PILOT_ID: ${{ inputs.pilot_id }}
+          ODDSMAKER_REVIEW_RUNTIME_SHA256: ${{ vars.ODDSMAKER_REVIEW_RUNTIME_SHA256 }}
+          ODDSMAKER_PROTECTED_LIVE_ENABLED: ${{ vars.ODDSMAKER_PROTECTED_LIVE_ENABLED }}
+          ODDS_API_REVIEWER_SECRET: ${{ secrets.ODDS_API_REVIEWER_SECRET }}
+        run: node --import tsx scripts/oddsmaker/run-protected-two-step.ts

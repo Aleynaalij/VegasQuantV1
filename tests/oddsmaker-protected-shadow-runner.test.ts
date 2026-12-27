@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,randomUUID,sign} from "node:crypto";
 import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
-import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity,runProtectedBaselineCapture,baselineManifestBytes,baselineApprovalBytes,baselineScopeHash,protectedScopeHash} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {runProtectedTwoStep} from "../scripts/oddsmaker/protected-two-step.ts";
 const now="2026-12-26T20:00:00.000Z",tip="2026-12-26T21:00:00.000Z",expires="2026-12-26T20:10:00.000Z";
 const sha=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
 const canonical=(v:unknown):string=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical((v as Record<string,unknown>)[k])).join(",")+"}";
@@ -15,17 +16,18 @@ function fixture(){
  const approval={version:"oddsmaker-shadow-owner/v1" as const,principal:"owner",approvalId:randomUUID(),environmentId:randomUUID(),database:"oddsmaker_fixture" as const,execution:"OFFLINE_SYNTHETIC" as const,operatorSession:"fixture-op",observerSession:"fixture-obs",policyVersion:2,manifestHash:sha(manifestBytes(manifest)),scopeHash:sha(canonical(plan)),issuedAt:now,expiresAt:expires,maxCredits:1 as const};
  return {input:{approval:{body:approval,signature:sign(null,approvalBytes(approval),key1.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,manifestBytes(manifest),key2.privateKey).toString("base64")},originalBytes:original},plan};
 }
-function mock(f=fixture(),opts:{uncommitted?:boolean;quota?:string|null;wrongRole?:boolean;redirect?:boolean;wrongCost?:boolean;failedCustody?:boolean;changedCounts?:boolean;latePreflight?:boolean;lateSecret?:boolean;restrictedLogin?:boolean;dedicatedLogin?:boolean}={}){
- const calls:string[]=[],committed:string[]=[],claim=randomUUID();let pending="",dispatch=0,retained=0,secretReads=0,clockNow=now;
+function mock(f=fixture(),opts:{uncommitted?:boolean;quota?:string|null;wrongRole?:boolean;redirect?:boolean;wrongCost?:boolean;failedCustody?:boolean;changedCounts?:boolean;latePreflight?:boolean;lateSecret?:boolean;restrictedLogin?:boolean;dedicatedLogin?:boolean;multiple?:boolean;pairDenied?:boolean}={}){
+ const calls:string[]=[],committed:string[]=[],claim=randomUUID();let pending="",dispatch=0,retained=0,secretReads=0,clockNow=now,pendingId="",stored:Uint8Array|null=null;const claimIds=new Set<string>();
  const db=(role:"operator"|"observer")=>({async query<T=Record<string,unknown>>(s:string,p?:readonly unknown[]):Promise<{rows:T[]}>{
   calls.push(role+":"+s.slice(0,22));let row:unknown;
   if(s.includes("current_database() db"))row={db:"oddsmaker_fixture",role:opts.wrongRole&&role==="operator"?"service_role":"vq_oddsmaker_shadow_"+role,session:opts.dedicatedLogin?"vq_oddsmaker_shadow_"+role:role==="operator"?"fixture-op":"fixture-obs",restricted_login:opts.restrictedLogin===true,pid:role==="operator"?101:102,version:"170012",denied:true};
+  else if(s.includes("two_step_preflight"))row={ok:!opts.pairDenied};
   else if(s.includes("shadow_preflight")){if(opts.latePreflight&&role==="observer"&&committed.includes("reserve"))clockNow=expires;row={ok:true};}
   else if(s.includes("shadow_counts"))row={counts:opts.changedCounts&&dispatch?[1,0,0,0,0]:[0,0,0,0,0]};
   else if(s==="BEGIN")pending="";
-  else if(s==="COMMIT"){committed.push(pending);pending="";}
+  else if(s==="COMMIT"){committed.push(pending);if(pending==="claim")claimIds.add(pendingId);pending="";}
   else if(s==="ROLLBACK")pending="";
-  else if(s.includes("claim_shadow")){if(committed.includes("claim"))throw Error("ALREADY");pending="claim";row={claim};}
+  else if(s.includes("claim_shadow")){pendingId=String(p?.[0]);if(claimIds.has(pendingId)||(!opts.multiple&&committed.includes("claim")))throw Error("ALREADY");pending="claim";row={claim};}
   else if(s.includes("reserve_shadow")){pending="reserve";row={credits:1};}
   else if(s.includes("reservation_seen"))row={ok:committed.includes("reserve")&&!opts.uncommitted};
   else throw Error("UNEXPECTED_SQL");
@@ -38,9 +40,9 @@ function mock(f=fixture(),opts:{uncommitted?:boolean;quota?:string|null;wrongRol
  const headers=new Headers({"x-requests-used":"10","x-requests-remaining":"90"});if(opts.quota!==null)headers.set("x-requests-last",opts.wrongCost?"2":opts.quota??"1");
  const r=new Response(raw,{headers});Object.defineProperty(r,"url",{value:url});Object.defineProperty(r,"redirected",{value:!!opts.redirect});return r;
  },
- async retainPrivate(r:{raw:Uint8Array;sha256:string;redactedUrl:string}){assert.equal(sha(r.raw),r.sha256);assert(!r.redactedUrl.includes("fixture-secret"));retained++;return {sha256:opts.failedCustody?"wrong":r.sha256,retained:true as const};}
+ async retainPrivate(r:{raw:Uint8Array;sha256:string;redactedUrl:string}){assert.equal(sha(r.raw),r.sha256);assert(!r.redactedUrl.includes("fixture-secret"));retained++;stored=Uint8Array.from(r.raw);return {sha256:opts.failedCustody?"wrong":r.sha256,retained:true as const};}
  };
- return {runtime,calls,committed,stats:()=>({dispatch,retained,secretReads})};
+ return {runtime,calls,committed,raw:()=>stored,stats:()=>({dispatch,retained,secretReads})};
 }
 test("exact owner and independent synthetic manifest; committed reserve observed then one private mock HTTP receipt",async()=>{
  const f=fixture(),m=mock(f),r=await runProtectedShadowFixture(f.input,m.runtime);
@@ -74,7 +76,7 @@ test("approval expiry crosses awaited preflight or secret read: committed debit 
  for(const opts of [{latePreflight:true},{lateSecret:true}]){
   const m=mock(f,opts),r=await runProtectedShadowFixture(f.input,m.runtime);
   assert.equal(r.batch.receipts[0].disposition,"HOLD");assert.equal(r.batch.publisherPermit,false);
-  assert.deepEqual(m.committed,["claim","reserve"]);assert.equal(m.stats().dispatch,0);assert.equal(m.stats().secretReads,opts.lateSecret?1:0);
+  assert.deepEqual(m.committed,["claim","reserve"]);assert.equal(m.stats().dispatch,0);assert.equal(r.outboundRequests,0);assert.equal(m.stats().secretReads,opts.lateSecret?1:0);
  }
 });
 test("REAL role preflight refuses SET ROLE/elevated membership; exact dedicated restricted login accepted",async()=>{
@@ -84,4 +86,40 @@ test("REAL role preflight refuses SET ROLE/elevated membership; exact dedicated 
  const op=await verifyProtectedDatabaseIdentity(good.runtime.operator,"REAL","vq_oddsmaker_shadow_operator","vq_oddsmaker_shadow_operator");
  const ob=await verifyProtectedDatabaseIdentity(good.runtime.observer,"REAL","vq_oddsmaker_shadow_observer","vq_oddsmaker_shadow_observer");
  assert.notEqual(op.pid,ob.pid);assert.equal(good.stats().dispatch,0);
+});
+
+function baseline(f=fixture()){
+ const {originalReceiptHash,...material}=f.input.manifest.body.material;
+ const manifest={version:"oddsmaker-shadow-baseline-material/v1" as const,execution:"OFFLINE_SYNTHETIC" as const,principal:"independent",material,normalizedObservationHash:sha(f.input.originalBytes),issuedAt:now,expiresAt:expires};
+ const approval={...f.input.approval.body,version:"oddsmaker-shadow-baseline-owner/v1" as const,pilotId:randomUUID(),manifestHash:sha(baselineManifestBytes(manifest)),scopeHash:baselineScopeHash(manifest)};
+ return {approval:{body:approval,signature:sign(null,baselineApprovalBytes(approval),key1.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,baselineManifestBytes(manifest),key2.privateKey).toString("base64")},normalizedObservationBytes:f.input.originalBytes};
+}
+test("two separate owner approvals, exact first raw custody then recheck, two credits maximum",async()=>{
+ const f=fixture(),b=baseline(f),m=mock(f,{multiple:true});
+ const result=await runProtectedTwoStep({baseline:b,runtime:m.runtime,async awaitRecheck(notice){
+  const raw=m.raw()!;assert.equal(sha(raw),notice.baselineReceiptHash);assert.equal(m.stats().dispatch,1);
+  const material={...f.input.manifest.body.material,originalReceiptHash:sha(raw)},manifest={...f.input.manifest.body,material};
+  const approval={...f.input.approval.body,pilotId:b.approval.body.pilotId,approvalId:randomUUID(),manifestHash:sha(manifestBytes(manifest)),scopeHash:protectedScopeHash(material)};
+  return {approval:{body:approval,signature:sign(null,approvalBytes(approval),key1.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,manifestBytes(manifest),key2.privateKey).toString("base64")},originalBytes:raw};
+ }});
+ assert.equal(result.outcome,"SHADOW_RECHECK");assert.equal(result.publisherPermit,false);assert.equal(result.creditsReserved,2);assert.equal(result.requestsAttempted,2);assert.equal(result.outboundRequests,2);assert.equal(m.stats().dispatch,2);
+ await assert.rejects(runProtectedBaselineCapture(b,m.runtime),/SQL_FAILURE/);assert.equal(m.stats().dispatch,2);
+});
+test("baseline quota discrepancy or absent second signed packet halts at one call",async()=>{
+ const f=fixture(),b=baseline(f),bad=mock(f,{multiple:true,wrongCost:true});let requested=false;
+ const r=await runProtectedTwoStep({baseline:b,runtime:bad.runtime,async awaitRecheck(){requested=true;return null;}});
+ assert.equal(r.outcome,"HOLD");assert.equal(r.requestsAttempted,1);assert.equal(requested,false);assert.equal(bad.stats().dispatch,1);
+ const good=mock(f,{multiple:true}),second=await runProtectedTwoStep({baseline:b,runtime:good.runtime,async awaitRecheck(){return null;}});
+ assert.equal(second.outcome,"HOLD");assert.equal(second.requestsAttempted,1);assert.equal(good.stats().dispatch,1);
+ const denied=mock(f,{pairDenied:true});await assert.rejects(runProtectedBaselineCapture(b,denied.runtime),/TWO_STEP_PREFLIGHT/);assert.equal(denied.stats().dispatch,0);
+});
+
+test("REAL signed baseline cannot be replayed in another run or attempt",async()=>{
+ const f=fixture(),b=baseline(f),m=mock(f,{dedicatedLogin:true,restrictedLogin:true});
+ const manifest={...b.manifest.body,execution:"REAL" as const};
+ const approval={...b.approval.body,execution:"REAL" as const,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",runtimeRunId:"123:1",manifestHash:sha(baselineManifestBytes(manifest))};
+ const signed={approval:{body:approval,signature:sign(null,baselineApprovalBytes(approval),key1.privateKey).toString("base64")},manifest:{body:manifest,signature:sign(null,baselineManifestBytes(manifest),key2.privateKey).toString("base64")},normalizedObservationBytes:b.normalizedObservationBytes};
+ await assert.rejects(runProtectedBaselineCapture(signed,{...m.runtime,mode:"APPROVED_REAL",executionId:"124:1"}),/BASELINE_SCOPE/);
+ await assert.rejects(runProtectedBaselineCapture(signed,{...m.runtime,mode:"APPROVED_REAL",executionId:"123:2"}),/BASELINE_SCOPE/);
+ assert.equal(m.stats().dispatch,0);assert.equal(m.stats().secretReads,0);
 });
