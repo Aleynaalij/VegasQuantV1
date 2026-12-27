@@ -118,6 +118,33 @@ export function scoreboardDays(now = Date.now()) {
   );
 }
 
+/** Multiple independently cached scoreboard days may include one event. Identical
+ * twins are harmless; conflicting identities, phases, clocks or scores are not
+ * ordered by array position. Omit ambiguous events rather than guess a final or
+ * resurrect a stale LIVE card. Never rewrite a score. */
+export function reconcileScoreboardGames(games: readonly LiveGame[]): LiveGame[] {
+  const seen = new Map<string, { game: LiveGame; signature: string }>();
+  const held = new Set<string>();
+  for (const game of games) {
+    const signature = JSON.stringify([
+      game.start, game.state, game.detail, game.away.name, game.away.abbreviation,
+      game.away.score, game.home.name, game.home.abbreviation, game.home.score,
+    ]);
+    const prior = seen.get(game.id);
+    if (prior && prior.signature !== signature) held.add(game.id);
+    else if (!prior) seen.set(game.id, { game, signature });
+  }
+  return [...seen.values()].filter(({ game }) => !held.has(game.id)).map(({ game }) => game);
+}
+
+// The route deliberately caches for 15–20s plus a bounded CDN stale window.
+// An upstream HTTP Date older than two minutes can no longer qualify an
+// in-progress response as live. Date is receipt time, not play observation.
+export function freshLiveReceipt(receivedAt: number, now: number): boolean {
+  return Number.isFinite(receivedAt) && Number.isFinite(now) &&
+    receivedAt <= now && now - receivedAt <= 120_000;
+}
+
 export const FINAL_WINDOW_MS = 12 * 3600000;
 
 /**
@@ -131,8 +158,7 @@ export function liveStrip(
   limit = 12,
   priority: (g: LiveGame) => boolean = () => false,
 ) {
-  const seen = new Set<string>();
-  const unique = games.filter((g) => !seen.has(g.id) && seen.add(g.id));
+  const unique = reconcileScoreboardGames(games);
   const byPriority = (a: LiveGame, b: LiveGame) =>
     Number(priority(b)) - Number(priority(a));
   const live = unique
@@ -182,3 +208,4 @@ export const sportGameHref = (sport: "nhl" | "ncaab", g: LiveGame) =>
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, ""),
   );
+

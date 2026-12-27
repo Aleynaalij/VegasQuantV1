@@ -155,7 +155,7 @@ function NbaGameDetailContent({ initial }: { initial: NbaGame }) {
                     {game.venue || "Venue to be confirmed"}
                   </p>
                   <b>
-                    {liveGame ? (liveGame.state === "post" ? liveGame.detail || "Final" : `Live · ${liveGame.detail}`) : /FINAL/.test(game.status || "")
+                    {liveGame ? (liveGame.state === "post" ? liveGame.detail || "Final" : `${stale ? "Last known" : "Live"} · ${liveGame.detail}`) : /FINAL/.test(game.status || "")
                       ? "Final"
                       : nbaIsLive(game, now)
                         ? "Live"
