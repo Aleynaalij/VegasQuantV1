@@ -10,6 +10,15 @@ import {
   ChevronDown,
   CloudSun,
   Activity,
+  Sun,
+  Cloud,
+  CloudRain,
+  CloudSnow,
+  CloudLightning,
+  CloudFog,
+  Wind,
+  Droplets,
+  House,
 } from "lucide-react";
 import { finalLine, storedFinalState, pregameTotal } from "@/lib/nfl-finals";
 import type { LiveGame } from "@/lib/live-scores";
@@ -19,7 +28,7 @@ import {
   type MatchupAnalysis,
   type MatchupGame,
 } from "@/lib/matchups";
-import { readWeather, weatherText, weatherBriefing, type WeatherRead } from "@/lib/nfl-weather";
+import { readWeather, weatherText, weatherBriefing, weatherSky, rainChance, type Sky, type WeatherRead } from "@/lib/nfl-weather";
 import { researchFacts } from "@/lib/research-facts";
 import { memberResearchText } from "@/lib/game-research";
 import { supabase } from "@/lib/supabase";
@@ -675,14 +684,34 @@ function Notes({ rows }: { rows: string[] }) {
     </>
   );
 }
+const SKY: Record<Sky, typeof Sun> = { storm: CloudLightning, snow: CloudSnow, rain: CloudRain, fog: CloudFog, partly: CloudSun, sun: Sun, cloud: Cloud };
+const hourLabel = (at: string) =>
+  new Date(at).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" });
+/** Compact kickoff weather, like a phone weather tile: sky, temperature, wind and rain chance. */
 function KickoffWeather({weather:w,kickoff}:{weather:WeatherRead;kickoff:string}) {
   const brief = weatherBriefing(w,kickoff);
-  return <section aria-label="Kickoff weather" className={s.weatherBriefing}>
-    <div className={s.weatherHeading}><strong><CloudSun size={16} aria-hidden="true" /> Kickoff weather</strong><span data-state={w.state}>{w.state==="forecast"?"Current forecast":w.state==="stale"?"Stale":w.state==="indoor"?"Indoor":"Unavailable"}</span></div>
-    {w.period && <p className={s.weatherValue}>{weatherText(w)}</p>}
-    {w.state === "forecast" && <><p className={s.weatherSignal}>{brief.signals.length ? brief.signals.join(" · ") : "No wind or precipitation flags in the available periods."}</p><details><summary>Kickoff to +4h · {brief.complete ? "Full forecast window" : "Partial coverage"}</summary><div className={s.weatherHours}>{brief.periods.map(p=><div key={p.startTime}><small>{date(p.startTime)}</small><b>{p.temperature}°{p.temperatureUnit}</b><span>{p.windSpeed}</span><small>{p.shortForecast}</small></div>)}</div></details></>}
-    <small>{w.note}</small>
-    {w.source && w.issuedAt && <p><a href={w.source} target="_blank" rel="noreferrer">NWS · issued {date(w.issuedAt)}</a></p>}
+  const p = w.period;
+  const Icon = p ? SKY[weatherSky(p.shortForecast)] : w.state === "indoor" ? House : Cloud;
+  const rain = p ? rainChance(p) : null;
+  const badge = w.state === "stale" ? "Older forecast" : w.state === "indoor" ? "Indoor" : w.state === "missing" ? "Unavailable" : null;
+  return <section aria-label="Kickoff weather" className={s.wx} data-state={w.state}>
+    <div className={s.wxTop}><span>Kickoff weather</span>{badge && <em>{badge}</em>}</div>
+    {p ? <>
+      <div className={s.wxNow}>
+        <Icon size={30} aria-hidden="true" />
+        <b>{p.temperature}°<small>{p.temperatureUnit}</small></b>
+        <span>{p.shortForecast}</span>
+      </div>
+      <div className={s.wxStats}>
+        <span><Wind size={14} aria-hidden="true" /> {p.windSpeed}</span>
+        {rain !== null && <span><Droplets size={14} aria-hidden="true" /> {rain}%</span>}
+      </div>
+      {brief.signals.length > 0 && <p className={s.wxFlag}>{brief.signals.map(x => /wind/i.test(x) ? "Wind up to 20+ mph" : "Rain or storms in the forecast").join(" · ")}</p>}
+      {brief.periods.length > 1 && <div className={s.wxHours} aria-label="Kickoff to four hours after">
+        {brief.periods.map(h => { const H = SKY[weatherSky(h.shortForecast)]; return <div key={h.startTime}><small>{hourLabel(h.startTime)}</small><H size={16} aria-label={h.shortForecast} /><b>{h.temperature}°</b></div>; })}
+      </div>}
+    </> : <p className={s.wxNote}><Icon size={18} aria-hidden="true" /> {w.state === "indoor" ? "Indoor stadium, so weather isn’t a factor." : w.note}</p>}
+    {w.source && w.issuedAt && <a className={s.wxSource} href={w.source} target="_blank" rel="noreferrer">{w.state === "stale" ? "Older forecast, not current conditions · " : "Stadium forecast, not field conditions · "}NWS {date(w.issuedAt)}</a>}
   </section>;
 }
 function Conditions({

@@ -24,6 +24,8 @@ export const weatherSource = (url: unknown): url is string =>
   );
 const time = (s: unknown) => (typeof s === "string" ? Date.parse(s) : NaN);
 export const WEATHER_TTL = 6 * 3600000;
+/** NWS's last forecaster edit (updateTime) may lag its regenerated product by most of a day. */
+export const WEATHER_EDIT_MAX = 24 * 3600000;
 export function weatherPeriod(raw: unknown): WeatherPeriod | null {
   if (!raw || typeof raw !== "object") return null;
   const p = raw as WeatherPeriod;
@@ -80,11 +82,13 @@ export function readWeather(
     kickoff?: string;
     venue?: string;
     forecast_issued_at?: string;
+    forecast_generated_at?: string;
     forecast?: unknown;
     periods?: unknown[];
   } | null;
   const period = weatherPeriod(p?.forecast);
   const issued = time(p?.forecast_issued_at);
+  const generated = p?.forecast_generated_at ? time(p.forecast_generated_at) : issued;
   if (
     !p ||
     time(p.kickoff) !== kickoff ||
@@ -93,14 +97,15 @@ export function readWeather(
     time(period.startTime) > kickoff ||
     time(period.endTime) <= kickoff ||
     time(latest.observed_at) !== issued ||
-    !(issued <= time(latest.recorded_at) && issued <= cutoff)
+    !(issued <= generated && generated <= time(latest.recorded_at) && generated <= cutoff)
   )
     return {
       state: "missing",
       note: "Latest forecast does not match the confirmed kickoff.",
     };
   const stale =
-    cutoff - issued > WEATHER_TTL ||
+    cutoff - generated > WEATHER_TTL ||
+    cutoff - issued > WEATHER_EDIT_MAX ||
     cutoff - time(latest.recorded_at) > WEATHER_TTL;
   return {
     state: stale ? "stale" : "forecast",
@@ -172,4 +177,21 @@ export function weatherBriefing(w: WeatherRead, kickoff: string) {
     covered = Math.max(covered, time(p.endTime));
   }
   return { periods, signals, complete: covered >= end };
+}
+
+export type Sky = "storm" | "snow" | "rain" | "fog" | "partly" | "sun" | "cloud";
+/** The icon for an NWS short forecast, most severe wording first. */
+export function weatherSky(short: string): Sky {
+  if (/thunder/i.test(short)) return "storm";
+  if (/snow|sleet|flurr|freezing|ice/i.test(short)) return "snow";
+  if (/rain|shower|drizzle/i.test(short)) return "rain";
+  if (/fog|haze|smoke/i.test(short)) return "fog";
+  if (/partly|mostly sunny|mostly clear/i.test(short)) return "partly";
+  if (/sunny|clear/i.test(short)) return "sun";
+  return "cloud";
+}
+/** Chance of precipitation, only when NWS gives a valid percentage. */
+export function rainChance(p: WeatherPeriod): number | null {
+  const v = p.probabilityOfPrecipitation?.value;
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
 }
