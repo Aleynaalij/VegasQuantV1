@@ -1,5 +1,6 @@
 import {createHash,createCipheriv,createDecipheriv,randomBytes,verify,type KeyObject} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
+import {OddsApiShadowBatch,type ExactShadowCandidate} from "./odds-api-shadow-evidence.ts";
 import {boundShadowPlan} from "./approved-shadow-pilot.ts";
 import {approvalBytes,manifestBytes,baselineApprovalBytes,baselineManifestBytes,baselineScope,verifyProtectedDatabaseIdentity,type BrokerDispatchRequest,type ScopedCredentialBroker} from "./protected-shadow-runner.ts";
 type Db={query<Row=Record<string,unknown>>(sql:string,params?:readonly unknown[]):Promise<{rows:Row[]}>};
@@ -20,6 +21,9 @@ export function initializeBrokerLedger(db:DatabaseSync){
  pilot TEXT NOT NULL,stage TEXT NOT NULL CHECK(stage IN ('BASELINE','RECHECK')),approval TEXT NOT NULL UNIQUE, claim TEXT NOT NULL UNIQUE, proof_hash TEXT NOT NULL,PRIMARY KEY(pilot,stage));
  CREATE TABLE IF NOT EXISTS broker_receipt (
  pilot TEXT NOT NULL,stage TEXT NOT NULL,raw_hash TEXT NOT NULL,iv BLOB NOT NULL,tag BLOB NOT NULL,ciphertext BLOB NOT NULL,aad TEXT NOT NULL,PRIMARY KEY(pilot,stage),FOREIGN KEY(pilot,stage) REFERENCES broker_dispatch(pilot,stage));
+ CREATE TABLE IF NOT EXISTS broker_hold (pilot TEXT NOT NULL,stage TEXT NOT NULL,reason TEXT NOT NULL,metadata TEXT NOT NULL,PRIMARY KEY(pilot,stage),FOREIGN KEY(pilot,stage) REFERENCES broker_dispatch(pilot,stage));
+ CREATE TRIGGER IF NOT EXISTS broker_hold_update BEFORE UPDATE ON broker_hold BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
+ CREATE TRIGGER IF NOT EXISTS broker_hold_delete BEFORE DELETE ON broker_hold BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
  CREATE TRIGGER IF NOT EXISTS broker_dispatch_update BEFORE UPDATE ON broker_dispatch BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
  CREATE TRIGGER IF NOT EXISTS broker_dispatch_delete BEFORE DELETE ON broker_dispatch BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
  CREATE TRIGGER IF NOT EXISTS broker_receipt_update BEFORE UPDATE ON broker_receipt BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
@@ -74,7 +78,16 @@ export function createScopedBroker(b:Boundary):ScopedCredentialBroker{
   await check("select private.oddsmaker_shadow_preflight($1::uuid,$2::uuid,$3::jsonb,$4::timestamptz,$5::bigint,$6) ok",[a.environmentId,a.approvalId,JSON.stringify(plan),a.expiresAt,a.policyVersion,a.execution]);
   await check("select private.oddsmaker_two_step_preflight($1::uuid,$2::uuid,$3,$4) ok",[req.pilotId,a.approvalId,req.stage,source]);
   await check("select private.oddsmaker_shadow_reservation_seen($1::uuid,$2::uuid,$3) ok",[a.approvalId,req.claimId,req.redactedUrl]);
-  if(recheck&&readBrokerReceipt(b.ledger,b.encryptionKey,p.pilotId,"BASELINE").hash!==source)throw Error("BROKER_BASELINE_CUSTODY");
+  if(recheck){
+   const original=readBrokerReceipt(b.ledger,b.encryptionKey,p.pilotId,"BASELINE"),meta=original.metadata,q=meta.quota as Record<string,unknown>|null;
+   const numeric=(v:unknown)=>typeof v==="string"&&/^\d{1,12}$/.test(v);
+   if(original.hash!==source||meta.url!==req.redactedUrl||meta.status!==200||typeof meta.retrievedAt!=="string"||!iso(meta.retrievedAt)||!q||!numeric(q["x-requests-last"])||!numeric(q["x-requests-used"])||!numeric(q["x-requests-remaining"])||Number(q["x-requests-last"])>1||Number(q["x-requests-used"])<Number(q["x-requests-last"]))throw Error("BROKER_BASELINE_CUSTODY");
+   // Independently re-evaluate original bytes with their recorded retrieval time,
+   // not a caller assertion or the owner-admin matched flag.
+   const retrieved=meta.retrievedAt;
+   const verified=await new OddsApiShadowBatch(async()=>({status:200,body:original.raw}),()=>retrieved).run([{candidates:plan[0].candidates as ExactShadowCandidate[]}]);
+   if(verified.publisherPermit!==false||verified.receipts.length!==1||verified.receipts[0].rawSha256!==source||verified.receipts[0].disposition!=="SHADOW_RECHECK")throw Error("BROKER_BASELINE_INELIGIBLE");
+  }
   deadline();
   const proofHash=sha(canonical({approval:req.approval,manifest:req.manifest,claim:req.claimId,url:req.redactedUrl,stage:req.stage}));
   // Autocommit before resolving the credential. Unique pilot/stage, approval
@@ -93,11 +106,14 @@ export function createScopedBroker(b:Boundary):ScopedCredentialBroker{
    const raw=await bounded(readBody(upstream,ctl.signal));deadline();if(ctl.signal.aborted)throw Error("BROKER_DEADLINE");
    const h=new Headers();for(const name of ["x-requests-last","x-requests-used","x-requests-remaining"]){const v=upstream.headers.get(name);if(v!==null&&/^\d{1,12}$/.test(v))h.set(name,v);}
    const quota=Object.fromEntries(h.entries()),rawHash=sha(raw),aad=canonical({pilot:p.pilotId,stage:req.stage,approval:a.approvalId,claim:req.claimId,proofHash,rawHash,url:req.redactedUrl,retrievedAt:b.clock(),status:upstream.status,quota});
+   if(raw.includes(Buffer.from(secret))||raw.includes(Buffer.from(encodeURIComponent(secret)))){
+    b.ledger.prepare("INSERT INTO broker_hold VALUES (?,?,?,?)").run(p.pilotId,req.stage,"SECRET_ECHO",canonical({approval:a.approvalId,claim:req.claimId,proofHash,status:upstream.status,quota,retrievedAt:b.clock()}));
+    throw Error("BROKER_SECRET_ECHO");
+   }
    const iv=randomBytes(12),c=createCipheriv("aes-256-gcm",b.encryptionKey,iv);c.setAAD(Buffer.from(aad));const ciphertext=Buffer.concat([c.update(raw),c.final()]);
    b.ledger.prepare("INSERT INTO broker_receipt VALUES (?,?,?,?,?,?,?)").run(p.pilotId,req.stage,rawHash,iv,c.getAuthTag(),ciphertext,aad);
    if(readBrokerReceipt(b.ledger,b.encryptionKey,p.pilotId,req.stage).hash!==rawHash)throw Error("BROKER_CUSTODY");
    deadline();if(ctl.signal.aborted)throw Error("BROKER_DEADLINE");
-   if(raw.includes(Buffer.from(secret)))throw Error("BROKER_SECRET_ECHO");
    const result=new Response(raw,{status:upstream.status,headers:h});Object.defineProperty(result,"url",{value:req.redactedUrl});return result;
   }catch{throw Error("BROKER_DISPATCH_HELD_NO_RETRY");}
   finally{clearTimeout(timer);req.signal.removeEventListener("abort",abort);}
