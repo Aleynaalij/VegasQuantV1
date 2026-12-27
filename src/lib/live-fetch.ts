@@ -24,13 +24,19 @@ export async function fetchLiveGames(sport: ScoreSport): Promise<LiveGame[]> {
       );
       if (!r.ok) throw Error(`Scores ${r.status}`);
       const games = parseScoreboard(await r.json());
-      if (games.some(g => g.state === "in") &&
-          !freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now()))
-        throw Error("Stale live scoreboard receipt");
-      return games;
+      const receiptFresh = freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now());
+      return { games, staleLiveIds: receiptFresh ? [] : games.filter(g => g.state === "in").map(g => g.id) };
     }),
   );
-  return reconcileScoreboardGames(boards.flat());
+  // Reconcile all snapshots before removing stale live identities. Never let
+  // filtering one board turn a contradictory duplicate into a verified final.
+  const unavailable = new Set(boards.flatMap(board => board.staleLiveIds));
+  const games = reconcileScoreboardGames(boards.flatMap(board => board.games))
+    .filter(game => !unavailable.has(game.id));
+  // A successful partial response replaces the previous snapshot; missing IDs
+  // convey unavailable, not final or live. If nothing remains, retain 503.
+  if (unavailable.size && !games.length) throw Error("Stale live scoreboard receipt");
+  return games;
 }
 
 /** A game's live box score and whether ESPN's own summary marks it final. */
