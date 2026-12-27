@@ -1,12 +1,13 @@
 import {createHash,createCipheriv,createDecipheriv,randomBytes,verify,type KeyObject} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
+import {verifyTrustedHead,type HeadRequest,type HeadReceipt} from "./trusted-head.ts";
 import {OddsApiShadowBatch,type ExactShadowCandidate} from "./odds-api-shadow-evidence.ts";
 import {boundShadowPlan} from "./approved-shadow-pilot.ts";
 import {approvalBytes,manifestBytes,baselineApprovalBytes,baselineManifestBytes,baselineScope,verifyProtectedDatabaseIdentity,type BrokerDispatchRequest,type ScopedCredentialBroker} from "./protected-shadow-runner.ts";
 type Db={query<Row=Record<string,unknown>>(sql:string,params?:readonly unknown[]):Promise<{rows:Row[]}>};
 type Pin={principal:string;publicKey:KeyObject};
 type Pins={owner:Pin;independent:Pin;codeSha:string;artifactSha:string;runId:string;environmentId:string;pilotId:string;policyVersion:number};
-type Boundary={mode:"OFFLINE_SYNTHETIC"|"BROKER_PROTECTED";observer:Db;pins:Pins;ledger:DatabaseSync;encryptionKey:Uint8Array;clock:()=>string;resolveSecret:()=>Promise<string>;fetchOnce:(url:string,init:RequestInit)=>Promise<Response>};
+export type Boundary={witness?:(request:HeadRequest,signal:AbortSignal)=>Promise<HeadReceipt>;mode:"OFFLINE_SYNTHETIC"|"BROKER_PROTECTED";observer:Db;pins:Pins;ledger:DatabaseSync;encryptionKey:Uint8Array;clock:()=>string;resolveSecret:()=>Promise<string>;fetchOnce:(url:string,init:RequestInit)=>Promise<Response>};
 const sha=(x:string|Uint8Array)=>createHash("sha256").update(x).digest("hex");
 const canonical=(v:unknown):string=>{if(v===null||typeof v==="string"||typeof v==="boolean"||typeof v==="number"&&Number.isFinite(v))return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(canonical).join(",")+"]";if(!v||typeof v!=="object"||Object.getPrototypeOf(v)!==Object.prototype)throw Error("BROKER_INVALID_JSON");const r=v as Record<string,unknown>;return "{"+Object.keys(r).sort().map(k=>JSON.stringify(k)+":"+canonical(r[k])).join(",")+"}"};
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -21,6 +22,9 @@ export function initializeBrokerLedger(db:DatabaseSync){
  pilot TEXT NOT NULL,stage TEXT NOT NULL CHECK(stage IN ('BASELINE','RECHECK')),approval TEXT NOT NULL UNIQUE, claim TEXT NOT NULL UNIQUE, proof_hash TEXT NOT NULL,PRIMARY KEY(pilot,stage));
  CREATE TABLE IF NOT EXISTS broker_receipt (
  pilot TEXT NOT NULL,stage TEXT NOT NULL,raw_hash TEXT NOT NULL,iv BLOB NOT NULL,tag BLOB NOT NULL,ciphertext BLOB NOT NULL,aad TEXT NOT NULL,PRIMARY KEY(pilot,stage),FOREIGN KEY(pilot,stage) REFERENCES broker_dispatch(pilot,stage));
+ CREATE TABLE IF NOT EXISTS broker_head (pilot TEXT NOT NULL,stage TEXT NOT NULL,head TEXT NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(pilot,stage),FOREIGN KEY(pilot,stage) REFERENCES broker_dispatch(pilot,stage));
+ CREATE TRIGGER IF NOT EXISTS broker_head_update BEFORE UPDATE ON broker_head BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
+ CREATE TRIGGER IF NOT EXISTS broker_head_delete BEFORE DELETE ON broker_head BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
  CREATE TABLE IF NOT EXISTS broker_hold (pilot TEXT NOT NULL,stage TEXT NOT NULL,reason TEXT NOT NULL,metadata TEXT NOT NULL,PRIMARY KEY(pilot,stage),FOREIGN KEY(pilot,stage) REFERENCES broker_dispatch(pilot,stage));
  CREATE TRIGGER IF NOT EXISTS broker_hold_update BEFORE UPDATE ON broker_hold BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
  CREATE TRIGGER IF NOT EXISTS broker_hold_delete BEFORE DELETE ON broker_hold BEGIN SELECT RAISE(ABORT,'IMMUTABLE');END;
@@ -58,6 +62,7 @@ export function createScopedBroker(b:Boundary):ScopedCredentialBroker{
  initializeBrokerLedger(b.ledger);
  const main=(b.ledger.prepare("PRAGMA database_list").all() as {name?:unknown;file?:unknown}[]).find(r=>r.name==="main");
  if(!["OFFLINE_SYNTHETIC","BROKER_PROTECTED"].includes(b.mode)||(b.mode==="BROKER_PROTECTED"&&(!main||typeof main.file!=="string"||!main.file)))throw Error("BROKER_DURABLE_STORAGE_REQUIRED");
+ if(b.mode==="BROKER_PROTECTED"&&!b.witness)throw Error("BROKER_HEAD_REQUIRED");
  return {async dispatchAuthorized(req){
   // Independently derive scope from the signed manifest, never the loader plan.
   const a=req.approval.body,m=req.manifest.body,now=Date.parse(b.clock());
@@ -96,7 +101,15 @@ export function createScopedBroker(b:Boundary):ScopedCredentialBroker{
   const ctl=new AbortController(),abort=()=>ctl.abort(),timer=setTimeout(abort,10000);
   req.signal.addEventListener("abort",abort,{once:true});if(req.signal.aborted)abort();
   try{
-   deadline();const secret=await b.resolveSecret();deadline();
+   deadline();
+   if(b.witness){
+    const {signal:_,...dispatch}=req;const headRequest={dispatch,proofHash,nonce:randomBytes(32).toString("hex")};
+    const receipt=await b.witness(headRequest,ctl.signal);deadline();if(ctl.signal.aborted)throw Error("BROKER_HEAD_EXPIRED");
+    const head=verifyTrustedHead(receipt,headRequest,p,b.clock);
+    if(req.stage==="RECHECK"){const previous=b.ledger.prepare("SELECT head FROM broker_head WHERE pilot=? AND stage='BASELINE'").get(p.pilotId) as {head:string}|undefined;if(!previous||receipt.body.previousHead!==previous.head)throw Error("BROKER_HEAD_CHAIN");}
+    b.ledger.prepare("INSERT INTO broker_head VALUES (?,?,?,?)").run(p.pilotId,req.stage,head,JSON.stringify(receipt));
+   }
+   const secret=await b.resolveSecret();deadline();
    if(ctl.signal.aborted||typeof secret!=="string"||!secret.trim()||secret.length>256)throw Error("BROKER_SECRET_OR_DEADLINE");
    url.searchParams.set("apiKey",secret);
    // Do not propagate upstream exceptions or actual response.url to caller.
