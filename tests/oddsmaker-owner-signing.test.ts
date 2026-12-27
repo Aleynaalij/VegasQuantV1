@@ -15,12 +15,13 @@ test("offline owner signer exact Ed25519 payload, non-exportable private key, wr
  const now=Date.parse("2026-12-26T20:00:00.000Z");
  const base={sport:"nba",eventId:"a".repeat(32),url:"https://api.the-odds-api.com/v4/sports/basketball_nba/events/"+"a".repeat(32)+"/odds?markets=player_points_alternate",credits:1,candidates:[{eventId:"a".repeat(32),player:"Fixture Player",book:"fanduel",market:"points",side:"Over",point:"11.5",price:-175,rawDraftId:"b".repeat(64),sourceObservationId:"fixture",startsAt:new Date(now+3600000).toISOString(),normalizedObservationHash:"c".repeat(64)}]};
  const scope=[base],scopeHash=createHash("sha256").update(api.canon(scope)).digest("hex");
- const a={version:"oddsmaker-shadow-baseline-owner/v1" as const,pilotId:randomUUID(),approvalId:randomUUID(),environmentId:randomUUID(),principal:"owner-fixture",database:"oddsmaker_fixture" as const,execution:"REAL" as const,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",policyVersion:2,runtimeRunId:"1234:1",manifestHash:"d".repeat(64),scopeHash,issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+600000).toISOString(),maxCredits:1 as const};
+ const a={version:"oddsmaker-shadow-baseline-owner/v1" as const,pilotId:randomUUID(),approvalId:randomUUID(),environmentId:randomUUID(),principal:"owner-fixture",database:"oddsmaker_fixture" as const,execution:"REAL" as const,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",policyVersion:2,runtimeRunId:"1234:1",reviewedCodeSha:"a".repeat(40),runtimeArtifactSha:"b".repeat(64),manifestHash:"d".repeat(64),scopeHash,issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+600000).toISOString(),maxCredits:1 as const};
  const signed=await signer.sign(a,scope,now),key=createPublicKey({key:Buffer.from(signer.publicSpki,"base64"),format:"der",type:"spki"});
  assert.equal(verify(null,baselineApprovalBytes(a),key,Buffer.from(signed.signature,"base64")),true);
  await assert.rejects(signer.sign({...a,scopeHash:"f".repeat(64)},scope,now),/mismatch/);
  await assert.rejects(signer.sign(a,scope,now+600000),/expiry/);
  await assert.rejects(signer.sign({...a,runtimeRunId:"1234:2"},scope,now),/approval/);
+ await assert.rejects(signer.sign({...a,runtimeArtifactSha:"missing"},scope,now),/approval/);
  const {normalizedObservationHash,...c}=base.candidates[0],reScope=[{...base,candidates:[{...c,originalReceiptHash:"e".repeat(64)}]}];
  const re={...a,version:"oddsmaker-shadow-owner/v1" as const,approvalId:randomUUID(),scopeHash:createHash("sha256").update(api.canon(reScope)).digest("hex")};
  const reSigned=await signer.sign(re,reScope,now);assert.equal(verify(null,approvalBytes(re),key,Buffer.from(reSigned.signature,"base64")),true);
