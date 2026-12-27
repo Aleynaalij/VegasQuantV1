@@ -28,12 +28,14 @@ export function initializeBrokerLedger(db:DatabaseSync){
 function signed(body:{principal:string;issuedAt:string;expiresAt:string},signature:string,bytes:Buffer,p:Pin,now:number){
  if(body.principal!==p.principal||p.publicKey.asymmetricKeyType!=="ed25519"||!iso(body.issuedAt)||!iso(body.expiresAt)||Date.parse(body.issuedAt)>now||Date.parse(body.expiresAt)<=now||Date.parse(body.expiresAt)-Date.parse(body.issuedAt)>1800000||!/^[A-Za-z0-9+/]{86}==$/.test(signature)||!verify(null,bytes,p.publicKey,Buffer.from(signature,"base64")))throw Error("BROKER_SIGNATURE_OR_EXPIRY");
 }
-type Sealed={raw_hash:string;iv:Uint8Array;tag:Uint8Array;ciphertext:Uint8Array;aad:string};
+type Sealed={raw_hash:string;iv:Uint8Array;tag:Uint8Array;ciphertext:Uint8Array;aad:string;approval:string;claim:string;proof_hash:string};
 export function readBrokerReceipt(db:DatabaseSync,key:Uint8Array,pilot:string,stage:string){
- const r=db.prepare("SELECT raw_hash,iv,tag,ciphertext,aad FROM broker_receipt WHERE pilot=? AND stage=?").get(pilot,stage) as Sealed|undefined;if(!r)throw Error("BROKER_RECEIPT_MISSING");
+ const r=db.prepare("SELECT r.raw_hash,r.iv,r.tag,r.ciphertext,r.aad,d.approval,d.claim,d.proof_hash FROM broker_receipt r JOIN broker_dispatch d ON d.pilot=r.pilot AND d.stage=r.stage WHERE r.pilot=? AND r.stage=?").get(pilot,stage) as Sealed|undefined;if(!r)throw Error("BROKER_RECEIPT_MISSING");
  const d=createDecipheriv("aes-256-gcm",key,r.iv);d.setAAD(Buffer.from(r.aad));d.setAuthTag(r.tag);
  const raw=Buffer.concat([d.update(r.ciphertext),d.final()]);if(sha(raw)!==r.raw_hash)throw Error("BROKER_RECEIPT_HASH");
- return {raw,hash:r.raw_hash,metadata:JSON.parse(r.aad) as unknown};
+ const metadata=JSON.parse(r.aad) as Record<string,unknown>;
+ if(!metadata||metadata.pilot!==pilot||metadata.stage!==stage||metadata.rawHash!==r.raw_hash||metadata.approval!==r.approval||metadata.claim!==r.claim||metadata.proofHash!==r.proof_hash)throw Error("BROKER_RECEIPT_BINDING");
+ return {raw,hash:r.raw_hash,metadata};
 }
 async function readBody(r:Response,signal:AbortSignal){
  const size=r.headers.get("content-length");if(size!==null&&(!/^\d+$/.test(size)||Number(size)>MAX))throw Error("BROKER_BODY_LIMIT");
