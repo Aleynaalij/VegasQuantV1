@@ -50,7 +50,7 @@ export function createScopedBroker(b:Boundary):ScopedCredentialBroker{
  const {pins:p}=b;
  if(b.encryptionKey.byteLength!==32||p.owner.principal===p.independent.principal||sha(p.owner.publicKey.export({format:"der",type:"spki"}))===sha(p.independent.publicKey.export({format:"der",type:"spki"}))||!/^[a-f0-9]{40}$/.test(p.codeSha)||!/^[a-f0-9]{64}$/.test(p.artifactSha)||!/^\d+:1$/.test(p.runId)||!uuid.test(p.environmentId)||!uuid.test(p.pilotId)||!Number.isSafeInteger(p.policyVersion)||p.policyVersion<1)throw Error("BROKER_PIN_SCOPE");
  initializeBrokerLedger(b.ledger);
- const main=b.ledger.prepare("PRAGMA database_list").all().find(r=>r.name==="main");
+ const main=(b.ledger.prepare("PRAGMA database_list").all() as {name?:unknown;file?:unknown}[]).find(r=>r.name==="main");
  if(!["OFFLINE_SYNTHETIC","BROKER_PROTECTED"].includes(b.mode)||(b.mode==="BROKER_PROTECTED"&&(!main||typeof main.file!=="string"||!main.file)))throw Error("BROKER_DURABLE_STORAGE_REQUIRED");
  return {async dispatchAuthorized(req){
   // Independently derive scope from the signed manifest, never the loader plan.
