@@ -81,6 +81,7 @@ try {
     assert.match(text, /Cloudy/, `${width}: sky`);
     assert.match(text, /3 mph/, `${width}: wind`);
     assert.match(text, /5%/, `${width}: rain chance`);
+    assert.match(text, /Rain in the forecast/, `${width}: flag names the forecast's own precipitation`);
     assert.doesNotMatch(text, /Older forecast|Unavailable/, `${width}: current forecast carries no warning badge`);
     assert.match(text, /Stadium forecast, not field conditions · NWS/, `${width}: source stays visible`);
     assert.equal(await tile.locator("svg").first().isVisible(), true, `${width}: sky icon`);

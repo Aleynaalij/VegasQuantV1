@@ -28,7 +28,7 @@ import {
   type MatchupAnalysis,
   type MatchupGame,
 } from "@/lib/matchups";
-import { readWeather, weatherText, weatherBriefing, weatherSky, rainChance, type Sky, type WeatherRead } from "@/lib/nfl-weather";
+import { readWeather, weatherText, weatherBriefing, weatherSky, weatherFlags, rainChance, type Sky, type WeatherRead } from "@/lib/nfl-weather";
 import { researchFacts } from "@/lib/research-facts";
 import { memberResearchText } from "@/lib/game-research";
 import { supabase } from "@/lib/supabase";
@@ -706,7 +706,7 @@ function KickoffWeather({weather:w,kickoff}:{weather:WeatherRead;kickoff:string}
         <span><Wind size={14} aria-hidden="true" /> {p.windSpeed}</span>
         {rain !== null && <span><Droplets size={14} aria-hidden="true" /> {rain}%</span>}
       </div>
-      {brief.signals.length > 0 && <p className={s.wxFlag}>{brief.signals.map(x => /wind/i.test(x) ? "Wind up to 20+ mph" : "Rain or storms in the forecast").join(" · ")}</p>}
+      {brief.signals.length > 0 && <p className={s.wxFlag}>{weatherFlags(brief).join(" · ")}</p>}
       {brief.periods.length > 1 && <div className={s.wxHours} aria-label="Kickoff to four hours after">
         {brief.periods.map(h => { const H = SKY[weatherSky(h.shortForecast)]; return <div key={h.startTime}><small>{hourLabel(h.startTime)}</small><H size={16} aria-label={h.shortForecast} /><b>{h.temperature}°</b></div>; })}
       </div>}

@@ -261,3 +261,18 @@ test("weather tile: sky icon from NWS wording, rain chance only when valid", asy
   assert.equal(rainChance({ ...period, probabilityOfPrecipitation: { value: null } }), null);
   assert.equal(rainChance(period), null);
 });
+
+test("weather tile flags name the forecast's own precipitation: snow is never called rain", async () => {
+  const { weatherFlags } = await import("../src/lib/nfl-weather");
+  const at = (shortForecast: string, windSpeed = "5 mph") => ({ ...period, shortForecast, windSpeed });
+  const wet = ["Precipitation or storm wording"];
+  assert.deepEqual(weatherFlags({ periods: [at("Cloudy"), at("Snow Likely")], signals: wet }), ["Snow or ice in the forecast"]);
+  assert.deepEqual(weatherFlags({ periods: [at("Freezing Drizzle")], signals: wet }), ["Snow or ice in the forecast"]);
+  assert.deepEqual(weatherFlags({ periods: [at("Rain Showers")], signals: wet }), ["Rain in the forecast"]);
+  assert.deepEqual(weatherFlags({ periods: [at("Rain And Snow"), at("Thunderstorms")], signals: wet }), ["Snow or ice, storms in the forecast"]);
+  assert.deepEqual(
+    weatherFlags({ periods: [at("Sunny", "15 to 25 mph")], signals: ["Forecast wind range reaches 20 mph"] }),
+    ["Wind up to 20+ mph"],
+  );
+  assert.deepEqual(weatherFlags({ periods: [at("Sunny")], signals: [] }), []);
+});

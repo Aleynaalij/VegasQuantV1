@@ -195,3 +195,20 @@ export function rainChance(p: WeatherPeriod): number | null {
   const v = p.probabilityOfPrecipitation?.value;
   return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
 }
+/** Plain warnings for the tile, worded from what the kickoff-window forecast says (snow is not rain). */
+export function weatherFlags(brief: { periods: WeatherPeriod[]; signals: string[] }): string[] {
+  const skies = new Set(brief.periods.map((p) => weatherSky(p.shortForecast)));
+  const wet = [
+    skies.has("snow") && "snow or ice",
+    skies.has("rain") && "rain",
+    skies.has("storm") && "storms",
+  ].filter((x): x is string => !!x);
+  const windy = brief.signals.some((x) => /wind/i.test(x));
+  const precip = brief.signals.some((x) => !/wind/i.test(x));
+  return [
+    ...(windy ? ["Wind up to 20+ mph"] : []),
+    ...(precip
+      ? [wet.length ? `${wet.join(", ").replace(/^./, (c) => c.toUpperCase())} in the forecast` : "Precipitation in the forecast"]
+      : []),
+  ];
+}
