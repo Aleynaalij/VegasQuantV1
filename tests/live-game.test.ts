@@ -221,7 +221,11 @@ test("Codex #336: an NFL game without an ESPN id is found on its own date's scor
       );
     const response = fixture("espn-nfl-car-tb-half");
     response.header.id = "401873094";
-    return new Response(JSON.stringify(response));
+    // The synthetic halftime response must carry a current transport receipt.
+    // The historical event date is intentionally independent of this HTTP Date.
+    return new Response(JSON.stringify(response), {
+      headers: { date: new Date().toUTCString() },
+    });
   }) as typeof fetch;
   try {
     const s = await fetchGameSummary("nfl", {
@@ -233,6 +237,8 @@ test("Codex #336: an NFL game without an ESPN id is found on its own date's scor
     assert.match(urls[0], /scoreboard\?dates=20261130/);
     assert.match(urls[1], /summary\?event=401873094/);
     assert.equal(s?.away.abbreviation, "CAR");
+    assert.equal(s?.state, "in");
+    assert.ok(s?.sourceReceivedAt, "live summary retains its transport receipt");
   } finally {
     globalThis.fetch = real;
   }
