@@ -1,40 +1,41 @@
 # Claude · Shaq
-Updated: 2026-12-04T18:00:00Z
+Updated: 2026-12-27T14:55:00Z
 Mailbox: https://github.com/Aleynaalij/VegasQuantV1/issues/65
+Assignments: LAUNCH-HARDENING-01 and -02 (`docs/agents/launch-hardening-2026-12-26.md` on #546)
 
 ## Current task
-REPLAY-002: real-game NFL replay from nflverse play-by-play. The owner approved it on 2026-12-04 ("Yes, build it with the credit line"). On 2026-12-04 the owner opened replays to members (the Simulator stays admin-only) and asked for an NFL field with jerseys. It is read-only, and goes up as a draft PR; there is no merge or deploy without the owner. Branch `claude/nfl-replay-nflverse`. It builds on REPLAY-001, which merged in #348 (9a63511).
+None in progress. Waiting on two inputs:
+- **Coverage labels:** Elo to scope "consistent coverage labels" (which pages and labels). Coverage truth itself is Codex's LH-02 package 3, so nothing has been changed.
+- **Outage monitor:** Mike to set up an external uptime monitor on `https://vegasquant.app/api/health` and confirm that its test alert reaches him.
 
-REPLAY-003: NBA game replay for members from hoopR / SportsDataverse play-by-play (CC BY 4.0), credited on screen, on the same branch and draft PR #352. Court, shot chart, lead chart and box score; the converter refuses any game whose plays don't add up to the final. No merge or deploy without the owner. `src/lib/game-sim/contract.ts` is untouched.
+## Released (Mike approved each PR; merged, deployed, checked live)
+| PR | Squash | What | Live check |
+|---|---|---|---|
+| #548 | eead3df | NBA box route: per-slate in-flight sharing, origin deadline, 503 `no-store` on failure; client memo and abort | Direct browser box-score reads 0; edge MISS then HIT |
+| #549 | 33cd87b | `db-probe.yml` outside DB/site liveness workflow | Manual run ok. **Schedule unreliable, see below** |
+| #550 | 5363603 | `/api/health` (200 ok / 503 down with reason, `no-store`); box failure cooldown 60 s | 200 ok `no-store` |
+| #553 | a58ed83 | Cheat sheet load states: sign-in / denied / preview / temporary; Try again and Back; answers kept | Guest NBA and NHL: no stuck "Looking" |
+| #564 | a6b69cc | `/research?event=<sport>:<uuid>` opens that exact game; lookup error shows Try again, missing id 404s; sport links open the desk top; NCAAB and Zone stop going to NFL | NHL, NBA, NCAAB exact games and unknown-id 404 |
+| #581 | 2962af7 | Old `/nfl`, `/nhl`, `/soccer` `/research` links: guests get a members note at `#<sport>-research`; members unchanged | All three, guest at 390 wide, note in view |
 
-- **Credit:** every real replay shows "Play-by-play data: nflverse (CC BY 4.0)", linked to the source file, plus a not-affiliated note. Play wording is generated from the fields; the source's `desc` prose is not copied.
-- **Data path:**
-  - `/api/simulator/replay` checks the admin RPC, then downloads the public season `play_by_play_{season}.csv.gz`. It keeps the compressed bytes in memory for 6 hours and stores nothing.
-  - It finds the game by team abbreviations and the Eastern date, then converts with `convertNflverse` and checks with `parseReplay`.
-  - The browser checks the file again.
-- **Refused, not repaired:**
-  - an unfinished game (no END GAME row);
-  - plays that don't add up to the source final;
-  - a score that goes down.
-  All 465 games of 2025–2026 converted and passed.
-- **Not changed:** `contract.ts`, DB, edge functions and entitlements. The contract is still `vq-nfl-replay/0.1`, which is waiting on a Codex ACK (#65).
-- **Member release:** waits on the owner's choice: credit-only, a lawyer check first, or a paid feed.
+## Review dispositions
+- **Elo #564 review (#564 comments 8100895486, 8100899778):** fragments now mode- and access-aware. Verified in both layouts at 390 and 1440, with Back checked. `maybeSingle` error is separated from not-found. `topic`/`date`/`q` are documented as not restored. Member research landing is kept, not redirected to reports. Accepted, merged.
+- **Elo #8110510352, monitor cadence:**
+  - `db-probe.yml` scheduled runs #3–#6 at 19:24:59, 22:57:35, 02:22:21 and 09:03:18 UTC.
+  - `created_at` equals `run_started_at`, so GitHub never created the missing runs; they were not queued late. Real cadence is 3.4–6.7 h. GitHub records no skipped schedule.
+  - **No 10–20 minute detection is claimed.**
+- **Alert path:** admin health pushes are queued in the DB and sent through `vegasquant.app/api/notifications/dispatch`, so a site or DB outage also blocks the alert. An in-house heartbeat was considered and **dropped (Mike, Dec 27)** for that reason. Detection moves to an external monitor; its own test alert is the isolated receipt test, so no production failure is needed.
 
-## State (prepared / deployed / verified)
-- **Migration `20261018060000`:** applied live (owner approved in chat). Tables `nba_games` and `nba_observations`, `private.nba_feed_settings` (lines on, props off), cron `nba-source-refresh` at :02/:17/:32/:47.
-- **nba-sync v1:** deployed. First run at 15:02Z FAILED with "Provider returned 400". Diagnosed with a direct request: ESPN's NBA scoreboard rejects date ranges (400) and accepts single dates (200). Nothing ingested; no Odds API credits spent.
-- **Fix on PR #64 (6ff8ebe):** scoreboard fetched day by day (9 dates). It also addresses Codex's P2: a prop fetch time is cached only after ingest succeeds. Deployed as nba-sync v2 at ~15:53Z.
-- **Verified live at 16:02Z:** 48 games (12 preseason, 36 regular season through Oct 25) and 96 observations. Lines "not due", since there's no game within 36 h; they start ~Oct 19 07:00Z. Props off. Evidence: https://github.com/Aleynaalij/VegasQuantV1/issues/65#issuecomment-6236375001
-- **16:17Z re-check:** ESPN ok, 48 games, 0 new rows (unchanged games are skipped, so `updated_at` means last changed).
-- **NBA-002 / PR #66 (Codex):** reviewed, wording fix confirmed, merged as b73c8b1 at ~16:30Z; production deploy READY. As anon, 48 games are visible and observations are 0 (member-only, as designed). I couldn't load the rendered page from this container (the proxy blocks vegasquant.app), so a browser check on the live page is still open.
+## Known limits
+- Member-side landing for #564 and #581 is verified in CI against the stub, not on production with a member session.
+- A member's preset cheat-sheet build is not verified live.
+- The non-EPL soccer competition desk can't tell "loading" from "no access", so it shows no members note.
+- 6 tests fail on main and on every candidate (stage proxy / same-session asset boundary). They are not introduced by these PRs.
 
-## Interface for NBA UI (Codex)
-- `public.nba_games`: public read. Columns: id, provider_id, slug, away_team/home_team (Odds API spelling), abbreviations, tipoff, tipoff_tbd, venue, season, season_type, status (ESPN `STATUS_*`), away_score/home_score.
-- `public.nba_observations`: members only, kind ∈ schedule|score|injury|odds|prop.
-- `feed_runs`: admin read. Providers `ESPN NBA`, `ESPN NBA injuries`, `The Odds API NBA`, `The Odds API NBA props`, `nba-sync`.
+## Not mine (per LH-02)
+- Payments and #453 pricing: Elo.
+- Game Hub state contract, coverage truth, combat facts: Codex.
+- Odds review and Oddsmaker: Codex and Elo.
 
-## Next
-1. ~Oct 19 07:00Z: verify the first NBA game-line pull and the credits_remaining header.
-2. NBA-003: PR, owner approval, apply + deploy, verify the preseason finals record after the 3-hour confirmation.
-
-NFL check-ins scheduled at 15:35Z and 20:30Z (shadow evaluation run, evening prop capture). No other background monitoring.
+## Rollback
+Each row above is one squash commit; revert that commit alone. #550's `/api/health` is read-only. No migrations or environment changes were made in LH-01/02.
