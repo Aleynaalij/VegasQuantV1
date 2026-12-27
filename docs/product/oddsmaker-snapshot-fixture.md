@@ -11,7 +11,7 @@ Pass a synthetic candidate release, an explicit fixture clock and an inventory
 of indexed source snapshots to `inspectSnapshotFixture`. It returns indexed
 HOLD reasons and candidate/fingerprint hashes only; it cannot emit a release,
 receipt, signature, authorization or publication. All slots are accounted for;
-zero matches are missing and multiple matches are ambiguous (even if identical).
+an empty release is explicitly invalid; zero matches are missing and multiple matches are ambiguous (even if identical). Each entry requires a separate synthetic expected binding for event, player name, subject ID, observation ID and fingerprint; a nonempty mismatch is held. The expected binding is fixture data, not an authenticated crosswalk or independent source.
 Exact identity mismatches are rejected. Freshness is fixture-only: quote <= 15
 minutes, availability <= 5 minutes, neither future, release and kickoff future.
 Unknown or false confirmation holds. Even a complete fresh synthetic snapshot
@@ -21,6 +21,6 @@ are proposed test boundaries, not a production policy override.
 No source capture, network, credentials, DB, provider budget, production gate or
 publisher path is involved. The fixture cannot verify source independence or
 actual player availability. Local tests exercise a network and writer trap,
-missing/stale/ambiguous/unknown inputs and the original identity digests.
+missing/stale/ambiguous/unknown inputs, invalid empty releases, malformed and mismatched bindings, expiry edges, and original #569 identity digests for all four supported research market families.
 
 Run: `node --import tsx --test tests/oddsmaker-snapshot-fixture.test.ts`.
