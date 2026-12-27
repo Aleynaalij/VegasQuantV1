@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Oddsmaker one-time owner approval (offline)</title>
+<style>body{font:16px system-ui;max-width:48rem;margin:1rem auto;padding:1rem;color:#222}textarea,pre{width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:pre-wrap}textarea{min-height:8rem}pre{background:#eee;padding:.7rem}button{padding:.7rem;margin:.4rem 0}label{display:block;margin:.5rem 0}strong{color:#7b1730}</style>
+<h1>Oddsmaker owner approval</h1>
+<p><strong>Offline signing only.</strong> No network, no account password, no API secret, no private key export. Keep this page open for both approvals. The private signing key is non-exportable and exists only in this page's memory. Do not sign if anything differs from the reviewed pilot.</p>
+<button id="generate">Generate one-time owner key</button><pre id="public"></pre>
+<label>Exact approval JSON<textarea id="approval" autocomplete="off" spellcheck="false"></textarea></label>
+<label>Exact scope JSON (one event and market)<textarea id="scope" autocomplete="off" spellcheck="false"></textarea></label>
+<button id="review">Verify scope and show details</button><pre id="details"></pre>
+<label><input type="checkbox" id="confirm"> I reviewed the exact scope, one-credit cap, stage, expiry and public key fingerprint.</label>
+<button id="sign" disabled>Sign exact approval only</button><pre id="output"></pre><p id="status" role="status"></p>
+<script id="owner-core">
+"use strict";
+const canon=v=>{if(v===null||typeof v==="string"||typeof v==="boolean"||typeof v==="number"&&Number.isFinite(v))return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(canon).join(",")+"]";if(!v||typeof v!=="object")throw Error("JSON required");return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}"};
+const utf8=v=>new TextEncoder().encode(v);
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
+const base64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const digest=async v=>hex(await crypto.subtle.digest("SHA-256",utf8(canon(v))));
+async function reviewOwnerScope(a,p,now=Date.now()){
+ const baseline=a.version==="oddsmaker-shadow-baseline-owner/v1",recheck=a.version==="oddsmaker-shadow-owner/v1";
+ if(!baseline&&!recheck||a.execution!=="REAL"||a.database!=="oddsmaker_fixture"||a.maxCredits!==1||!a.pilotId||!a.approvalId||!a.environmentId||!a.principal||a.operatorSession!=="vq_oddsmaker_shadow_operator"||a.observerSession!=="vq_oddsmaker_shadow_observer"||!/^\d+:1$/.test(a.runtimeRunId||"")||!Number.isSafeInteger(a.policyVersion)||a.policyVersion<1||!/^[a-f0-9]{64}$/.test(a.manifestHash||"")||!/^[a-f0-9]{64}$/.test(a.scopeHash||"")||!(Date.parse(a.issuedAt)<=now&&Date.parse(a.expiresAt)>now&&Date.parse(a.expiresAt)-Date.parse(a.issuedAt)<=1800000))throw Error("Invalid approval or expiry");
+ if(!Array.isArray(p)||p.length!==1||p[0].credits!==1||!Array.isArray(p[0].candidates)||p[0].candidates.length!==1||await digest(p)!==a.scopeHash)throw Error("Scope hash or one-credit scope mismatch");
+ const c=p[0].candidates[0],u=new URL(p[0].url);
+ if(u.protocol!=="https:"||u.hostname!=="api.the-odds-api.com"||u.username||u.password||u.port||u.hash||u.searchParams.has("apiKey")||!c.eventId||!c.player||!c.book||!c.market||!c.side||!c.point||!Number.isFinite(c.price)||!c.rawDraftId||!c.sourceObservationId||Date.parse(c.startsAt)<=now||(baseline?!/^[a-f0-9]{64}$/.test(c.normalizedObservationHash||""):!/^[a-f0-9]{64}$/.test(c.originalReceiptHash||"")))throw Error("Invalid exact candidate scope");
+ return {stage:baseline?"BASELINE (capture)":"RECHECK",approvalId:a.approvalId,pilotId:a.pilotId,expiresAt:a.expiresAt,scope:p[0],manifestHash:a.manifestHash,environmentId:a.environmentId,policyVersion:a.policyVersion,runtimeRunId:a.runtimeRunId};
+}
+async function createOwnerSigner(){
+ if(!crypto?.subtle)throw Error("Secure WebCrypto unavailable. Do not export a key or use an unreviewed service.");
+ const k=await crypto.subtle.generateKey({name:"Ed25519"},false,["sign","verify"]);
+ if(k.privateKey.extractable!==false)throw Error("Private key is exportable; stop.");
+ const spki=await crypto.subtle.exportKey("spki",k.publicKey);
+ return Object.freeze({publicSpki:base64(spki),fingerprint:hex(await crypto.subtle.digest("SHA-256",spki)),privateExtractable:k.privateKey.extractable,
+ async sign(a,p,now=Date.now()){await reviewOwnerScope(a,p,now);const signature=await crypto.subtle.sign("Ed25519",k.privateKey,utf8(canon(a)));return {body:a,signature:base64(signature)};}});
+}
+</script>
+<script>
+"use strict";
+let signer=null,checked=null;const el=id=>document.getElementById(id),status=text=>{el("status").textContent=text;};
+el("generate").onclick=async()=>{try{if(signer)throw Error("Existing one-time key retained; reload only after pilot is closed.");signer=await createOwnerSigner();el("public").textContent=JSON.stringify({publicSpki:signer.publicSpki,fingerprint:signer.fingerprint},null,2);status("Key created. Share only the displayed public key/fingerprint through the reviewed private handoff.");}catch(e){status(String(e.message));}};
+for(const id of ["approval","scope"])el(id).oninput=()=>{checked=null;el("confirm").checked=false;el("sign").disabled=true;el("details").textContent="";el("output").textContent="";};
+el("review").onclick=async()=>{try{if(!signer)throw Error("Generate owner key first.");const a=JSON.parse(el("approval").value),p=JSON.parse(el("scope").value);const details=await reviewOwnerScope(a,p);checked={a,p};el("details").textContent=JSON.stringify(details,null,2);el("confirm").checked=false;el("sign").disabled=true;status("Verify details, then confirm.");}catch(e){checked=null;el("sign").disabled=true;status(String(e.message));}};
+el("confirm").onchange=()=>{el("sign").disabled=!checked||!el("confirm").checked;};
+el("sign").onclick=async()=>{try{if(!checked||!signer||!el("confirm").checked)throw Error("Review required.");const signed=await signer.sign(checked.a,checked.p);el("output").textContent=JSON.stringify(signed,null,2);el("sign").disabled=true;el("confirm").checked=false;checked=null;status("Signed exact approval. Return only the signed JSON and public pin privately. No API key.");}catch(e){status(String(e.message));}};
+</script></html>
