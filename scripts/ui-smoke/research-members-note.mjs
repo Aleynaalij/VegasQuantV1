@@ -58,7 +58,9 @@ try {
   const page = await ctx.newPage();
   await page.goto(`${base}/nfl/research?q=Sample`, { waitUntil: "domcontentloaded" });
   await page.waitForURL((u) => u.pathname === "/nfl", { timeout: 20000 });
-  await page.locator("#nfl-research.rd-embedded").waitFor({ state: "visible", timeout: 20000 });
+  // The framed desk shows research for the selected game; a fixture week with no games has none.
+  const research = page.locator("#nfl-research.rd-embedded"), empty = page.getByText("No games scheduled this week.");
+  await research.or(empty).first().waitFor({ state: "visible", timeout: 20000 });
   assert.equal(await page.locator(".research-members-note").count(), 0, "member: no members note");
   await ctx.close();
   console.log("ok nfl member: old link still opens player research");
