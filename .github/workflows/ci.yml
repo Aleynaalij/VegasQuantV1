@@ -98,6 +98,7 @@ jobs:
           done
           test "$ready" = "1"
           node scripts/ui-smoke/nfl-game.mjs
+          node scripts/ui-smoke/nfl-today-chip.mjs
       - name: Verify production owner preview stays dark
         run: bash scripts/ui-smoke/production-owner-dark.sh
       - name: Save NHL chart phone and desktop previews
