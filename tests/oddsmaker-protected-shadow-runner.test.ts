@@ -2,10 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,randomUUID,sign} from "node:crypto";
 import {boundShadowPlan,type TrustedShadowMaterial} from "../scripts/oddsmaker/approved-shadow-pilot.ts";
-import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity,runProtectedBaselineCapture,baselineManifestBytes,baselineApprovalBytes,baselineScopeHash,protectedScopeHash,type BrokerDispatchRequest} from "../scripts/oddsmaker/protected-shadow-runner.ts";
+import {approvalBytes,manifestBytes,runProtectedShadowFixture,runProtectedShadowPilot,verifyProtectedDatabaseIdentity,runProtectedBaselineCapture,baselineManifestBytes,baselineApprovalBytes,baselineScope,baselineScopeHash,protectedScopeHash,type BrokerDispatchRequest} from "../scripts/oddsmaker/protected-shadow-runner.ts";
 import {runProtectedTwoStep} from "../scripts/oddsmaker/protected-two-step.ts";
 import {loadBrokerOnlyRuntime} from "../scripts/oddsmaker/protected-runtime-boundary.ts";
-import {readFileSync} from "node:fs";
+import {DatabaseSync} from "node:sqlite";
+import {brokerBridgeClient,brokerBridgeHandler} from "../scripts/oddsmaker/scoped-broker-bridge.ts";
+import {createScopedBroker,readBrokerReceipt,initializeBrokerLedger} from "../scripts/oddsmaker/scoped-credential-broker.ts";
+import {readFileSync,mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 const now="2026-12-26T20:00:00.000Z",tip="2026-12-26T21:00:00.000Z",expires="2026-12-26T20:10:00.000Z";
 const sha=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
 const canonical=(v:unknown):string=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical((v as Record<string,unknown>)[k])).join(",")+"}";
@@ -158,4 +163,59 @@ test("REAL policy with fake broker: no raw secret in loader, exact committed wit
  await assert.rejects(runProtectedBaselineCapture(signed,noBroker),/BASELINE_SCOPE/);
  const workflow=readFileSync(new URL("../.github/workflows/oddsmaker-protected-two-step.yml",import.meta.url),"utf8");
  assert(!workflow.includes("secrets.ODDS_API_REVIEWER_SECRET"));assert(workflow.includes("ref: ${{ github.sha }}"));assert(workflow.includes('test "$APPROVED_SHA" = "$GITHUB_SHA"'));
+});
+
+test("independent scoped broker validates both signed stages and only spends after its own committed witness; encrypted readback and duplicate denial",async()=>{
+ const f=fixture(),b=baseline(f),m=mock(f,{dedicatedLogin:true,restrictedLogin:true}),code="a".repeat(40),artifact="b".repeat(64);
+ const bm={...b.manifest.body,execution:"REAL" as const};
+ const ba={...b.approval.body,execution:"REAL" as const,operatorSession:"vq_oddsmaker_shadow_operator",observerSession:"vq_oddsmaker_shadow_observer",runtimeRunId:"123:1",reviewedCodeSha:code,runtimeArtifactSha:artifact,manifestHash:sha(baselineManifestBytes(bm))};
+ const signedB={approval:{body:ba,signature:sign(null,baselineApprovalBytes(ba),key1.privateKey).toString("base64")},manifest:{body:bm,signature:sign(null,baselineManifestBytes(bm),key2.privateKey).toString("base64")}};
+ const plan=baselineScope(bm),signal=new AbortController().signal;
+ const request:BrokerDispatchRequest={...signedB,pilotId:ba.pilotId,stage:"BASELINE",sourceHash:bm.normalizedObservationHash,claimId:randomUUID(),credits:1,ordinal:0,plan,redactedUrl:plan[0].url,method:"GET",redirect:"error",retry:0,signal};
+ const db=new DatabaseSync(":memory:"),key=Buffer.alloc(32,42);let secretReads=0,network=0,clockNow=now,late=false,fail=false;
+ const boundary={mode:"OFFLINE_SYNTHETIC" as const,observer:m.runtime.observer,pins:{owner:m.runtime.owner,independent:m.runtime.independent,codeSha:code,artifactSha:artifact,runId:"123:1",environmentId:ba.environmentId,pilotId:ba.pilotId,policyVersion:ba.policyVersion},ledger:db,encryptionKey:key,clock:()=>clockNow,
+ async resolveSecret(){secretReads++;if(late)clockNow=expires;return "fake-unique-broker-secret";},
+ async fetchOnce(url:string,init:RequestInit){network++;assert.equal(new URL(url).searchParams.get("apiKey"),"fake-unique-broker-secret");assert.equal(init.redirect,"error");if(fail)throw Error(url);
+ const r=new Response("original provider fixture bytes",{headers:{"x-requests-last":"1","x-requests-used":"10","x-requests-remaining":"90","x-debug-private":"fake-unique-broker-secret"}});Object.defineProperty(r,"url",{value:url});return r;}};
+ assert.throws(()=>createScopedBroker({...boundary,mode:"BROKER_PROTECTED"}),/DURABLE_STORAGE_REQUIRED/);
+ const broker=createScopedBroker(boundary);
+ await assert.rejects(broker.dispatchAuthorized(request),/COMMITTED_SCOPE/);assert.equal(secretReads,0);
+ m.committed.push("reserve");
+ await assert.rejects(broker.dispatchAuthorized({...request,redactedUrl:"https://example.com"}),/SIGNED_SCOPE/);
+ await assert.rejects(broker.dispatchAuthorized({...request,approval:{...request.approval,body:{...ba,reviewedCodeSha:"c".repeat(40)}}}),/REQUEST_SCOPE/);
+ await assert.rejects(broker.dispatchAuthorized({...request,manifest:{...request.manifest,signature:"x".repeat(88)}}),/SIGNATURE/);
+ assert.equal(secretReads,0);
+ const bridge=brokerBridgeClient(brokerBridgeHandler(broker));
+ const first=await bridge.dispatchAuthorized(request);assert.equal(first.url,request.redactedUrl);assert.equal(first.headers.get("x-debug-private"),null);assert.equal(await first.text(),"original provider fixture bytes");assert.equal(network,1);
+ const saved=readBrokerReceipt(db,key,ba.pilotId,"BASELINE");assert.equal(saved.raw.toString(),"original provider fixture bytes");
+ const row=db.prepare("SELECT ciphertext FROM broker_receipt").get() as {ciphertext:Uint8Array};assert(!Buffer.from(row.ciphertext).includes(saved.raw));assert.throws(()=>readBrokerReceipt(db,Buffer.alloc(32,43),ba.pilotId,"BASELINE"));
+ assert.throws(()=>db.exec("DELETE FROM broker_dispatch"),/IMMUTABLE/);
+ const restarted=createScopedBroker(boundary);await assert.rejects(restarted.dispatchAuthorized(request),/ALREADY_CONSUMED/);assert.equal(secretReads,1);
+ const material={...f.input.manifest.body.material,originalReceiptHash:saved.hash},rm={...f.input.manifest.body,execution:"REAL" as const,material};
+ const ra={...f.input.approval.body,execution:"REAL" as const,pilotId:ba.pilotId,environmentId:ba.environmentId,approvalId:randomUUID(),operatorSession:ba.operatorSession,observerSession:ba.observerSession,runtimeRunId:ba.runtimeRunId,reviewedCodeSha:code,runtimeArtifactSha:artifact,manifestHash:sha(manifestBytes(rm)),scopeHash:protectedScopeHash(material)};
+ const rp=boundShadowPlan([[material]]);
+ const second:BrokerDispatchRequest={...request,approval:{body:ra,signature:sign(null,approvalBytes(ra),key1.privateKey).toString("base64")},manifest:{body:rm,signature:sign(null,manifestBytes(rm),key2.privateKey).toString("base64")},stage:"RECHECK",sourceHash:saved.hash,claimId:randomUUID(),plan:rp,redactedUrl:rp[0].url};
+ const wrongCustody={...boundary,ledger:new DatabaseSync(":memory:")};await assert.rejects(createScopedBroker(wrongCustody).dispatchAuthorized(second),/RECEIPT_MISSING/);assert.equal(network,1);
+ const out=await brokerBridgeClient(brokerBridgeHandler(restarted)).dispatchAuthorized(second);assert.equal(await out.text(),"original provider fixture bytes");assert.equal(network,2);assert.equal(secretReads,2);
+ await assert.rejects(restarted.dispatchAuthorized({...second,claimId:randomUUID()}),/ALREADY_CONSUMED/);assert.equal(network,2);
+ // Admission is irreversible even when the resolver expires or network errors.
+ const lateDb=new DatabaseSync(":memory:");late=true;const lateBroker=createScopedBroker({...boundary,ledger:lateDb});
+ await assert.rejects(lateBroker.dispatchAuthorized(request),/HELD_NO_RETRY/);assert.equal(network,2);late=false;clockNow=now;
+ await assert.rejects(lateBroker.dispatchAuthorized(request),/ALREADY_CONSUMED/);
+ const failDb=new DatabaseSync(":memory:");fail=true;const bad=createScopedBroker({...boundary,ledger:failDb});
+ await assert.rejects(bad.dispatchAuthorized(request),e=>e instanceof Error&&e.message==="BROKER_DISPATCH_HELD_NO_RETRY");assert.equal(network,3);
+ await assert.rejects(bad.dispatchAuthorized(request),/ALREADY_CONSUMED/);assert.equal(network,3);
+ db.close();lateDb.close();failDb.close();wrongCustody.ledger.close();
+});
+
+test("broker ledger persists consumed stage through closed and reopened database",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"oddsmaker-broker-test-")),path=join(dir,"ledger.sqlite");
+ try{
+  let db=new DatabaseSync(path);initializeBrokerLedger(db);
+  db.prepare("INSERT INTO broker_dispatch VALUES (?,?,?,?,?)").run("pilot","BASELINE","approval","claim","proof");
+  db.close();db=new DatabaseSync(path);initializeBrokerLedger(db);
+  assert.throws(()=>db.prepare("INSERT INTO broker_dispatch VALUES (?,?,?,?,?)").run("pilot","BASELINE","another-approval","another-claim","proof"),/UNIQUE/);
+  assert.throws(()=>db.prepare("INSERT INTO broker_dispatch VALUES (?,?,?,?,?)").run("different-pilot","BASELINE","approval","another-claim","proof"),/UNIQUE/);
+  assert.throws(()=>db.exec("DELETE FROM broker_dispatch"),/IMMUTABLE/);db.close();
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
