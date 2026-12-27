@@ -1,7 +1,6 @@
 "use client";
 
 import { deskCoverageNote, lineCoverage, type DeskLoad, type QuoteTime } from "@/lib/data-state";
-import { isStale } from "@/lib/sport-page";
 import { useBoard } from "@/lib/use-competition-board";
 import { gameStartLabel } from "@/components/game-start-label";
 import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
@@ -280,24 +279,26 @@ function groups(matches: SoccerMatch[], now: number) {
 
 function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode }) {
   const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
-  // How many of this week's matches yet to kick off have match odds (Elo, Dec 27), from the loaded page.
+  // The fixtures the desk actually shows: matchLines keeps only a complete, fresh three-way
+  // result from any book, so a lone or expired price never counts as covered (Elo, Dec 27).
+  const matches = useMemo(() => (page ? soccerDesk(page, now, lines) : []), [page, now, lines]);
   const coverage = useMemo(() => {
     const load: DeskLoad = !page ? (error ? "unavailable" : "loading") : !page.access ? "locked" : error ? "stale" : "ready";
-    const open = (page?.games || [])
-      .filter((g) => !g.completed && !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status || "") && Date.parse(g.start_time) > now)
-      .map((g) => g.id);
+    const eligible = matches.filter((m) => m.state === "upcoming" && !m.game.start_time_tbd);
     const times: Record<string, QuoteTime> = {};
-    // The fixtures show match odds: only those rows count toward coverage.
-    for (const m of (page?.markets || []).filter((m) => m.market === "h2h")) {
-      const t = times[m.game_id], stale = isStale(m, now);
-      if (!t || (t.stale && !stale) || (t.stale === stale && Date.parse(m.observed_at) > Date.parse(t.observedAt)))
-        times[m.game_id] = { observedAt: m.observed_at, stale };
-    }
-    return { load, text: deskCoverageNote(load, lineCoverage(times, open), { book: "Sportsbook", now, noun: "match", market: "match odds" }) };
-  }, [page, error, now]);
+    for (const m of eligible)
+      if (m.result) times[m.game.id] = { observedAt: m.result.observedAt, stale: false };
+    const text = deskCoverageNote(load, lineCoverage(times, eligible.map((m) => m.game.id)), {
+      book: "Sportsbook",
+      now,
+      noun: "match",
+      market: "match odds",
+    });
+    return { load, text };
+  }, [page, error, now, matches]);
   const { filter, choose, buttonRef } = useFixtureFilter();
   const [scores, setScores] = useState<LiveGame[] | null>(null);
-  const sets = useMemo(() => groups(page ? soccerDesk(page, now, lines) : [], now), [page, now, lines]);
+  const sets = useMemo(() => groups(matches, now), [matches, now]);
   const days = byDay(sets[filter]);
   const liveCount = scores ? new Set(scores.filter(g => g.state === "in").map(g => g.id)).size : null;
   const reports = useReports(page?.access ? page.games : undefined);
