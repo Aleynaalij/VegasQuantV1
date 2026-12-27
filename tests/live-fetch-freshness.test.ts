@@ -27,6 +27,17 @@ test("scoreboard transport receipt: stale live rejected, old final accepted, fre
     assert.deepEqual((await fetchLiveGames("nhl")).map(g=>g.id),["2"]);
   }finally{globalThis.fetch=original;}
 });
+test("mixed dates preserve unrelated verified lives and finals; withhold stale/conflicting identities", async () => {
+  const original = globalThis.fetch;
+  let turn = 0;
+  try {
+    globalThis.fetch = async () => turn++ === 0
+      ? reply({events:[event("in","3","1"),event("post","17","2"),event("in","4","3")]},3600000)
+      : reply({events:[event("in","8","4"),event("post","17","3"),event("post","19","5")]},1000);
+    const games=await fetchLiveGames("nba");
+    assert.deepEqual(games.map(g=>[g.id,g.state,g.away.score]),[["2","post",17],["4","in",8],["5","post",19]]);
+  } finally { globalThis.fetch=original; }
+});
 test("exact Room summary: stale nonterminal response rejected, final remains usable",async()=>{
   const original=globalThis.fetch;
   try{
