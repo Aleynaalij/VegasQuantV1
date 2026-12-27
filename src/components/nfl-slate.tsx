@@ -42,6 +42,7 @@ import NflIncentives from "./contract-intel/nfl-incentives";
 import SectionBoundary from "./section-boundary";
 import NflSheet from "./nfl-sheet";
 import DeskResearchSection from "./research/desk-research-section";
+import ResearchMembersNote from "./research/research-members-note";
 import s from "./nfl-slate.module.css";
 
 const date = (at: number | string) =>
@@ -154,10 +155,13 @@ function useWeekFinals(week: number) {
 export default function NflSlate({
   desk,
   member,
+  accessKnown = true,
   query,
 }: {
   desk: Desk;
   member: boolean;
+  /** False while membership is still being checked: show neither research nor the members note. */
+  accessKnown?: boolean;
   query: string;
 }) {
   const params = useSearchParams();
@@ -456,9 +460,9 @@ export default function NflSlate({
           )}
         </div>
       )}
-      {g && member && (
-        <DeskResearchSection game={{ id: g.id, label: matchup(g) }} />
-      )}
+      {member
+        ? g && <DeskResearchSection game={{ id: g.id, label: matchup(g) }} />
+        : accessKnown && <ResearchMembersNote sport="nfl" />}
       <SectionBoundary name="Live scores">
         <LiveNow
           sport="nfl"

@@ -24,6 +24,7 @@ import NhlShots from "./nhl-shots";
 import { SportRecordsBody } from "./sport-records";
 import { useIsAdmin } from "@/lib/use-admin";
 import DeskResearchSection from "../research/desk-research-section";
+import ResearchMembersNote from "../research/research-members-note";
 import DeskResearch from "./desk-research";
 import { DeskHero, DeskLink, DeskTabs, type DeskTab } from "./desk-frame";
 import NbaCheatSheet from "../nba-cheat-sheet";
@@ -288,7 +289,8 @@ export default function SportDesk({
                     retry={() => setRetry((n) => n + 1)}
                   />
                   {/* Player research and the Dealer reports used to be the Research tab. */}
-                  {page?.access && <DeskResearchSection sport="nhl" />}
+                  {page &&
+                    (page.access ? <DeskResearchSection sport="nhl" /> : <ResearchMembersNote sport="nhl" />)}
                   <section id="nhl-reports" aria-label="NHL reports">
                     <DeskResearch sport="nhl">
                       <DeskLink
@@ -508,8 +510,8 @@ export default function SportDesk({
           </>
         )}
       </SportSlate>
-      {sport === "nhl" && page?.access ? (
-        <DeskResearchSection sport="nhl" />
+      {sport === "nhl" && page ? (
+        page.access ? <DeskResearchSection sport="nhl" /> : <ResearchMembersNote sport="nhl" />
       ) : null}
     </div>
   );
