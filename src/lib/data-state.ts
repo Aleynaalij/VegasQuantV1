@@ -66,9 +66,10 @@ export function coverageNote(
   c: LineCoverage,
   book = "FanDuel",
   now = Date.now(),
+  noun = "game",
 ): string {
   if (!c.open) return "";
-  const games = `${c.open} open game${c.open === 1 ? "" : "s"}`;
+  const games = `${c.open} open ${c.open === 1 ? noun : nouns(noun)}`;
   if (!c.covered) return `No ${book} lines yet for ${games}.`;
   const older = c.covered - c.current;
   return [
@@ -76,4 +77,35 @@ export function coverageNote(
     older ? `: ${c.current} current, ${older} ${DATA_STATE.older}` : "",
     c.newest ? `. Newest captured ${capturedAt(c.newest, now)}.` : ".",
   ].join("");
+}
+
+const nouns = (noun: string) => noun + (noun.endsWith("ch") ? "es" : "s");
+
+/** Where a desk's line read stands; only "ready" and "stale" have numbers to report. */
+export type DeskLoad = "loading" | "locked" | "unavailable" | "stale" | "ready";
+
+/**
+ * The coverage line for any desk state (Elo, Dec 27): loading, a members gate, a failed read, no
+ * slate, genuine zero and partial coverage each read differently, and nothing claims "every game".
+ * It counts only what this page holds; a missing line is never a claim that no book has posted.
+ */
+export function deskCoverageNote(
+  load: DeskLoad,
+  c: LineCoverage,
+  {
+    book = "FanDuel",
+    now = Date.now(),
+    noun = "game",
+    gapNote = "",
+  }: { book?: string; now?: number; noun?: string; gapNote?: string } = {},
+): string {
+  if (load === "loading") return `Checking which ${nouns(noun)} have ${book} lines…`;
+  if (load === "locked")
+    return `${book} lines are for members. The schedule stays open to everyone.`;
+  if (load === "unavailable")
+    return `${book} lines couldn’t be loaded right now, so coverage is unknown.`;
+  const stale = load === "stale" ? " Couldn’t refresh; showing the last load." : "";
+  if (!c.open) return `No open ${nouns(noun)} on this slate.` + stale;
+  const gap = c.covered < c.open && gapNote ? " " + gapNote : "";
+  return coverageNote(c, book, now, noun) + gap + stale;
 }

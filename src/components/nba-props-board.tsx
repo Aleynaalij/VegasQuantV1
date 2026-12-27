@@ -1,5 +1,11 @@
 "use client";
 import CheckLine from "./check-line";
+import {
+  deskCoverageNote,
+  lineCoverage,
+  type DeskLoad,
+  type QuoteTime,
+} from "@/lib/data-state";
 import { DashboardContext, NbaDashboard } from "./nba-dashboard";
 import {
   useContext,
@@ -851,6 +857,29 @@ export function NbaPropsBoardView({
     [slate, now],
   );
   const staleCount = rows.filter((r) => r.stale).length;
+  // How much of tonight's slate has a line (Elo, Dec 27): never "every line", only what loaded.
+  const propCoverage = useMemo(() => {
+    const load: DeskLoad = !slate
+      ? error
+        ? "unavailable"
+        : "loading"
+      : !access.allowed
+        ? "locked"
+        : error
+          ? "stale"
+          : "ready";
+    const upcoming = (slate?.games || [])
+      .filter((g) => Date.parse(g.tipoff) > now)
+      .map((g) => g.id);
+    const times: Record<string, QuoteTime> = {};
+    for (const r of rows)
+      if (!times[r.game.id] || times[r.game.id].stale)
+        times[r.game.id] = { observedAt: slate?.propsAt || "", stale: !!r.stale };
+    return deskCoverageNote(load, lineCoverage(times, upcoming), {
+      book: "FanDuel points and rebounds",
+      now,
+    });
+  }, [slate, error, access.allowed, rows, now]);
   // Likely late scratches: FanDuel pulled the player while the injury report still lists him.
   const news = useMemo(
     () =>
@@ -898,11 +927,11 @@ export function NbaPropsBoardView({
         )}
         <p className="pf-note">
           {builder && finder
-            ? "Every FanDuel points and rebounds line, scored against each player\u2019s game log. Tap + to add one to a lay, tap a player for the full breakdown."
+            ? "FanDuel points and rebounds lines, scored against each player\u2019s game log. Tap + to add one to a lay, tap a player for the full breakdown."
             : builder
               ? "Tap + to add a prop to your slip, tap a player for the full breakdown."
-              : "Every FanDuel points and rebounds line, scored against each player\u2019s game log. Tap a player for the full breakdown."}
-          {slate?.propsAt ? ` Lines as of ${time(slate.propsAt)} ET.` : ""}
+              : "FanDuel points and rebounds lines, scored against each player\u2019s game log. Tap a player for the full breakdown."}
+          {" " + propCoverage}
         </p>
       </header>
 

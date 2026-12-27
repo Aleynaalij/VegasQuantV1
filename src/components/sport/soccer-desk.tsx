@@ -1,5 +1,7 @@
 "use client";
 
+import { deskCoverageNote, lineCoverage, type DeskLoad, type QuoteTime } from "@/lib/data-state";
+import { isStale } from "@/lib/sport-page";
 import { useBoard } from "@/lib/use-competition-board";
 import { gameStartLabel } from "@/components/game-start-label";
 import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
@@ -278,6 +280,20 @@ function groups(matches: SoccerMatch[], now: number) {
 
 function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode }) {
   const { page, error, now, quotes, lines, propState, retry } = useSoccerFeed();
+  // How many of this week's open matches have a current line (Elo, Dec 27), from the loaded page.
+  const coverage = useMemo(() => {
+    const load: DeskLoad = !page ? (error ? "unavailable" : "loading") : !page.access ? "locked" : error ? "stale" : "ready";
+    const open = (page?.games || [])
+      .filter((g) => !g.completed && !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status || "") && Date.parse(g.start_time) > now)
+      .map((g) => g.id);
+    const times: Record<string, QuoteTime> = {};
+    for (const m of page?.markets || []) {
+      const t = times[m.game_id], stale = isStale(m, now);
+      if (!t || (t.stale && !stale) || (t.stale === stale && Date.parse(m.observed_at) > Date.parse(t.observedAt)))
+        times[m.game_id] = { observedAt: m.observed_at, stale };
+    }
+    return { load, text: deskCoverageNote(load, lineCoverage(times, open), { book: "Sportsbook", now, noun: "match" }) };
+  }, [page, error, now]);
   const { filter, choose, buttonRef } = useFixtureFilter();
   const [scores, setScores] = useState<LiveGame[] | null>(null);
   const sets = useMemo(() => groups(page ? soccerDesk(page, now, lines) : [], now), [page, now, lines]);
@@ -399,6 +415,9 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
                     </>
                   ) : null}
                   {fixtures}
+                  <p className="desk-fine desk-coverage" role="status" data-coverage={coverage.load}>
+                    {coverage.text}
+                  </p>
                   <p className="desk-fine">
                     Sportsbook prices, not picks · best price across books ·
                     Match odds % = books’ no-vig consensus · 90 min + stoppage
@@ -435,6 +454,9 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
           are the books’ consensus chances with their margin removed.
           Everything settles on 90 minutes plus stoppage time.
         </p>
+      <p className="desk-fine desk-coverage" role="status" data-coverage={coverage.load}>
+        {coverage.text}
+      </p>
       {fixtures}
       {page && (page.access ? <DeskResearchSection sport="soccer" /> : <ResearchMembersNote sport="soccer" />)}
     </section>

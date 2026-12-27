@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { capturedAt, coverageNote, lineCoverage } from "../src/lib/data-state";
+import { capturedAt, coverageNote, deskCoverageNote, lineCoverage } from "../src/lib/data-state";
 import { soccerCapabilities } from "../src/lib/soccer-competitions";
 
 // Fixed synthetic clock: 2026-12-13 20:00 ET.
@@ -45,4 +45,23 @@ test("competition desk flags variable coverage", () => {
   const other = soccerCapabilities("bra.1");
   assert.ok(!other.has.includes("Sportsbook prices"));
   assert.ok(other.variable.includes("sportsbook prices"));
+});
+
+test("desk coverage: every state reads differently and nothing claims every game", () => {
+  const c = lineCoverage({ a: { observedAt: "2026-12-14T00:42:00Z", stale: false } }, ["a", "b"]);
+  assert.equal(deskCoverageNote("loading", c, { now }), "Checking which games have FanDuel lines…");
+  assert.equal(deskCoverageNote("locked", c, { now }), "FanDuel lines are for members. The schedule stays open to everyone.");
+  assert.equal(deskCoverageNote("unavailable", c, { now }), "FanDuel lines couldn’t be loaded right now, so coverage is unknown.");
+  assert.equal(deskCoverageNote("ready", c, { now }), "FanDuel lines for 1 of 2 open games. Newest captured 7:42 PM ET.");
+  assert.equal(
+    deskCoverageNote("stale", c, { now, gapNote: "Gap." }),
+    "FanDuel lines for 1 of 2 open games. Newest captured 7:42 PM ET. Gap. Couldn’t refresh; showing the last load.",
+  );
+  // No slate and genuine zero are different answers.
+  assert.equal(deskCoverageNote("ready", lineCoverage({}, []), { now }), "No open games on this slate.");
+  assert.equal(deskCoverageNote("ready", lineCoverage({}, ["a"]), { now, gapNote: "Gap." }), "No FanDuel lines yet for 1 open game. Gap.");
+  // The gap note appears only when some open games are missing a line.
+  const full = lineCoverage({ a: { observedAt: "2026-12-14T00:42:00Z", stale: false } }, ["a"]);
+  assert.equal(deskCoverageNote("ready", full, { now, gapNote: "Gap." }), "FanDuel lines for 1 of 1 open game. Newest captured 7:42 PM ET.");
+  assert.equal(deskCoverageNote("ready", lineCoverage({}, ["a", "b"]), { now, noun: "match" }), "No FanDuel lines yet for 2 open matches.");
 });
