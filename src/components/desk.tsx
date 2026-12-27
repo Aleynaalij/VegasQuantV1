@@ -63,6 +63,7 @@ import NflSlate from "./nfl-slate";
 import nflStyles from "./nfl-slate.module.css";
 import { DeskLink, DeskTabs, type DeskTab } from "./sport/desk-frame";
 import DeskResearchSection from "./research/desk-research-section";
+import ResearchMembersNote from "./research/research-members-note";
 import { deskStats } from "@/lib/desk-stats";
 import RecordsDashboard from "./records-dashboard";
 import { useIsAdmin } from "@/lib/use-admin";
@@ -338,6 +339,7 @@ export default function DeskApp({
       <NflSlate
         desk={d}
         member={!checkingAccess && access.allowed}
+        accessKnown={!checkingAccess}
         query={teamSearch}
       />
       <section id="nfl-reports" aria-label="NFL reports">
@@ -525,7 +527,8 @@ export default function DeskApp({
             <SectionBoundary name="Game props">
               <HomeGameList games={d.games} />
             </SectionBoundary>
-            {!checkingAccess && access.allowed && <DeskResearchSection />}
+            {!checkingAccess &&
+              (access.allowed ? <DeskResearchSection /> : <ResearchMembersNote sport="nfl" />)}
           </>
         )}
         {page === "home" && !framedHome && access.admin && (

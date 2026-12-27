@@ -31,6 +31,7 @@ import { soccerMatchHref } from "@/lib/soccer-match";
 import LiveNow from "./live-now";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import DeskResearchSection from "../research/desk-research-section";
+import ResearchMembersNote from "../research/research-members-note";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import type { LiveGame } from "@/lib/live-scores";
@@ -403,7 +404,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
                     Match odds % = books’ no-vig consensus · 90 min + stoppage
                   </p>
                   {/* Player research, forecasts and Dealer reports used to be the Research tab. */}
-                  {page?.access && <DeskResearchSection sport="soccer" />}
+                  {page && (page.access ? <DeskResearchSection sport="soccer" /> : <ResearchMembersNote sport="soccer" />)}
                   <section id="soccer-reports" aria-label="Premier League reports">
                 {active.map(r => <EplReport key={r.id} r={r} />)}
                 {page?.access && !active.length ? <p className="desk-fine">No pregame forecasts available right now.</p> : null}
@@ -435,7 +436,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
           Everything settles on 90 minutes plus stoppage time.
         </p>
       {fixtures}
-      {page?.access && <DeskResearchSection sport="soccer" />}
+      {page && (page.access ? <DeskResearchSection sport="soccer" /> : <ResearchMembersNote sport="soccer" />)}
     </section>
   );
 }

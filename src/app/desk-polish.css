@@ -388,3 +388,20 @@ html[data-theme] body :is(.rd, .shell.screen-lays) .lay-dock-go {
   border-radius: var(--desk-control);
 }
 .rd .lay-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+/* Where member player research sits on a desk, for visitors without research access. */
+.research-members-note {
+  margin: 18px 0;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  scroll-margin-top: 80px;
+}
+.research-members-note h2 {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+}
+.research-members-note p {
+  margin: 0 0 12px;
+  opacity: 0.85;
+}
