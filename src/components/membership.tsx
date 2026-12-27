@@ -16,6 +16,11 @@ import {
   signupAlreadyRegistered,
 } from "@/lib/auth-messages";
 import { noAccess, type Access } from "@/lib/membership";
+import {
+  formatPlanPrice,
+  parsePlanOffers,
+  type PlanOffers,
+} from "@/lib/plan-offers";
 import { Shell, Panel } from "./ui";
 import FriendPass from "./friend-pass";
 import CommunitySettings from "./community-settings";
@@ -25,12 +30,6 @@ import AgeVerificationPanel from "./age-verification-panel";
 import type { AgeStatus } from "@/lib/age-verification";
 import BillingAccount from "./billing-account";
 import type { Session } from "@supabase/supabase-js";
-type Quote = {
-  plan: "full" | "monthly";
-  amount: number;
-  recurring: boolean;
-  expires_at: string | null;
-};
 export default function Membership() {
   return combinedViewer ? (
     <Shell active="account">
@@ -53,9 +52,9 @@ function OrdinaryMembership() {
     [signup, setSignup] = useState(false),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
-    [quotes, setQuotes] = useState<Quote[]>([]),
-    [enabled, setEnabled] = useState(false),
-    [mode, setMode] = useState("test"),
+    [offers, setOffers] = useState<PlanOffers | null>(null),
+    [offerError, setOfferError] = useState(false),
+    [offerAttempt, setOfferAttempt] = useState(0),
     [factor, setFactor] = useState(""),
     [qr, setQr] = useState(""),
     [setupKey, setSetupKey] = useState(""),
@@ -106,11 +105,13 @@ function OrdinaryMembership() {
     return r.error ? noAccess : (r.data as Access);
   }
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("account") === "deleted")
+    const query = new URLSearchParams(location.search);
+    if (query.get("signup") === "1") setSignup(true);
+    if (query.get("account") === "deleted")
       setNotice(
         "Your account and personal app data have been deleted. Linked membership renewals were stopped. Published research remains.",
       );
-    if (new URLSearchParams(location.search).get("payment") === "received")
+    if (query.get("payment") === "received")
       setNotice(
         "Payment submitted. Access appears after payment verification. Test checkouts never unlock production research.",
       );
@@ -124,14 +125,6 @@ function OrdinaryMembership() {
       }
       setTimeout(() => void refresh(), 0);
     });
-    fetch("/api/billing/quote")
-      .then((r) => r.json())
-      .then((r) => {
-        setQuotes(r.quotes || []);
-        setEnabled(r.enabled);
-        setMode(r.mode);
-      })
-      .catch(() => setNotice("Membership pricing is temporarily unavailable."));
     const timer = setInterval(() => void refresh(), 30000);
     return () => {
       refreshGeneration.current++;
@@ -139,6 +132,21 @@ function OrdinaryMembership() {
       clearInterval(timer);
     };
   }, []);
+  useEffect(() => {
+    const request = new AbortController();
+    fetch("/api/billing/quote", { signal: request.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Pricing unavailable");
+        return parsePlanOffers(await response.json());
+      })
+      .then((result) => {
+        if (!request.signal.aborted) setOffers(result);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setOfferError(true);
+      });
+    return () => request.abort();
+  }, [offerAttempt]);
   async function auth(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // A double tap must not send two sign-ups: each one emails a new link and voids the last.
@@ -184,7 +192,7 @@ function OrdinaryMembership() {
         setPendingEmail(credentials.email);
         setResendWait(RESEND_COOLDOWN_SECONDS);
       } else setPendingEmail("");
-      if (signup) window.dispatchEvent(new Event("vq:welcome"));
+      // Confirmation and age verification come before the optional welcome tour.
       const friendsCode = String(f.get("friends_code") || "").trim();
       if (signup && friendsCode) {
         try {
@@ -533,7 +541,14 @@ function OrdinaryMembership() {
           </div>
         </Panel>
       ) : (
-        <Panel title={signup ? "Create your account" : "Sign in"}>
+        <Panel title={signup ? "Create your free account" : "Sign in"}>
+          {signup && (
+            <p className="desk-fine">
+              No card required. Your 14-day Premium trial starts when you
+              register. Confirm your email, then complete age verification if
+              prompted. The trial never converts to a paid plan automatically.
+            </p>
+          )}
           <form className="member-form" onSubmit={auth}>
             <label>
               Email
@@ -806,7 +821,7 @@ function OrdinaryMembership() {
               profiles and share cards. Official history, performance and
               tailed-pick records are currently restricted to administrators.
             </p>
-            <h3>Premium research · $5/month or $20 for the 2026 season</h3>
+            <h3>Premium research</h3>
             <p>
               Full every-game matchup analysis, potential target boards, injury
               and weather research, market history, timestamped analysis
@@ -821,61 +836,87 @@ function OrdinaryMembership() {
         </Panel>
       )}
       {!access.allowed && !access.admin_account && (
-        <>
-          <div className="pass-grid">
-            {quotes.map((q) => (
-              <div key={q.plan}>
-                <strong>${q.amount / 100}</strong>
-                <h2>
-                  {q.plan === "full"
-                    ? "2026 Premium Season Pass"
-                    : "Monthly Premium Research"}
-                </h2>
-                <p>
-                  {q.recurring
-                    ? "Per month · renews automatically until canceled."
-                    : "One payment · includes playoffs and the Super Bowl."}
-                </p>
-                <p>
-                  {q.expires_at
-                    ? `Access through ${new Date(q.expires_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}.`
-                    : "Cancel in Account. Access continues through your paid billing period."}
-                </p>
-                <button
-                  className="primary"
-                  disabled={!session || busy || !enabled}
-                  onClick={() => checkout(q.plan)}
-                >
-                  {!enabled
-                    ? "Checkout coming soon"
-                    : !session
+        <section
+          aria-label="Current Premium prices"
+          aria-busy={!offers && !offerError}
+        >
+          {!offers && !offerError && (
+            <p role="status">Checking current prices…</p>
+          )}
+          {offerError && (
+            <p role="status">
+              Current prices couldn’t be loaded. You can still create a free
+              account.{" "}
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => {
+                  setOfferError(false);
+                  setOfferAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Retry prices
+              </button>
+            </p>
+          )}
+          {offers?.enabled && (
+            <div className="pass-grid">
+              {offers.quotes.map((q) => (
+                <div key={q.plan}>
+                  <strong>{formatPlanPrice(q.amount)}</strong>
+                  <h2>
+                    {q.plan === "full"
+                      ? "2026 Premium Season Pass"
+                      : "Monthly Premium Research"}
+                  </h2>
+                  <p>
+                    {q.recurring
+                      ? "Per month · renews automatically until canceled."
+                      : "One payment · includes playoffs and the Super Bowl."}
+                  </p>
+                  <p>
+                    {q.expires_at
+                      ? `Access through ${new Date(q.expires_at).toLocaleDateString("en-US", { timeZone: "America/New_York" })}.`
+                      : "Cancel in Account. Access continues through your paid billing period."}
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={!session || busy || accessError}
+                    onClick={() => checkout(q.plan)}
+                  >
+                    {!session
                       ? "Sign in to continue"
-                      : mode === "test"
-                        ? "Try test checkout"
-                        : "Continue to secure checkout"}
-                </button>
-              </div>
-            ))}
-          </div>
-          <p className="muted">
-            {enabled && mode === "test"
-              ? "Test mode only. No real payments. Test purchases do not grant production access."
-              : enabled
-                ? "Payments are processed securely by Stripe."
-                : "Checkout will open once payment setup is complete."}
-          </p>
-        </>
+                      : accessError
+                        ? "Check your access before checkout"
+                        : offers.mode === "test"
+                          ? "Try test checkout"
+                          : "Continue to secure checkout"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {offers && (
+            <p className="muted">
+              {!offers.enabled
+                ? "Paid checkout is currently unavailable. Free registration is open."
+                : offers.mode === "test"
+                  ? "Test mode only. No real payments. Test purchases do not grant production access."
+                  : "Payments are processed securely by Stripe."}
+            </p>
+          )}
+        </section>
       )}
       {!access.allowed && !access.admin_account && (
         <Panel title="How season access works">
           <div className="notebook">
             <p>
-              Monthly access is $5 per month and renews until canceled. The $20
-              Season Pass covers the remaining 2026 season, playoffs, and Super
-              Bowl with no automatic renewal. Both include the same Premium
-              research. Community, published picks and basic tracking are free.
-              Existing passes keep their original expiration dates. No number of
-              picks or result is guaranteed; passing is a valid decision.
+              Monthly access renews until canceled. If a season pass is offered,
+              it is a one-time payment with an end date shown above. Both
+              include the same Premium research. Community, published picks and
+              basic tracking are free. Existing passes keep their original
+              expiration dates. No number of picks or result is guaranteed;
+              passing is a valid decision.
             </p>
             <p>
               Access is personal and includes account-specific watermarks.
