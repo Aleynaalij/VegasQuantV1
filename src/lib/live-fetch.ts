@@ -4,6 +4,8 @@ import {
   SCORE_PATHS,
   type ScoreSport,
   parseScoreboard,
+  reconcileScoreboardGames,
+  freshLiveReceipt,
   sameGame,
   scoreboardDays,
   type LiveGame,
@@ -21,10 +23,20 @@ export async function fetchLiveGames(sport: ScoreSport): Promise<LiveGame[]> {
         { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) },
       );
       if (!r.ok) throw Error(`Scores ${r.status}`);
-      return parseScoreboard(await r.json());
+      const games = parseScoreboard(await r.json());
+      const receiptFresh = freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now());
+      return { games, staleLiveIds: receiptFresh ? [] : games.filter(g => g.state === "in").map(g => g.id) };
     }),
   );
-  return boards.flat();
+  // Reconcile all snapshots before removing stale live identities. Never let
+  // filtering one board turn a contradictory duplicate into a verified final.
+  const unavailable = new Set(boards.flatMap(board => board.staleLiveIds));
+  const games = reconcileScoreboardGames(boards.flatMap(board => board.games))
+    .filter(game => !unavailable.has(game.id));
+  // A successful partial response replaces the previous snapshot; missing IDs
+  // convey unavailable, not final or live. If nothing remains, retain 503.
+  if (unavailable.size && !games.length) throw Error("Stale live scoreboard receipt");
+  return games;
 }
 
 /** A game's live box score and whether ESPN's own summary marks it final. */
@@ -93,6 +105,8 @@ export async function fetchGameSummary(
   if (summary) {
     summary.eventId = id;
     const received = Date.parse(r.headers.get("date") || "");
+    if (summary.state === "in" && !freshLiveReceipt(received, Date.now()))
+      throw Error("Stale live game summary receipt");
     if (Number.isFinite(received))
       summary.sourceReceivedAt = new Date(received).toISOString();
   }
@@ -105,3 +119,4 @@ export async function fetchGameSummary(
   }
   return summary;
 }
+
