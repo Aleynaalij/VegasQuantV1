@@ -156,7 +156,8 @@
       "claude/lh-research-guest-note": false,
       "claude/lh-handoff-refresh": false,
       "claude/lh-coverage-labels": false,
-      "claude/nfl-weather-tile": false
+      "claude/nfl-weather-tile": false,
+      "claude/nfl-today-chip": false
     }
   },
   "headers": [

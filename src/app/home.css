@@ -731,6 +731,18 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 .vq-prop-head span:first-child { grid-column: 1 / 3; }
 .vq-prop + .vq-prop { border-top: 1px solid #ffffff0d; }
 .vq-prop-row { width: 100%; min-height: 72px; padding: 8px 10px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+/* TODAY beside L5 (Elo, Dec 27): a small status chip, never a percent or a verdict. */
+.vq-tday-chip { justify-self: start; display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 22%); font-size: 10px; font-weight: 700; letter-spacing: .02em; line-height: 1.5; white-space: nowrap; color: #d9cbd2; background: rgb(255 255 255 / 4%); }
+.vq-tday-chip[data-status="favorable"] { color: #9fe0b2; border-color: #9fe0b255; }
+.vq-tday-chip[data-status="neutral"] { color: #e8dde2; }
+.vq-tday-chip[data-status="caution"] { color: #f3bd77; border-color: #f3bd7766; }
+.vq-tday-detail { margin: 8px 0; padding: 8px 10px; border: 1px solid rgb(255 255 255 / 12%); border-radius: 10px; background: rgb(255 255 255 / 3%); }
+.vq-tday-detail summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+.vq-tday-detail summary .vq-tday-chip { margin-top: 0; }
+.vq-tday-detail ul { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+.vq-tday-detail p { margin: 4px 0; }
+/* The game card caps its own details at 200px; the TODAY details stay whole. */
+.vq-prop-detail details.vq-tday-detail { max-height: none; overflow: visible; }
 .vq-prop-row:focus-visible { outline: 2px solid #f4dc99; outline-offset: -2px; }
 .vq-prop-row[aria-expanded="true"] { background: rgb(255 255 255 / 6%); }
 .vq-prop-row .player-portrait { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: grid; place-items: end center; background: #1b232b; }

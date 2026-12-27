@@ -27,6 +27,7 @@ import { homeGameFrom } from "@/lib/journey";
 import { researchQuoteHold, type Board } from "@/lib/nfl-slate";
 import { faceKey } from "@/lib/zone-faces";
 import { onUserChange } from "@/lib/auth-user";
+import { TodayChip, TodayDetails, todayAssessments } from "./nfl-today-chip";
 type Leg = {
   leg_key: string;
   name: string;
@@ -41,6 +42,10 @@ type Leg = {
   gambly_url: string | null;
   why: string;
   risk: string;
+  // Exact identity for TODAY (release and 1-based leg index; American price).
+  release_id: string | null;
+  leg_index: number | null;
+  odds: number | null;
 };
 // embedded: props only, inside another game card. No game header or intro,
 // and the Game Room link sits below the props instead of above them.
@@ -250,7 +255,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
         const r = await supabase
           .from("published_legs")
           .select(
-            "leg_key,name,market,game_id,quote,kind,quote_observed_at,expires_at,result,copy_text,gambly_url,why,risk",
+            "leg_key,name,market,game_id,quote,kind,quote_observed_at,expires_at,result,copy_text,gambly_url,why,risk,release_id,leg_index,odds",
           )
           .in("game_id", ids.split(","))
           .gt("expires_at", new Date().toISOString())
@@ -408,6 +413,8 @@ export default function HomeGameList({ games, focused = false, embedded = false,
           propLine(r.market, r.name)?.stat === active,
       );
       const copyable = shown.filter(r=>!holdReason(r));
+      // TODAY is re-evaluated each render from the displayed rows only; no member read is live yet.
+      const today = todayAssessments(shown, null, Date.now());
       return (
         <>
           {stats.length > 1 ? (
@@ -465,7 +472,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
                     type="button"
                     className="vq-prop-row"
                     aria-expanded={open}
-                    aria-label={`${r.name}, ${line ? `${line.direction} ${line.line} ${line.stat}` : r.market}${form?.sample ? `, cleared ${form.cleared} of last ${form.sample}` : ", no recent form"}. Show details`}
+                    aria-label={`${r.name}, ${line ? `${line.direction} ${line.line} ${line.stat}` : r.market}${form?.sample ? `, L5 cleared ${form.cleared} of last ${form.sample}` : ", no recent form"}, today ${(today.get(r.leg_key)?.status ?? "UNVERIFIED").toLowerCase()}. Show details`}
                     onClick={() => setOpenKey(open ? "" : r.leg_key)}
                   >
                     <PlayerPortrait name={r.name} />
@@ -477,6 +484,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
                         {shortDate(g.kickoff)}
                       </small>
                       {embedded && hold && <small style={{color:"#f3bd77",fontWeight:700}}>RECHECK · {held(r.name) ? reported(r.name)?.status : hold}</small>}
+                      <TodayChip today={today.get(r.leg_key)} />
                     </span>
                     <FormGauge
                       cleared={form?.cleared}
@@ -511,6 +519,7 @@ export default function HomeGameList({ games, focused = false, embedded = false,
                       {embedded && <p><small>{reported(r.name) ? `Reported status: ${reported(r.name)?.status}. Final availability requires confirmation.` : "No matched recent injury entry; availability is not confirmed."}</small></p>}
                       {embedded && r.kind === "RESEARCH" && <p><small>{r.quote_observed_at ? `Published price observed ${new Date(r.quote_observed_at).toLocaleString("en-US", { timeZone: "America/New_York" })} ET · not a live quote.` : "Published quote has no verified observation time."}</small></p>}
                       {embedded && hold && <p role="status">{hold}. Research only until rechecked.</p>}
+                      <TodayDetails today={today.get(r.leg_key)} />
                       {(!hold && canBuildWith(r as unknown as PublishedLeg)) ||
                       chosen.includes(r.leg_key) ? (
                         <button
