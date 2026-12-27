@@ -158,7 +158,8 @@ function NbaGameDetailContent({ initial }: { initial: NbaGame }) {
                     {liveGame ? (liveGame.state === "post" ? liveGame.detail || "Final" : `${stale ? "Last known" : "Live"} · ${liveGame.detail}`) : /FINAL/.test(game.status || "")
                       ? "Final"
                       : nbaIsLive(game, now)
-                        ? "Live"
+                        ? // Stored status alone is not a live score: "Live" needs this game in a current feed.
+                          "Awaiting live score"
                         : /POSTPON|CANCEL|SUSPEND/.test(game.status || "")
                           ? game.status?.replace("STATUS_", "").replaceAll("_", " ")
                           : !game.tipoff_tbd && Date.parse(game.tipoff) <= now
