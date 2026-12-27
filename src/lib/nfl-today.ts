@@ -48,10 +48,30 @@ const time = (v: unknown) => {
     : null;
 };
 const https = (v: unknown) => {
-  if (typeof v !== "string") return null;
+  if (typeof v !== "string" || v.length > 1200) return null;
   try {
     const u = new URL(v);
-    return u.protocol === "https:" && !u.username && !u.password ? v : null;
+    const publicHosts = new Set([
+      "www.nfl.com",
+      "nfl.com",
+      "static.www.nfl.com",
+      "github.com",
+      "raw.githubusercontent.com",
+      "api.weather.gov",
+      "www.espn.com",
+      "site.api.espn.com",
+    ]);
+    return u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      publicHosts.has(u.hostname) &&
+      !u.hash &&
+      (!u.search ||
+        (u.hostname === "site.api.espn.com" &&
+          /^\?event=[0-9]+$/.test(u.search)))
+      ? v
+      : null;
   } catch {
     return null;
   }
@@ -133,8 +153,12 @@ export function assessNflToday(
   }
   if (r.version !== "nfl-today-context-v1" || r.gateAccepted !== true)
     return fail("Gate-accepted research evidence is unavailable.");
-  if (r.withdrawn === true)
-    return fail("This exact research selection was withdrawn.");
+  if (r.withdrawn !== false)
+    return fail(
+      r.withdrawn === true
+        ? "This exact research selection was withdrawn."
+        : "Withdrawal status is unverified.",
+    );
   const kickoff = time(r.kickoff),
     expires = time(r.expiresAt),
     published = time(r.publishedAt);
@@ -158,6 +182,7 @@ export function assessNflToday(
   if (
     r.quoteMatchCount !== 1 ||
     receipt.isLatest !== true ||
+    receipt.matchesCurrentPrice !== true ||
     !uuid.test(String(receipt.id)) ||
     !/^[a-f0-9]{64}$/.test(String(receipt.fingerprint)) ||
     !https(receipt.sourceUrl) ||
@@ -166,6 +191,7 @@ export function assessNflToday(
     Date.parse(observed) !== Date.parse(expected.quoteObservedAt) ||
     Date.parse(observed) > now ||
     Date.parse(recorded) > now ||
+    Date.parse(recorded) < Date.parse(observed) ||
     now - Date.parse(observed) > 8 * 3600000 ||
     now - Date.parse(recorded) > 8 * 3600000 ||
     Date.parse(observed) > Date.parse(published) ||

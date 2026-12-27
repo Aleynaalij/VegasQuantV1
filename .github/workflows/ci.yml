@@ -54,6 +54,7 @@ jobs:
           node scripts/ui-smoke/nhl-chart-package.mjs
           node scripts/ui-smoke/cheat-sheet-load-states.mjs
           node scripts/ui-smoke/research-members-note.mjs
+          node scripts/ui-smoke/coverage-labels.mjs
           node scripts/ui-smoke/ruby-contributors.mjs
           npm run ui:smoke
           node scripts/ui-smoke/nfl-game.mjs
@@ -97,6 +98,7 @@ jobs:
           done
           test "$ready" = "1"
           node scripts/ui-smoke/nfl-game.mjs
+          node scripts/ui-smoke/nfl-weather-tile.mjs
       - name: Verify production owner preview stays dark
         run: bash scripts/ui-smoke/production-owner-dark.sh
       - name: Save NHL chart phone and desktop previews

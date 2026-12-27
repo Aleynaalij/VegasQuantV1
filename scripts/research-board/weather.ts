@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { weatherPeriod, weatherSource } from "../../src/lib/nfl-weather";
+import {
+  WEATHER_EDIT_MAX,
+  WEATHER_TTL,
+  weatherPeriod,
+  weatherSource,
+} from "../../src/lib/nfl-weather";
 // Previously collected NWS grids, verified against stored game venue and source. No city-centre
 // substitutes or guesses for an unlisted/relocated stadium. Extend only with verified mapping.
 export const VENUES: Record<string, string> = {
@@ -12,6 +17,21 @@ export const VENUES: Record<string, string> = {
   "MetLife Stadium": "OKX/30,46",
   "Nissan Stadium": "OHX/50,57",
   "Soldier Field": "LOT/76,72",
+  // Dec 27: from api.weather.gov/points at each stadium's coordinates; the same lookup returns
+  // the existing M&T Bank (LWX/109,90) and MetLife (OKX/30,46) grids exactly. SoFi stays
+  // unmapped: its canopy roof makes a grid forecast misleading.
+  "Acrisure Stadium": "PBZ/77,66",
+  "Arrowhead Stadium": "EAX/47,48",
+  "EverBank Stadium": "JAX/66,64",
+  "Gillette Stadium": "BOX/67,88",
+  "Hard Rock Stadium": "MFL/107,58",
+  "Highmark Stadium": "BUF/39,42",
+  "Huntington Bank Field": "CLE/83,65",
+  "Lambeau Field": "GRB/78,31",
+  "Levi's Stadium": "MTR/97,86",
+  "Northwest Stadium": "LWX/102,73",
+  "Paycor Stadium": "ILN/35,38",
+  "Raymond James Stadium": "TBW/69,99",
 };
 export function forecastPayload(
   game: { id: string; kickoff: string; venue: string },
@@ -20,9 +40,20 @@ export function forecastPayload(
 ) {
   const kickoff = Date.parse(game.kickoff),
     p = raw?.properties;
+  // NWS regenerates the hourly product continually (generatedAt) but only bumps updateTime when a
+  // forecaster edits the grid, which can sit for most of a quiet day. The product must be freshly
+  // generated; its last edit may be up to a day old and is stored as-is.
   const issued = Date.parse(p?.updateTime || "");
+  const generated = p?.generatedAt ? Date.parse(p.generatedAt) : issued;
   if (
-    !(kickoff > at && issued <= at && at - issued <= 6 * 3600000) ||
+    !(
+      kickoff > at &&
+      issued <= at &&
+      generated <= at &&
+      issued <= generated &&
+      at - generated <= WEATHER_TTL &&
+      at - issued <= WEATHER_EDIT_MAX
+    ) ||
     !Array.isArray(p?.periods)
   )
     return null;
@@ -38,6 +69,7 @@ export function forecastPayload(
     kickoff: game.kickoff,
     venue: game.venue,
     forecast_issued_at: p.updateTime,
+    ...(p.generatedAt ? { forecast_generated_at: p.generatedAt } : {}),
     forecast,
     periods: periods.filter(
       (x: any) =>

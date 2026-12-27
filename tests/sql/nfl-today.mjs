@@ -15,6 +15,7 @@ create function private.is_research_release(x jsonb) returns boolean language sq
 create table games(id uuid primary key,sport text,kickoff timestamptz,kickoff_tbd boolean);
 create table candidate_releases(id uuid primary key,candidates jsonb,created_at timestamptz,expires_at timestamptz);
 create table private.nfl_selection_gate_decisions(entity text,entity_id uuid,accepted boolean,evidence jsonb);
+create table leg_book_prices(leg_key text,book text,price numeric,point numeric,observed_at timestamptz,kickoff timestamptz,updated_at timestamptz);
 create table nfl_research_withdrawals(leg_key text primary key);
 create table source_observations(id uuid primary key,game_id uuid,kind text,observed_at timestamptz,recorded_at timestamptz,payload jsonb,source text,fingerprint text);
 create view published_legs as select 'candidate:'||r.id::text||':'||c.i as leg_key,r.id release_id,c.i::int leg_index,
@@ -88,7 +89,7 @@ const outcomes = [
   { description: "Fixture Player", name: "Over", point: 5.5, price: -200 },
 ];
 await db.query(
-  "insert into source_observations values($1,$2,'odds',$3,now()-interval '60 seconds',$4::jsonb,'https://example.test/quote',$5)",
+  "insert into source_observations values($1,$2,'odds',$3,now()-interval '60 seconds',$4::jsonb,'https://www.nfl.com/synthetic-fixture/quote',$5)",
   [
     oid,
     gid,
@@ -139,6 +140,14 @@ await assert.rejects(
   /32 exact/,
 );
 assert.deepEqual(await invoke([]), []);
+await db.query(
+  "insert into leg_book_prices select $1,'FanDuel',-200,5.5,$2,kickoff,now() from games",
+  [key(3), observed],
+);
+await db.query(
+  "insert into leg_book_prices select $1,'FanDuel',-200,4.5,$2,kickoff,now() from games",
+  [key(1), observed],
+);
 const result = await invoke([key(1), key(2), key(3), key(1)]);
 assert.equal(result.length, 3);
 assert.deepEqual(
@@ -153,6 +162,71 @@ assert(!JSON.stringify(result).includes("NEVER_EXPOSE"));
 assert(!JSON.stringify(result).includes("edge_points"));
 assert(!JSON.stringify(result).includes("comparableCleared"));
 assert.equal(result[0].scouting.matchup.rank, 30);
+
+assert.equal(result[0].quoteReceipt.matchesCurrentPrice, true);
+await db.query("update leg_book_prices set price=-250 where leg_key=$1", [
+  key(3),
+]);
+assert.equal(
+  (await invoke([key(3)]))[0].quoteReceipt.matchesCurrentPrice,
+  false,
+);
+assert.equal(
+  (await invoke([key(1)]))[0].quoteReceipt.matchesCurrentPrice,
+  true,
+);
+await db.query("update leg_book_prices set price=-200 where leg_key=$1", [
+  key(3),
+]);
+await db.query(
+  "insert into source_observations select '77777777-7777-4777-8777-777777777777',game_id,kind,observed_at,recorded_at,jsonb_set(payload,'{outcomes}','[]'),source,fingerprint from source_observations",
+);
+assert.equal((await invoke([key(3)]))[0].quoteReceipt.isLatest, false);
+await db.query(
+  "delete from source_observations where id='77777777-7777-4777-8777-777777777777'",
+);
+const rawScouting = candidates[0].research_evidence.scouting;
+candidates[0].research_evidence.scouting = {
+  availability: { secret: "SECRET_NESTED" },
+  injurySource: "https://user:SECRET_CREDENTIAL@www.nfl.com/injury",
+  volume: { secret: "SECRET_VOLUME" },
+  hold: { secret: "SECRET_HOLD" },
+  risky: ["SECRET_RISKY"],
+  matchup: { rank: { secret: "SECRET_RANK" }, of: 32, games: 14, allowed: 80 },
+};
+await db.query("update candidate_releases set candidates=$1::jsonb", [
+  JSON.stringify(candidates),
+]);
+await db.query(
+  "update private.nfl_selection_gate_decisions set evidence=$1::jsonb",
+  [JSON.stringify(candidates)],
+);
+const malformed = (await invoke([key(1)]))[0];
+assert(!JSON.stringify(malformed).includes("SECRET"));
+assert.equal(malformed.scouting.availability, null);
+assert.equal(malformed.scouting.volume, null);
+assert.equal(malformed.scouting.hold, null);
+assert.equal(malformed.scouting.matchup.rank, null);
+for (const url of [
+  "https://127.0.0.1/internal",
+  "https://www.nfl.com/injury?api_key=SECRET",
+  "https://private.internal/x",
+]) {
+  await db.query("update source_observations set source=$1", [url]);
+  assert.equal((await invoke([key(1)]))[0].quoteReceipt.sourceUrl, null);
+}
+await db.query(
+  "update source_observations set source='https://www.nfl.com/synthetic-fixture/quote'",
+);
+candidates[0].research_evidence.scouting = rawScouting;
+await db.query("update candidate_releases set candidates=$1::jsonb", [
+  JSON.stringify(candidates),
+]);
+await db.query(
+  "update private.nfl_selection_gate_decisions set evidence=$1::jsonb",
+  [JSON.stringify(candidates)],
+);
+
 await db.query(
   "insert into source_observations select '66666666-6666-4666-8666-666666666666',game_id,kind,observed_at,now()-interval '20 seconds',jsonb_set(payload,'{outcomes}','[]'),source,fingerprint from source_observations",
 );

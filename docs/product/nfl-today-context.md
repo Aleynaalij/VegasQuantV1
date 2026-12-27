@@ -60,6 +60,12 @@ Run `node --import tsx --test tests/nfl-today.test.ts` (includes disposable loca
 
 No full-app build, hosted member acceptance or UI acceptance is claimed by these local tests. No production writes, collector/provider spend, Home/POD changes, publication mutation or release is authorized by this draft.
 
-## Existing exposure is separate
+## Elo revision — December 27
 
-The read-only policy audit found an existing public_research_read SELECT policy (qual true) on candidate_releases for anon/authenticated. This proposal does not change that policy or claim existing raw candidates are private. Its new projection returns only the whitelist; denial tests prove this proposed boundary under local auth/age fixtures, not confidentiality of every existing endpoint. Broader exposure review is outside this draft.
+Read activation remains blocked. The revised projection whitelists scalar types and bounded string lengths, and suppresses credential-bearing/query-secret/private-host source links using a bounded public-host allowlist. Unknown hosts are omitted rather than normalized into a new URL. Fixture URLs are synthetic paths under an allowed host; tests do not fetch them.
+
+The assessor now requires an explicit false withdrawal marker, observedAt <= recordedAt <= publication, and a matching exact current leg_book_prices row. Missing/different/stale current book price, same-time duplicate or contradictory market snapshots, and a later same-market snapshot invalidate quote currency. Publication receipts remain historical snapshots, never claimed executable book quotes.
+
+Tests add nested scouting JSON and URL-secret omission, missing withdrawal state, pre-observation recording, same-time contradictory snapshots and changed current book price isolated by full leg key. These are proposed/local read-boundary tests, not hosted activation proof.
+
+The product gap remains open: enabling a permanent all-Unverified UI does not complete the requested TODAY feature. A separate narrowly scoped evidence draft must preserve source-bound subject/roster identity, comparable game IDs/dates, timestamped primary availability and reviewed qualitative rules from existing datasets before positive labels or a live read can be released. Elo also supplied a Greg Dulcich played-zero/participation history regression for separate verification; it is not a confirmed live ingestion bug or authorization to rewrite results.

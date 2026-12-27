@@ -334,7 +334,7 @@ function Markets({ match: m, allowed }: { match: Match; allowed: boolean }) {
           <p>No pregame lines posted for this game yet.</p>
         ) : (
           // Guests never load quotes, so "unavailable" read as broken (audit, Dec 25).
-          <MembersOnly title="FanDuel lines for every game" compact>
+          <MembersOnly title="FanDuel game lines" compact>
             Moneyline, spread and total, with the time each was seen.
           </MembersOnly>
         )}

@@ -2,6 +2,13 @@
 -- Requires independent contract/security review and exact owner release authorization.
 -- Bounded read projection over existing records. No producer, action, write or policy changes.
 begin;
+create function private.nfl_today_public_url_v1(v text)
+returns text language sql immutable set search_path='' as $safe$
+ select case when length(v)<=1200 and v ~
+ '^https://(www[.]nfl[.]com|nfl[.]com|static[.]www[.]nfl[.]com|github[.]com|raw[.]githubusercontent[.]com|api[.]weather[.]gov|www[.]espn[.]com|site[.]api[.]espn[.]com)/[A-Za-z0-9/._~%+-]*(\?event=[0-9]+)?$'
+ and (position('?' in v)=0 or v like 'https://site.api.espn.com/%') then v else null end;
+$safe$;
+revoke all on function private.nfl_today_public_url_v1(text) from public,anon,authenticated;
 create function private.member_nfl_today_context_v1(p_keys text[])
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare answer jsonb;
@@ -38,6 +45,12 @@ begin
     and c->>'quote_observed_at'=quote_observed_at
     and c->>'quote'=(c->>'book')||' '||case when odds>0 then '+' else '' end||odds::text
     and private.nfl_gate_number(c->'odds')=odds
+    and jsonb_typeof(c->'name')='string' and length(name) between 1 and 120
+    and jsonb_typeof(c->'market')='string' and length(market) between 1 and 180
+    and jsonb_typeof(c->'book')='string' and length(c->>'book') between 1 and 80
+    and jsonb_typeof(c->'quote')='string' and length(quote) between 1 and 120
+    and jsonb_typeof(c->'quote_observed_at')='string' and length(quote_observed_at)<=40
+    and jsonb_typeof(c->'odds')='number' and odds between -100000 and 100000
  )
  select coalesce(jsonb_agg(jsonb_build_object(
   'version','nfl-today-context-v1','gateAccepted',true,'withdrawn',false,
@@ -47,22 +60,30 @@ begin
    'book',c->>'book','odds',c->'odds','quoteObservedAt',quote_observed_at),
   'quoteMatchCount',q.n,'quoteReceipt',case when q.n=1 then q.receipts->0 else null end,
   'scouting',jsonb_build_object(
-   'hold',s->'hold','risky',s->'risky','volume',s->'volume',
-   'availability',s->'availability','injurySource',s->'injurySource',
-   'comparableSample',s->'comparableSample',
-   'matchup',jsonb_build_object('rank',s#>'{matchup,rank}','of',s#>'{matchup,of}',
-     'games',s#>'{matchup,games}','allowed',s#>'{matchup,allowed}')
+   'hold',case when jsonb_typeof(s->'hold')='boolean' then s->'hold' else null end,'risky',case when jsonb_typeof(s->'risky')='boolean' then s->'risky' else null end,'volume',case when jsonb_typeof(s->'volume')='number' and private.nfl_gate_number(s->'volume') between 0 and 1000 then s->'volume' else null end,
+   'availability',case when jsonb_typeof(s->'availability')='string' and length(s->>'availability') between 1 and 80 and (s->>'availability') !~ '[[:cntrl:]]' then s->'availability' else null end,'injurySource',to_jsonb(private.nfl_today_public_url_v1(s->>'injurySource')),
+   'comparableSample',case when jsonb_typeof(s->'comparableSample')='number' and private.nfl_gate_number(s->'comparableSample') between 0 and 1000 then s->'comparableSample' else null end,
+   'matchup',jsonb_build_object('rank',case when jsonb_typeof(s#>'{matchup,rank}')='number' and private.nfl_gate_number(s#>'{matchup,rank}') between 0 and 1000 then s#>'{matchup,rank}' else null end,'of',case when jsonb_typeof(s#>'{matchup,of}')='number' and private.nfl_gate_number(s#>'{matchup,of}') between 0 and 1000 then s#>'{matchup,of}' else null end,
+     'games',case when jsonb_typeof(s#>'{matchup,games}')='number' and private.nfl_gate_number(s#>'{matchup,games}') between 0 and 1000 then s#>'{matchup,games}' else null end,'allowed',case when jsonb_typeof(s#>'{matchup,allowed}')='number' and private.nfl_gate_number(s#>'{matchup,allowed}') between 0 and 1000 then s#>'{matchup,allowed}' else null end)
   )
  ) order by leg_key),'[]'::jsonb) into answer
  from exact e cross join lateral (
   select count(*) n,jsonb_agg(jsonb_build_object(
    'id',o.id,'observedAt',o.observed_at,'recordedAt',o.recorded_at,
-   'fingerprint',o.fingerprint,'sourceUrl',o.source,
+   'fingerprint',case when o.fingerprint ~ '^[a-f0-9]{64}$' then o.fingerprint else null end,'sourceUrl',private.nfl_today_public_url_v1(o.source),
    'isLatest',not exists(select 1 from public.source_observations newer
     where newer.game_id=o.game_id and newer.kind='odds'
      and newer.payload->>'book'=o.payload->>'book'
      and newer.payload->>'market'=o.payload->>'market'
-     and newer.recorded_at>o.recorded_at)) order by o.id) receipts
+     and newer.id<>o.id and (newer.recorded_at>=o.recorded_at or newer.observed_at>=o.observed_at)),
+   'matchesCurrentPrice',(select count(*)=1 and bool_and(
+    b.price=e.odds and b.point=target[1]::numeric-0.5 and b.kickoff=e.kickoff
+    and b.observed_at>=o.observed_at and b.observed_at<=now()
+    and b.updated_at>=b.observed_at and b.updated_at<=now()
+    and b.observed_at>=now()-interval '8 hours'
+    and b.updated_at>=now()-interval '8 hours')
+    from public.leg_book_prices b where b.leg_key=e.leg_key and b.book=e.c->>'book')
+   ) order by o.id) receipts
   from public.source_observations o
   where target is not null and o.game_id=e.game_id and o.kind='odds'
    and o.observed_at=private.nfl_gate_time(e.quote_observed_at)
