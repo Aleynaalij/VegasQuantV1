@@ -4,6 +4,7 @@
 //
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/research-board/run.ts [--dry-run]
 //     [--limit=N] [--per-game=N]   (manual runs only: raise the board caps, at most 60 and 12)
+import { buildAdvisoryCopies, copyBeforePublish, type AdvisorySink } from "./advisory-copy.ts";
 import { createClient } from "@supabase/supabase-js";
 import { csvRows } from "../../supabase/functions/result-sync/grade.ts";
 import type { Observation } from "../../supabase/functions/result-sync/prices.ts";
@@ -19,7 +20,7 @@ const FRESH = 7 * 3600000;
 const NFLVERSE = (season: number) =>
   `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${season}.csv`;
 
-async function main() {
+export async function main(options: {advisoryCopy?:boolean} = {}) {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
     console.log("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are not configured; nothing to do.");
@@ -33,6 +34,13 @@ async function main() {
   };
   const limit = arg("limit", 8, 60), perGame = arg("per-game", 3, 12);
   const db = createClient(url, key, { auth: { persistSession: false } });
+  // Explicit server invocation only after separate approval; existing scheduled/CLI
+  // jobs cannot enable this copy. No extra provider or observation read.
+  const advisory=options.advisoryCopy===true&&!dry&&!process.argv.includes("--scheduled");
+  const sink:AdvisorySink|undefined=advisory?async(records,signal)=>{
+    const r=await db.rpc("vq_record_nfl_advisory_copies",{p_records:records}).abortSignal(signal);
+    if(r.error)throw Error("ADVISORY_COPY_FAILED");return r.data as {inserted:number;duplicates:number};
+  }:undefined;
   let now = Date.now();
   let skipBoard = false;
   // GitHub delays or drops scheduled runs under load, so the workflow tries hourly and a scheduled
@@ -152,6 +160,7 @@ async function main() {
   if (!stageId) throw Error("No challenge stage to publish under");
 
   let published_releases = 0, published_legs = 0, blocked = 0, failed = 0, attempted = 0;
+  const copyCounts={advisory_inserted:0,advisory_duplicates:0,advisory_evaluated_hold:0,advisory_evaluated_not_evaluated:0,advisory_copy_failed:0,advisory_timeout_unknown:0,advisory_invalid_response:0};
   const hour = new Date(now).toISOString().slice(0, 13).replace(/[-T:]/g, "");
   for (const g of slate) {
     const mine = board.filter((l) => l.game.id === g.id);
@@ -162,13 +171,21 @@ async function main() {
       continue;
     }
     attempted++;
-    const r = await db.from("candidate_releases").insert({
+    const release = {
       stage_id: stageId,
       title: `Research board · ${g.away_abbreviation} @ ${g.home_abbreviation}`,
       candidates: mine.map((l) => candidate(l, ngsContext({ ...l, team: currentTeam(rows, l.player, l.game.season, l.game.week) }, ngs, schedule))),
       expires_at: g.kickoff,
       publication_key: `research-board-${g.id}-${hour}`,
-    });
+    };
+    const {result:r,copy}=await copyBeforePublish(sink?()=>buildAdvisoryCopies(release,mine,observations,Date.now()):undefined,sink,()=>db.from("candidate_releases").insert(release));
+    if(copy.state!=="OFF"){
+      copyCounts.advisory_inserted+=copy.inserted;copyCounts.advisory_duplicates+=copy.duplicates;
+      copyCounts.advisory_evaluated_hold+=copy.held;copyCounts.advisory_evaluated_not_evaluated+=copy.notEvaluated;
+      if(copy.state==="COPY_FAILED")copyCounts.advisory_copy_failed++;
+      if(copy.state==="COPY_TIMEOUT_UNKNOWN")copyCounts.advisory_timeout_unknown++;
+      if(copy.state==="COPY_INVALID_RESPONSE")copyCounts.advisory_invalid_response++;
+    }
     // A validator rejection (23514, e.g. a quote that moved since the read) or a rerun within the
     // same hour (23505) is expected; anything else is an operational failure.
     if (r.error) {
@@ -179,7 +196,7 @@ async function main() {
       published_legs += mine.length;
     }
   }
-  report({ games: slate.length, quotes: observations.length, ngs_families: ngs.length, qualifying: legs.length, injury_holds: legs.filter(l=>l.scouting?.hold).length, ...weatherCounts, published_releases, published_legs, blocked, failed, dry_run: dry });
+  report({ games: slate.length, quotes: observations.length, ngs_families: ngs.length, qualifying: legs.length, injury_holds: legs.filter(l=>l.scouting?.hold).length, ...weatherCounts, published_releases, published_legs, blocked, failed, dry_run: dry, ...(advisory?copyCounts:{}) });
   // Fail the run, so the workflow turns red, on any operational error or when nothing it tried publishes.
   if (failed || (attempted && !published_releases)) process.exit(1);
 }
@@ -188,7 +205,8 @@ function report(counts: Record<string, number | boolean>) {
   console.log(JSON.stringify(counts));
 }
 
-main().catch((e) => {
+// Import by a separately authorized server runtime does not start a job.
+if(process.argv[1]?.replace(/\\/g,"/").endsWith("scripts/research-board/run.ts"))main().catch((e) => {
   console.error(e instanceof Error ? e.message : "Research board failed");
   process.exit(1);
 });
