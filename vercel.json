@@ -154,7 +154,8 @@
       "claude/lh-sheet-states": false,
       "claude/lh-research-routes": false,
       "claude/lh-research-guest-note": false,
-      "claude/lh-handoff-refresh": false
+      "claude/lh-handoff-refresh": false,
+      "claude/lh-coverage-labels": false
     }
   },
   "headers": [

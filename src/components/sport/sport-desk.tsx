@@ -1,5 +1,5 @@
 "use client";
-import { coverageNote, lineCoverage } from "@/lib/data-state";
+import { deskCoverageNote, lineCoverage, type DeskLoad } from "@/lib/data-state";
 import Link from "next/link";
 import MembersOnly from "../members-only";
 import { useClassicTab } from "@/lib/use-classic-tab";
@@ -125,19 +125,41 @@ export default function SportDesk({
         : null;
     return deskStats([...slate, ...(extra ?? [])], now, scores);
   }, [games, page?.games, now, scores, sport]);
-  // Coverage and freshness are separate numbers: a stored line is not a current one.
+  // Coverage and freshness are separate numbers: a stored line is not a current one. Only games
+  // yet to start are eligible, and only the moneylines the slate shows are counted (Elo, Dec 27).
   const coverage = useMemo(
     () =>
       lineCoverage(
         quoteTimes,
         games
           .filter(
-            (g) => !g.status || !/FINAL|CANCEL|POSTPON|SUSPEND/i.test(g.status),
+            (g) =>
+              Date.parse(g.start) > now &&
+              !/FINAL|CANCEL|POSTPON|SUSPEND|IN_PROGRESS|HALFTIME|END_PERIOD/i.test(g.status || ""),
           )
           .map((g) => g.id),
       ),
-    [quoteTimes, games],
+    [quoteTimes, games, now],
   );
+  // Guests never load markets, and a failed refresh keeps the last page: each reads differently.
+  const load: DeskLoad = !page
+    ? error
+      ? "unavailable"
+      : "loading"
+    : !page.access
+      ? "locked"
+      : error
+        ? "stale"
+        : "ready";
+  const coverageLine = deskCoverageNote(load, coverage, {
+    now,
+    market: "moneylines",
+    // College books post unevenly; only verified stored lines are counted here.
+    gapNote:
+      sport === "ncaab"
+        ? "Only lines Vegas Quant has verified are counted; an uncounted game may still be posted at sportsbooks."
+        : "",
+  });
   const previews = useMemo(
     () =>
       new Map(
@@ -257,12 +279,10 @@ export default function SportDesk({
             <h2 className="slate-label">Upcoming slate</h2>
           )}
           {slate}
-          {page?.access ? (
-            <p className="desk-fine">
-              {coverageNote(coverage, "FanDuel", now)} Market lean, not a model
-              edge.
-            </p>
-          ) : null}
+          <p className="desk-fine desk-coverage" role="status" data-coverage={load}>
+            {coverageLine}
+            {page?.access ? " Market lean, not a model edge." : ""}
+          </p>
           {sport === "ncaab" && (
             <section id="ncaab-reports" aria-label="College basketball reports">
               <DeskResearch sport="ncaab" />
@@ -461,15 +481,17 @@ export default function SportDesk({
           </button>
         </p>
       ) : null}
-      {page?.access ? (
-        <p className="vq-prop-note">
-          {coverageNote(coverage, "FanDuel", now)}{" "}
+      <p className="vq-prop-note desk-coverage" role="status" data-coverage={load}>
+        {coverageLine}{" "}
+        {page?.access ? (
+          <>
           {coverage.covered > coverage.current
             ? "Older quotes are labelled with their observation time. "
             : ""}
           Market lean comes from sportsbook prices, not a model edge.
-        </p>
-      ) : null}
+          </>
+        ) : null}
+      </p>
       {sport === "ncaab" && page ? (
         <CollegeMarketWatch page={page} now={now} />
       ) : null}
