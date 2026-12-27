@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   isLiveSport,
   liveStrip,
+  reconcileScoreboardGames,
+  freshLiveReceipt,
   parseScoreboard,
   sameGame,
   scoreboardDays,
@@ -147,4 +149,28 @@ test("NHL and college links reuse the collector's slug", async () => {
     events: [event("401", "in", "2026-11-01T00:00:00Z", "")],
   })[0];
   assert.equal(sportGameHref("nhl", g), "/nhl/games/bos-tor-401");
+});
+
+
+test("cross-day conflicting phase/score cannot resurrect a stale LIVE card or guess a final", () => {
+  const stale = parseScoreboard({events:[event("401873147", "in", "2026-11-01T00:00:00Z", "Halftime", ["3", "10"])]})[0];
+  const final: LiveGame = {...stale,state:"post",detail:"Final",away:{...stale.away,score:17}};
+  const live = {...stale,id:"2"};
+  for (const rows of [[stale,final,live],[final,stale,live]]) {
+    assert.deepEqual(reconcileScoreboardGames(rows), [live]);
+    assert.deepEqual(liveStrip(rows, NOW).live,[live]);
+    assert.deepEqual(liveStrip(rows, NOW).finals,[]);
+  }
+  assert.deepEqual(reconcileScoreboardGames([final,final]),[final]);
+  assert.deepEqual(reconcileScoreboardGames([final,{...final,home:{...final.home,score:11}}]),[]);
+  assert.deepEqual(reconcileScoreboardGames([live,{...live,home:{...live.home,name:"Wrong team"}}]),[]);
+  assert.deepEqual(reconcileScoreboardGames([live,{...live,detail:"4th 0:01"}]),[]);
+});
+
+test("live HTTP receipt age bounded; old, absent and future receipt cannot qualify live", () => {
+  assert.equal(freshLiveReceipt(NOW-120000,NOW),true);
+  assert.equal(freshLiveReceipt(NOW-120001,NOW),false);
+  assert.equal(freshLiveReceipt(NOW-4*3600000,NOW),false);
+  assert.equal(freshLiveReceipt(NaN,NOW),false);
+  assert.equal(freshLiveReceipt(NOW+1,NOW),false);
 });

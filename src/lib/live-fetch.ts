@@ -4,6 +4,8 @@ import {
   SCORE_PATHS,
   type ScoreSport,
   parseScoreboard,
+  reconcileScoreboardGames,
+  freshLiveReceipt,
   sameGame,
   scoreboardDays,
   type LiveGame,
@@ -21,10 +23,14 @@ export async function fetchLiveGames(sport: ScoreSport): Promise<LiveGame[]> {
         { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) },
       );
       if (!r.ok) throw Error(`Scores ${r.status}`);
-      return parseScoreboard(await r.json());
+      const games = parseScoreboard(await r.json());
+      if (games.some(g => g.state === "in") &&
+          !freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now()))
+        throw Error("Stale live scoreboard receipt");
+      return games;
     }),
   );
-  return boards.flat();
+  return reconcileScoreboardGames(boards.flat());
 }
 
 /** A game's live box score and whether ESPN's own summary marks it final. */
@@ -93,6 +99,8 @@ export async function fetchGameSummary(
   if (summary) {
     summary.eventId = id;
     const received = Date.parse(r.headers.get("date") || "");
+    if (summary.state === "in" && !freshLiveReceipt(received, Date.now()))
+      throw Error("Stale live game summary receipt");
     if (Number.isFinite(received))
       summary.sourceReceivedAt = new Date(received).toISOString();
   }
@@ -105,3 +113,4 @@ export async function fetchGameSummary(
   }
   return summary;
 }
+
