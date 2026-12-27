@@ -12,7 +12,7 @@ import {hostedBrokerClient} from "../scripts/oddsmaker/hosted-broker-bridge.ts";
 const sha=(v:Uint8Array|string)=>createHash("sha256").update(v).digest("hex");
 const now="2026-12-26T20:00:00.000Z",tip="2026-12-26T21:00:00.000Z",expiry="2026-12-26T20:10:00.000Z";
 async function start(config:unknown){
- const child=fork(new URL("./fixtures/oddsmaker-host-process.ts",import.meta.url),[],{execArgv:["--import","tsx"],env:{PATH:process.env.PATH,SYNTHETIC_HOST_FIXTURE:JSON.stringify(config)},stdio:["ignore","ignore","ignore","ipc"]});
+ const child=fork(new URL("./fixtures/oddsmaker-host-process.ts",import.meta.url),[],{execArgv:["--import","tsx"],env:{NODE_ENV:"test",PATH:process.env.PATH,SYNTHETIC_HOST_FIXTURE:JSON.stringify(config)},stdio:["ignore","ignore","ignore","ipc"]});
  const port=await new Promise<number>((resolve,reject)=>{const timer=setTimeout(()=>{child.kill();reject(Error("FIXTURE_START_TIMEOUT"));},15000);child.once("exit",()=>{clearTimeout(timer);reject(Error("FIXTURE_EXIT"));});child.once("message",m=>{clearTimeout(timer);if(!m||typeof m!=="object"||!("port" in m)||typeof m.port!=="number")reject(Error("FIXTURE_PORT"));else resolve(m.port);});});return {child,port};
 }
 async function stop(c:ChildProcess){if(c.exitCode!==null)return;await new Promise<void>(resolve=>{const timer=setTimeout(()=>{c.kill();resolve();},3000);c.once("exit",()=>{clearTimeout(timer);resolve();});if(c.connected)c.send("stop");else c.kill();});}
