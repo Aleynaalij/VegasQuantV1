@@ -109,6 +109,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
     <header className="zd-head">
       <h1>The Zone</h1>
       {pins !== null && (
+        <>
         <button
           ref={trigger}
           type="button"
@@ -119,7 +120,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           <LayoutGrid size={15} aria-hidden="true" /> Daily Cards
           {pins.length > 0 && <small>{pins.length}</small>}
         </button>
-      )}
+      {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
       <dialog
         ref={dialog}
         className="zd-sheet"
@@ -158,6 +159,8 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           )}
         </div>
       </dialog>
+        </>
+      )}
     </header>
   );
 }
