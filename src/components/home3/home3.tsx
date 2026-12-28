@@ -59,8 +59,11 @@ import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
+import PodcastHero, { type PodcastClip } from "./podcast-hero";
+import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
 import "./home3.css";
 import "./home-redesign.css";
+import "./home-podcast.css";
 
 const HomeDealer = dynamic(() => import("@/components/home2/home-dealer"));
 const SoccerPlayerRail = dynamic(
@@ -1034,16 +1037,98 @@ function ToolRail() {
   );
 }
 
+/**
+ * One game on the podcast-first board: original badges, the matchup, its time and league, and on
+ * the right a real current price for members, else an honest blank (live and final read on the left).
+ * No EV or win chance is shown: none is verified for a whole game yet.
+ */
+function PodcastFirstRow({
+  g,
+  price,
+  member,
+}: {
+  g: BoardRow;
+  price: Price | undefined;
+  member: boolean;
+}) {
+  const a = score(g, "away"),
+    h = score(g, "home");
+  const priced =
+    price != null &&
+    g.phase === "upcoming" &&
+    !g.tbd &&
+    Date.parse(g.start) > Date.now() &&
+    !statusLabel(g.status);
+  const when =
+    g.phase === "final"
+      ? "Final"
+      : g.phase === "off"
+        ? statusLabel(g.status)
+        : g.phase === "live"
+          ? null
+          : startLabel(g);
+  return (
+    <Link href={g.href} className={`hp-game ${g.phase}`}>
+      <span className="hp-badges">
+        <TeamBadge name={g.away} abbr={g.awayAbbr} size={30} />
+        <TeamBadge name={g.home} size={30} />
+      </span>
+      <span className="hp-game-main">
+        <b className="hp-matchup">
+          <span>{g.away}</span>
+          {a != null && h != null ? (
+            <span className="hp-score">
+              {" "}
+              {a} – {h}{" "}
+            </span>
+          ) : (
+            <span className="hp-vs"> vs </span>
+          )}
+          <span>{g.home}</span>
+        </b>
+        <small>
+          {g.phase === "live" ? (
+            <span className="h3-live">
+              <i aria-hidden="true" /> {g.live?.detail || "Live"}
+            </span>
+          ) : (
+            when
+          )}{" "}
+          · {SPORTS[g.sport].label}
+        </small>
+      </span>
+      <span className="hp-side">
+        {priced ? (
+          <span
+            className="hp-price"
+            title={`FanDuel · ${g.away} moneyline · ${etClock(price.observed)} ET · Implied probability without vig`}
+          >
+            <b>
+              {g.awayAbbr || badgeTextFor(g.away)} {odds(price.price)}
+            </b>
+            <small>FD · {Math.round(price.probability * 100)}% implied</small>
+          </span>
+        ) : member && g.phase === "upcoming" ? (
+          <span className="hp-state muted">No price yet</span>
+        ) : null}
+      </span>
+    </Link>
+  );
+}
+
 function Board({
   prices,
   rows,
   loading,
   failed,
+  podcastFirst,
 }: {
   prices?: Map<string, Price>;
   rows: BoardRow[];
   loading: string[];
   failed: string[];
+  /** The podcast-first Home's board: date and counts in the heading, original team badges. */
+  podcastFirst?: { dayLabel: string; member: boolean };
 }) {
   const [sport, setSport] = useState<Sport | "all">("all");
   const [query, setQuery] = useState("");
@@ -1057,8 +1142,30 @@ function Board({
   );
   const visible = boardPreview(shown, all);
   const collapsed = boardPreview(shown, false);
+  const total = tally(rows);
   return (
-    <section className="h3-section" aria-labelledby="h3-board-title">
+    <section
+      className="h3-section"
+      aria-labelledby="h3-board-title"
+      data-podcast-first={podcastFirst ? true : undefined}
+    >
+      {podcastFirst ? (
+        <header className="hp-board-head">
+          <h2 id="h3-board-title">Tonight&rsquo;s Board</h2>
+          <p>
+            {podcastFirst.dayLabel} · {total.games}{" "}
+            {total.games === 1 ? "game" : "games"}
+            {total.live > 0 && (
+              <>
+                {" · "}
+                <span className="hp-live-count">
+                  <i aria-hidden="true" /> {total.live} live
+                </span>
+              </>
+            )}
+          </p>
+        </header>
+      ) : (
       <SectionHead
         id="h3-board-title"
         icon={<Radio size={13} />}
@@ -1071,6 +1178,7 @@ function Board({
           </>
         }
       />
+      )}
       <div
         className="h3-chips g-rail"
         role="group"
@@ -1124,6 +1232,16 @@ function Board({
           const price = prices?.get(`${g.sport}:${g.id}`);
           const a = score(g, "away"),
             h = score(g, "home");
+          if (podcastFirst)
+            return (
+              <li key={`${g.sport}:${g.id}`}>
+                <PodcastFirstRow
+                  g={g}
+                  price={price}
+                  member={podcastFirst.member}
+                />
+              </li>
+            );
           return (
             <li key={`${g.sport}:${g.id}`}>
               <Link href={g.href} className={`h3-game ${g.phase}`}>
@@ -1627,6 +1745,8 @@ export type Home3ViewProps = {
   dealer: ReactNode;
   burgundyPreview?: boolean;
   scoreTimes?: Partial<Record<Sport, number>>;
+  /** Today's approved podcast clip; null until one is bound, and the hero is then absent. */
+  clip?: PodcastClip | null;
 };
 
 /**
@@ -1647,6 +1767,7 @@ export function Home3View({
   burgundyPreview = false,
   scoreTimes = {},
   prices,
+  clip = null,
 }: Home3ViewProps) {
   // Rails filter on the later of the page clock and when the edge rows were last rebuilt.
   const clock = Math.max(now, edges.now);
@@ -1696,40 +1817,29 @@ export function Home3View({
     </section>
   );
   if (burgundyPreview)
-    // Home redesign (Mike, Dec 13). Phones: one column, greeting, sports, spotlight, player lines,
-    // streaks, the board, then The Dealer. Desktop: the board is a panel on the right.
+    // Podcast-first Home (Mike/Elo, Dec 28): the shell header, today's approved clip, then
+    // Tonight's Board. No greeting, sport/Fear pill row or headline carousel above the board; those
+    // components stay in the code and return by putting them back here. Player lines, streaks and
+    // The Dealer follow the board unchanged.
     return (
-      <div className="h3-layout">
-        <div className="home3 hr">
-          {hello}
-          <SportChips fearFirst />
-          <div className="hr-grid">
-            <div className="hr-spot">
-              <HeadlineHero onShown={setHeadlines} />
-              {headlines ? null : (
-                <Headliner
-                  edges={edges}
-                  rows={rows}
-                  now={clock}
-                  zoneHref={zoneHref}
-                  burgundyPreview
-                  scoreTimes={scoreTimes}
-                />
-              )}
-            </div>
+      <div className="h3-layout hp-layout">
+        <div className="home3 hr hp">
+          <PodcastHero clip={clip} />
+          <div className="hr-board">
+            <Board
+              prices={prices}
+              rows={rows}
+              loading={loading}
+              failed={failed}
+              podcastFirst={{ dayLabel, member: edges.member }}
+            />
+          </div>
+          <div className="hp-more">
             <div className="hr-lines">
               <PlayerLines edges={edges} now={clock} burgundyPreview />
             </div>
             <div className="hr-streaks">
               <StreakList edges={edges} now={clock} burgundyPreview />
-            </div>
-            <div className="hr-board">
-              <Board
-                prices={prices}
-                rows={rows}
-                loading={loading}
-                failed={failed}
-              />
             </div>
             <div className="hr-dealer">{dealerSection}</div>
           </div>

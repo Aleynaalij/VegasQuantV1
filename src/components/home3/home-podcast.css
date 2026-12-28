@@ -1,0 +1,336 @@
+/* Podcast-first Home (Mike/Elo design contract, Dec 28). Scoped to .home3.hp.
+   One centered 390–430px column at every width; full bleed on phones. Ivory titles, rose-gray
+   metadata, gold for identity and primary CTAs, emerald only for live, crimson only for counts. */
+
+.h3-layout.hp-layout {
+  display: block;
+}
+html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
+  --hp-ivory: #f5f1f3;
+  --hp-muted: #a998a0;
+  --hp-gold: #e5b85c;
+  --hp-gold-deep: #d4a24c;
+  --hp-surface: #25151c;
+  --hp-surface-2: #22131a;
+  --hp-hairline: rgb(255 224 232 / 10%);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  max-width: 430px;
+  margin-inline: auto;
+  padding: 12px 12px 24px;
+  overflow-x: clip;
+  & > * + * { margin-top: 0; }
+}
+
+/* ---------- Podcast hero ---------- */
+.home3.hp .hp-hero {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.home3.hp .hp-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 22px;
+  border: 1px solid rgb(229 184 92 / 38%);
+  background: radial-gradient(ellipse at 50% 30%, #3a1b27, #140a0e 72%);
+}
+.home3.hp .hp-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: pointer;
+}
+.home3.hp .hp-frame video::cue {
+  background: rgb(14 7 10 / 78%);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.home3.hp :is(.hp-tag, .hp-play, .hp-scrub) {
+  z-index: 2;
+}
+.home3.hp .hp-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgb(14 7 10 / 72%);
+  border: 1px solid rgb(229 184 92 / 45%);
+  color: var(--hp-gold);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.home3.hp .hp-tag svg { fill: currentColor; }
+.home3.hp .hp-play {
+  /* Centred with auto margins, not a transform: shared button styles scale on :active, and a
+     transform here would jump the control off the pointer mid-click. */
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hp-gold);
+  color: #140a0e;
+  box-shadow: 0 0 0 6px rgb(229 184 92 / 22%);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.home3.hp .hp-play svg { fill: currentColor; }
+.home3.hp .hp-play[data-playing] { opacity: 0; }
+.home3.hp .hp-frame:hover .hp-play[data-playing],
+.home3.hp .hp-play[data-playing]:focus-visible { opacity: 0.92; }
+.home3.hp .hp-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.home3.hp .hp-scrub {
+  position: absolute;
+  inset: auto 10px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.home3.hp .hp-scrub input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0 !important;
+  appearance: none;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--hp-gold) var(--hp-pos, 0%), rgb(255 255 255 / 28%) var(--hp-pos, 0%));
+  }
+  &::-moz-range-track { height: 4px; border-radius: 4px; background: rgb(255 255 255 / 28%); }
+  &::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--hp-gold); }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--hp-gold);
+  }
+  &::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--hp-gold); }
+}
+.home3.hp .hp-time {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(14 7 10 / 70%);
+  color: var(--hp-ivory);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.home3.hp .hp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.home3.hp .hp-meta-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+html[data-theme] .home3.hp .hp-meta h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--hp-ivory) !important;
+  font: 700 15px / 1.3 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-theme] .home3.hp .hp-meta small {
+  color: var(--hp-muted) !important;
+  font-size: 12px;
+}
+.home3.hp .hp-full {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--hp-gold);
+  color: #140a0e !important;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.home3.hp .hp-note {
+  margin: 0;
+  color: var(--hp-muted);
+  font-size: 12px;
+}
+
+/* ---------- Tonight's Board ---------- */
+html[data-theme] .home3.hp .hp-board-head {
+  display: grid;
+  gap: 3px;
+  h2 {
+    margin: 0;
+    color: var(--hp-ivory) !important;
+    font: 700 22px / 1.2 var(--font-body);
+    letter-spacing: -0.01em;
+  }
+  p {
+    margin: 0;
+    color: var(--hp-muted) !important;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.home3.hp .hp-live-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fb7190;
+  font-weight: 700;
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e11d48;
+  }
+}
+html[data-theme] body .shell.screen-lobby main .home3.hp .hr-board .h3-section {
+  gap: 11px;
+}
+.home3.hp .hr-board .h3-chips {
+  margin-inline: -12px;
+  padding-inline: 12px !important;
+  scroll-padding-inline: 12px;
+}
+.home3.hp .hr-board .h3-board {
+  gap: 9px !important;
+}
+
+/* One game row: badges | matchup, time, league | price or state. */
+html[data-theme] body .shell.screen-lobby main .home3.hp .hp-game {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--hp-hairline);
+  border-radius: 16px;
+  background: var(--hp-surface-2);
+  color: var(--hp-ivory);
+  text-decoration: none;
+  &:hover, &:focus-visible { border-color: rgb(229 184 92 / 40%); }
+}
+.home3.hp .hp-badges {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+.home3.hp .hp-game-main {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+html[data-theme] .home3.hp .hp-matchup {
+  overflow: hidden;
+  color: var(--hp-ivory) !important;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-theme] .home3.hp .hp-matchup .hp-vs { color: var(--hp-muted) !important; font-weight: 500; }
+html[data-theme] .home3.hp .hp-matchup .hp-score { color: var(--hp-ivory) !important; }
+html[data-theme] .home3.hp .hp-game-main small {
+  overflow: hidden;
+  color: var(--hp-muted) !important;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home3.hp .hp-side {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.home3.hp .hp-price {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  b { color: var(--hp-ivory); font-size: 14px; font-weight: 800; }
+  small { color: var(--hp-muted); font-size: 10.5px; }
+}
+.home3.hp .hp-state {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hp-ivory);
+  &.live { color: #34d399; }
+  &.muted { color: var(--hp-muted); font-weight: 500; }
+}
+.home3.hp .hp-more {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+}
+
+/* Original team badge (shared). */
+.vq-team-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: #2b1820;
+  box-shadow: 0 0 0 1px rgb(255 224 232 / 16%), 0 0 0 3px #1a0e13;
+  color: #f5f1f3;
+  font: 800 11px / 1 var(--font-body);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.vq-team-badge[data-len="4"] { font-size: 9.5px; letter-spacing: 0; }
+
+/* Phones: keep the last board row clear of the fixed bottom nav. */
+@media (max-width: 1099px) {
+  html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* The desktop two-column Home placed these blocks in named grid areas and framed the board as a
+   side panel. The podcast-first column stacks them, so both are undone here. */
+html[data-theme] body .shell.screen-lobby main .home3.hp {
+  :is(.hr-board, .hr-lines, .hr-dealer, .hr-streaks) {
+    grid-area: auto;
+  }
+  .hr-board {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .hr-streaks { display: block; }
+  .hl-card { width: min(82%, 300px); }
+}
