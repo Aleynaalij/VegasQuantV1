@@ -1972,8 +1972,9 @@ zoneSports.length > 1 ? (
                                 />
                               ) : null}
                             </b>
-                            <small>
-                              {zone2 ? "· " : `@${p.author_name} · `}
+                            {/* zone2: the time sits at the card's top right, as in the owner's mockup. */}
+                            <small className={zone2 ? "zone-post-time" : undefined}>
+                              {zone2 ? "" : `@${p.author_name} · `}
                               <time
                                 dateTime={p.created_at}
                                 title={time(p.created_at)}

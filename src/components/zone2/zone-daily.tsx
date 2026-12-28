@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, LayoutGrid, X } from "lucide-react";
+import { BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
 import type { ResearchPin } from "@/lib/zone-sheet-pins";
 import "./zone-daily.css";
 
@@ -107,7 +107,10 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
   };
   return (
     <header className="zd-head">
-      <h1>The Zone</h1>
+      {/* As in the owner's mockup: a quiet eyebrow, not a big title. */}
+      <h1>
+        The Zone <span aria-hidden="true">·</span> Daily sports conversation &amp; picks
+      </h1>
       {pins !== null && (
         <>
         <button
@@ -117,8 +120,9 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           aria-haspopup="dialog"
           onClick={() => dialog.current?.showModal()}
         >
-          <LayoutGrid size={15} aria-hidden="true" /> Daily Cards
+          Daily Cards
           {pins.length > 0 && <small>{pins.length}</small>}
+          <Menu size={15} aria-hidden="true" />
         </button>
       {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
       <dialog
@@ -182,30 +186,34 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
   return (
     <section className="zd-card zd-bet" aria-labelledby="zd-bet-title">
       <div className="zd-card-top">
-        <h2 id="zd-bet-title">Bet of the Day</h2>
         {pick.verified && (
           <span className="zd-verified">
-            <BadgeCheck size={13} aria-hidden="true" /> Verified
+            <Star size={11} aria-hidden="true" /> Verified pick
           </span>
         )}
+        <h2 id="zd-bet-title">Bet of the Day</h2>
       </div>
-      <p className="zd-bet-matchup">{pick.matchup}</p>
+      <p className="zd-bet-matchup">
+        {pick.matchup}
+        <span className="zd-bet-market"> · {pick.market}</span>
+      </p>
       <p className="zd-bet-line">
         <b>
           {pick.side}
-          {pick.line ? ` ${pick.line}` : ""} {pick.market}
+          {pick.line ? ` ${pick.line}` : ""}
         </b>
+        <span className="zd-dot" aria-hidden="true">•</span>
         <span className="zd-price">{odds(pick.price)}</span>
+        <small>({pick.book})</small>
       </p>
-      <small className="zd-meta">
-        {pick.book}
-        {seen ? ` · price seen ${seen}` : ""}
-      </small>
       <p className="zd-bet-why">{pick.reasoning}</p>
       {pick.caveat && <p className="zd-caveat">{pick.caveat}</p>}
-      <Link className="zd-gold-link" href={pick.researchHref}>
-        View Research <span aria-hidden="true">→</span>
-      </Link>
+      <div className="zd-bet-foot">
+        {seen && <small className="zd-meta">Price seen {seen}</small>}
+        <Link className="zd-gold-link" href={pick.researchHref}>
+          View Research <span aria-hidden="true">→</span>
+        </Link>
+      </div>
     </section>
   );
 }
@@ -241,8 +249,10 @@ export function TriviaCard({
   return (
     <section className="zd-card zd-trivia" aria-labelledby="zd-trivia-title">
       <div className="zd-card-top">
-        <h2 id="zd-trivia-title">Sports Trivia</h2>
-        {closes && !done && <small className="zd-meta">Closes {closes}</small>}
+        <h2 id="zd-trivia-title">
+          <Brain size={14} aria-hidden="true" className="zd-ico-trivia" /> Sports Trivia{" "}
+          <span>· Daily challenge</span>
+        </h2>
       </div>
       <p className="zd-prompt">{state.prompt}</p>
       <div className="zd-choices" role="group" aria-label="Answers">
@@ -255,13 +265,18 @@ export function TriviaCard({
             data-answer={done && done.correct === i ? true : undefined}
             onClick={() => void answer(i)}
           >
-            <span aria-hidden="true">{"ABCD"[i]}</span> {c}
+            {c}
           </button>
         ))}
       </div>
       {error && (
         <p className="zd-error" role="alert">
           Your answer didn&rsquo;t save. Nothing was recorded; try again.
+        </p>
+      )}
+      {!done && !error && (
+        <p className="zd-meta zd-foot">
+          Pick one to see the answer{closes ? ` · Closes ${closes}` : ""}
         </p>
       )}
       {done && (
@@ -327,20 +342,14 @@ export function ThisOrThatCard({
   return (
     <section className="zd-card zd-tot" aria-labelledby="zd-tot-title">
       <div className="zd-card-top">
-        <h2 id="zd-tot-title">This or That</h2>
-        <small className="zd-meta">
-          {state.status === "canceled"
-            ? "Canceled"
-            : closed
-              ? "Closed"
-              : closes
-                ? `Closes ${closes}`
-                : null}
-        </small>
+        <h2 id="zd-tot-title">
+          <BarChart3 size={14} aria-hidden="true" className="zd-ico-poll" /> This or That{" "}
+          <span>· Quick poll</span>
+        </h2>
       </div>
       <p className="zd-prompt">{state.prompt}</p>
       <div className="zd-tot-options" role="group" aria-label="Choices">
-        {state.options.map((o) => {
+        {state.options.map((o, idx) => {
           const n = counts?.[o.id] || 0;
           const pct = reveal && total > 0 ? Math.round((n / total) * 100) : null;
           const mine = state.mine === o.id;
@@ -352,25 +361,30 @@ export function ThisOrThatCard({
               disabled={!canVote || !!pending}
               aria-pressed={mine || pending === o.id}
               data-mine={mine || undefined}
+              data-side={idx === 0 ? "a" : "b"}
+              data-revealed={pct !== null || undefined}
               onClick={() => void vote(o.id)}
             >
-              <span className="zd-initials" aria-hidden="true">
-                {initials(o.name)}
-              </span>
-              <span className="zd-tot-name">
-                <b>{o.name}</b>
-                {o.detail && <small>{o.detail}</small>}
-                {o.note && <small className="zd-note">{o.note}</small>}
+              <span className="zd-tot-row">
+                <span className="zd-initials" aria-hidden="true">
+                  {initials(o.name)}
+                </span>
+                <span className="zd-tot-name">
+                  <b>
+                    {mine && <Check size={13} aria-label="Your pick" />}
+                    {o.name}
+                  </b>
+                  {o.detail && <small>{o.detail}</small>}
+                  {o.note && <small className="zd-note">{o.note}</small>}
+                </span>
+                {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
               </span>
               {pct !== null && (
-                <span className="zd-tot-pct">
-                  {pct}%
-                  <i
-                    className="zd-bar"
-                    aria-hidden="true"
-                    style={{ ["--zd-pct" as string]: `${pct}%` }}
-                  />
-                </span>
+                <i
+                  className="zd-bar"
+                  aria-hidden="true"
+                  style={{ ["--zd-pct" as string]: `${pct}%` }}
+                />
               )}
             </button>
           );
@@ -381,6 +395,7 @@ export function ThisOrThatCard({
           Your vote didn&rsquo;t save. Nothing was counted; try again.
         </p>
       )}
+      {/* The vs marker sits between the two choices on wider phones. */}
       <p className="zd-meta zd-tot-foot" role="status">
         {state.status === "canceled"
           ? "This matchup was canceled, so the poll is closed."
@@ -396,6 +411,7 @@ export function ThisOrThatCard({
                   ? "Voting is closed."
                   : null}
         {state.result ? ` · Result: ${state.result}` : ""}
+        {!closed && closes ? ` · Closes ${closes}` : ""}
       </p>
     </section>
   );

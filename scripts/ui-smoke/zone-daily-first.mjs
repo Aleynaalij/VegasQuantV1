@@ -107,7 +107,7 @@ try {
       const who = `fixture @${width}`;
       const bet = page.locator(".zd-bet");
       await bet.waitFor({ timeout: 60000 });
-      assert.match(await bet.innerText(), /Fixture Guard over 24\.5 points[\s\S]*-112[\s\S]*Sample Book · price seen/);
+      assert.match(await bet.innerText(), /points[\s\S]*Fixture Guard over 24\.5[\s\S]*-112[\s\S]*Sample Book[\s\S]*Price seen/);
       assert.equal(await bet.locator(".zd-verified").count(), 0, `${who}: no Verified badge unless verified`);
       assert.match(await bet.getByRole("link", { name: /View Research/ }).getAttribute("href"), /#research$/);
       assert.doesNotMatch(await bet.innerText(), /tail|wager now|bet now/i);
