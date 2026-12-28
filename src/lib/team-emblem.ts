@@ -8,8 +8,11 @@
  *   we see is mapped through an explicit alias table (ESPN "GS", "NY", "WSH", "UTAH"…), so the
  *   same team gets the same emblem on Home, every desk, live scores and exports. Each league's
  *   teams get guaranteed-distinct looks.
- * - Every other competition (college, soccer…) is identified by the ESPN team ID when the caller
- *   has it ("ncaab:espn:2509"); without it, by the normalized team name.
+ * - Every other competition (college, soccer…) is identified only by ESPN's team ID
+ *   ("ncaab:espn:2509"). Its label is ESPN's own abbreviation for that team, so the same ID
+ *   reads the same wherever it is drawn.
+ * - A team with no verified identity (no code, alias or full-name match; no ESPN team ID) gets
+ *   the neutral VQ emblem with its letters: never a look derived from an ambiguous name.
  * - Event IDs are never identities. TBD/TBA/UNK placeholders are unknown and get the neutral VQ
  *   emblem rather than an invented identity.
  */
@@ -131,8 +134,9 @@ export function emblemKey({ name, abbr, sport, espnId }: EmblemInput): string | 
     const id = espnId == null ? "" : String(espnId).trim();
     if (/^\d{1,9}$/.test(id)) return `${league}:espn:${id}`;
   }
-  const who = squash(known(name) ? name : (abbr as string));
-  return who ? `${league}:name:${who}` : null;
+  // No verified identity (no code or name match, no ESPN team ID): never claim one from a bare
+  // name, which can be ambiguous ("Miami" in college). The caller gets the neutral emblem.
+  return null;
 }
 
 /** FNV-1a, 32-bit: small, stable and well spread for short keys. */
@@ -224,7 +228,7 @@ export function emblemLook(key: string) {
 }
 
 export type EmblemModel =
-  | { unknown: true; key: null; label: "VQ" }
+  | { unknown: true; key: null; label: string; fontSize: number; textLength: number | null }
   | {
       unknown: false;
       key: string;
@@ -238,16 +242,28 @@ export type EmblemModel =
       textLength: number | null;
     };
 
+/** Identifier size, and the widest it may run so it never reaches the shape's edge. */
+const textFit = (label: string) => {
+  const n = label.length;
+  return { fontSize: n <= 2 ? 14 : n === 3 ? 11 : 8.6, textLength: n <= 2 ? null : n === 3 ? 25 : 27 };
+};
+
 /** Everything needed to draw a team's emblem in a 40×40 box. */
 export function emblemModel(input: EmblemInput): EmblemModel {
   const key = emblemKey(input);
-  if (!key) return { unknown: true, key: null, label: "VQ" };
+  if (!key) {
+    // Neutral: the team's letters when it has a real name or abbreviation, else "VQ".
+    const label =
+      known(input.name) || known(input.abbr)
+        ? badgeText(known(input.name) ? input.name : "", input.abbr)
+        : "VQ";
+    return { unknown: true, key: null, label, ...textFit(label) };
+  }
   const league = key.split(":")[0];
   const code = canonicalCode(league, input.abbr, input.name);
   const label = code ?? badgeText(input.name ?? "", input.abbr);
   const look = emblemLook(key);
   const [field, accent, ink] = PALETTES[look.palette];
-  const n = label.length;
   return {
     unknown: false,
     key,
@@ -257,9 +273,7 @@ export function emblemModel(input: EmblemInput): EmblemModel {
     ink,
     shape: SHAPES[look.shape],
     motif: MOTIFS[look.motif](accent),
-    fontSize: n <= 2 ? 14 : n === 3 ? 11 : 8.6,
-    // Widest the identifier may run, so it never reaches the shape's edge.
-    textLength: n <= 2 ? null : n === 3 ? 25 : 27,
+    ...textFit(label),
   };
 }
 
@@ -283,7 +297,21 @@ export function emblemSvgBody(input: EmblemInput, idPrefix: string) {
   if (m.unknown)
     return (
       el("circle", { cx: 20, cy: 20, r: 18, fill: "#22131A", stroke: "#D4A24C", "stroke-width": 1.5, "stroke-dasharray": "3 2.5" }) +
-      el("text", { x: 20, y: 20.5, "text-anchor": "middle", "dominant-baseline": "central", fill: "#D4A24C", "font-size": 11, "font-weight": 800 }, "VQ")
+      el(
+        "text",
+        {
+          x: 20,
+          y: 20.5,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: "#D4A24C",
+          "font-size": m.fontSize,
+          textLength: m.textLength,
+          lengthAdjust: m.textLength == null ? null : "spacingAndGlyphs",
+          "font-weight": 800,
+        },
+        xml(m.label),
+      )
     );
   const clip = `${idPart(idPrefix)}-clip`;
   return (

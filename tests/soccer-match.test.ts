@@ -106,6 +106,8 @@ test("a final reads the reported score, goals and cards in order, and team stats
   assert.equal(m.state, "final");
   assert.equal(m.home.name, "Harbor Town");
   assert.deepEqual([m.home.score, m.away.score], [2, 1]);
+  // The club's ESPN team ID survives, so the match page draws the same emblem as the desk.
+  assert.deepEqual([m.home.espnId, m.away.espnId], ["1", "2"]);
   assert.deepEqual(
     m.events.map((e) => [e.minute, e.kind, e.side, e.player, e.assist]),
     [

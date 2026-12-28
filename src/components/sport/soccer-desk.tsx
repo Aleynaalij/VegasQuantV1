@@ -645,7 +645,7 @@ function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "
       <span className="soccer-crest" aria-hidden="true">
         <TeamBadge
           name={team.name}
-          abbr={team.abbreviation || team.short_name}
+          abbr={team.abbreviation}
           sport="soccer"
           espnId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
           size={36}

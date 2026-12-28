@@ -7,6 +7,8 @@ import { competitions, type Competition } from "./soccer-competitions";
 export type MatchSide = {
   name: string;
   abbreviation: string | null;
+  /** ESPN's team ID (digits only), the identity the desk and matchday use for this club. */
+  espnId: string | null;
   logo: string | null;
   score: number | null;
 };
@@ -220,6 +222,7 @@ export function parseSoccerMatch(
         : "upcoming";
   const side = (
     t?: {
+      id?: string;
       displayName?: string;
       abbreviation?: string;
       logos?: { href?: string }[];
@@ -229,6 +232,7 @@ export function parseSoccerMatch(
   ): MatchSide => ({
     name: t?.displayName ?? "",
     abbreviation: t?.abbreviation ?? null,
+    espnId: /^\d{1,9}$/.test(t?.id ?? "") ? t!.id! : null,
     logo: t?.logos?.[0]?.href ?? t?.logo ?? null,
     score:
       state !== "upcoming" && score != null && /^\d+$/.test(score)

@@ -30,12 +30,22 @@ export default function TeamBadge({
   const m = emblemModel({ name, abbr, sport, espnId });
   const cls = className ? `vq-team-badge ${className}` : "vq-team-badge";
   if (m.unknown)
-    // Genuinely unknown: the neutral VQ emblem, never an invented identity.
+    // No verified identity: the neutral VQ emblem with the team's letters, never an invented look.
     return (
       <svg className={cls} data-unknown="" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
         <circle cx={20} cy={20} r={18} fill="#22131A" stroke="#D4A24C" strokeWidth={1.5} strokeDasharray="3 2.5" />
-        <text x={20} y={20.5} textAnchor="middle" dominantBaseline="central" fill="#D4A24C" fontSize={11} fontWeight={800}>
-          VQ
+        <text
+          x={20}
+          y={20.5}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill="#D4A24C"
+          fontSize={m.fontSize}
+          textLength={m.textLength ?? undefined}
+          lengthAdjust={m.textLength == null ? undefined : "spacingAndGlyphs"}
+          fontWeight={800}
+        >
+          {m.label}
         </text>
       </svg>
     );

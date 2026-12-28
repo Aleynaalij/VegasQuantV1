@@ -74,7 +74,7 @@ export default function SoccerMatch({
         </p>
         <h1>
           <span className="soccer-match-side">
-            <TeamBadge name={home.name} abbr={home.abbreviation} sport="soccer" size={40} />
+            <TeamBadge name={home.name} abbr={home.abbreviation} sport="soccer" espnId={home.espnId} size={40} />
             <span>{home.name}</span>
             <small>Home</small>
           </span>
@@ -82,7 +82,7 @@ export default function SoccerMatch({
             {score ? `${home.score}–${away.score}` : "v"}
           </b>
           <span className="soccer-match-side">
-            <TeamBadge name={away.name} abbr={away.abbreviation} sport="soccer" size={40} />
+            <TeamBadge name={away.name} abbr={away.abbreviation} sport="soccer" espnId={away.espnId} size={40} />
             <span>{away.name}</span>
             <small>Away</small>
           </span>

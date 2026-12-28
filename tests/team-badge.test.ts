@@ -45,13 +45,39 @@ test("one key per team across screens: codes, provider aliases and full names ag
   assert.notEqual(emblemKey({ name: "Boston", abbr: "BOS", sport: "nba" }), emblemKey({ name: "Boston", abbr: "BOS", sport: "nhl" }));
 });
 
-test("college and soccer teams are identified by ESPN team ID, else by name; never by event", () => {
+test("college and soccer teams are identified only by ESPN team ID; never by event or bare name", () => {
   assert.equal(emblemKey({ name: "Kentucky Wildcats", abbr: "UK", sport: "ncaab", espnId: "96" }), "ncaab:espn:96");
-  assert.equal(emblemKey({ name: "Kentucky", abbr: "KEN", sport: "ncaab", espnId: 96 }), "ncaab:espn:96");
-  assert.equal(emblemKey({ name: "Western Illinois", sport: "ncaab" }), "ncaab:name:WESTERNILLINOIS");
+  assert.equal(emblemKey({ name: "Kentucky", abbr: "UK", sport: "ncaab", espnId: 96 }), "ncaab:espn:96");
   assert.equal(emblemKey({ name: "Arsenal", abbr: "ARS", sport: "soccer", espnId: "359" }), "soccer:espn:359");
-  // Not an ESPN team ID: ignored rather than trusted (e.g. a namespaced event or game id).
-  assert.equal(emblemKey({ name: "Arsenal", sport: "soccer", espnId: "soccer:espn:401" }), "soccer:name:ARSENAL");
+  // Not an ESPN team ID (a namespaced or event id): rejected, and the team is shown neutral.
+  assert.equal(emblemKey({ name: "Arsenal", sport: "soccer", espnId: "soccer:espn:401" }), null);
+  // Ambiguous bare names never claim an identity: two different "Miami"s both stay neutral.
+  for (const name of ["Miami", "Miami (OH)", "Western Illinois"]) {
+    const m = emblemModel({ name, sport: "ncaab" });
+    assert.equal(m.unknown, true, name);
+    assert.equal(m.key, null);
+  }
+  assert.equal(emblemModel({ name: "Western Illinois", sport: "ncaab" }).label, "WI");
+  // An unrecognised pro-league code is neutral too, with its letters, not a hashed look.
+  const m = emblemModel({ name: "Team LeBron", abbr: "LEB", sport: "nba" });
+  assert.deepEqual([m.unknown, m.label], [true, "LEB"]);
+});
+
+test("the same club reads the same on every soccer screen and either side of the match", () => {
+  // Slate/desk row (SportGame: provider_id + ESPN abbreviation), match page (parsed ESPN team
+  // id + abbreviation), live scoreboard (LiveTeam.espnId), player card kit (club id + abbr).
+  const screens = [
+    { name: "Arsenal", abbr: "ARS", sport: "soccer", espnId: "359" },
+    { name: "Arsenal", abbr: "ARS", sport: "soccer", espnId: 359 },
+    { name: "Arsenal FC", abbr: "ars", sport: "soccer", espnId: "359" },
+  ];
+  const models = screens.map((x) => emblemModel(x));
+  assert.deepEqual(new Set(models.map((m) => m.key)), new Set(["soccer:espn:359"]));
+  assert.deepEqual(new Set(models.map((m) => m.label)), new Set(["ARS"]));
+  assert.equal(new Set(models.map((m) => JSON.stringify(m.unknown ? m : [m.field, m.accent, m.shape, m.motif]))).size, 1);
+  // Home vs away is presentation only: the identity is the club.
+  assert.equal(emblemKey({ name: "Arsenal", abbr: "ARS", sport: "soccer", espnId: "359" }), emblemKey({ name: "Arsenal", abbr: "ARS", sport: "soccer", espnId: "359" }));
+  assert.notEqual(emblemKey({ name: "Chelsea", abbr: "CHE", sport: "soccer", espnId: "363" }), "soccer:espn:359");
 });
 
 test("placeholders are unknown and get the neutral VQ emblem", () => {

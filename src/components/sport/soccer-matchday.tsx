@@ -83,7 +83,7 @@ function Crest({
     >
       <TeamBadge
         name={team.name}
-        abbr={abbr(team)}
+        abbr={team.abbreviation}
         sport="soccer"
         espnId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
         size={size}
