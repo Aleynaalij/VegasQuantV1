@@ -2,9 +2,10 @@
 // Needs a dev server with VQ_BURGUNDY_PREVIEW=1 and VQ_DESIGN_FIXTURES=1, and the synthetic stub.
 //  1. The real entry point (/): no greeting, no sport/Fear pill row and no headline carousel above
 //     Tonight's Board; with no approved clip there is no hero and the board leads; no Lays tab.
-//  2. /design-preview/home: the synthetic clip renders muted and paused (no autoplay), plays and
-//     pauses, shows its real length, and links the full episode; denied playback is explained;
-//     media that fails to load hides the hero; long names truncate; members without a price read
+//  2. /design-preview/home: the synthetic 16:9 clip starts muted and inline with captions showing,
+//     credits its show, pauses for good when paused, unmutes only on request, keeps the board
+//     still; reduced motion means no autoplay; denied playback is explained; media that fails to
+//     load keeps its card with an honest note; long names truncate; members without a price read
 //     "No price yet"; the last row clears the fixed bottom nav; nothing overflows the page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -40,13 +41,13 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, { media = "ok", denyPlay = false, role = "guest" } = {}) {
+async function open(width, path, { media = "ok", denyPlay = false, role = "guest", motion = "reduce" } = {}) {
   const phone = width < 600;
   const ctx = await browser.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
     isMobile: phone,
     hasTouch: phone,
-    reducedMotion: "reduce",
+    reducedMotion: motion,
   });
   if (role === "guest") await ctx.addInitScript(() => sessionStorage.setItem("vq-prompt-shown", "fixture"));
   else await ctx.addInitScript(signIn);
@@ -144,24 +145,42 @@ try {
     }
     // 2. Fixtures: the clip and its edge cases.
     {
-      const { ctx, page } = await open(width, "/design-preview/home");
+      const { ctx, page } = await open(width, "/design-preview/home", { motion: "no-preference" });
       const who = `fixture @${width}`;
       await common(page, width, who);
       assert.equal(await page.locator(".hp-hero").count(), 0, `${who}: no clip by default`);
       await page.getByRole("button", { name: "synthetic clip" }).click();
       const hero = page.locator(".hp-hero");
       await hero.waitFor();
+      const boardTop = () => page.locator(".hp-board-head").evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
+      const top0 = await boardTop();
       const video = hero.locator("video");
-      assert.equal(await video.evaluate((v) => v.muted && v.paused && !v.autoplay), true, `${who}: muted, paused, no autoplay`);
-      assert.match(await hero.innerText(), /VQ Podcast · Clip/i);
-      assert.match(await hero.locator(".hp-time").innerText(), /0:00 \/ 0:08/);
+      // Muted inline autoplay with captions showing; nothing audible.
+      await page.waitForFunction(() => { const v = document.querySelector(".hp-hero video"); return v && !v.paused && v.currentTime > 0.3; }, null, { timeout: 15000 });
+      assert.equal(await video.evaluate((v) => v.muted && v.playsInline && !v.loop), true, `${who}: muted inline, no loop`);
+      await hero.locator(".hp-cue").waitFor({ timeout: 10000 });
+      assert.match(await hero.locator(".hp-cue").innerText(), /Synthetic caption/, `${who}: captions showing`);
+      const [cueBox, barBox] = await Promise.all([hero.locator(".hp-cue").boundingBox(), hero.locator(".hp-scrub").boundingBox()]);
+      assert.ok(cueBox.y + cueBox.height <= barBox.y, `${who}: captions clear the controls`);
+      const frame = await hero.locator(".hp-frame").boundingBox();
+      assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.02, `${who}: 16:9 frame (${frame.width}x${frame.height})`);
+      assert.match(await hero.locator(".hp-tag").innerText(), /Synthetic Show · Featured by VQ/i);
+      assert.match(await hero.locator(".hp-time").innerText(), /\/ 0:08$/);
       assert.equal(await hero.getByRole("link", { name: /Watch Full Episode/ }).getAttribute("href"), "#synthetic-episode");
-      assert.equal(await video.locator("track[kind=captions]").count(), 1, `${who}: captions track`);
-      const play = hero.getByRole("button", { name: "Play clip, muted" });
-      await play.click();
-      await hero.getByRole("button", { name: "Pause clip" }).waitFor({ timeout: 10000 });
+      // Pause sticks: no restart behind the member's back.
       await hero.getByRole("button", { name: "Pause clip" }).click();
-      await hero.getByRole("button", { name: "Play clip, muted" }).waitFor({ timeout: 10000 });
+      const at = await video.evaluate((v) => v.currentTime);
+      await page.waitForTimeout(1500);
+      assert.equal(await video.evaluate((v) => v.paused), true, `${who}: stays paused`);
+      // Unmute only on request; play resumes where it stopped.
+      await hero.getByRole("button", { name: "Unmute clip" }).click();
+      assert.equal(await video.evaluate((v) => v.muted), false, `${who}: unmuted on request`);
+      await hero.getByRole("button", { name: "Play clip" }).first().click();
+      await page.waitForFunction((t) => { const v = document.querySelector(".hp-hero video"); return !v.paused && v.currentTime >= t; }, at, { timeout: 10000 });
+      await hero.getByRole("button", { name: "Mute clip" }).click();
+      assert.equal(await video.evaluate((v) => v.muted), true);
+      assert.equal(await video.locator("track[kind=captions]").count(), 1, `${who}: captions track`);
+      assert.equal(await boardTop(), top0, `${who}: board does not shift once media loads`);
       // The hero sits directly above the board, inside the column.
       const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hp-board-head").boundingBox()]);
       assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
@@ -181,25 +200,42 @@ try {
         const rowBottom = await last.evaluate((r) => r.getBoundingClientRect().bottom);
         assert.ok(rowBottom <= navTop, `${who}: last row ${rowBottom} clears nav ${navTop}`);
       }
-      console.log(`ok ${who}: clip muted/paused, play/pause, length, full episode, captions, long names, no-price, nav clearance`);
+      console.log(`ok ${who}: muted autoplay, captions, 16:9, attribution, pause sticks, unmute, stable board, long names, no-price, nav clearance`);
+      await ctx.close();
+    }
+    // Reduced motion: no autoplay; the member starts it.
+    {
+      const { ctx, page } = await open(width, "/design-preview/home");
+      await page.getByRole("button", { name: "synthetic clip" }).click();
+      const play = page.getByRole("button", { name: "Play clip, muted" });
+      await play.waitFor();
+      await page.waitForTimeout(800);
+      assert.equal(await page.locator(".hp-hero video").evaluate((v) => v.paused && v.muted), true, `reduced motion @${width}: no autoplay`);
+      await play.click();
+      await page.getByRole("button", { name: "Pause clip" }).waitFor({ timeout: 10000 });
+      console.log(`ok reduced-motion @${width}: waits for a tap`);
       await ctx.close();
     }
     // Denied playback keeps the page usable and says why.
     {
-      const { ctx, page } = await open(width, "/design-preview/home", { denyPlay: true });
+      const { ctx, page } = await open(width, "/design-preview/home", { denyPlay: true, motion: "no-preference" });
       await page.getByRole("button", { name: "synthetic clip" }).click();
       await page.getByRole("button", { name: "Play clip, muted" }).click();
       await page.getByText(/blocked playback/).waitFor({ timeout: 10000 });
       console.log(`ok denied @${width}: blocked playback explained`);
       await ctx.close();
     }
-    // Media that cannot load: no broken hero; the board still leads.
+    // An approved clip whose media cannot load keeps its card (no jump) and says so.
     {
       const { ctx, page } = await open(width, "/design-preview/home", { media: "fail" });
       await page.getByRole("button", { name: "synthetic clip" }).click();
-      await page.waitForFunction(() => !document.querySelector(".hp-hero"), null, { timeout: 15000 });
+      await page.locator(".hp-hero[data-failed]").waitFor({ timeout: 15000 });
+      const hero = page.locator(".hp-hero");
+      assert.match(await hero.innerText(), /can.t play right now[\s\S]*Watch Full Episode/);
+      const frame = await hero.locator(".hp-frame").boundingBox();
+      assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.02, `failed-media @${width}: card keeps 16:9`);
       assert.equal(await page.locator(".hp-board-head").count(), 1);
-      console.log(`ok failed-media @${width}: hero hidden, board stays`);
+      console.log(`ok failed-media @${width}: card kept with honest note, board stays`);
       await ctx.close();
     }
   }

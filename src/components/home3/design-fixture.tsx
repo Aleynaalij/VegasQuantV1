@@ -203,6 +203,7 @@ export default function DesignHome({
                 captionsSrc: "/design-preview/fixtures/podcast-synthetic.vtt",
                 durationSec: 8,
                 title: "Synthetic test clip · not a real episode",
+                show: "Synthetic Show",
                 episodeHref: "#synthetic-episode",
               }
             : null
