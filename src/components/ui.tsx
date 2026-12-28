@@ -10,7 +10,6 @@ import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
-import OutlineSportIcon from "./sport-icon";
 import ColorSportIcon from "./home3/home-sport-mark";
 import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
@@ -120,10 +119,8 @@ export function Shell({
   const pageSport =
     requested && SPORTS[requested]?.live ? requested : undefined;
   const sport = pageSport ?? "nfl";
-  const SportIcon =
-    boxing || ufc || (active === "home" && sport === "ncaab")
-      ? ColorSportIcon
-      : OutlineSportIcon;
+  // One icon set on every desk's sport rail, the same colour marks as Home (redesign, Dec 28).
+  const SportIcon = ColorSportIcon;
   // The neutral lobby (/) belongs to no sport: no chip is selected and no sport-only claims show.
   const lobby = active === "lobby";
   const community =
@@ -246,12 +243,7 @@ export function Shell({
                   data-sport={key}
                 >
                   <SportIcon
-                    sport={
-                      key === "ncaab" && SportIcon === ColorSportIcon
-                        ? "nba"
-                        : key
-                    }
-                    className="sports-rail-icon"
+                    sport={key === "ncaab" ? "nba" : key}
                   />
                   {SPORTS[key].label}
                 </Link>
@@ -271,7 +263,7 @@ export function Shell({
               className={soccer ? "selected" : ""}
               data-sport="soccer"
             >
-              <SportIcon sport="soccer" className="sports-rail-icon" />
+              <SportIcon sport="soccer" />
               Soccer
             </Link>
             <Link
@@ -281,7 +273,7 @@ export function Shell({
               className={ufc ? "selected" : ""}
               data-sport="ufc"
             >
-              <SportIcon sport="ufc" className="sports-rail-icon" />
+              <SportIcon sport="ufc" />
               UFC
             </Link>
             <Link
@@ -291,7 +283,7 @@ export function Shell({
               className={boxing ? "selected" : ""}
               data-sport="boxing"
             >
-              <SportIcon sport="boxing" className="sports-rail-icon" />
+              <SportIcon sport="boxing" />
               Boxing
             </Link>
             {deskContext}

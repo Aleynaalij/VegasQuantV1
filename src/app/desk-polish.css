@@ -405,3 +405,14 @@ html[data-theme] body :is(.rd, .shell.screen-lays) .lay-dock-go {
   margin: 0 0 12px;
   opacity: 0.85;
 }
+
+/* One sport rail on every desk (redesign, Dec 28): pill chips with Home's colour marks, as the
+   combat and college desks already had. */
+html[data-vq-burgundy][data-theme] body .shell .main-wrap nav.sports-rail.sport-switch > a {
+  border-radius: 999px !important;
+}
+.sports-rail .h3-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
