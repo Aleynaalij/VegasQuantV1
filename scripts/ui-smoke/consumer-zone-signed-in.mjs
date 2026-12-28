@@ -251,7 +251,9 @@ try {
         fullPage: true,
       });
     };
-    await page.goto(base.origin + "/community", { waitUntil: "networkidle" });
+    // The feed is community discussion only (Mike, Dec 28); TheDealer's research opens from the
+    // Daily Cards sheet by its exact post link, which is what this publication check reads.
+    await page.goto(base.origin + `/community?post=${postId}#post-${postId}`, { waitUntil: "networkidle" });
     await page.locator(".zone2-experience").waitFor();
     const item = page.locator(`#post-${postId}`);
     const compact = item.locator(".zone2-publication");
@@ -292,29 +294,19 @@ try {
       0,
       "The feed must not open behind a focus-trapping modal",
     );
-    // Zone order (Mike/Elo, Dec 28): daily cards, then the composer, then the quick filters
-    // (no search box) directly above the posts.
+    // Zone (Mike, Dec 28): daily cards, the composer, then "The Feed · Community discussion"
+    // directly above the posts: no search box, no feed categories, no sport filters.
     assert.equal(await page.getByRole("searchbox").count(), 0);
-    const feedFilters = page.getByRole("group", { name: "Feed", exact: true });
-    // Follow left The Zone (Mike, Dec 28): All / Dealer / Members, then Refresh.
-    assert.equal(await feedFilters.getByRole("button").count(), 4);
-    assert.equal(await feedFilters.locator('[aria-pressed="true"]').count(), 1);
+    assert.equal(await page.getByRole("group", { name: "Feed", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("group", { name: "Sport", exact: true }).count(), 0);
     assert(
       await page.evaluate(() => {
-        const tabs = document.querySelector(".zone-tabs");
+        const label = document.querySelector(".zd-feed-label");
         const composer = document.querySelector(".zone-composer");
-        return Boolean(tabs && composer && composer.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return Boolean(label && composer && composer.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING);
       }),
-      "Feed filters sit below the composer, above the posts",
+      "The feed label sits below the composer, above the posts",
     );
-    await feedFilters.locator("button.zone-refresh:not(:disabled)").waitFor();
-    await feedFilters.getByRole("button", { name: "All", exact: true }).focus();
-    for (const [index, name] of ["All", "Dealer", "Members", "Refresh"].entries()) {
-      const control = feedFilters.getByRole("button", { name, exact: true });
-      if (index > 0) await page.keyboard.press("Tab");
-      assert(await control.evaluate((el) => el === document.activeElement));
-    }
-    assert.equal(await page.getByRole("group", { name: "Sport", exact: true }).count(), 1);
     await item.waitFor();
     await audit("compact-signed-in");
     await compact.locator(".zone2-full-research").waitFor();

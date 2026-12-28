@@ -66,9 +66,12 @@ try {
       assert.equal(await page.locator("a.zone-author").count(), 0, `${who}: no links to other members' profiles`);
       const order = await page.evaluate(() => {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
-        return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zx-top")];
+        return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zd-feed-label"), y(".zone-post")];
       });
-      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, filters (${order})`);
+      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
+      // Mike, Dec 28: ONLY community discussion, no categories or filters.
+      assert.equal(await page.locator(".zone-tabs, .zone-sports, .zx-top").count(), 0, `${who}: no feed categories or sport filters`);
+      assert.match(await page.locator(".zd-feed-label").innerText(), /The Feed · Community discussion/i);
       // Daily Cards sheet: open, focus inside, Escape closes, focus returns; the close button too.
       await trigger.click();
       const sheet = page.getByRole("dialog", { name: "Daily Cards" });

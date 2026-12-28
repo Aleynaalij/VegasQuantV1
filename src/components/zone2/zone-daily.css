@@ -553,3 +553,16 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
 html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions :is(button, summary) span {
   font-size: 12.5px !important;
 }
+
+/* "The Feed · Community discussion" label above the member posts (owner's mockup). */
+html[data-theme] body .zone-feed .zd-feed-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 10px;
+  color: var(--muted, #b9a9b0);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
