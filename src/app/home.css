@@ -732,7 +732,7 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 .vq-prop + .vq-prop { border-top: 1px solid #ffffff0d; }
 .vq-prop-row { width: 100%; min-height: 72px; padding: 8px 10px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 /* TODAY beside L5 (Elo, Dec 27): a small status chip, never a percent or a verdict. */
-.vq-tday-chip { justify-self: start; display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 22%); font-size: 10px; font-weight: 700; letter-spacing: .02em; line-height: 1.5; white-space: nowrap; color: #d9cbd2; background: rgb(255 255 255 / 4%); }
+.vq-tday-chip { justify-self: start; display: inline-block; max-width: 100%; margin-top: 3px; padding: 1px 6px; border-radius: 9px; border: 1px solid rgb(255 255 255 / 22%); font-size: 10px; font-weight: 700; letter-spacing: .02em; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; color: #d9cbd2; background: rgb(255 255 255 / 4%); }
 .vq-tday-chip[data-status="favorable"] { color: #9fe0b2; border-color: #9fe0b255; }
 .vq-tday-chip[data-status="neutral"] { color: #e8dde2; }
 .vq-tday-chip[data-status="caution"] { color: #f3bd77; border-color: #f3bd7766; }
@@ -747,7 +747,7 @@ html[data-theme="dark"] :is(.sports-ticker .ticker-label) { background:#8ce3bd !
 .vq-prop-row[aria-expanded="true"] { background: rgb(255 255 255 / 6%); }
 .vq-prop-row .player-portrait { width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: grid; place-items: end center; background: #1b232b; }
 .vq-prop-row .player-portrait img { width: 58px; height: auto; }
-.vq-prop-name { display: grid; min-width: 0; }
+.vq-prop-name { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .vq-prop-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95rem; }
 .vq-prop-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9aa59f; font-size: .7rem; }
 .vq-gauge { position: relative; display: grid; justify-items: center; width: 54px; }

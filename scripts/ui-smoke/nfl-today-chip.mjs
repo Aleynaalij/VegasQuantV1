@@ -28,7 +28,8 @@ const leg = (index, name, market, odds) => ({
 const legs = [
   leg(1, "Sample Receiver", "Full game · 5+ receptions", -200),
   leg(2, "Sample Receiver", "Full game · 40+ receiving yards", -150),
-  leg(3, "Sample Back", "Full game · 20+ rushing yards", -130),
+  // A quote older than 8 hours: the row shows "RECHECK · Stale quote" beside the gauge (Mike, Dec 27).
+  { ...leg(3, "Sample Back", "Full game · 20+ rushing yards", -130), quote_observed_at: new Date(at.getTime() - 9 * 3600000).toISOString() },
 ];
 const member = () => {
   sessionStorage.setItem("vq-prompt-shown", "fixture");
@@ -88,7 +89,22 @@ try {
         const chip = await row.locator(".vq-tday-chip").boundingBox();
         const box = await row.boundingBox();
         assert.ok(chip.x >= box.x && chip.x + chip.width <= box.x + box.width + 0.5, `${who}: chip not clipped`);
+        // Nothing in the name column (name, RECHECK note, chip) runs into the L5 gauge or is cut off.
+        const fit = await row.evaluate((r) => {
+          const gauge = r.querySelector(".vq-prop-row > *:nth-child(3)").getBoundingClientRect().left;
+          return [...r.querySelectorAll(".vq-prop-name > *")].map((e) => ({
+            text: e.textContent, right: e.getBoundingClientRect().right, gauge, cut: e.scrollWidth > e.clientWidth + 1,
+          }));
+        });
+        for (const f of fit) {
+          assert.ok(f.right <= f.gauge + 0.5, `${who}: "${f.text}" overlaps the L5 gauge (${f.right} > ${f.gauge})`);
+          assert.equal(f.cut, false, `${who}: "${f.text}" is cut off`);
+        }
       }
+      // RECHECK shows only where the props sit inside the selected-game card (the framed NFL desk,
+      // run with NFL_WEATHER_SMOKE=1 in CI); the classic list never shows it.
+      if (process.env.NFL_WEATHER_SMOKE === "1")
+        assert.equal(await rows.filter({ hasText: "RECHECK · Stale quote" }).count(), 1, `${who}: stale row shows RECHECK`);
       const text = await rows.first().innerText();
       // The only percent on the row is the existing L5 gauge; TODAY adds none, and no approval.
       assert.equal((text.match(/\d+%/g) || []).length, (await rows.first().locator(".vq-prop-row > *").nth(2).innerText()).match(/\d+%/g)?.length ?? 0, `${who}: TODAY adds no percent`);
