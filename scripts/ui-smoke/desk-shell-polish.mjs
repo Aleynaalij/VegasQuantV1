@@ -35,7 +35,16 @@ try {
       news.evaluate((e) => e.getBoundingClientRect().top),
     ]);
     assert.ok(mainTop < newsTop, `/ufc @${width}: main event (${mainTop}) before news (${newsTop})`);
-    await page.waitForFunction(() => !document.querySelector(".ufc-flag"), null, { timeout: 15000 });
+    // The main event's flags are on screen, so they load (and here fail) right away; lazy flags
+    // further down are only requested when scrolled near, and are checked the same way there.
+    await page.locator(".ufc-corner").first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => !document.querySelector(".ufc-corner .ufc-flag"), null, { timeout: 15000 });
+    const bout = page.locator(".ufc-segment li").first();
+    await bout.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => !document.querySelector(".ufc-segment li .ufc-flag"), null, { timeout: 15000 }).catch(async () => {
+      // A row whose fighters carry no flag at all has nothing to drop.
+      assert.equal(await bout.locator(".ufc-flag").count(), 0, `/ufc @${width}: first bout's failed flags dropped`);
+    });
     console.log(`ok /ufc @${width}: main event leads, failed flags dropped`);
 
     await page.goto(base + "/ncaab", { timeout: slow });
