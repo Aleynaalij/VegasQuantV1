@@ -1,0 +1,168 @@
+// The Zone's daily layer (Mike/Elo design contract, Dec 28), on the burgundy presentation.
+// Needs a dev server with VQ_BURGUNDY_PREVIEW=1 and VQ_DESIGN_FIXTURES=1, and the synthetic stub.
+//  1. /community as a member: header with Daily Cards; Bet of the Day reads PASS (nothing bound);
+//     no Trivia or This or That without data; composer before the feed filters; no pinned strip
+//     repeating the Daily Cards; the sheet opens, traps focus, closes with Escape and the close
+//     button and returns focus to its trigger. As a guest: no Daily Cards, no daily cards.
+//  2. /design-preview/zone: fixture pick, trivia and poll states, failed saves and empty data.
+import assert from "node:assert/strict";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const base = process.env.UI_SMOKE_URL || "http://127.0.0.1:3100";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
+  headless: true,
+  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+});
+const signIn = () => {
+  sessionStorage.setItem("vq-prompt-shown", "fixture");
+  localStorage.setItem("sb-127-auth-token", JSON.stringify({
+    access_token: "smoke", refresh_token: "smoke", token_type: "bearer", expires_in: 86400,
+    expires_at: Math.floor(Date.now() / 1000) + 86400,
+    user: { id: "00000000-0000-0000-0000-000000000001", aud: "authenticated", role: "authenticated",
+      app_metadata: {}, user_metadata: { vq_welcome_version: 1 } },
+  }));
+};
+
+async function open(width, path, member) {
+  const phone = width < 600;
+  const ctx = await browser.newContext({
+    viewport: { width, height: phone ? 860 : 1000 },
+    isMobile: phone,
+    hasTouch: phone,
+    reducedMotion: "reduce",
+  });
+  await ctx.addInitScript(member ? signIn : () => sessionStorage.setItem("vq-prompt-shown", "fixture"));
+  await ctx.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    return url.origin === new URL(base).origin || url.hostname === "127.0.0.1" ? route.continue() : route.abort();
+  });
+  const page = await ctx.newPage();
+  const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
+  assert.equal(res?.status(), 200, `${path} @${width}`);
+  return { ctx, page };
+}
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+
+try {
+  for (const width of [390, 430, 1440]) {
+    // 1a. Member, live Zone, nothing bound.
+    {
+      const { ctx, page } = await open(width, "/community", true);
+      const who = `/community member @${width}`;
+      const trigger = page.getByRole("button", { name: /Daily Cards/ });
+      await trigger.waitFor({ timeout: 60000 });
+      await page.locator(".zone-composer").waitFor();
+      const bet = page.locator(".zd-bet");
+      assert.equal(await bet.count(), 1, `${who}: Bet of the Day`);
+      assert.match(await bet.innerText(), /Pass[\s\S]*No research card is approved/i);
+      assert.equal(await bet.getByRole("link").count(), 0, `${who}: a pass suggests nothing`);
+      assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0, `${who}: no trivia or poll without data`);
+      assert.equal(await page.locator(".zone-sheet-pins").count(), 0, `${who}: no pinned strip repeating Daily Cards`);
+      const order = await page.evaluate(() => {
+        const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
+        return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zx-top")];
+      });
+      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, filters (${order})`);
+      // Daily Cards sheet: open, focus inside, Escape closes, focus returns; the close button too.
+      await trigger.click();
+      const sheet = page.getByRole("dialog", { name: "Daily Cards" });
+      await sheet.waitFor();
+      assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus moves into the sheet`);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus stays in the sheet`);
+      assert.match(await sheet.innerText(), /NHL Cheat Sheet/);
+      const box = await sheet.boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= (width < 600 ? 860 : 1000) + 1, `${who}: sheet within the viewport`);
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+      assert.equal(await trigger.evaluate((b) => b === document.activeElement), true, `${who}: focus returns to Daily Cards`);
+      await trigger.click();
+      await sheet.getByRole("button", { name: "Close Daily Cards" }).click();
+      await sheet.waitFor({ state: "hidden" });
+      assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
+      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet`);
+      await ctx.close();
+    }
+    // 1b. Guest: the join panel, no Daily Cards or daily cards.
+    {
+      const { ctx, page } = await open(width, "/community", false);
+      const who = `/community guest @${width}`;
+      await page.locator(".zone-join").waitFor({ timeout: 60000 });
+      assert.equal(await page.getByRole("button", { name: /Daily Cards/ }).count(), 0, `${who}: no Daily Cards`);
+      assert.equal(await page.locator(".zd-card").count(), 0, `${who}: no daily cards`);
+      console.log(`ok ${who}: join panel only`);
+      await ctx.close();
+    }
+    // 2. Fixture states.
+    {
+      const { ctx, page } = await open(width, "/design-preview/zone", false);
+      const who = `fixture @${width}`;
+      const bet = page.locator(".zd-bet");
+      await bet.waitFor({ timeout: 60000 });
+      assert.match(await bet.innerText(), /Fixture Guard over 24\.5 points[\s\S]*-112[\s\S]*Sample Book · price seen/);
+      assert.equal(await bet.locator(".zd-verified").count(), 0, `${who}: no Verified badge unless verified`);
+      assert.match(await bet.getByRole("link", { name: /View Research/ }).getAttribute("href"), /#research$/);
+      assert.doesNotMatch(await bet.innerText(), /tail|wager now|bet now/i);
+      // Trivia: 2x2 before answering, nothing revealed; then the answer, explanation and source.
+      const trivia = page.locator(".zd-trivia");
+      const choices = trivia.locator(".zd-choices button");
+      assert.equal(await choices.count(), 4);
+      if (width >= 360) {
+        const tops = await choices.evaluateAll((b) => b.map((x) => Math.round(x.getBoundingClientRect().top)));
+        assert.equal(new Set(tops).size, 2, `${who}: trivia is 2x2`);
+      }
+      assert.equal(await trivia.locator(".zd-reveal").count(), 0, `${who}: no answer before voting`);
+      await choices.nth(0).click();
+      await trivia.locator(".zd-reveal").waitFor();
+      assert.match(await trivia.locator(".zd-reveal").innerText(), /Your answer: Sample Hawks · Answer: Sample Bears[\s\S]*Fictional explanation[\s\S]*Source: Sample source/);
+      assert.equal(await choices.nth(1).isDisabled(), true, `${who}: one answer`);
+      // This or That: no percentages before voting; after voting, the split, total and your pick.
+      const poll = page.locator(".zd-tot");
+      assert.equal(await poll.locator(".zd-tot-pct").count(), 0, `${who}: hidden split before voting`);
+      await poll.locator(".zd-tot-option").nth(1).click();
+      await poll.locator(".zd-tot-pct").first().waitFor();
+      assert.deepEqual(await poll.locator(".zd-tot-pct").allInnerTexts(), ["58%", "42%"], `${who}: server split`);
+      assert.match(await poll.locator(".zd-tot-foot").innerText(), /12 votes · your pick is marked/);
+      assert.equal(await poll.locator('[data-mine]').innerText().then((t) => /Longname/.test(t)), true);
+      // Poll states.
+      const states = {
+        closed: /Voting is closed|2,100 votes[\s\S]*Result: Fixture Guard/,
+        canceled: /canceled, so the poll is closed/,
+        unavailable: /reported unavailable, so voting is closed/,
+        tie: /100 votes · tied · your pick is marked/,
+        zero: /No votes yet/,
+      };
+      for (const [state, text] of Object.entries(states)) {
+        await page.getByRole("button", { name: `poll ${state}` }).click();
+        await page.waitForTimeout(100);
+        assert.match(await poll.innerText(), text, `${who}: poll ${state}`);
+        if (state !== "tie") assert.equal(await poll.locator(".zd-tot-option").first().isDisabled(), true, `${who}: ${state} cannot vote`);
+      }
+      // Failed saves roll back and say so.
+      await page.getByRole("button", { name: "poll open" }).click();
+      await page.getByRole("button", { name: "failing saves" }).click();
+      await trivia.locator(".zd-choices button").first().click();
+      await trivia.getByRole("alert").waitFor();
+      assert.equal(await trivia.locator(".zd-reveal").count(), 0, `${who}: failed answer reveals nothing`);
+      assert.equal(await trivia.locator(".zd-choices button").first().isDisabled(), false, `${who}: can retry the answer`);
+      await poll.locator(".zd-tot-option").first().click();
+      await poll.getByRole("alert").waitFor();
+      assert.equal(await poll.locator(".zd-tot-pct").count(), 0, `${who}: failed vote shows no split`);
+      // Empty data: PASS, no trivia, no poll, an honest empty sheet.
+      await page.getByRole("button", { name: "empty data" }).click();
+      assert.match(await bet.innerText(), /Pass/i);
+      assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0);
+      await page.getByRole("button", { name: /Daily Cards/ }).click();
+      assert.match(await page.getByRole("dialog", { name: "Daily Cards" }).innerText(), /No daily cards have been published yet today/);
+      await page.keyboard.press("Escape");
+      assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
+      console.log(`ok ${who}: pick, trivia reveal, poll split and states, failed saves, empty data`);
+      await ctx.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

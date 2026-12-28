@@ -55,7 +55,8 @@ import { weeklyCardRef } from "@/lib/nfl-weekly-cards";
 import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
-import ZoneSheetPins from "./zone-sheet-pins";
+import { useResearchPins } from "./zone-sheet-pins";
+import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader } from "./zone2/zone-daily";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard } from "@/lib/dealer-post";
@@ -1618,13 +1619,16 @@ zoneSports.length > 1 ? (
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
   );
+  // The Zone's Daily Cards sheet lists every research card published today, whatever the filter.
+  const dailyPins = useResearchPins(zone2 ? uid : null, "all");
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
         {zone2 ? (
-          <h1 className="sr-only">The Zone</h1>
+          // Daily Cards appear for signed-in members only: the research feed is member-gated.
+          <ZoneDailyHeader pins={uid ? dailyPins : null} />
         ) : (
           <header className="zone-head">
             <h1>The Zone</h1>
@@ -1693,16 +1697,18 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
+            {/* Zone order (Mike/Elo, Dec 28): Bet of the Day, Trivia, This or That, the composer,
+                then the discussion with its filters. Daily Cards moved into the header sheet, so
+                the inline pinned-research strip is not repeated here. Each daily card renders
+                server state only; until it is bound, Bet of the Day reads PASS and the others
+                are absent. */}
             {zone2 && (
-              <div className="zx-top">
-                {feedTabs}
-                {sportChips}
+              <div className="zd-daily">
+                <BetOfDayCard pick={null} />
+                <TriviaCard trivia={null} />
+                <ThisOrThatCard poll={null} />
               </div>
             )}
-            {zone2 &&
-              (sport === "all" || sport === "nba" || sport === "nhl") &&
-              !followingOnly &&
-              !membersOnly && <ZoneSheetPins uid={uid} sport={sport} />}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
@@ -1834,8 +1840,17 @@ zoneSports.length > 1 ? (
                 </Link>
               </p>
             )}
-            {!zone2 && feedTabs}
-            {!zone2 && sportChips}
+            {zone2 ? (
+              <div className="zx-top">
+                {feedTabs}
+                {sportChips}
+              </div>
+            ) : (
+              <>
+                {feedTabs}
+                {sportChips}
+              </>
+            )}
             {dealerOnly ? (
               <p className="zone-status">
                 TheDealer’s cheat sheets, matchup charts and published plays.
