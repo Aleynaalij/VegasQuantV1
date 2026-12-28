@@ -566,3 +566,41 @@ html[data-theme] body .zone-feed .zd-feed-label {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* ---- Owner's final mockup (Dec 28): compact cards, mono pick line, mockup footers. ---- */
+html[data-theme] body .zone-feed.zone2-experience {
+  .zd-daily { gap: 12px; }
+  .zd-card { gap: 7px; padding: 12px 14px 13px; }
+  .zd-bet-matchup { font-size: 14.5px !important; font-weight: 600; }
+  .zd-bet-line { gap: 2px 10px; align-items: baseline; }
+  .zd-bet-line b,
+  .zd-price {
+    font: 800 24px / 1.1 ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace !important;
+    letter-spacing: -0.01em;
+  }
+  .zd-bet-why { font-size: 13px !important; line-height: 1.4; }
+  .zd-caveat { font-size: 11.5px; }
+  .zd-bet-foot { flex-wrap: wrap; gap: 8px; align-items: center; }
+  .zd-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border: 1px solid rgb(212 162 76 / 45%);
+    border-radius: 999px;
+    background: rgb(212 162 76 / 12%);
+    color: var(--zd-gold) !important;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .zd-pass-rule { flex: 1 1 auto; color: var(--zd-muted) !important; font-size: 12px; font-style: italic; }
+  .zd-gold-link { min-height: 32px; margin-left: auto; padding: 0 12px; font-size: 13px; }
+  .zd-prompt { font-size: 15px !important; }
+  .zd-choices { gap: 8px; }
+  .zd-choices button { min-height: 34px; padding: 4px 10px; font-size: 13px !important; }
+  .zd-tot-option { min-height: 0; padding: 9px 10px 10px; gap: 7px; }
+  .zd-tot-name b { font-size: 15px; }
+  .zd-tot-name small { font-size: 11.5px; }
+  .zd-tot-face { flex: none; }
+}

@@ -57,7 +57,7 @@ import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import { useResearchPins } from "./zone-sheet-pins";
-import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader } from "./zone2/zone-daily";
+import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader, type BetOfDay, type ThisOrThat, type Trivia } from "./zone2/zone-daily";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard, type DealerPost } from "@/lib/dealer-post";
@@ -839,7 +839,16 @@ function AuthorTag({
   );
 }
 
-export default function CommunityFeed({ experience = "legacy", basePath = "/community" }: { experience?: "legacy" | "zone2"; basePath?: string } = {}) {
+export default function CommunityFeed({
+  experience = "legacy",
+  basePath = "/community",
+  fixtureDaily,
+}: {
+  experience?: "legacy" | "zone2";
+  basePath?: string;
+  /** Local design review only (/design-preview/zone-live): fictional daily cards. */
+  fixtureDaily?: { pick: BetOfDay; trivia: Trivia; poll: ThisOrThat };
+} = {}) {
   const viewer = useViewerIdentity();
   const socialReady = !combinedViewer || viewer.capabilities.social;
   const zone2 = experience === "zone2";
@@ -1712,16 +1721,16 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
-            {/* Zone order (Mike's mockup, Dec 28): Bet of the Day, This or That, Trivia, the
+            {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, Trivia, This or That, the
                 composer, then the community discussion (no categories or filters). Daily Cards moved into the header sheet, so
                 the inline pinned-research strip is not repeated here. Each daily card renders
                 server state only; until it is bound, Bet of the Day reads PASS and the others
                 are absent. */}
             {zone2 && (
               <div className="zd-daily">
-                <BetOfDayCard pick={botd} />
-                <ThisOrThatCard poll={null} />
-                <TriviaCard trivia={null} />
+                <BetOfDayCard pick={fixtureDaily?.pick ?? botd} />
+                <TriviaCard trivia={fixtureDaily?.trivia ?? null} />
+                <ThisOrThatCard poll={fixtureDaily?.poll ?? null} />
               </div>
             )}
             <form className="zone-composer" onSubmit={post}>

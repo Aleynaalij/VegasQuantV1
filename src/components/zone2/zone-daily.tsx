@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
+import { ArrowRight, BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
+import TeamBadge from "@/components/team-badge";
 import type { ResearchPin } from "@/lib/zone-sheet-pins";
 import "./zone-daily.css";
 
@@ -54,6 +55,8 @@ export type ThisOrThatOption = {
 
 export type ThisOrThat = {
   id: string;
+  /** League of the matchup, for the team emblems beside each player. */
+  sport?: "nba" | "nfl" | null;
   prompt: string;
   options: [ThisOrThatOption, ThisOrThatOption];
   closesAt: string;
@@ -76,6 +79,13 @@ const etTime = (iso: string) => {
   return Number.isFinite(t) ? `${et.format(t)} ET` : null;
 };
 const odds = (p: number) => (p > 0 ? `+${p}` : `${p}`);
+/** "2h 15m" / "40m" until a close time, or null once it has passed. */
+export const closesIn = (iso: string, now: number) => {
+  const mins = Math.ceil((Date.parse(iso) - now) / 60000);
+  if (!Number.isFinite(mins) || mins <= 0) return null;
+  const h = Math.floor(mins / 60);
+  return h ? `${h}h ${mins % 60}m` : `${mins}m`;
+};
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -193,10 +203,7 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
         )}
         <h2 id="zd-bet-title">Bet of the Day</h2>
       </div>
-      <p className="zd-bet-matchup">
-        {pick.matchup}
-        <span className="zd-bet-market"> · {pick.market}</span>
-      </p>
+      <p className="zd-bet-matchup">{pick.matchup}</p>
       <p className="zd-bet-line">
         <b>
           {pick.side}
@@ -209,9 +216,12 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
       <p className="zd-bet-why">{pick.reasoning}</p>
       {pick.caveat && <p className="zd-caveat">{pick.caveat}</p>}
       <div className="zd-bet-foot">
-        {seen && <small className="zd-meta">Price seen {seen}</small>}
+        {/* Mockup: a chip, the pass rule, then View Research. The chip is the price's real
+            observation time; no risk or unit size is shown because no source provides one. */}
+        {seen && <span className="zd-chip">Seen {seen}</span>}
+        <small className="zd-pass-rule">Pass when nothing qualifies</small>
         <Link className="zd-gold-link" href={pick.researchHref}>
-          View Research <span aria-hidden="true">→</span>
+          View Research <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </div>
     </section>
@@ -276,7 +286,7 @@ export function TriviaCard({
       )}
       {!done && !error && (
         <p className="zd-meta zd-foot">
-          Pick one to see the answer{closes ? ` · Closes ${closes}` : ""}
+          Vote to reveal answer{closes ? ` · Closes ${closes}` : ""}
         </p>
       )}
       {done && (
@@ -366,15 +376,22 @@ export function ThisOrThatCard({
               onClick={() => void vote(o.id)}
             >
               <span className="zd-tot-row">
-                <span className="zd-initials" aria-hidden="true">
-                  {initials(o.name)}
-                </span>
+                {state.sport && o.detail ? (
+                  <TeamBadge name={o.detail} abbr={o.detail} sport={state.sport} size={30} className="zd-tot-face" />
+                ) : (
+                  <span className="zd-initials" aria-hidden="true">
+                    {initials(o.name)}
+                  </span>
+                )}
                 <span className="zd-tot-name">
                   <b>
                     {mine && <Check size={13} aria-label="Your pick" />}
-                    {o.name}
+                    {initials(o.name)}
                   </b>
-                  {o.detail && <small>{o.detail}</small>}
+                  <small>
+                    {o.name}
+                    {o.detail ? ` (${o.detail})` : ""}
+                  </small>
                   {o.note && <small className="zd-note">{o.note}</small>}
                 </span>
                 {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
@@ -404,14 +421,14 @@ export function ThisOrThatCard({
             : reveal
               ? total === 0
                 ? "No votes yet."
-                : `${total.toLocaleString("en-US")} ${total === 1 ? "vote" : "votes"}${tie ? " · tied" : ""}${state.mine ? " · your pick is marked" : ""}`
+                : `${total.toLocaleString("en-US")} ${total === 1 ? "vote" : "votes"} cast${tie ? " · tied" : ""}`
               : canVote
                 ? "Vote to see how members split."
                 : closed
                   ? "Voting is closed."
                   : null}
         {state.result ? ` · Result: ${state.result}` : ""}
-        {!closed && closes ? ` · Closes ${closes}` : ""}
+        {!closed && closesIn(state.closesAt, now) ? ` · Closes in ${closesIn(state.closesAt, now)}` : ""}
       </p>
     </section>
   );
