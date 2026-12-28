@@ -1,4 +1,5 @@
 "use client";
+import TeamBadge from "../team-badge";
 import { soccerMatchHref } from "@/lib/soccer-match";
 import type { Competition } from "@/lib/soccer-competitions";
 import Link from "next/link";
@@ -405,7 +406,7 @@ export default function LiveNow({
             }`}
           >
             <span className="live-team">
-              <TeamLogo team={g[side]} />
+              <TeamLogo team={g[side]} sport={sport} />
               <span className="live-name">
                 {soccer ? (
                   <>
@@ -530,23 +531,10 @@ export default function LiveNow({
   );
 }
 
-function TeamLogo({ team }: { team: LiveGame["home"] }) {
-  const [failed, setFailed] = useState(false);
+function TeamLogo({ team, sport }: { team: LiveGame["home"]; sport: ScoreSport }) {
   return (
     <span className="live-logo" aria-hidden="true">
-      {team.logo && !failed ? (
-        <img
-          src={team.logo}
-          alt=""
-          width={28}
-          height={28}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        team.abbreviation.slice(0, 3)
-      )}
+      <TeamBadge name={team.name} abbr={team.abbreviation} sport={sport} size={28} />
     </span>
   );
 }
