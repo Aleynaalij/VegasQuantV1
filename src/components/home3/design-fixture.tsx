@@ -137,7 +137,7 @@ export default function DesignHome({
 }) {
   const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
   // Podcast hero states: no clip (the default until a real one is bound) or a synthetic test clip.
-  // The synthetic media is served only by the UI smoke; elsewhere it fails to load and hides.
+  // The synthetic media is served only by the UI smoke; elsewhere it fails to load with a stable frame.
   const [clipOn, setClipOn] = useState(false);
   const rows: BoardRow[] = useMemo(() => {
     if (!burgundyPreview || phase === "live")
@@ -202,6 +202,8 @@ export default function DesignHome({
                 src: "/design-preview/fixtures/podcast-synthetic.webm",
                 captionsSrc: "/design-preview/fixtures/podcast-synthetic.vtt",
                 durationSec: 8,
+                creatorName: "Synthetic creator",
+                autoplay: true,
                 title: "Synthetic test clip · not a real episode",
                 episodeHref: "#synthetic-episode",
               }
@@ -222,3 +224,4 @@ export default function DesignHome({
     </Shell>
   );
 }
+

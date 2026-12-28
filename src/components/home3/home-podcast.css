@@ -33,7 +33,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
 .home3.hp .hp-frame {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   border-radius: 22px;
   border: 1px solid rgb(229 184 92 / 38%);
   background: radial-gradient(ellipse at 50% 30%, #3a1b27, #140a0e 72%);
@@ -42,7 +42,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   cursor: pointer;
 }
 .home3.hp .hp-frame video::cue {
@@ -92,7 +92,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
   transition: opacity 0.2s;
 }
 .home3.hp .hp-play svg { fill: currentColor; }
-.home3.hp .hp-play[data-playing] { opacity: 0; }
+.home3.hp .hp-play[data-playing] { opacity:.92; inset:8px 58px auto auto; margin:0; width:44px; height:44px; box-shadow:none; }
 .home3.hp .hp-frame:hover .hp-play[data-playing],
 .home3.hp .hp-play[data-playing]:focus-visible { opacity: 0.92; }
 .home3.hp .hp-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
@@ -334,3 +334,10 @@ html[data-theme] body .shell.screen-lobby main .home3.hp {
   .hr-streaks { display: block; }
   .hl-card { width: min(82%, 300px); }
 }
+
+
+.home3.hp .hp-sound { position:absolute; top:8px; right:8px; z-index:3; width:44px; height:44px; display:grid; place-items:center; border:1px solid rgb(229 184 92 / 38%); border-radius:50%; background:#140a0ebf; color:#f5f1f3; cursor:pointer; }
+.home3.hp .hp-sound:focus-visible {outline:2px solid #fff;outline-offset:-2px;}
+.home3.hp .hp-media-status { position:absolute; inset:0; display:grid; place-items:center; padding:20px; color:var(--hp-muted); text-align:center; }
+.home3.hp .hp-playback-note {position:absolute; bottom:35px; inset-inline:12px; text-align:center; background:#140a0ecc; color:#f5f1f3; font-size:11px; border-radius:8px; padding:4px; z-index:3;}
+@media(prefers-reduced-motion:reduce){.home3.hp .hp-play{transition:none;}}

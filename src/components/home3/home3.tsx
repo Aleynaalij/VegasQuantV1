@@ -60,6 +60,7 @@ import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import PodcastHero, { type PodcastClip } from "./podcast-hero";
+import { currentHomePodcast, podcastHeroProps } from "@/lib/home-podcast-contract";
 import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
 import "./home3.css";
 import "./home-redesign.css";
@@ -1968,6 +1969,7 @@ export default function Home3({
   const clientSports = ["nba", "nhl", "ncaab"] as const;
   return (
     <Home3View
+      clip={podcastHeroProps(currentHomePodcast())}
       now={now}
       prices={prices}
       dayLabel={day.label}
@@ -1997,3 +1999,4 @@ export default function Home3({
     />
   );
 }
+
