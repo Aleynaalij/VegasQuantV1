@@ -105,17 +105,20 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
   );
 });
 
-test("Zone2 opens on All / Dealer / Members / Following filters with no search box", () => {
+test("Zone2 opens on All / Dealer / Members filters with no search box", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
-  assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
+  assert.match(source, /\["All", !dealerOnly && !membersOnly, "all"\]/);
   assert.match(source, /\["Members", membersOnly, "members"\]/);
-  // Filters lead the signed-in Zone2 page, ahead of the composer; legacy keeps its old spot.
-  // Research pins may sit between filters and composer, never in Members or Following.
-  assert.match(source, /<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\)\}\s*(?:\{zone2 &&\s*\(sport === "all" \|\| sport === "nba" \|\| sport === "nhl"\) &&\s*!followingOnly &&\s*!membersOnly && <ZoneSheetPins uid=\{uid\} sport=\{sport\} \/>\}\s*)?<form className="zone-composer"/);
-  assert.match(source, /\{!zone2 && feedTabs\}/);
+  // Zone order (Mike/Elo, Dec 28): the daily cards, then the composer, then the feed filters and
+  // the feed. Daily Cards live in the header sheet, so no pinned strip repeats them.
+  assert.match(source, /<div className="zd-daily">\s*<ZoneFeaturedCards key=\{uid\} uid=\{uid\} enabled=\{socialReady\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  assert.match(source, /\{zone2 \? \(\s*<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/);
+  assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('<div className="zx-top">'));
+  assert.doesNotMatch(source, /<ZoneSheetPins|memberProfileLink|member_follows|\["Following"/);
+  assert.match(source, /p_following: false/);
   // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
-  assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
+  assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: zone2 \? 60 : 1 \}\)/);
   assert.match(source, /p\.user_id !== dealerId/);
   // Paging counts what the server returned, so hiding Dealer posts never removes "Load more".
   assert.match(source, /setFetched\(\(\(r\.data \|\| \[\]\) as Post\[\]\)\.length\)/);

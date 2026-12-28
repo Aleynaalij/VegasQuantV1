@@ -101,12 +101,12 @@ html[data-theme][data-theme]
     gap: 8px;
     flex-wrap: wrap;
   }
-  & .dc-head > a {
+  & .dc-head > .dc-author {
     display: flex;
     align-items: center;
     gap: 9px;
   }
-  & .dc-head > a > span {
+  & .dc-head > .dc-author > span:first-child {
     display: grid;
     place-items: center;
     width: 46px;
@@ -456,13 +456,13 @@ html[data-theme][data-theme]
   .zone-feed .dealer-shell .dc .dc-head strong {
     font-size: 14px;
   }
-  .zone-feed .dealer-shell .dc .dc-head > a > span {
+  .zone-feed .dealer-shell .dc .dc-head > .dc-author > span:first-child {
     width: 34px;
   }
   .zone-feed .dealer-shell .dc .dc-head .vq-mark {
     width: 26px;
   }
-  .zone-feed .dealer-shell .dc .dc-head > a {
+  .zone-feed .dealer-shell .dc .dc-head > .dc-author {
     gap: 6px;
   }
   .zone-feed .dealer-shell .dc .dc-grid [role="listitem"] {

@@ -1,0 +1,329 @@
+/* The Zone's daily layer (Mike/Elo design contract, Dec 28). Tokens: surfaces #1C1015/#22131A,
+   hero tint #13221D → #1A1216, hairline rgba(255,224,232,.10), ivory #F5F1F3, muted #A998A0,
+   gold for identity and CTAs, emerald for verified/selected, rose only for the second poll bar. */
+
+html[data-theme="dark"] body .shell.screen-community:has(.zone2-experience) {
+  background: radial-gradient(ellipse 95% 520px at 50% 0, #241219, transparent),
+    linear-gradient(#241219, #140a0e 45%, #0e070a) !important;
+}
+
+html[data-theme] body .zone-feed.zone2-experience {
+  --zd-ivory: #f5f1f3;
+  --zd-muted: #a998a0;
+  --zd-gold: #e5b85c;
+  --zd-gold-deep: #d4a24c;
+  --zd-emerald: #34d399;
+  --zd-rose: #f43f5e;
+  --zd-surface: #1c1015;
+  --zd-surface-2: #22131a;
+  --zd-line: rgb(255 224 232 / 10%);
+}
+html[data-theme] .zone2-experience :is(.zd-head, .zd-card, .zd-sheet) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Header ---------- */
+html[data-theme] .zone2-experience .zd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 14px 0 12px;
+  h1 {
+    margin: 0;
+    color: var(--zd-ivory) !important;
+    font: 700 24px / 1.15 var(--font-body);
+    letter-spacing: -0.01em;
+  }
+}
+html[data-theme] .zone2-experience .zd-cards-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(229 184 92 / 55%);
+  border-radius: 999px;
+  background: #2e2113;
+  color: #f7dc9c !important;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  small {
+    min-width: 18px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--zd-gold) !important;
+    color: #140a0e !important;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+  }
+  &:focus-visible { outline: 3px solid var(--zd-gold); outline-offset: 2px; }
+}
+
+/* ---------- Daily Cards sheet ---------- */
+.zd-sheet {
+  width: min(430px, 100vw);
+  max-height: min(78vh, 640px);
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid rgb(255 224 232 / 12%);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: #1c1015;
+  color: #f5f1f3;
+  overflow: hidden;
+}
+.zd-sheet[open] { display: flex; flex-direction: column; }
+.zd-sheet::backdrop { background: rgb(8 4 6 / 70%); }
+@media (min-width: 760px) {
+  .zd-sheet { margin: auto; border-radius: 20px; border-bottom: 1px solid rgb(255 224 232 / 12%); }
+}
+.zd-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid rgb(255 224 232 / 10%);
+}
+html[data-theme] .zd-sheet h2 {
+  margin: 0;
+  color: #e5b85c !important;
+  font: 800 16px / 1.2 var(--font-body);
+}
+.zd-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 6%);
+  color: #f5f1f3;
+  cursor: pointer;
+}
+.zd-sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  section + section { margin-top: 12px; }
+  ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  a {
+    display: grid;
+    gap: 2px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid rgb(255 224 232 / 10%);
+    border-radius: 12px;
+    background: #22131a;
+    color: #f5f1f3 !important;
+    text-decoration: none;
+  }
+  a:focus-visible { outline: 3px solid #e5b85c; outline-offset: 1px; }
+  small { color: #a998a0; font-size: 12px; }
+}
+html[data-theme] .zd-sheet h3 {
+  margin: 8px 0 6px;
+  color: #a998a0 !important;
+  font: 700 11px / 1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.zd-quiet { margin: 12px 0; color: #a998a0; font-size: 14px; }
+
+/* ---------- Cards ---------- */
+html[data-theme] .zone2-experience .zd-card {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid var(--zd-line);
+  border-radius: 18px;
+  background: var(--zd-surface);
+  color: var(--zd-ivory);
+  h2 {
+    margin: 0;
+    color: var(--zd-gold) !important;
+    font: 800 12px / 1.2 var(--font-body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  p { margin: 0; color: var(--zd-ivory); }
+}
+.zone2-experience .zd-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html[data-theme] .zone2-experience .zd-meta { color: var(--zd-muted) !important; font-size: 12px; }
+html[data-theme] .zone2-experience .zd-prompt { font-size: 15px; font-weight: 700; line-height: 1.35; }
+
+/* Bet of the Day: the compact hero card. */
+html[data-theme] .zone2-experience .zd-bet {
+  border-radius: 21px;
+  background: linear-gradient(135deg, #13221d, #1a1216 70%);
+}
+html[data-theme] .zone2-experience .zd-pass {
+  background: var(--zd-surface);
+  p { color: var(--zd-muted); font-size: 13px; }
+}
+.zone2-experience .zd-pass-tag {
+  padding: 2px 9px;
+  border: 1px solid rgb(255 224 232 / 18%);
+  border-radius: 999px;
+  color: #f5f1f3;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.zone2-experience .zd-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--zd-emerald);
+  font-size: 12px;
+  font-weight: 700;
+}
+html[data-theme] .zone2-experience .zd-bet-matchup { color: var(--zd-muted); font-size: 13px; }
+.zone2-experience .zd-bet-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  b { min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+}
+.zone2-experience .zd-price { flex: none; font-size: 17px; font-weight: 800; white-space: nowrap; }
+html[data-theme] .zone2-experience .zd-bet-why { font-size: 13px; line-height: 1.45; }
+html[data-theme] .zone2-experience .zd-caveat { color: var(--zd-muted); font-size: 12px; }
+html[data-theme] body .zone2-experience .zd-gold-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--zd-gold);
+  color: #140a0e !important;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* Trivia: 2x2 choices that fold to one column on the narrowest phones. */
+.zone2-experience .zd-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 340px) {
+  .zone2-experience .zd-choices { grid-template-columns: minmax(0, 1fr); }
+}
+html[data-theme] .zone2-experience .zd-choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--zd-line);
+  border-radius: 11px;
+  background: var(--zd-surface-2);
+  color: var(--zd-ivory) !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  span {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: rgb(255 255 255 / 7%);
+    color: var(--zd-muted);
+    font-size: 11px;
+  }
+  &:disabled { cursor: default; }
+  &:disabled { opacity: 1 !important; }
+  /* Your pick is marked neutrally: green would read as "right" before the answer is shown. */
+  &[aria-pressed="true"] {
+    border-color: rgb(245 241 243 / 70%) !important;
+    background: #2b1820 !important;
+    color: var(--zd-ivory) !important;
+  }
+  &[data-answer] { border-color: var(--zd-gold) !important; }
+}
+html[data-theme] .zone2-experience .zd-reveal {
+  display: grid;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--zd-line);
+  p { font-size: 13px; line-height: 1.45; }
+  a { color: var(--zd-gold) !important; font-size: 12px; }
+}
+html[data-theme] .zone2-experience .zd-error { color: #fda4af !important; font-size: 13px; }
+
+/* This or That */
+.zone2-experience .zd-tot-options { display: grid; gap: 8px; }
+html[data-theme] .zone2-experience .zd-tot-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--zd-line);
+  border-radius: 12px;
+  background: var(--zd-surface-2);
+  color: var(--zd-ivory) !important;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  &:disabled { cursor: default; opacity: 1 !important; }
+  &[aria-pressed="true"], &[data-mine] {
+    border-color: var(--zd-emerald) !important;
+    background: #12271f !important;
+    color: var(--zd-ivory) !important;
+  }
+}
+.zone2-experience .zd-initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #2b1820;
+  box-shadow: 0 0 0 1px rgb(255 224 232 / 16%);
+  color: #f5f1f3;
+  font-size: 12px;
+  font-weight: 800;
+}
+html[data-theme] .zone2-experience .zd-tot-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  b { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  small { color: #a998a0 !important; font-size: 12px; }
+  .zd-note { color: #fda4af !important; }
+}
+.zone2-experience .zd-tot-pct {
+  flex: none;
+  font-size: 14px;
+  font-weight: 800;
+}
+.zone2-experience .zd-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--zd-rose) var(--zd-pct), transparent var(--zd-pct));
+}
+.zone2-experience .zd-tot-option[data-mine] .zd-bar {
+  background: linear-gradient(90deg, var(--zd-emerald) var(--zd-pct), transparent var(--zd-pct));
+}

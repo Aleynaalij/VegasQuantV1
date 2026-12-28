@@ -4,6 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { zone2Publication } from "@/lib/zone2";
 import { Zone2Publication } from "./zone2-presentation";
+import {
+  BetOfDayCard,
+  ThisOrThatCard,
+  TriviaCard,
+  ZoneDailyHeader,
+  type BetOfDay,
+  type ThisOrThat,
+  type Trivia,
+} from "./zone-daily";
+import type { ResearchPin } from "@/lib/zone-sheet-pins";
 import "@/app/zone-feed.css";
 
 const posts = [
@@ -24,6 +34,111 @@ const posts = [
   },
 ];
 
+// Fictional daily-layer fixtures. Names, prices and votes are invented for layout only.
+const AT = new Date(Date.UTC(2026, 11, 8, 18, 5)).toISOString();
+const LATER = new Date(Date.now() + 5 * 3600000).toISOString();
+const PINS: ResearchPin[] = [
+  { label: "3PT Volume", detail: "NBA · TheDealer", href: "/community?sport=nba&post=demo-volume" },
+  { label: "AAA @ BBB", detail: "NBA · 7:30 PM ET", href: "/nba/matchup-sheet/demo-sheet" },
+  { label: "NHL Cheat Sheet", detail: "Build your own", href: "/nhl?tab=cheat-sheet" },
+  { label: "CCC @ DDD", detail: "Dealer chart", href: "/community?sport=nhl&post=demo-chart" },
+];
+const PICK: BetOfDay = {
+  matchup: "Sample Away @ Sample Home · 7:30 PM ET",
+  market: "points",
+  side: "Fixture Guard over",
+  line: "24.5",
+  price: -112,
+  book: "Sample Book",
+  observedAt: AT,
+  reasoning: "Fictional reasoning: usage rises with the second unit resting, and the line sits below his recent median.",
+  researchHref: "/design-preview/zone#research",
+  verified: false,
+  caveat: null,
+};
+const TRIVIA: Trivia = {
+  id: "demo-trivia",
+  prompt: "Fictional question: which sample team has the longest home win streak this season?",
+  choices: ["Sample Hawks", "Sample Wolves with a much longer name", "Sample Bears", "Sample Owls"],
+  closesAt: LATER,
+};
+const POLL = (over: Partial<ThisOrThat> = {}): ThisOrThat => ({
+  id: "demo-poll",
+  prompt: "Fictional: who has the better night?",
+  options: [
+    { id: "a", name: "Fixture Guard", detail: "Sample Away" },
+    { id: "b", name: "Fixture Forward Longname-Example", detail: "Sample Home" },
+  ],
+  closesAt: LATER,
+  status: "open",
+  ...over,
+});
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function DailyFixture() {
+  const [data, setData] = useState<"empty" | "full">("full");
+  const [fail, setFail] = useState(false);
+  const [poll, setPoll] = useState<"open" | "closed" | "canceled" | "unavailable" | "tie" | "zero">("open");
+  const full = data === "full";
+  const polls: Record<typeof poll, ThisOrThat> = {
+    open: POLL(),
+    closed: POLL({ status: "closed", counts: { a: 1240, b: 860 }, result: "Fixture Guard" }),
+    canceled: POLL({ status: "canceled" }),
+    unavailable: POLL({ options: [{ id: "a", name: "Fixture Guard", detail: "Sample Away" }, { id: "b", name: "Fixture Forward Longname-Example", detail: "Sample Home", unavailable: true, note: "Reported out" }] }),
+    tie: POLL({ mine: "a", counts: { a: 50, b: 50 } }),
+    zero: POLL({ status: "closed", counts: { a: 0, b: 0 } }),
+  };
+  return (
+    <>
+      <div className="zone2-fixture-controls" role="group" aria-label="Daily fixture">
+        {(["full", "empty"] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={data === v} onClick={() => setData(v)}>
+            {v} data
+          </button>
+        ))}
+        <button type="button" aria-pressed={fail} onClick={() => setFail(!fail)}>
+          failing saves
+        </button>
+        {(Object.keys(polls) as (typeof poll)[]).map((v) => (
+          <button key={v} type="button" aria-pressed={poll === v} onClick={() => setPoll(v)}>
+            poll {v}
+          </button>
+        ))}
+      </div>
+      <ZoneDailyHeader pins={full ? PINS : []} />
+      <div className="zd-daily">
+        <BetOfDayCard pick={full ? PICK : null} />
+        <TriviaCard
+          key={`t-${data}-${fail}`}
+          trivia={full ? TRIVIA : null}
+          onAnswer={async (_id, choice) => {
+            await wait(150);
+            if (fail) throw new Error("fixture failure");
+            return {
+              ...TRIVIA,
+              answered: {
+                choice,
+                correct: 2,
+                explanation: "Fictional explanation shown only after answering.",
+                source: { label: "Sample source", href: "https://example.com/fixture" },
+              },
+            };
+          }}
+        />
+        <ThisOrThatCard
+          key={`p-${data}-${poll}-${fail}`}
+          poll={full ? polls[poll] : null}
+          onVote={async (_id, option) => {
+            await wait(150);
+            if (fail) throw new Error("fixture failure");
+            return { ...polls.open, mine: option, counts: { a: 7, b: 5 } };
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
 export default function ZoneDesignFixture() {
   // The live Zone's quick filters, applied to the fictional posts (no data requests).
   const [view, setView] = useState<"all" | "dealer" | "members">("all");
@@ -36,10 +151,7 @@ export default function ZoneDesignFixture() {
   return (
     <main className="community-feed zone-feed zone2-experience zone2-design-fixture">
       <p>Local design fixture · fictional publications · no data requests</p>
-      <header className="zone-head">
-        <h1>The Zone</h1>
-        <p>Research first. Conversation in context.</p>
-      </header>
+      <DailyFixture />
       <div className="zone-tabs" role="group" aria-label="Feed">
         {(
           [

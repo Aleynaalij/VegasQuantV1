@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, type ReactNode, type CSSProperties } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -460,14 +460,10 @@ export function DealerTicketCard({
 export function DealerPostCard({
   card,
   post,
-  profileHref,
-  follow,
   ...actions
 }: {
   card: DealerPostCardProps;
   post: DealerPost;
-  profileHref: string;
-  follow: ReactNode;
 } & Actions) {
   const update = card.variant === "pick_update",
     ticket = card.variant === "ticket";
@@ -484,11 +480,11 @@ export function DealerPostCard({
   return (
     <div className={"dc " + card.variant}>
       <div className="dc-head">
-        <a href={profileHref}>
+        <span className="dc-author">
           <span>
             <BrandMark />
           </span>
-          <div>
+          <span className="dc-author-text">
             <strong>
               TheDealer{" "}
               {update && (
@@ -511,8 +507,8 @@ export function DealerPostCard({
                 "Verified VQ Analyst"
               )}
             </small>
-          </div>
-        </a>
+          </span>
+        </span>
         <div>
           <b>
             {update ? (
@@ -550,14 +546,13 @@ export function DealerPostCard({
         </div>
       </div>
       {ticket && <h2>{post.title.split(" · Week ")[0]}</h2>}
-      {(!update || follow) && (
+      {!update && (
         <div className="dc-stamp">
           {!update && (
             <time dateTime={post.created_at}>
               Published {dealerTime(post.created_at)}
             </time>
           )}
-          {follow}
         </div>
       )}
       {update ? (
@@ -583,3 +578,4 @@ export function DealerPostCard({
     </div>
   );
 }
+
