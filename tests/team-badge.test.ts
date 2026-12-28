@@ -9,6 +9,23 @@ test("emblem keys are canonical per sport and identifier, and unknown teams get 
   assert.notEqual(emblemKey("Boston", "BOS", "nba"), emblemKey("Boston", "BOS", "nhl"));
   assert.equal(emblemKey("Western Illinois", null, "ncaab"), "ncaab:WESTERNILLINOIS");
   for (const unknown of ["", "TBD", "tba", "Unknown", "To Be Determined"]) assert.equal(emblemKey(unknown, null, "nfl"), null);
+  // A placeholder abbreviation is unknown too, whatever the name says.
+  assert.equal(emblemKey("To Be Determined", "TBD", "nfl"), null);
+  assert.equal(emblemKey("TBD", "UNK", "nhl"), null);
+  // A real name with a placeholder abbreviation falls back to the name.
+  assert.equal(emblemKey("Boston", "TBD", "nba"), "nba:BOSTON");
+});
+
+test("a stable provider ID keeps one emblem however the team is spelled", () => {
+  const spellings = [["Boston Celtics", "BOS"], ["Boston Celtics", null], ["Celtics", "BOS"]] as const;
+  const keys = new Set(spellings.map(([n, a]) => emblemKey(n, a, "nba", 1610612738)));
+  assert.deepEqual([...keys], ["nba:id:1610612738"]);
+  // Same ID number in another league is another team.
+  assert.notEqual(emblemKey("Boston", "BOS", "nhl", 1610612738), emblemKey("Boston", "BOS", "nba", 1610612738));
+  // Without an ID, name-only and abbreviation keys differ: callers with an ID should pass it.
+  assert.notEqual(emblemKey("Boston Celtics", null, "nba"), emblemKey("Boston Celtics", "BOS", "nba"));
+  // A placeholder ID is ignored.
+  assert.equal(emblemKey("Boston Celtics", "BOS", "nba", "UNK"), "nba:BOS");
 });
 
 test("the same team always gets the same emblem; different teams spread across the set", () => {

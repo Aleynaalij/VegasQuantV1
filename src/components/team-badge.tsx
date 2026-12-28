@@ -29,23 +29,35 @@ export function badgeText(name: string, abbr?: string | null) {
     .toUpperCase();
 }
 
-const UNKNOWN = /^(tbd|tba|unknown|to be (determined|announced))$/i;
+const UNKNOWN = /^(tbd|tba|unk|unknown|n\/?a|to be (determined|announced))$/i;
 
-/** The canonical key an emblem is derived from; null when the team is not identified. */
+/**
+ * The canonical key an emblem is derived from; null when the team is not identified.
+ *
+ * A stable provider team ID wins when the caller has one ("nba:id:1610612738"), so a team keeps
+ * one emblem however its name or abbreviation is spelled on a given screen. Without an ID the
+ * key falls back to the abbreviation, then the name. TBD/TBA/UNK placeholders, in either field,
+ * are unknown and get the neutral emblem.
+ */
 export function emblemKey(
   name: string | null | undefined,
   abbr?: string | null,
   sport?: string | null,
+  id?: string | number | null,
 ): string | null {
+  const league = (sport || "any").toLowerCase();
   const n = name?.trim() ?? "";
   const a = abbr?.trim() ?? "";
-  if ((!n || UNKNOWN.test(n)) && !a) return null;
-  const who = (a || n)
+  const known = (v: string) => !!v && !UNKNOWN.test(v);
+  if (!known(n) && !known(a)) return null;
+  const stable = id == null ? "" : String(id).trim();
+  if (stable && known(stable)) return `${league}:id:${stable}`;
+  const who = (known(a) ? a : n)
     .normalize("NFKD")
     .replace(/[^A-Za-z0-9]/g, "")
     .toUpperCase();
   if (!who) return null;
-  return `${(sport || "any").toLowerCase()}:${who}`;
+  return `${league}:${who}`;
 }
 
 /** FNV-1a, 32-bit: small, stable and well spread for short keys. */
@@ -141,15 +153,18 @@ export default function TeamBadge({
   name,
   abbr,
   sport,
+  teamId,
   size = 40,
 }: {
   name: string;
   abbr?: string | null;
   /** The team's league, so the same abbreviation in two sports gets two emblems. */
   sport?: string | null;
+  /** The provider's stable team ID, when known: the emblem then never depends on spelling. */
+  teamId?: string | number | null;
   size?: number;
 }) {
-  const key = emblemKey(name, abbr, sport);
+  const key = emblemKey(name, abbr, sport, teamId);
   if (!key) {
     // Genuinely unknown: the neutral VQ emblem, never an invented identity.
     return (
@@ -168,7 +183,7 @@ export default function TeamBadge({
       </svg>
     );
   }
-  const text = badgeText(name, abbr);
+  const text = badgeText(name, abbr && !UNKNOWN.test(abbr.trim()) ? abbr : null);
   const { palette, shape, motif } = emblemFor(key);
   const [field, accent, ink] = palette;
   const clip = `vqe-${hash(key).toString(36)}`;
