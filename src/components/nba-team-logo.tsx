@@ -1,7 +1,6 @@
-"use client";
-import { useEffect, useRef, useState } from "react";
-import { nbaLogoCode, nbaNickname } from "@/lib/nba-home";
-/** ESPN NBA team logo from the ESPN abbreviation stored on nba_games; text fallback like TeamLogo. */
+import TeamBadge from "./team-badge";
+
+/** An NBA team's mark: the original VQ emblem from the abbreviation stored on nba_games. */
 export default function NbaTeamLogo({
   team,
   abbreviation,
@@ -11,33 +10,6 @@ export default function NbaTeamLogo({
   abbreviation: string | null;
   size?: number;
 }) {
-  const [failedCode, setFailedCode] = useState<string | null>(null);
-  const code = nbaLogoCode(abbreviation);
-  const img = useRef<HTMLImageElement>(null);
-  // An image that failed before hydration never fires onError; catch it here.
-  useEffect(() => {
-    const el = img.current;
-    if (code && el?.complete && el.naturalWidth === 0) setFailedCode(code);
-  }, [code]);
-  return code && failedCode !== code ? (
-    <img
-      ref={img}
-      className="team-logo"
-      src={`https://a.espncdn.com/i/teamlogos/nba/500/${code}.png`}
-      alt=""
-      aria-hidden="true"
-      width={size}
-      height={size}
-      loading="lazy"
-      onError={() => setFailedCode(code)}
-    />
-  ) : (
-    <span
-      className="team-logo team-logo-fallback"
-      aria-hidden="true"
-      style={{ width: size, height: size }}
-    >
-      {(abbreviation || nbaNickname(team)).slice(0, 4).toUpperCase()}
-    </span>
-  );
+  return <TeamBadge name={team} abbr={abbreviation} sport="nba" size={size} className="team-logo" />;
 }
+

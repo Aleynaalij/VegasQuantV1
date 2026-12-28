@@ -258,22 +258,17 @@ try {
       const badges = match.locator(".soccer-crest");
       await match.scrollIntoViewIfNeeded();
       assert.equal(await badges.count(), 2);
-      for (const [i, club] of [homeClub, awayClub].entries()) {
-        const img = badges.nth(i).locator("img");
-        assert.equal(await img.getAttribute("src"), `https://a.espncdn.com/i/teamlogos/soccer/500/${club}.png`);
-        await img.evaluate((el) => el.decode());
+      // Club marks are original VQ emblems keyed by the club's ESPN team ID: no crest image at all.
+      for (const club of [homeClub, awayClub]) {
+        assert.equal(await match.locator(`.soccer-crest svg[data-emblem="soccer:espn:${club}"]`).count(), 1);
       }
+      assert.equal(await badges.locator("img").count(), 0);
+      assert.deepEqual(images.filter((u) => u.includes("/teamlogos/")), [], "no club crest is fetched");
       const motion = () => match.evaluate((el) => getComputedStyle(el).animationName);
       assert.equal(await motion(), "none");
       await p.emulateMedia({ reducedMotion: "no-preference" });
       assert.equal(await motion(), "desk-in");
       await p.emulateMedia({ reducedMotion: "reduce" });
-      if (!access) {
-        await badges.first().locator("img").dispatchEvent("error");
-        await badges.first().locator("img").waitFor({ state: "detached" });
-        assert.equal(await badges.first().innerText(), game.home.abbreviation.slice(0, 3));
-        assert.equal(await badges.last().locator("img").count(), 1);
-      }
       const cards = p.locator(".sr-card");
       if (access) {
         await cards.first().waitFor();
@@ -297,10 +292,11 @@ try {
         const second = cards.nth(1);
         assert.match(await second.innerText(), new RegExp(noPhoto));
         assert.equal(await second.locator(".nr-face").count(), 0);
-        // No headshot, club known: crest on a club-colour backdrop with the shirt name.
-        assert.match(
-          await second.locator(".sr-kit img").getAttribute("src"),
-          new RegExp(`/teamlogos/soccer/500/${awayClub}\\.png$`),
+        // No headshot, club known: the club's VQ emblem on a club-colour backdrop with the shirt name.
+        assert.equal(await second.locator(".sr-kit img").count(), 0);
+        assert.equal(
+          await second.locator(".sr-kit svg.vq-team-badge").getAttribute("data-emblem"),
+          `soccer:espn:${awayClub}`,
         );
         assert.equal(
           await second
@@ -316,7 +312,7 @@ try {
         assert.match(await third.innerText(), new RegExp(unknown));
         assert.equal(await third.locator("img").count(), 0);
         assert.equal(await third.locator(".sr-crest > span").innerText(), "FS");
-        await p.getByText(/Player photos and club crests: ESPN/).waitFor();
+        await p.getByText(/Player photos: ESPN\. Club marks are original VQ emblems\./).waitFor();
         assert.ok(quoteReads >= 1);
         // Match lines: the best price per outcome across books, FanDuel's old snapshot included.
         const three = await p.locator(".soccer-three").innerText();
@@ -327,7 +323,7 @@ try {
           /Over 2\.5[\s\S]*-135[\s\S]*DraftKings[\s\S]*Under 2\.5[\s\S]*\+105[\s\S]*DraftKings/,
         );
         assert.equal(await p.getByText("No recent quote").count(), 0);
-        // Prop rows: photo, crest or initials, and the book line on one line.
+        // Prop rows: photo or initials (never a club crest), and the book line on one line.
         assert.equal(historyReads,0);
         await p.locator("details.soccer-props summary").click();
         const form=p.locator(".soccer-prop-list").first().getByRole("button",{name:/L5 · 2\/5 hit/}).first();
@@ -342,7 +338,7 @@ try {
         assert.equal(await rows.count(), 3);
         assert.deepEqual(
           await rows.locator(".sr-avatar").evaluateAll((a) => a.map((e) => e.dataset.kind)),
-          ["photo", "crest", "initials"],
+          ["photo", "initials", "initials"],
         );
         for (const h of await rows
           .locator(".soccer-prop-who > small")
@@ -388,10 +384,11 @@ try {
       console.log(
         `PASS soccer player cards ${width}px ${access ? "member" : "no access"}: ` +
           (access
-            ? "best price across books, shots line, headshot, crest fallback, initials when club unknown"
+            ? "best price across books, shots line, headshot, club emblem fallback, initials when club unknown"
             : "no cards and no price read"),
       );
     }
 } finally {
   await browser.close();
 }
+

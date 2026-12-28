@@ -469,6 +469,10 @@ function OrdinaryMembership() {
           <Link href="#notification-settings">
             Alerts<small>Update preferences</small>
           </Link>
+          {/* Lays left the bottom tabs (Mike, Dec 28); saved and tailed slips stay one tap away here. */}
+          <Link href="/parlays">
+            Your lays<small>Saved, built &amp; tailed</small>
+          </Link>
         </nav>
       )}
       {notice && (

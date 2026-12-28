@@ -10,6 +10,8 @@ export type TonightGame = {
   awayAbbr?: string;
   awayId?: string;
   home: string;
+  homeAbbr?: string;
+  homeId?: string;
   start: string; // scheduled start, ISO
   tbd: boolean;
   status: string | null; // provider status, as reported
@@ -103,6 +105,8 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
       sport, id: str(g.id), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
       ...(str(away.abbreviation) && { awayAbbr: str(away.abbreviation) }),
       ...(str(away.provider_id) && { awayId: str(away.provider_id) }),
+      ...(str(home.abbreviation) && { homeAbbr: str(home.abbreviation) }),
+      ...(str(home.provider_id) && { homeId: str(home.provider_id) }),
       start: str(g.start_time), tbd: g.start_time_tbd === true, status: str(g.status) || null, href: gameHubPath(sport, g.slug),
     }];
   });
@@ -114,6 +118,7 @@ export function fromNbaGames(rows: unknown): TonightGame[] {
     slugOk(g.slug) && str(g.id) && str(g.tipoff)
       ? [{ sport: "nba" as const, id: str(g.id), away: str(g.away_team), home: str(g.home_team), start: str(g.tipoff),
           ...(str(g.away_abbreviation) && { awayAbbr: str(g.away_abbreviation) }),
+          ...(str(g.home_abbreviation) && { homeAbbr: str(g.home_abbreviation) }),
           tbd: g.tipoff_tbd === true, status: str(g.status) || null, href: `/nba/games/${g.slug}` }]
       : []);
 }
@@ -126,3 +131,4 @@ export function fromDeskGames(rows: { id: string; slug: string; away_team: strin
       ? [{ sport: "nfl" as const, id: g.id, away: g.away_team, home: g.home_team, start: g.kickoff, tbd: g.kickoff_tbd === true, status: null, href: `/matchups/${g.slug}` }]
       : []);
 }
+

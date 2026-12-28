@@ -1,6 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import sharp from "sharp";
-import { nbaLogoCode } from "./nba-home";
 import { nbaSheetAvailability } from "./nba-matchup-sheet";
 import { propMarkets, type GameLine } from "./nba-sheet-board";
 
@@ -112,30 +110,12 @@ const mean = (values: (number | null)[]) =>
 export const teamMean = (team: Team, stat: Stat) =>
   mean(team.finals.map((g) => g.box[stat]));
 
-async function logo(abbr: string) {
-  if (process.env.VQ_COMBINED_STAGE_BUILD === "1") return null;
-  const code = nbaLogoCode(abbr);
-  if (!code) return null;
-  try {
-    const response = await fetch(
-      `https://a.espncdn.com/i/teamlogos/nba/500/${code}.png`,
-      {
-        redirect: "error",
-        next: { revalidate: 86400 },
-        signal: AbortSignal.timeout(2200),
-      },
-    );
-    if (!response.ok) return null;
-    const bytes = await sharp(Buffer.from(await response.arrayBuffer()), {
-      limitInputPixels: 1_000_000,
-    })
-      .resize(140, 140, { fit: "inside" })
-      .png()
-      .toBuffer();
-    return `data:image/png;base64,${bytes.toString("base64")}`;
-  } catch {
-    return null;
-  }
+/**
+ * Team marks on the sheet are original VQ emblems drawn by the SVG renderer from the team's
+ * abbreviation; no league or team logo is fetched. Kept as a no-op so the sheet shape is stable.
+ */
+async function logo(_abbr: string): Promise<string | null> {
+  return null;
 }
 
 export function readSheetQuote(
@@ -372,3 +352,4 @@ export async function loadNbaMatchupSheet(
     cutoff,
   };
 }
+

@@ -253,26 +253,25 @@ try {
       waitUntil: "networkidle",
     });
     await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
-    const followingTab = page.getByRole("tab", {
-      name: "Following",
-      exact: true,
-    });
-    await followingTab.click();
+    const allTab = page.getByRole("tab", { name: "For you", exact: true });
+    assert.equal(await page.getByRole("tab", {name:"Following",exact:true}).count(),0);
+    assert.equal(await page.getByRole("button", {name:/^Follow(ing)?$/}).count(),0);
+    await allTab.click();
     await page.locator(`#post-${members[0].id}`).waitFor();
-    assert.equal(await followingTab.getAttribute("aria-selected"), "true");
+    assert.equal(await allTab.getAttribute("aria-selected"),"true");
     assert.equal(await tab.getAttribute("aria-selected"), "false");
-    assert.ok(
-      followingReads > 0,
-      "Following uses the normal feed with its server-side follow filter",
-    );
-    assert.equal(await page.locator(`#post-${dealerPosts[0].id}`).count(), 0);
+    assert.equal(followingReads,0,"no following filter requests");
     await page.goBack({ waitUntil: "networkidle" });
     await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
     assert.equal(await tab.getAttribute("aria-selected"), "true");
     assert.equal(await page.locator(`#post-${members[0].id}`).count(), 0);
     await page.goForward({ waitUntil: "networkidle" });
     await page.locator(`#post-${members[0].id}`).waitFor();
-    assert.equal(await followingTab.getAttribute("aria-selected"), "true");
+    assert.equal(await allTab.getAttribute("aria-selected"), "true");
+    await page.goto(base+"/community?view=following",{waitUntil:"networkidle"});
+    await page.locator(`#post-${members[0].id}`).waitFor();
+    assert.equal(await allTab.getAttribute("aria-selected"),"true","legacy following safely opens general feed");
+    assert.equal(followingReads,0);
     await tab.click();
     await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
     assert.ok(
@@ -293,9 +292,10 @@ try {
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log(
-      `PASS ${width}px Dealer feed: originals inline, source-only NBA, plays, pagination, repeat tab, outage/retry, sport, stale response, legacy/deep links, Following, Back/Forward, sign out, overflow.`,
+      `PASS ${width}px Dealer feed: originals inline, source-only NBA, plays, pagination, repeat tab, outage/retry, sport, stale response, legacy/deep links, retired Following, Back/Forward, sign out, overflow.`,
     );
   }
 } finally {
   await browser.close();
 }
+

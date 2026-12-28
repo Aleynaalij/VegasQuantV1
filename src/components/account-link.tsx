@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 type Me = { username: string; avatar: string | null } | null;
-/** Top-bar identity: your photo links to your profile once signed in; otherwise Login. */
+/** Top-bar identity: your photo links to your own Account settings once signed in; otherwise Login. */
 export default function AccountLink() {
   return combinedViewer ? <CombinedAccountLink /> : <OrdinaryAccountLink />;
 }
@@ -16,10 +16,12 @@ function OrdinaryAccountLink() {
   useEffect(() => {
     let active = true;
     let generation = 0;
+    let identity: string | undefined;
     async function load(userId: string | undefined) {
       if (!active) return;
       const request = ++generation;
       setSignedIn(Boolean(userId));
+      if(identity!==userId){identity=userId;setMe(null);setFailedAvatar(null)}
       if (!userId) return setMe(null);
       const { data } = await supabase
         .from("community_profiles")
@@ -48,10 +50,10 @@ function OrdinaryAccountLink() {
   if (signedIn && me)
     return (
       <Link
-        href={`/community/${encodeURIComponent(me.username)}`}
+        href="/membership#community-settings"
         className="admin-link top-profile"
-        aria-label={`Your profile, ${me.username}`}
-        title="Your profile and activity"
+        aria-label={`Your account, ${me.username}`}
+        title="Your account and profile settings"
       >
         {me.avatar && me.avatar !== failedAvatar ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -75,3 +77,4 @@ function OrdinaryAccountLink() {
     </Link>
   );
 }
+

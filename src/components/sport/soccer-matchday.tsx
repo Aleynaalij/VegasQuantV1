@@ -32,7 +32,6 @@ import {
 } from "@/lib/soccer-desk";
 import {
   clubColor,
-  crestUrl,
   soccerCards,
   type SoccerCard,
 } from "@/lib/soccer-player-cards";
@@ -45,6 +44,7 @@ import {
 } from "./epl-player-form";
 import type { Competition } from "@/lib/soccer-competitions";
 import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
+import TeamBadge from "../team-badge";
 import { PlayerAvatar } from "./soccer-player-rail";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
 import { SLIP_MAX, slipFull, hasLeg } from "@/lib/lay-slip";
@@ -75,30 +75,19 @@ function Crest({
   team: SportGame["home"];
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
-  const src =
-    team.id === `soccer:espn:${team.provider_id}`
-      ? crestUrl(team.provider_id)
-      : null;
   return (
     <span
       className="sd-crest"
       style={{ "--s": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          width={size}
-          height={size}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        abbr(team).slice(0, 3)
-      )}
+      <TeamBadge
+        name={team.name}
+        abbr={abbr(team)}
+        sport="soccer"
+        espnId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
+        size={size}
+      />
     </span>
   );
 }
@@ -901,7 +890,7 @@ function PropCard({
     : `${abbr(game.home)} v ${abbr(game.away)}`;
   return (
     <li className="sd-prop">
-      <PlayerAvatar player={c.player} photo={c.photo} crest={c.crest} />
+      <PlayerAvatar player={c.player} photo={c.photo} />
       <div className="sd-prop-body">
         <div className="sd-prop-head">
           <p className="sd-prop-name">
@@ -1096,3 +1085,4 @@ function AddToSlip({
     </button>
   );
 }
+

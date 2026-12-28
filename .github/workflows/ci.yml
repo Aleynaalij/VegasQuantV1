@@ -78,9 +78,11 @@ jobs:
           node scripts/ui-smoke/auth-flows.mjs
           node scripts/ui-smoke/save-share-recovery.mjs
           node scripts/ui-smoke/records-membership.mjs
+          node scripts/ui-smoke/notifications.mjs
       - name: Verify Burgundy NFL weather filters on phone and desktop
         env:
           VQ_BURGUNDY_PREVIEW: "1"
+          VQ_DESIGN_FIXTURES: "1"
           LIVE_SCORES_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NFL_WEATHER_SMOKE: "1"
@@ -102,6 +104,9 @@ jobs:
           node scripts/ui-smoke/nfl-game.mjs
           node scripts/ui-smoke/nfl-weather-tile.mjs
           node scripts/ui-smoke/nfl-today-chip.mjs
+          node scripts/ui-smoke/home-podcast-first.mjs
+          node scripts/ui-smoke/zone-daily-first.mjs
+          node scripts/ui-smoke/desk-shell-polish.mjs
       - name: Verify production owner preview stays dark
         run: bash scripts/ui-smoke/production-owner-dark.sh
       - name: Save NHL chart phone and desktop previews

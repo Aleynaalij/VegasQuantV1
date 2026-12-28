@@ -10,7 +10,7 @@ const browser = await pw.chromium.launch({
 const uid = "00000000-0000-4000-8000-000000000001",
   post = "00000000-0000-4000-8000-000000000004",
   comment = "00000000-0000-4000-8000-000000000005";
-for (const width of [390, 1280]) {
+for (const width of [390, 430, 1440]) {
   const ctx = await browser.newContext({ viewport: { width, height: 950 } });
   await ctx.addInitScript((uid) => {
     localStorage.setItem(
@@ -100,45 +100,42 @@ for (const width of [390, 1280]) {
     }
     return r.fulfill({ json: prefs });
   });
-  await ctx.route("**/rest/v1/rpc/notification_counts", (r) =>
-    r.fulfill({
-      json: {
-        unread: rows.filter((n) => !n.read_at).length,
-        unviewed: rows.filter((n) => !n.viewed_at).length,
-        messages: 0,
-      },
-    }),
-  );
-  await ctx.route("**/rest/v1/rpc/notification_inbox", (r) => {
-    const p = r.request().postDataJSON();
-    return r.fulfill({
-      json: {
-        items: rows.filter(
-          (n) =>
-            (!p.p_type || n.type === p.p_type) &&
-            (!p.p_unread || !n.read_at) &&
-            (!p.p_search ||
-              (n.actor_name + " " + n.message)
-                .toLowerCase()
-                .includes(p.p_search.toLowerCase())),
-        ),
-        snapshot_at: new Date().toISOString(),
-      },
-    });
+  const originalRows=rows.map(n=>({...n}));
+  // 154 unread and a read row: clear must cover records beyond the first 40.
+  for(let i=0;i<153;i++)rows.push({...rows[1],id:`00000000-0000-4000-8000-${String(i+100).padStart(12,"0")}`,
+    actor_name:"Fixture older activity",actor_names:["Fixture older activity"],event_count:1,
+    updated_at:new Date(Date.now()-60000*(i+1)).toISOString(),read_at:i===152?new Date().toISOString():null});
+  const snapshots=new Map();let sequence=0,failNext=false,arriveOnClear=false,readMode="v1",legacyCalls=0,unexpectedV1=0;
+  const counts=()=>({unread:rows.filter(n=>!n.read_at).length,unviewed:rows.filter(n=>!n.viewed_at).length,messages:0});
+  await ctx.route("**/rest/v1/rpc/notification_drawer_counts_v1",r=>readMode==="v1"?r.fulfill({json:counts()}):r.fulfill({status:readMode==="missing"?404:403,json:{code:readMode==="missing"?"PGRST202":"42501",message:"synthetic unavailable"}}));
+  await ctx.route("**/rest/v1/rpc/notification_counts",r=>{legacyCalls++;return r.fulfill({json:counts()})});
+  await ctx.route("**/rest/v1/rpc/notification_inbox",r=>r.fulfill({json:{items:rows,snapshot_at:new Date().toISOString()}}));
+  await ctx.route("**/rest/v1/rpc/notification_drawer_page_v1",r=>{
+    if(readMode!=="v1"){unexpectedV1++;return r.fulfill({status:403,json:{message:"unexpected v1 page/action"}})}
+    const p=r.request().postDataJSON();
+    const token=p.p_token||`00000000-0000-4000-8000-${String(++sequence+10000).padStart(12,"0")}`;
+    if(!p.p_token)snapshots.set(token,new Map(rows.map(n=>[n.id,n.updated_at])));
+    const snap=snapshots.get(token);
+    if(!snap)return r.fulfill({status:400,json:{message:"snapshot expired"}});
+    const visible=rows.filter(n=>snap.get(n.id)===n.updated_at).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)||b.id.localeCompare(a.id))
+      .filter(n=>!p.p_before||n.updated_at<p.p_before||(n.updated_at===p.p_before&&n.id<p.p_id));
+    return r.fulfill({json:{items:visible.slice(0,40),snapshot:token,snapshot_at:new Date().toISOString(),counts:counts()}});
   });
-  await ctx.route("**/rest/v1/rpc/notification_action", (r) => {
-    const p = r.request().postDataJSON();
-    if (p.p_action === "delete") rows = rows.filter((n) => n.id !== p.p_id);
-    else
-      for (const n of rows) {
-        if (!p.p_id || n.id === p.p_id)
-          n.read_at = p.p_action === "unread" ? null : new Date().toISOString();
-      }
-    return r.fulfill({ json: null });
+  await ctx.route("**/rest/v1/rpc/notification_drawer_dismiss_v1",r=>{
+    if(readMode!=="v1"){unexpectedV1++;return r.fulfill({status:403,json:{message:"unexpected v1 page/action"}})}
+    const p=r.request().postDataJSON();
+    if(failNext){failNext=false;return r.fulfill({status:500,json:{message:"synthetic failure"}})}
+    if(p.p_snapshot&&arriveOnClear){
+      arriveOnClear=false;
+      const old=rows.find(n=>n.id===originalRows[0].id);
+      if(old)old.updated_at=new Date(Date.now()+1000).toISOString();
+      rows.push({...originalRows[1],id:"00000000-0000-4000-8000-000000009999",actor_name:"New event",actor_names:["New event"],event_count:1});
+    }
+    const snapshot=p.p_snapshot?snapshots.get(p.p_snapshot):null;
+    const oldLength=rows.length;
+    rows=rows.filter(n=>p.p_id?!(n.id===p.p_id&&n.updated_at===p.p_version):snapshot?.get(n.id)!==n.updated_at);
+    return r.fulfill({json:{dismissed:oldLength-rows.length,counts:counts()}});
   });
-  await ctx.route("**/rest/v1/rpc/notification_view", (r) =>
-    r.fulfill({ json: null }),
-  );
   await ctx.route("**/rest/v1/rpc/notification_sync_updates", (r) =>
     r.fulfill({ json: null }),
   );
@@ -198,41 +195,34 @@ for (const width of [390, 1280]) {
     document.querySelectorAll("dialog[open]").forEach((d) => d.close()),
   );
   await page.addStyleTag({ content: "nextjs-portal {display:none!important}" });
-  await page
-    .getByText("John, Sarah and 27 others liked your post.", { exact: true })
-    .waitFor();
-  assert.ok(
-    (await page
-      .getByRole("link", { name: "Notifications · 2 unread", exact: true })
-      .count()) > 0,
-  );
-  await page
-    .getByRole("searchbox", { name: "Search notifications" })
-    .fill("Sarah");
-  await page
-    .getByText("Sarah commented on your post: This is awesome!", {
-      exact: true,
-    })
-    .waitFor();
-  await page.waitForFunction(
-    () => document.querySelectorAll(".notification-item").length === 1,
-  );
-  await page.getByRole("searchbox", { name: "Search notifications" }).fill("");
-  await page
-    .getByText("John, Sarah and 27 others liked your post.", { exact: true })
-    .waitFor();
-  await page
-    .getByRole("button", { name: "Mark all read", exact: true })
-    .click();
-  await page.waitForTimeout(200);
-  assert.ok(rows.every((n) => n.read_at));
-  await page
-    .locator(".notification-item")
-    .first()
-    .getByRole("button", { name: "Mark unread", exact: true })
-    .click();
-  await page.waitForTimeout(200);
-  assert.equal(rows[0].read_at, null);
+  await page.getByText("John, Sarah and 27 others liked your post.",{exact:true}).waitFor();
+  const bell=page.getByRole("button",{name:"Notifications · 154 unread",exact:true}).first();
+  await bell.waitFor();
+  assert.equal(await bell.getByText("99+",{exact:true}).count(),1);
+  assert.equal(await page.getByRole("searchbox",{name:"Search notifications"}).count(),0);
+  await bell.click();
+  const drawer=page.getByRole("dialog",{name:"Notifications"});
+  await drawer.waitFor();
+  await drawer.getByText("John, Sarah and 27 others liked your post.",{exact:true}).waitFor();
+  assert.equal(await drawer.locator(".vq-notify-list li").count(),40);
+  failNext=true;
+  await drawer.getByRole("button",{name:"Dismiss John, Sarah and 27 others liked your post."}).click();
+  await drawer.getByRole("alert").waitFor();
+  await drawer.getByText("John, Sarah and 27 others liked your post.",{exact:true}).waitFor();
+  assert.equal(rows.length,155);
+  arriveOnClear=true;
+  await drawer.getByRole("button",{name:"Clear all",exact:true}).click();
+  await drawer.getByText("New event liked your post.",{exact:true}).waitFor();
+  assert.equal(rows.length,2);
+  assert.equal(await drawer.locator(".vq-notify-list li").count(),2);
+  await drawer.getByRole("button",{name:"Dismiss New event liked your post."}).click();
+  await page.waitForFunction(()=>document.querySelectorAll("dialog .vq-notify-list li").length===1);
+  assert.equal(rows.length,1);
+  await page.screenshot({path:`/tmp/vq-notification-drawer-${width}.png`});
+  await drawer.getByRole("button",{name:"Close notifications"}).click();
+  await drawer.waitFor({state:"hidden"});
+  assert.equal(await page.getByRole("dialog",{name:"Notifications"}).count(),0);
+  // Legacy settings remain functional.
   await page.locator(".notification-settings summary").first().click();
   await page.getByRole("checkbox", { name: "Likes", exact: true }).uncheck();
   await page
@@ -249,7 +239,8 @@ for (const width of [390, 1280]) {
     false,
   );
   await page.screenshot({ path: `/tmp/vq-notifications-${width}.png` });
-  await page.locator(".notification-main").first().click();
+  await page.getByRole("button",{name:/Notifications · 1 unread/}).first().click();
+  await page.getByRole("dialog",{name:"Notifications"}).getByRole("button",{name:/Sarah commented on your post/}).first().click();
   await page.waitForURL("**/community?**");
   await page.locator(`#comment-${comment}`).waitFor();
   assert.equal(
@@ -259,10 +250,31 @@ for (const width of [390, 1280]) {
       .count(),
     1,
   );
+  // Real mounted missing-function fallback (no destructive legacy action).
+  readMode="missing";rows=[{...originalRows[0]}];
+  await page.goto("http://127.0.0.1:3100/notifications",{waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"Notifications · 1 unread",exact:true}).first().click();
+  const legacy=page.getByRole("dialog",{name:"Notifications"});
+  await legacy.getByText("Activity is read-only until the updated notification service is available.",{exact:true}).waitFor();
+  const link=legacy.getByRole("link",{name:/Sarah commented on your post/});
+  await link.waitFor();
+  assert.equal(await link.getAttribute("href"),originalRows[0].deep_link);
+  assert.equal(await legacy.getByRole("button",{name:"Clear all",exact:true}).isDisabled(),true);
+  assert.equal(await legacy.getByRole("button",{name:/Dismiss /}).count(),0);
+  assert.ok(legacyCalls>0);
+  const priorCalls=legacyCalls;
+  readMode="denied";
+  await page.goto("http://127.0.0.1:3100/notifications",{waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"Notifications · reconnecting",exact:true}).first().click();
+  await page.getByRole("dialog",{name:"Notifications"}).getByRole("button",{name:"Retry",exact:true}).waitFor();
+  assert.equal(legacyCalls,priorCalls);
+  assert.equal(unexpectedV1,0);
   assert.equal(errors.length, 0, errors.join("\n"));
   await ctx.close();
 }
 await browser.close();
 console.log(
-  "PASS mobile/desktop inbox, badges, search, read/unread, preferences and exact comment deep links.",
+  "PASS mobile/desktop drawer, 99+ badge, snapshot clear, new version retention, rollback, settings and exact comment deep links.",
 );
+
+

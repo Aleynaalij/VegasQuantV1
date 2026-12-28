@@ -95,11 +95,12 @@ const SCHEDULE: TonightGame[] = [
   game("nba", "1", "Wizards", "Heat", 1.5),
   game("nba", "2", "Celtics", "Knicks", 2),
   game("nba", "3", "Mavericks", "Timberwolves", 2.5),
-  game("nhl", "4", "Bruins", "Rangers", -1),
-  game("ncaab", "5", "Princeton", "Vermont", -0.5),
+  { ...game("nhl", "4", "Bruins", "Rangers", -1), awayId: "900004", awayAbbr:"BOS" },
+  {...game("ncaab", "5", "Princeton", "Vermont", -0.5), awayId:"900005", homeId:"900006", awayAbbr:"PRIN", homeAbbr:"UVM"},
   game("nfl", "6", "Seahawks", "Broncos", 24),
   game("nba", "7", "Suns", "Nuggets", 3),
-  game("ncaab", "8", "W Illinois", "Indiana", 1),
+  // Long names on purpose: rows must truncate, never push the price or overflow.
+  game("ncaab", "8", "Western Illinois Leathernecks", "Indiana Hoosiers", 1),
 ];
 const team = (name: string, abbreviation: string, score: number) => ({
   name,
@@ -131,10 +132,15 @@ const LIVE = {
 
 export default function DesignHome({
   burgundyPreview = false,
+  initialClip = false,
 }: {
   burgundyPreview?: boolean;
+  initialClip?: boolean;
 }) {
   const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
+  // Podcast hero states: no clip (the default until a real one is bound) or a synthetic test clip.
+  // The synthetic media is served only by the UI smoke; elsewhere it fails to load with a stable frame.
+  const [clipOn, setClipOn] = useState(initialClip);
   const rows: BoardRow[] = useMemo(() => {
     if (!burgundyPreview || phase === "live")
       return board(SCHEDULE, LIVE as never);
@@ -173,6 +179,18 @@ export default function DesignHome({
               </button>
             ))}
           </div>
+          <div role="group" aria-label="Podcast clip">
+            {([false, true] as const).map((value) => (
+              <button
+                key={String(value)}
+                type="button"
+                aria-pressed={clipOn === value}
+                onClick={() => setClipOn(value)}
+              >
+                {value ? "synthetic clip" : "no clip"}
+              </button>
+            ))}
+          </div>
         </section>
       )}
       <Home3View
@@ -180,6 +198,20 @@ export default function DesignHome({
         scoreTimes={{ nhl: NOW, ncaab: NOW }}
         now={NOW}
         dayLabel="Thu, Dec 3"
+        clip={
+          clipOn
+            ? {
+                src: "/design-preview/fixtures/podcast-synthetic.webm",
+                captionsSrc: "/design-preview/fixtures/podcast-synthetic.vtt",
+                durationSec: 8,
+                creatorName: "Synthetic creator",
+                show: "Synthetic Show",
+                autoplay: true,
+                title: "Synthetic test clip · not a real episode",
+                episodeHref: "#synthetic-episode",
+              }
+            : null
+        }
         name="MikeQ"
         rows={rows}
         edges={edges}
@@ -195,3 +227,6 @@ export default function DesignHome({
     </Shell>
   );
 }
+
+
+

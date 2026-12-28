@@ -33,6 +33,7 @@ import "./sport.css";
 import "./glass.css";
 import "./burgundy-preview.css";
 import "./desk-polish.css";
+import "@/components/team-badge.css";
 import "./a11y.css";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import NotificationBootstrap from "@/components/notification-bootstrap";
@@ -136,3 +137,4 @@ export default function RootLayout({
     </html>
   );
 }
+

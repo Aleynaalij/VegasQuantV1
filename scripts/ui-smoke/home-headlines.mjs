@@ -1,6 +1,7 @@
-// Home headlines: the Home hero shows approved headlines (synthetic), nothing when there are none or
-// the read fails; the admin queue edits and approves a draft. ESPN images are replaced by
-// placeholders. Needs stub.mjs on :54321 and the app (VQ_GLASS_HOME=1) on UI_SMOKE_URL.
+// Home headlines. The podcast-first Home (Mike/Elo, Dec 28) archived the headline carousel: Home
+// neither shows nor reads headlines, whether approved ones exist, there are none or the read fails.
+// The headline records and the admin queue are unchanged: the queue still edits and approves a
+// draft. Needs stub.mjs on :54321 and the app (VQ_GLASS_HOME=1) on UI_SMOKE_URL.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -94,7 +95,7 @@ async function independentScores() {
   try {
     await page.goto(base + "/", { waitUntil: "commit" });
     await slow;
-    await page.locator(".h3-hello .h3-live").filter({ hasText: "1 live now" }).waitFor({ timeout: 10000 });
+    await page.locator(".hp-board-head .hp-live-count").filter({ hasText: "1 live" }).waitFor({ timeout: 10000 });
   } finally {
     release();
     await done;
@@ -107,83 +108,23 @@ try {
   for (const width of [390, 1440]) {
     for (const mode of ["approved", "empty", "error"]) {
       const ctx = await context(width);
-      await ctx.route("**/rest/v1/rpc/home_headlines", (r) =>
-        mode === "error"
+      let reads = 0;
+      await ctx.route("**/rest/v1/rpc/home_headlines", (r) => {
+        reads++;
+        return mode === "error"
           ? r.fulfill({ status: 404, json: { message: "Could not find the function" } })
-          : r.fulfill({ json: mode === "empty" ? [] : headlines }),
-      );
+          : r.fulfill({ json: mode === "empty" ? [] : headlines });
+      });
       const p = await ctx.newPage(), errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
       await p.goto(base + "/", { waitUntil: "networkidle" });
-      const hero = p.locator("section.hh");
-      if (mode === "approved") {
-        await hero.waitFor();
-        assert.equal(await hero.locator(".hh-card").count(), 3);
-        assert.equal(await hero.locator(".hh-dots button").count(), 3);
-        const first = hero.locator(".hh-card").nth(0);
-        assert.match(await first.innerText(), /Big game · NBA[\s\S]*Fixture Scorer scores 54 in win over CCC[\s\S]*averaging 27\.5/i);
-        // Asked for at the size it is drawn, through ESPN's resizer.
-        assert.match(await first.locator(".hh-photo img").getAttribute("src"), /^https:\/\/a\.espncdn\.com\/combiner\/i\?img=\/i\/headshots\/nba\/players\/full\/1001\.png&w=\d+&h=\d+$/);
-        await p.waitForFunction(() => document.querySelector(".hh-card .hh-photo img")?.getAttribute("data-loaded") === "true");
-        assert.equal(await first.locator('a[href="/nba"]').count(), 2);
-        const upset = hero.locator(".hh-card").nth(1);
-        assert.equal(await upset.locator(".hh-logos img").count(), 2);
-        // Each team tile names its team, logo or not; the winner's tile is marked.
-        assert.deepEqual(await upset.locator(".hh-crest b").allTextContents(), ["DOG", "FAV"]);
-        assert.equal(await upset.locator(".hh-crest[data-win]").count(), 1);
-        const custom = hero.locator(".hh-card").nth(2);
-        const source = custom.locator('a:has-text("Source")');
-        assert.equal(await source.getAttribute("href"), "https://example.com/fixture-fight");
-        assert.match(await source.getAttribute("rel"), /noopener/);
-        // A fight story has no licensed photo: it draws gloves instead, and loads no image.
-        assert.equal(await custom.locator(".hh-fight svg").count(), 1);
-        assert.equal(await custom.locator(".hh-art img").count(), 0);
-        assert.match(await custom.locator(".hh-eyebrow").innerText(), /Headline · Boxing/i);
-        assert.match(await custom.locator(".hh-action").innerText(), /Open Boxing desk/);
-        // One lead story: while approved headlines show, Home's computed headliner steps aside.
-        await p.waitForFunction(() => !document.querySelector(".h3-headliner"));
-        await hero.locator(".hh-dots button").nth(2).click();
-        await p.waitForFunction(() => document.querySelector(".hh-dots button:nth-child(3)")?.getAttribute("aria-current") === "true");
-        await hero.locator(".hh-dots button").nth(0).click();
-        await p.waitForFunction(() => document.querySelector(".hh-dots button:nth-child(1)")?.getAttribute("aria-current") === "true");
-        if (shots) await hero.screenshot({ path: `${shots}/home-headlines-${width}.png` });
-        if (width === 390) {
-          const sports = p.locator("nav.h3-sports");
-          assert.equal(await sports.locator("a").first().getAttribute("href"), "/vegas-fear");
-          assert.equal(await sports.locator("a").nth(1).getAttribute("href"), "/nfl");
-          await sports.locator('[data-sport="nhl"]').waitFor();
-          await p.evaluate(() => document.fonts.ready);
-          for (const size of [320, 360, 390, 430, 580, 768, 1280]) {
-            await p.setViewportSize({ width: size, height: 900 });
-            const layout = await sports.evaluate(nav => {
-              // Home keeps one scrollable strip. Every destination must scroll
-              // completely into the viewport while the document stays fixed.
-              const rows = new Map();
-              nav.style.scrollBehavior = "auto";
-              for (const tile of nav.querySelectorAll("a")) {
-                nav.scrollLeft += tile.getBoundingClientRect().left - nav.getBoundingClientRect().left;
-                const box = tile.getBoundingClientRect();
-                const label = tile.querySelector("span").getBoundingClientRect();
-                if (box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth + 1 ||
-                    label.left < box.left + 2 || label.right > box.right - 2 || label.height > 22)
-                  throw Error("Crowded sport at " + innerWidth + ": " + tile.textContent);
-                rows.set(tile.offsetTop, (rows.get(tile.offsetTop) || 0) + 1);
-              }
-              nav.scrollLeft = 0;
-              if (document.documentElement.scrollWidth > innerWidth + 1) throw Error("Home overflow");
-              return [...rows.values()];
-            });
-            assert.deepEqual(layout, [8], "Sports at " + size);
-            if (shots) await sports.screenshot({ path: `${shots}/home-sports-${size}.png` });
-          }
-          await p.setViewportSize({ width, height: 1000 });
-        }
-      } else {
-        // Without headlines, Home's own headliner leads.
-        await p.locator(".h3-headliner").first().waitFor();
-        await p.waitForTimeout(300);
-        assert.equal(await hero.count(), 0, `${mode}: no hero`);
-      }
+      // Tonight's Board leads; no carousel, sport/Fear pill row or computed headliner above it.
+      await p.locator(".hp-board-head").waitFor();
+      await p.waitForTimeout(300);
+      for (const gone of ["section.hh", ".hh-card", "nav.h3-sports", ".h3-headliner", ".h3-hello"])
+        assert.equal(await p.locator(gone).count(), 0, `${mode}: ${gone} archived from Home`);
+      assert.equal(reads, 0, `${mode}: Home no longer reads headlines`);
+      if (shots) await p.screenshot({ path: `${shots}/home-headlines-${width}-${mode}.png` });
       assert.equal(await overflow(p), false);
       assert.deepEqual(errors, []);
       await ctx.close();

@@ -112,13 +112,15 @@ test("no follower lists and no direct messages", () => {
   );
 });
 
-test("contributor authors open stable member profiles while slip links stay separate", () => {
+test("legacy profile URLs remain compatible but authors are noninteractive and slip links stay separate", () => {
   assert.equal(
     memberProfileLink("00000000-0000-4000-8000-00000000000b"),
     "/community/00000000-0000-4000-8000-00000000000b",
   );
   const feed = readFileSync("src/components/community-feed.tsx", "utf8");
-  assert.match(feed, /href=\{memberProfileLink\(lay.user_id\)\}/);
-  assert.match(feed, /href=\{memberProfileLink\(p.user_id\)\}/);
+  assert.doesNotMatch(feed, /memberProfileLink|member_follows/);
+  assert.match(feed, /<span className="zone-author">/);
+  const route = readFileSync("src/app/community/[username]/page.tsx", "utf8");
+  assert.match(route, /redirect\("\/community"\)/);
   assert.match(feed, /className="zone-open" href=\{href\}/);
 });

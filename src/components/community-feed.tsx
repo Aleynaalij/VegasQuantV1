@@ -15,7 +15,6 @@ import { Zone2Faces, Zone2Publication } from "./zone2/zone2-presentation";
 import { zone2Publication } from "@/lib/zone2";
 import NhlChartPreview from "./nhl-chart-preview";
 import { nhlChartRef } from "@/lib/nhl-chart-package";
-import { memberProfileLink } from "@/lib/member-profile";
 import { Shell } from "./ui";
 import { supabase } from "@/lib/supabase";
 import KalshiSourceLink from "./kalshi-source-link";
@@ -55,7 +54,9 @@ import { weeklyCardRef } from "@/lib/nfl-weekly-cards";
 import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
-import ZoneSheetPins from "./zone-sheet-pins";
+import { dailyCards, type DailyCardsResult } from "@/lib/zone-daily-card-contract";
+import { ZoneDailyHeader } from "./zone2/zone-daily";
+import { ZoneFeaturedCards } from "./zone2/zone-featured-cards";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard } from "@/lib/dealer-post";
@@ -238,7 +239,7 @@ function Comments({
                   />
                 ) : null}
               </b>{" "}
-              <RichText text={c.body} />
+              <span className="zone-comment-body"><RichText text={c.body} /></span>
             </p>
             <div className="zone-comment-meta">
               <time dateTime={c.created_at} title={time(c.created_at)}>
@@ -558,19 +559,18 @@ function Avatar({
     </span>
   );
 }
-/** Post and comment text with @mentions linked to profiles and #tags in gold. */
+/** Post and comment text with noninteractive @mentions and #tags in gold. */
 function RichText({ text }: { text: string }) {
   return (
     <>
       {richParts(text).map((part, i) =>
         part.kind === "mention" ? (
-          <Link
+          <span
             key={i}
             className="zone-mention"
-            href={`/community/${encodeURIComponent(part.value)}`}
           >
             @{part.value}
-          </Link>
+          </span>
         ) : part.kind === "tag" ? (
           <span key={i} className="zone-tag">
             #{part.value}
@@ -659,7 +659,7 @@ function ZoneLay({
       id={`lay-${lay.id}`}
     >
       <header className="zone-post-head">
-        <Link className="zone-author" href={memberProfileLink(lay.user_id)}>
+        <span className="zone-author">
           <span
             className="zone-avatar zone-avatar-initials zone-lay-mark"
             aria-hidden="true"
@@ -673,7 +673,7 @@ function ZoneLay({
               <time dateTime={lay.created_at}>{ago(lay.created_at)}</time>
             </small>
           </span>
-        </Link>
+        </span>
       </header>
       <h2 className="zone-post-title">
         {lay.title}
@@ -834,8 +834,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     !hasTargetPost &&
     !targetLay &&
     (routeView === "dealer" || routeView === "vip");
-  const routeFollowing =
-    !hasTargetPost && !targetLay && routeView === "following";
   // Zone2 only: everyone's posts except the Dealer's publications.
   const routeMembers =
     zone2 && !hasTargetPost && !targetLay && routeView === "members";
@@ -849,7 +847,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     // One Zone: "all" is the default; a sport chip filters the same feed.
     [sport, setSport] = useState<"all" | ZoneSport>("all"),
     [postSport, setPostSport] = useState<ZoneSport>("nfl"),
-    [followingOnly, setFollowingOnly] = useState(routeFollowing),
     [dealerOnly, setDealerOnly] = useState(routeDealer),
     [membersOnly, setMembersOnly] = useState(routeMembers),
     [lays, setLays] = useState<RubySlip[]>([]),
@@ -911,11 +908,9 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   }, [routeSport, routePost, routeView]);
   useEffect(() => {
     const nextDealer = routeDealer;
-    const nextFollowing = routeFollowing;
     const nextMembers = routeMembers;
     if (
       nextDealer === dealerOnly &&
-      nextFollowing === followingOnly &&
       nextMembers === membersOnly
     )
       return;
@@ -927,20 +922,18 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     setTargetMissing(false);
     setLimit(20);
     setDealerOnly(nextDealer);
-    setFollowingOnly(nextFollowing);
     setMembersOnly(nextMembers);
   }, [
     routeDealer,
-    routeFollowing,
     routeMembers,
     dealerOnly,
-    followingOnly,
     membersOnly,
   ]);
   useEffect(() => {
     if (uid && routePost && targetComment) setOpenComments(routePost);
   }, [uid, routePost, targetComment]);
   const [publisher, setPublisher] = useState<string>();
+  const [daily, setDaily] = useState<{uid:string; result:DailyCardsResult} | null>(null);
   const dealerPicks = useDealerPicks(rows, publisher);
   const slip = useLaySlip();
   const epoch = useRef(0);
@@ -958,6 +951,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       setBusy(false);
       setUid(id);
       setPublisher(undefined);
+      setDaily(null);
       setRows([]);
       // Nothing from the previous account survives a switch: its lays (an admin also sees hidden
       // ones), author photos and profile.
@@ -990,6 +984,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
+    if (zone2) setDaily({uid, result: dailyCards({state:"loading"})});
     const [r, a, target, dealer] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
@@ -999,25 +994,31 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
         : supabase.rpc("community_feed", {
             p_sport: sport,
             p_limit: limit,
-            p_following: followingOnly,
+            p_following: false,
           }),
       supabase.rpc("is_admin"),
       targetPost && !dealerOnly
         ? supabase.rpc("community_post", { p_id: targetPost })
         : Promise.resolve({ data: null, error: null }),
       // Use the server's Dealer identity in every view; a handle is not provenance.
-      !dealerOnly
-        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: 1 })
+      !dealerOnly || zone2
+        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: zone2 ? 60 : 1 })
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (n !== epoch.current) return;
     setLoading(false);
     setAdmin(a.data === true);
+    if (zone2) {
+      const dealerRows = (dealer.data || []) as Post[];
+      const publisherId = dealerRows[0]?.user_id ?? null;
+      setDaily({uid, result: dailyCards(dealer.error || dealerRows.some(p => p.user_id !== publisherId)
+        ? {state:"error"} : {state:"ready", publisherId, rows:dealerRows, complete:false})});
+    }
     if (r.error) {
       setFeedError(
         dealerOnly
           ? "Dealer posts could not refresh. Please retry."
-          : !socialReady ? "Zone stories, comments, reactions, following and saved content are unavailable: their isolated backend contracts are not verified. No changes were made." : "Community could not refresh. Your existing posts are preserved.",
+          : !socialReady ? "Zone stories, comments, reactions and saved content are unavailable: their isolated backend contracts are not verified. No changes were made." : "Community could not refresh. Your existing posts are preserved.",
       );
       return;
     }
@@ -1045,7 +1046,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     setRows(posts);
     // Historical contributor cards still appear in the main feed.
     const [cards, faces, mine] = await Promise.all([
-      followingOnly || dealerOnly || (sport !== "all" && !isSport(sport))
+      dealerOnly || (sport !== "all" && !isSport(sport))
         ? Promise.resolve({ data: [] as RubySlip[], error: null })
         : (sport === "all"
             ? supabase.from("ruby_cards").select("*")
@@ -1092,7 +1093,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
         .limit(50);
       if (n === epoch.current) setReports(flags.data || []);
     }
-  }, [uid, sport, limit, followingOnly, dealerOnly, membersOnly, targetPost]);
+  }, [uid, sport, limit, dealerOnly, membersOnly, targetPost, zone2, socialReady]);
   useEffect(() => {
     if (
       !targetPost ||
@@ -1406,22 +1407,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       setBusy(false);
     }
   }
-  async function follow(p: Post) {
-    if (!uid || busy) return;
-    setBusy(true);
-    const r = p.following
-      ? await supabase
-          .from("member_follows")
-          .delete()
-          .eq("user_id", uid)
-          .eq("target_user_id", p.user_id)
-      : await supabase
-          .from("member_follows")
-          .insert({ user_id: uid, target_user_id: p.user_id });
-    setBusy(false);
-    if (r.error) setNotice("Follow could not save.");
-    else await refresh();
-  }
   async function block(id: string, label: string) {
     if (!uid || busy) return;
     setBusy(true);
@@ -1524,14 +1509,12 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     <div className="zone-tabs" role={zone2 ? "group" : "tablist"} aria-label="Feed">
       {(zone2
         ? ([
-            ["All", !followingOnly && !dealerOnly && !membersOnly, "all"],
+            ["All", !dealerOnly && !membersOnly, "all"],
             ["Dealer", dealerOnly, "dealer"],
             ["Members", membersOnly, "members"],
-            ["Following", followingOnly, "following"],
           ] as const)
         : ([
-            ["For you", !followingOnly && !dealerOnly, "all"],
-            ["Following", followingOnly, "following"],
+            ["For you", !dealerOnly, "all"],
             ["Dealer only", dealerOnly, "dealer"],
           ] as const)
       ).map(([label, on, view]) => (
@@ -1618,13 +1601,17 @@ zoneSports.length > 1 ? (
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
   );
+  // Authorized Dealer rows only; a bounded read cannot prove source freshness or completeness.
+  const dailyResult = uid && daily?.uid === uid ? daily.result : dailyCards({state:uid ? "loading" : "auth-required"});
+  const dailyPins = dailyResult.cards.map(c => ({label:c.title, detail:`${c.sport.toUpperCase()} · ${c.type} · published today; source freshness unverified`, href:c.href}));
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
         {zone2 ? (
-          <h1 className="sr-only">The Zone</h1>
+          // Daily Cards appear for signed-in members only: the research feed is member-gated.
+          <ZoneDailyHeader pins={uid ? dailyPins : null} state={dailyResult.state} complete={dailyResult.state === "ready" && dailyResult.complete} />
         ) : (
           <header className="zone-head">
             <h1>The Zone</h1>
@@ -1693,16 +1680,16 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
+            {/* Zone order (Mike/Elo, Dec 28): Bet of the Day, Trivia, This or That, the composer,
+                then the discussion with its filters. Daily Cards moved into the header sheet, so
+                the inline pinned-research strip is not repeated here. Each daily card renders
+                server state only; until it is bound, Bet of the Day reads PASS and the others
+                are absent. */}
             {zone2 && (
-              <div className="zx-top">
-                {feedTabs}
-                {sportChips}
+              <div className="zd-daily">
+                <ZoneFeaturedCards key={uid} uid={uid} enabled={socialReady} />
               </div>
             )}
-            {zone2 &&
-              (sport === "all" || sport === "nba" || sport === "nhl") &&
-              !followingOnly &&
-              !membersOnly && <ZoneSheetPins uid={uid} sport={sport} />}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
@@ -1834,8 +1821,17 @@ zoneSports.length > 1 ? (
                 </Link>
               </p>
             )}
-            {!zone2 && feedTabs}
-            {!zone2 && sportChips}
+            {zone2 ? (
+              <div className="zx-top">
+                {feedTabs}
+                {sportChips}
+              </div>
+            ) : (
+              <>
+                {feedTabs}
+                {sportChips}
+              </>
+            )}
             {dealerOnly ? (
               <p className="zone-status">
                 TheDealer’s cheat sheets, matchup charts and published plays.
@@ -1868,9 +1864,7 @@ zoneSports.length > 1 ? (
                 <h2>
                   {dealerOnly
                     ? "No Dealer posts for this sport yet."
-                    : followingOnly
-                      ? "Follow someone to build your feed."
-                      : sport === "all"
+                    : sport === "all"
                         ? "Be the first to start the conversation."
                         : `No ${zoneSportLabel(sport)} posts yet.`}
                 </h2>
@@ -1932,19 +1926,11 @@ zoneSports.length > 1 ? (
                           card={card}
                           slip={slip}
                           uid={uid}
-                          profileHref={memberProfileLink(p.user_id)}
-                          follow={p.user_id !== uid && !(zone2 && p.following) ? (
-                            <button disabled={busy} aria-pressed={p.following} onClick={() => void follow(p)}>
-                              {p.following ? "Following" : "Follow"}
-                            </button>
-                          ) : null}
+
                         />
                       ) : <>
                       <header className="zone-post-head">
-                        <Link
-                          className="zone-author"
-                          href={memberProfileLink(p.user_id)}
-                        >
+                        <span className="zone-author">
                           {face(p.author_name, avatars[p.user_id]?.avatar)}
                           <span>
                             <b>
@@ -1957,8 +1943,9 @@ zoneSports.length > 1 ? (
                                 />
                               ) : null}
                             </b>
-                            <small>
-                              {zone2 ? "· " : `@${p.author_name} · `}
+                            {/* zone2: the time sits at the card's top right, as in the owner's mockup. */}
+                            <small className={zone2 ? "zone-post-time" : undefined}>
+                              {zone2 ? "" : `@${p.author_name} · `}
                               <time
                                 dateTime={p.created_at}
                                 title={time(p.created_at)}
@@ -1967,17 +1954,7 @@ zoneSports.length > 1 ? (
                               </time>
                             </small>
                           </span>
-                        </Link>
-                        {p.user_id !== uid && !(zone2 && p.following) ? (
-                          <button
-                            className={`zone-follow ${p.following ? "is-on" : ""}`}
-                            disabled={busy}
-                            aria-pressed={p.following}
-                            onClick={() => void follow(p)}
-                          >
-                            {p.following ? "Following" : "Follow"}
-                          </button>
-                        ) : null}
+                        </span>
                       </header>
                       {p.kind !== "talk" || p.sport !== "nfl" ? (
                         <div className="zone-post-tags">
@@ -2336,3 +2313,6 @@ zoneSports.length > 1 ? (
     </Shell>
   );
 }
+
+
+

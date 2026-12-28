@@ -10,13 +10,11 @@ import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
-import OutlineSportIcon from "./sport-icon";
 import ColorSportIcon from "./home3/home-sport-mark";
 import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
   BookOpen,
-  Layers,
   Users,
   History,
   LayoutDashboard,
@@ -120,10 +118,8 @@ export function Shell({
   const pageSport =
     requested && SPORTS[requested]?.live ? requested : undefined;
   const sport = pageSport ?? "nfl";
-  const SportIcon =
-    boxing || ufc || (active === "home" && sport === "ncaab")
-      ? ColorSportIcon
-      : OutlineSportIcon;
+  // One icon set on every desk's sport rail, the same colour marks as Home (redesign, Dec 28).
+  const SportIcon = ColorSportIcon;
   // The neutral lobby (/) belongs to no sport: no chip is selected and no sport-only claims show.
   const lobby = active === "lobby";
   const community =
@@ -183,7 +179,12 @@ export function Shell({
         <header className="topbar">
           <Link href="/" className="mobile-brand">
             <BrandMark />
-            VEGAS QUANT
+            <span className="mobile-brand-name">
+              VEGAS QUANT
+              {/* The owner's mockups put a place line under the wordmark (burgundy only). Home's
+                  line is the real Let's Sweat marker, shown only while a sweat is live. */}
+              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : null}
+            </span>
           </Link>
           <div className="breadcrumb">
             Vegas Quant <span>/</span>{" "}
@@ -218,7 +219,8 @@ export function Shell({
           </div>
           {deskSearch}
           <div className="top-actions">
-            {sport === "nfl" && !lobby && active !== "community" && (
+            {/* Home's header carries the Let's Sweat marker too, only while a sweat is live. */}
+            {(lobby || (sport === "nfl" && active !== "community")) && (
               <LetsSweat />
             )}
             <InstallApp />
@@ -246,12 +248,7 @@ export function Shell({
                   data-sport={key}
                 >
                   <SportIcon
-                    sport={
-                      key === "ncaab" && SportIcon === ColorSportIcon
-                        ? "nba"
-                        : key
-                    }
-                    className="sports-rail-icon"
+                    sport={key === "ncaab" ? "nba" : key}
                   />
                   {SPORTS[key].label}
                 </Link>
@@ -271,7 +268,7 @@ export function Shell({
               className={soccer ? "selected" : ""}
               data-sport="soccer"
             >
-              <SportIcon sport="soccer" className="sports-rail-icon" />
+              <SportIcon sport="soccer" />
               Soccer
             </Link>
             <Link
@@ -281,7 +278,7 @@ export function Shell({
               className={ufc ? "selected" : ""}
               data-sport="ufc"
             >
-              <SportIcon sport="ufc" className="sports-rail-icon" />
+              <SportIcon sport="ufc" />
               UFC
             </Link>
             <Link
@@ -291,7 +288,7 @@ export function Shell({
               className={boxing ? "selected" : ""}
               data-sport="boxing"
             >
-              <SportIcon sport="boxing" className="sports-rail-icon" />
+              <SportIcon sport="boxing" />
               Boxing
             </Link>
             {deskContext}
@@ -357,16 +354,8 @@ export function Shell({
             </span>
             The Zone
           </Link>
-          <Link
-            aria-current={
-              active === "lays" || active === "props" ? "page" : undefined
-            }
-            className={active === "lays" || active === "props" ? "active" : ""}
-            href="/parlays"
-          >
-            <Layers size={19} />
-            Lays
-          </Link>
+          {/* Lays left the primary tabs (Mike, Dec 28). Saved, tailed and built lays stay at
+              /parlays, reached from Account, the research desks and every prop row. */}
           <AdminOnly>
             <Link
               className={
@@ -414,3 +403,5 @@ export function SourceLink({
     <span className="muted">{href}</span>
   );
 }
+
+

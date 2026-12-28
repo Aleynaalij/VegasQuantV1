@@ -1,9 +1,6 @@
-import MemberProfile from "@/components/member-profile";
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ username: string }>;
-}) {
-  const { username } = await params;
-  return <MemberProfile username={username} />;
+import { redirect } from "next/navigation";
+/** Legacy member bookmarks no longer open public member profiles.
+ * Own identity/photo editing remains in Account, not another person's route. */
+export default function Page() {
+  redirect("/community");
 }
