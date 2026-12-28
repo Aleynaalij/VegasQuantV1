@@ -60,6 +60,11 @@ try {
       assert.equal(await bet.getByRole("link").count(), 0, `${who}: a pass suggests nothing`);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0, `${who}: no trivia or poll without data`);
       assert.equal(await page.locator(".zone-sheet-pins").count(), 0, `${who}: no pinned strip repeating Daily Cards`);
+      // Follow and other members' profile links left The Zone (Mike, Dec 28).
+      await page.locator(".zone-post").first().waitFor();
+      assert.equal(await page.getByRole("button", { name: /^Follow(ing)?$/ }).count(), 0, `${who}: no Follow`);
+      assert.equal(await page.locator(".zone-tabs").getByRole("button", { name: "Following" }).count(), 0, `${who}: no Following tab`);
+      assert.equal(await page.locator("a.zone-author").count(), 0, `${who}: no links to other members' profiles`);
       const order = await page.evaluate(() => {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
         return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zx-top")];
@@ -106,7 +111,7 @@ try {
       const who = `fixture @${width}`;
       const bet = page.locator(".zd-bet");
       await bet.waitFor({ timeout: 60000 });
-      assert.match(await bet.innerText(), /Fixture Guard over 24\.5 points[\s\S]*-112[\s\S]*Sample Book · price seen/);
+      assert.match(await bet.innerText(), /points[\s\S]*Fixture Guard over 24\.5[\s\S]*-112[\s\S]*Sample Book[\s\S]*Price seen/);
       assert.equal(await bet.locator(".zd-verified").count(), 0, `${who}: no Verified badge unless verified`);
       assert.match(await bet.getByRole("link", { name: /View Research/ }).getAttribute("href"), /#research$/);
       assert.doesNotMatch(await bet.innerText(), /tail|wager now|bet now/i);
@@ -171,3 +176,4 @@ try {
 } finally {
   await browser.close();
 }
+

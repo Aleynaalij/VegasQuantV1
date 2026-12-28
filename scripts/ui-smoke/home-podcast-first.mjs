@@ -41,7 +41,7 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, { media = "ok", denyPlay = false, role = "guest", reducedMotion = "no-preference" } = {}) {
+async function open(width, path, { media = "ok", denyPlay = false, role = "guest", reducedMotion = "no-preference", saveData = false } = {}) {
   const phone = width < 600;
   const ctx = await browser.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
@@ -51,6 +51,7 @@ async function open(width, path, { media = "ok", denyPlay = false, role = "guest
   });
   if (role === "guest") await ctx.addInitScript(() => sessionStorage.setItem("vq-prompt-shown", "fixture"));
   else await ctx.addInitScript(signIn);
+  if (saveData) await ctx.addInitScript(() => Object.defineProperty(navigator, "connection", {value:{saveData:true}, configurable:true}));
   if (denyPlay)
     await ctx.addInitScript(() => {
       HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -99,6 +100,7 @@ async function common(page, width, who) {
   // Original badges only: no team or league artwork on the board.
   assert.equal(await page.locator("[data-podcast-first] .hp-game img").count(), 0, `${who}: no team images`);
   // Every row keeps its right column inside the row, whatever the names.
+  assert.equal(await page.locator("[data-podcast-first] .hp-game .vq-team-badge").count(), await page.locator("[data-podcast-first] .hp-game").count(), `${who}: exactly one original emblem per Board row`);
   const fit = await page.locator("[data-podcast-first] .hp-game").evaluateAll((rows) =>
     rows.map((r) => {
       const box = r.getBoundingClientRect();
@@ -193,6 +195,35 @@ try {
       console.log(`ok ${who}: clip muted autoplay, explicit pause/unmute, length, full episode, captions, long names, no-price, nav clearance`);
       await ctx.close();
     }
+    // A synthetic approved-shaped clip is present on the *initial* page load, without a click.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home?clip=synthetic");
+      const video=page.locator(".hp-hero video");
+      assert.equal(await page.locator('.hp-game .vq-team-badge[data-emblem="nhl:id:espn:900004"]').count(),1,"stable source identity binds to emblem");
+      await page.getByRole("button",{name:"Pause clip",exact:true}).waitFor({timeout:10000});
+      assert.equal(await video.evaluate(v=>v.muted&&!v.paused&&v.playsInline),true);
+      const mounted = await video.elementHandle();
+      await page.getByRole("button",{name:"no clip",exact:true}).click();
+      await video.waitFor({state:"detached"});
+      assert.equal(await mounted.evaluate(v=>v.paused),true,"unmount pauses media");
+      await page.getByRole("button",{name:"synthetic clip",exact:true}).click();
+      await page.getByRole("button",{name:"Pause clip",exact:true}).waitFor();
+      const navigating = await video.elementHandle();
+      await page.getByRole("navigation",{name:"Main navigation"}).getByRole("link",{name:"Home",exact:true}).click();
+      await page.waitForURL(new URL("/",base).href);
+      await video.waitFor({state:"detached"});
+      assert.equal(await navigating.evaluate(v=>v.paused),true,"navigation away pauses media");
+      await ctx.close();
+    }
+    {
+      const {ctx,page}=await open(width,"/design-preview/home?clip=synthetic",{saveData:true});
+      await page.getByRole("button",{name:"Play clip",exact:true}).waitFor();
+      const video=page.locator(".hp-hero video");
+      assert.equal(await video.evaluate(v=>v.paused&&v.muted),true,"data saver prevents autoplay");
+      await page.getByRole("button",{name:"Play clip",exact:true}).click();
+      await page.getByRole("button",{name:"Pause clip",exact:true}).waitFor();
+      await ctx.close();
+    }
     // Denied playback keeps the page usable and says why.
     {
       const { ctx, page } = await open(width, "/design-preview/home", { denyPlay: true });
@@ -231,4 +262,5 @@ try {
 } finally {
   await browser.close();
 }
+
 

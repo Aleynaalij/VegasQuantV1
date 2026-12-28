@@ -43,7 +43,7 @@ function ClipPlayer({clip}:{clip:PodcastClip}) {
     return ()=>{active.current=false;track?.removeEventListener("cuechange",onCue);document.removeEventListener("visibilitychange",onHidden);v?.pause()};
   },[]);
   async function play(v:HTMLVideoElement) {
-    try {setBlocked(false);await v.play()}
+    try {setBlocked(false);await v.play();if(!active.current || document.visibilityState!=="visible")v.pause()}
     catch {if(active.current)setBlocked(true)}
   }
   function loaded(v:HTMLVideoElement) {
@@ -73,11 +73,11 @@ function ClipPlayer({clip}:{clip:PodcastClip}) {
     v.currentTime=value;setTime(value);
   }
   return (
-    <section className="hp-hero" aria-labelledby="hp-hero-title">
+    <section className="hp-hero" aria-labelledby="hp-hero-title" data-failed={failed || undefined}>
       <div className="hp-frame">
         {!failed&&<video ref={video} src={clip.src} poster={clip.poster} muted={muted} playsInline preload="metadata"
           onLoadedMetadata={e=>loaded(e.currentTarget)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
-          onEnded={()=>setPlaying(false)} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}
+          onEnded={()=>setPlaying(false)} onVolumeChange={e=>setMuted(e.currentTarget.muted)} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}
           onError={()=>{video.current?.pause();setCue("");setFailed(true)}} onClick={toggle}>
           {clip.captionsSrc&&<track kind="captions" src={clip.captionsSrc} srcLang="en" label="English" default/>}
         </video>}
@@ -85,28 +85,34 @@ function ClipPlayer({clip}:{clip:PodcastClip}) {
         {(!ready||failed)&&<div className="hp-media-status" role="status">{failed?"Clip unavailable":"Loading clip…"}</div>}
         {cue&&ready&&!failed&&<p className="hp-cue">{cue}</p>}
         {ready&&!failed&&<>
-          <div className="hp-scrub">
+          { !playing && <button type="button" className="hp-play" aria-label="Start clip" onClick={toggle}>
+            <Play size={24} aria-hidden="true"/>
+          </button> }
+          <div className="hp-ctls">
             <button type="button" className="hp-ctl" aria-label={playing?"Pause clip":"Play clip"} onClick={toggle}>
               {playing?<Pause size={16} aria-hidden="true"/>:<Play size={16} aria-hidden="true"/>}
             </button>
-            <input type="range" min={0} max={length} step={0.1} value={Math.min(time,length)}
-              aria-label="Clip position" aria-valuetext={`${clock(time)} of ${clock(length)}`}
-              style={{["--hp-pos" as string]:`${Math.min(time,length)/length*100}%`}} onChange={e=>seek(Number(e.target.value))}/>
-            <span className="hp-time">{clock(time)} / {clock(length)}</span>
             <button type="button" className="hp-ctl" aria-label={muted?"Unmute clip":"Mute clip"} aria-pressed={!muted} onClick={toggleSound}>
               {muted?<VolumeX size={16} aria-hidden="true"/>:<Volume2 size={16} aria-hidden="true"/>}
             </button>
           </div>
+          <div className="hp-scrub">
+            <div className="hp-scrub-row"><span className="hp-time">{clock(time)} / {clock(length)}</span></div>
+            <input type="range" min={0} max={length} step={0.1} value={Math.min(time,length)}
+              aria-label="Clip position" aria-valuetext={`${clock(time)} of ${clock(length)}`}
+              style={{["--hp-pos" as string]:`${Math.min(time,length)/length*100}%`}} onChange={e=>seek(Number(e.target.value))}/>
+          </div>
         </>}
+        {blocked&&!failed&&<p className="hp-note" role="status">Browser blocked playback. Tap play.</p>}
       </div>
-      {blocked&&!failed&&<p className="hp-note" role="status">Browser blocked playback. Tap play.</p>}
       <div className="hp-meta">
-        <div className="hp-meta-text">
-          <h2 id="hp-hero-title">{clip.title}</h2>
+        <h2 id="hp-hero-title">{clip.title}</h2>
+        <div className="hp-meta-row">
           <small>{clip.creatorName} · {clip.episodeLabel?`${clip.episodeLabel} · `:""}{clock(length)} clip</small>
+          <a className="hp-full" href={clip.episodeHref}>Watch Full Episode <span aria-hidden="true">→</span></a>
         </div>
-        <a className="hp-full" href={clip.episodeHref}>Watch Full Episode <span aria-hidden="true">→</span></a>
       </div>
     </section>
   );
 }
+

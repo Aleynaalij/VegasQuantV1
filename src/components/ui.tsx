@@ -182,7 +182,12 @@ export function Shell({
         <header className="topbar">
           <Link href="/" className="mobile-brand">
             <BrandMark />
-            VEGAS QUANT
+            <span className="mobile-brand-name">
+              VEGAS QUANT
+              {/* The owner's mockups put a place line under the wordmark (burgundy only). Home's
+                  line is the real Let's Sweat marker, shown only while a sweat is live. */}
+              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : null}
+            </span>
           </Link>
           <div className="breadcrumb">
             Vegas Quant <span>/</span>{" "}
@@ -406,3 +411,4 @@ export function SourceLink({
     <span className="muted">{href}</span>
   );
 }
+

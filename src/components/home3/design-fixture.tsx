@@ -95,7 +95,7 @@ const SCHEDULE: TonightGame[] = [
   game("nba", "1", "Wizards", "Heat", 1.5),
   game("nba", "2", "Celtics", "Knicks", 2),
   game("nba", "3", "Mavericks", "Timberwolves", 2.5),
-  game("nhl", "4", "Bruins", "Rangers", -1),
+  { ...game("nhl", "4", "Bruins", "Rangers", -1), awayId: "900004" },
   game("ncaab", "5", "Princeton", "Vermont", -0.5),
   game("nfl", "6", "Seahawks", "Broncos", 24),
   game("nba", "7", "Suns", "Nuggets", 3),
@@ -132,13 +132,15 @@ const LIVE = {
 
 export default function DesignHome({
   burgundyPreview = false,
+  initialClip = false,
 }: {
   burgundyPreview?: boolean;
+  initialClip?: boolean;
 }) {
   const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
   // Podcast hero states: no clip (the default until a real one is bound) or a synthetic test clip.
   // The synthetic media is served only by the UI smoke; elsewhere it fails to load with a stable frame.
-  const [clipOn, setClipOn] = useState(false);
+  const [clipOn, setClipOn] = useState(initialClip);
   const rows: BoardRow[] = useMemo(() => {
     if (!burgundyPreview || phase === "live")
       return board(SCHEDULE, LIVE as never);
@@ -225,4 +227,5 @@ export default function DesignHome({
     </Shell>
   );
 }
+
 

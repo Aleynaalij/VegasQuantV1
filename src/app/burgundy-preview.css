@@ -485,3 +485,44 @@ html[data-vq-burgundy] .replays > .heading {
   padding: clamp(14px, 3vw, 26px);
   background: linear-gradient(90deg, #422034, #211822);
 }
+
+/* Wordmark with a place line under it, as in the owner's Home/Zone mockups. */
+.mobile-brand-sub { display: none; }
+html[data-theme][data-vq-burgundy] body .shell .mobile-brand-name {
+  display: grid;
+  gap: 1px;
+  letter-spacing: 0.14em;
+}
+html[data-theme][data-vq-burgundy] body .shell .mobile-brand-sub {
+  display: block;
+  color: var(--muted, #a998a0);
+  font: 500 12px / 1.2 var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Home: the live Let's Sweat marker sits under the wordmark on phones, where the mockup has it. */
+@media (max-width: 1099px) {
+  html[data-theme][data-vq-burgundy] body .shell.screen-lobby .topbar { position: relative; }
+  html[data-theme][data-vq-burgundy] body .shell.screen-lobby .topbar .vq-lets-sweat {
+    position: absolute;
+    left: 60px;
+    bottom: 9px;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    color: #34d399 !important;
+    font-size: 12px;
+  }
+}
+
+/* Home and The Zone on phones: the mockups' header is a compact 56px bar. Controls keep 44px. */
+@media (max-width: 599px) {
+  html[data-theme][data-vq-burgundy] body .shell:is(.screen-lobby, .screen-community) .topbar {
+    min-height: 56px !important;
+    height: 56px;
+  }
+  html[data-theme][data-vq-burgundy] body .shell:is(.screen-lobby, .screen-community) main {
+    padding-top: 10px !important;
+  }
+}
+

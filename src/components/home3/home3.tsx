@@ -53,12 +53,11 @@ import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
 import { projectionFor } from "@/lib/nhl-projection";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
-import { faceFor, faceInitials } from "@/lib/zone-faces";
+import { faceInitials } from "@/lib/zone-faces";
 import HeadlineHero from "./headline-hero";
 import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
-import { sized } from "@/lib/home-headlines";
 import PodcastHero, { type PodcastClip } from "./podcast-hero";
 import { currentHomePodcast, podcastHeroProps } from "@/lib/home-podcast-contract";
 import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
@@ -301,7 +300,6 @@ function useName() {
 }
 
 function Face({
-  id,
   name,
   size = "sm",
 }: {
@@ -309,33 +307,10 @@ function Face({
   name: string;
   size?: "sm" | "hero";
 }) {
-  // Sized ESPN render first: the full PNG is ~1000px and can arrive cut off on a phone
-  // connection. If the resizer fails, try the full file once, then fall back to initials.
-  const full = `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
-  const [w, h] = size === "hero" ? [350, 254] : [96, 70];
-  const [src, setSrc] = useState(() => sized(full, w * 2, h * 2));
-  const [failed, setFailed] = useState(false);
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("");
+  // Until player photo rights are documented, render a local text fallback.
   return (
     <span className={`h3-face h3-face-${size}`} aria-hidden="true">
-      {failed ? (
-        <span>{initials}</span>
-      ) : (
-        <img
-          src={src}
-          alt=""
-          width={w}
-          height={h}
-          loading={size === "hero" ? "eager" : "lazy"}
-          decoding="async"
-          onError={() => (src === full ? setFailed(true) : setSrc(full))}
-        />
-      )}
+      <span>{faceInitials(name)}</span>
     </span>
   );
 }
@@ -1070,9 +1045,9 @@ function PodcastFirstRow({
           : startLabel(g);
   return (
     <Link href={g.href} className={`hp-game ${g.phase}`}>
+      {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
-        <TeamBadge name={g.away} abbr={g.awayAbbr} size={30} />
-        <TeamBadge name={g.home} size={30} />
+        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} teamId={g.awayId && /^[1-9]\d*$/.test(g.awayId) ? `espn:${g.awayId}` : undefined} size={32} />
       </span>
       <span className="hp-game-main">
         <b className="hp-matchup">
@@ -1160,7 +1135,7 @@ function Board({
               <>
                 {" · "}
                 <span className="hp-live-count">
-                  <i aria-hidden="true" /> {total.live} live
+                  {total.live} LIVE NOW
                 </span>
               </>
             )}
@@ -1343,25 +1318,11 @@ function Board({
 
 /* ---------- Home redesign (Mike, Dec 13): compact rails, spotlight, two-column desktop ---------- */
 
-/** An NHL skater's face from the shared registry, initials when unknown or the image fails. */
-function NhlFace({ name, team }: { name: string; team: string | null }) {
-  const src = faceFor("nhl", name, team);
-  const [failed, setFailed] = useState<string | null>(null);
+/** Rights-safe local fallback for player imagery. */
+function NhlFace({ name }: { name: string; team: string | null }) {
   return (
     <span className="h3-face h3-face-sm" aria-hidden="true">
-      {src && failed !== src ? (
-        <img
-          src={src}
-          alt=""
-          width={96}
-          height={70}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(src)}
-        />
-      ) : (
-        <span>{faceInitials(name)}</span>
-      )}
+      <span>{faceInitials(name)}</span>
     </span>
   );
 }
@@ -1999,4 +1960,5 @@ export default function Home3({
     />
   );
 }
+
 

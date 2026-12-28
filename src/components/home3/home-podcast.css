@@ -25,17 +25,20 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
 }
 
 /* ---------- Podcast hero ---------- */
+/* One card, as in the owner's mockup: the 16:9 player on top, the episode footer under it. */
 .home3.hp .hp-hero {
   display: grid;
-  gap: 10px;
-  margin-bottom: 22px;
+  gap: 0;
+  margin-bottom: 24px;
+  overflow: hidden;
+  border: 1px solid var(--hp-hairline);
+  border-radius: 18px;
+  background: var(--hp-surface-2);
 }
 .home3.hp .hp-frame {
   position: relative;
   overflow: hidden;
   aspect-ratio: 16 / 9;
-  border-radius: 22px;
-  border: 1px solid rgb(229 184 92 / 38%);
   background: radial-gradient(ellipse at 50% 30%, #3a1b27, #140a0e 72%);
 }
 .home3.hp .hp-frame video {
@@ -59,19 +62,22 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
   text-align: center;
   p { margin: 0; color: var(--hp-muted); font-size: 14px; }
 }
+/* Burned-in style captions, as in the mockup: bold white with a dark outline, no box. */
 html[data-theme] .home3.hp .hp-cue {
   position: absolute;
-  inset: auto 12px 58px;
+  inset: auto 14px 60px;
   z-index: 2;
   width: fit-content;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 28px);
   margin: 0 auto;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgb(14 7 10 / 78%);
+  padding: 0;
+  background: none;
   color: #fff !important;
-  font-size: 14px;
-  line-height: 1.35;
+  font: 800 clamp(15px, 4.6vw, 22px) / 1.18 var(--font-body);
+  letter-spacing: -0.01em;
+  -webkit-text-stroke: 4px #000;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 60%);
   text-align: center;
   white-space: pre-line;
   pointer-events: none;
@@ -80,18 +86,25 @@ html[data-theme] .home3.hp .hp-cue {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgb(14 7 10 / 72%);
+  background: rgb(14 7 10 / 62%);
   color: var(--hp-ivory);
   cursor: pointer;
   &:focus-visible { outline: 3px solid var(--hp-gold); outline-offset: 1px; }
 }
 .home3.hp .hp-ctl svg { fill: none; }
-.home3.hp :is(.hp-tag, .hp-play, .hp-scrub) {
+.home3.hp .hp-ctls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+.home3.hp :is(.hp-tag, .hp-play, .hp-scrub, .hp-ctls) {
   z-index: 2;
 }
 .home3.hp .hp-tag {
@@ -111,6 +124,11 @@ html[data-theme] .home3.hp .hp-cue {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   pointer-events: none;
+  /* Long show names stop short of the pause and sound controls. */
+  max-width: calc(100% - 114px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .home3.hp .hp-tag svg { fill: currentColor; }
 .home3.hp .hp-play {
@@ -135,15 +153,19 @@ html[data-theme] .home3.hp .hp-cue {
 .home3.hp .hp-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .home3.hp .hp-scrub {
   position: absolute;
-  inset: auto 8px 6px;
+  inset: auto 12px 2px;
+  display: grid;
+  gap: 0;
+}
+.home3.hp .hp-scrub-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
 }
 .home3.hp .hp-scrub input[type="range"] {
-  flex: 1;
+  width: 100%;
   min-width: 0;
-  height: 24px;
+  height: 20px !important;
+  min-height: 0 !important;
   margin: 0;
   padding: 0 !important;
   appearance: none;
@@ -178,15 +200,19 @@ html[data-theme] .home3.hp .hp-cue {
   font-variant-numeric: tabular-nums;
 }
 .home3.hp .hp-meta {
+  display: grid;
+  gap: 4px;
+  padding: 11px 14px 13px;
+  border-top: 1px solid var(--hp-hairline);
+}
+.home3.hp .hp-meta-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-}
-.home3.hp .hp-meta-text {
-  display: grid;
-  gap: 2px;
   min-width: 0;
+  flex-wrap: wrap;
+  small { min-width: 0; flex: 1 1 120px; overflow-wrap: anywhere; }
 }
 html[data-theme] .home3.hp .hp-meta h2 {
   margin: 0;
@@ -194,29 +220,39 @@ html[data-theme] .home3.hp .hp-meta h2 {
   color: var(--hp-ivory) !important;
   font: 700 15px / 1.3 var(--font-body);
   text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 html[data-theme] .home3.hp .hp-meta small {
   color: var(--hp-muted) !important;
   font-size: 12px;
 }
+/* A gold text link, as in the mockup; the padding keeps a 44px-tall tap target. */
 .home3.hp .hp-full {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--hp-gold);
-  color: #140a0e !important;
+  margin-block: -8px;
+  color: var(--hp-gold) !important;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
+  text-decoration: none;
 }
 .home3.hp .hp-note {
-  margin: 0;
-  color: var(--hp-muted);
+  position: absolute;
+  inset: 53px 10px auto;
+  z-index: 3;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  margin: 0 auto;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgb(14 7 10 / 90%);
+  color: var(--hp-ivory);
+  text-align: center;
   font-size: 12px;
 }
 
@@ -242,13 +278,8 @@ html[data-theme] .home3.hp .hp-board-head {
   align-items: center;
   gap: 5px;
   color: #fb7190;
-  font-weight: 700;
-  i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #e11d48;
-  }
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 html[data-theme] body .shell.screen-lobby main .home3.hp .hr-board .h3-section {
   gap: 11px;
@@ -259,22 +290,24 @@ html[data-theme] body .shell.screen-lobby main .home3.hp .hr-board .h3-section {
   scroll-padding-inline: 12px;
 }
 .home3.hp .hr-board .h3-board {
-  gap: 9px !important;
+  gap: 0 !important;
 }
 
 /* One game row: badges | matchup, time, league | price or state. */
+/* Flat rows with hairline dividers, as in the owner's mockup. */
 html[data-theme] body .shell.screen-lobby main .home3.hp .hp-game {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 64px;
-  padding: 10px 12px;
-  border: 1px solid var(--hp-hairline);
-  border-radius: 16px;
-  background: var(--hp-surface-2);
+  gap: 12px;
+  min-height: 66px;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--hp-hairline);
+  border-radius: 0;
+  background: none;
   color: var(--hp-ivory);
   text-decoration: none;
-  &:hover, &:focus-visible { border-color: rgb(229 184 92 / 40%); }
+  &:hover, &:focus-visible { background: rgb(255 224 232 / 4%); }
 }
 .home3.hp .hp-badges {
   flex: none;
@@ -290,8 +323,8 @@ html[data-theme] body .shell.screen-lobby main .home3.hp .hp-game {
 html[data-theme] .home3.hp .hp-matchup {
   overflow: hidden;
   color: var(--hp-ivory) !important;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15.5px;
+  font-weight: 600;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -301,7 +334,7 @@ html[data-theme] .home3.hp .hp-matchup .hp-score { color: var(--hp-ivory) !impor
 html[data-theme] .home3.hp .hp-game-main small {
   overflow: hidden;
   color: var(--hp-muted) !important;
-  font-size: 11.5px;
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -317,8 +350,16 @@ html[data-theme] .home3.hp .hp-game-main small {
   display: grid;
   justify-items: end;
   gap: 1px;
-  b { color: var(--hp-ivory); font-size: 14px; font-weight: 800; }
-  small { color: var(--hp-muted); font-size: 10.5px; }
+  b {
+    padding: 2px 7px;
+    border: 1px solid rgb(229 184 92 / 22%);
+    border-radius: 6px;
+    background: rgb(229 184 92 / 9%);
+    color: var(--hp-gold);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  small { color: var(--hp-muted); font-size: 11px; }
 }
 .home3.hp .hp-state {
   font-size: 12px;
@@ -333,20 +374,15 @@ html[data-theme] .home3.hp .hp-game-main small {
   margin-top: 26px;
 }
 
-/* Original team badge (shared). */
+/* Original VQ team emblems (shared): an SVG drawn by team-badge.tsx. */
 .vq-team-badge {
-  display: inline-grid;
-  place-items: center;
+  display: block;
   flex: none;
-  border-radius: 50%;
-  background: #2b1820;
-  box-shadow: 0 0 0 1px rgb(255 224 232 / 16%), 0 0 0 3px #1a0e13;
-  color: #f5f1f3;
-  font: 800 11px / 1 var(--font-body);
-  letter-spacing: 0.02em;
+  overflow: visible;
+  font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
 }
-.vq-team-badge[data-len="4"] { font-size: 9.5px; letter-spacing: 0; }
 
 /* Phones: keep the last board row clear of the fixed bottom nav. */
 @media (max-width: 1099px) {
@@ -374,3 +410,54 @@ html[data-theme] body .shell.screen-lobby main .home3.hp {
 
 .home3.hp .hp-media-status { position:absolute; inset:0; display:grid; place-items:center; padding:20px; color:var(--hp-muted); text-align:center; }
 @media(prefers-reduced-motion:reduce){.home3.hp .hp-play{transition:none;}}
+/* Phones: main already pads 16px a side, so the column adds none (the mockup's card runs nearly
+   edge to edge). The sport chips still scroll to the screen edge. */
+@media (max-width: 599px) {
+  html[data-theme] body .shell.screen-lobby main .home3.hr.hp { padding-inline: 0; }
+  .home3.hp .hr-board .h3-chips {
+    margin-inline: -16px;
+    padding-inline: 16px !important;
+    scroll-padding-inline: 16px;
+  }
+}
+
+/* Sizes taken from the owner's mockup at phone scale (Dec 28): a 19px board title, 36px chips
+   and a 40px search, 54px rows with 32px emblems. Tap targets stay 44px through an invisible
+   hit area, so the denser look costs no accessibility. */
+html[data-theme] body .shell.screen-lobby main .home3.hp {
+  .hp-board-head { gap: 2px; }
+  .hp-board-head h2 { font-size: 19px !important; }
+  .hp-board-head p { font-size: 12.5px !important; line-height: 1.5; }
+  .hr-board .h3-section { gap: 12px; }
+  .hr-board .h3-chips { padding-block: 4px !important; gap: 7px; }
+  .hr-board .h3-chips > button {
+    position: relative;
+    min-height: 36px !important;
+    height: 36px;
+    padding-inline: 12px !important;
+    font-size: 12.5px !important;
+  }
+  .hr-board .h3-chips > button::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+  .hr-board .h3-search { min-height: 40px !important; height: 40px; }
+  .hr-board .h3-search input { min-height: 38px !important; height: 38px; padding-block: 0 !important; }
+  .hp-game { min-height: 54px; padding-block: 8px; gap: 11px; }
+  .hp-matchup { font-size: 14.5px !important; }
+  .hp-game-main small { font-size: 12px !important; line-height: 1.35; }
+  .hp-game-main { gap: 1px; }
+  .hp-price b { font-size: 14px; padding: 1px 6px; }
+  .hp-price small, .hp-state { font-size: 11.5px; }
+  .hp-meta h2 { font-size: 14px !important; }
+  .hp-meta small { font-size: 11.5px !important; }
+  .hp-meta { padding: 10px 13px 11px; }
+}
+html[data-theme] body .shell.screen-lobby main .home3.hp {
+  .hr-board .h3-chips > button { font-size: 12px !important; gap: 5px; }
+  .hr-board .h3-chips > button small { font-size: 10.5px; }
+  .hr-board .h3-search input::placeholder { color: var(--hp-muted); opacity: 1; }
+  .hp-game .h3-live { padding-block: 0; }
+}
+

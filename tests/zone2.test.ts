@@ -110,6 +110,10 @@ test("Zone2 opens on All / Dealer / Members filters with no search box", () => {
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
   assert.match(source, /\["All", !dealerOnly && !membersOnly, "all"\]/);
   assert.match(source, /\["Members", membersOnly, "members"\]/);
+  // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
+  assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
+  assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);
+  assert.doesNotMatch(source, /memberProfileLink\(/);
   // Zone order (Mike/Elo, Dec 28): the daily cards, then the composer, then the feed filters and
   // the feed. Daily Cards live in the header sheet, so no pinned strip repeats them.
   assert.match(source, /<div className="zd-daily">\s*<ZoneFeaturedCards key=\{uid\} uid=\{uid\} enabled=\{socialReady\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
@@ -139,3 +143,4 @@ test("Zone2 reads like a feed: sticky filters, avatar gutter, next page loads on
   // Posts host popovers (reaction picker, menus); paint containment would clip them.
   assert.doesNotMatch(css, /content-visibility|contain:\s*(paint|strict|content)/);
 });
+

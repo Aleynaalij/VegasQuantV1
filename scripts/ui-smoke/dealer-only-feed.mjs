@@ -255,6 +255,7 @@ try {
     await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
     const allTab = page.getByRole("tab", { name: "For you", exact: true });
     assert.equal(await page.getByRole("tab", {name:"Following",exact:true}).count(),0);
+    assert.equal(await page.getByRole("button", {name:/^Follow(ing)?$/}).count(),0);
     await allTab.click();
     await page.locator(`#post-${members[0].id}`).waitFor();
     assert.equal(await allTab.getAttribute("aria-selected"),"true");
@@ -297,3 +298,4 @@ try {
 } finally {
   await browser.close();
 }
+
