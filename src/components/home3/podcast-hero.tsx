@@ -167,15 +167,33 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
                 <Play size={24} aria-hidden="true" />
               </button>
             )}
-            <div className="hp-scrub">
+            {/* Pause and sound stay visible, top right, clear of the captions. */}
+            <div className="hp-ctls">
               <button
                 type="button"
                 className="hp-ctl"
                 aria-label={playing ? "Pause clip" : "Play clip"}
                 onClick={toggle}
               >
-                {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
               </button>
+              <button
+                type="button"
+                className="hp-ctl"
+                aria-label={muted ? "Unmute clip" : "Mute clip"}
+                aria-pressed={!muted}
+                onClick={toggleMute}
+              >
+                {muted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
+              </button>
+            </div>
+            {/* As in the owner's mockup: the time at the right above a thin full-width bar. */}
+            <div className="hp-scrub">
+              <div className="hp-scrub-row">
+                <span className="hp-time">
+                  {clock(time)} / {clock(length)}
+                </span>
+              </div>
               <input
                 type="range"
                 min={0}
@@ -187,18 +205,6 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
                 style={{ ["--hp-pos" as string]: `${(Math.min(time, length) / length) * 100}%` }}
                 onChange={(e) => seek(Number(e.target.value))}
               />
-              <span className="hp-time">
-                {clock(time)} / {clock(length)}
-              </span>
-              <button
-                type="button"
-                className="hp-ctl"
-                aria-label={muted ? "Unmute clip" : "Mute clip"}
-                aria-pressed={!muted}
-                onClick={toggleMute}
-              >
-                {muted ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-              </button>
             </div>
           </>
         )}
@@ -210,16 +216,16 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
         </p>
       )}
       <div className="hp-meta">
-        <div className="hp-meta-text">
-          <h2 id="hp-hero-title">{clip.title}</h2>
+        <h2 id="hp-hero-title">{clip.title}</h2>
+        <div className="hp-meta-row">
           <small>
             {clip.episodeLabel ? `${clip.episodeLabel} · ` : ""}
             {clock(length)} clip
           </small>
+          <a className="hp-full" href={clip.episodeHref}>
+            Watch Full Episode <span aria-hidden="true">→</span>
+          </a>
         </div>
-        <a className="hp-full" href={clip.episodeHref}>
-          Watch Full Episode <span aria-hidden="true">→</span>
-        </a>
       </div>
     </section>
   );

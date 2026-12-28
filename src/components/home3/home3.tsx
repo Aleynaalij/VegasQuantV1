@@ -1069,9 +1069,9 @@ function PodcastFirstRow({
           : startLabel(g);
   return (
     <Link href={g.href} className={`hp-game ${g.phase}`}>
+      {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
-        <TeamBadge name={g.away} abbr={g.awayAbbr} size={30} />
-        <TeamBadge name={g.home} size={30} />
+        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} size={32} />
       </span>
       <span className="hp-game-main">
         <b className="hp-matchup">
@@ -1159,7 +1159,7 @@ function Board({
               <>
                 {" · "}
                 <span className="hp-live-count">
-                  <i aria-hidden="true" /> {total.live} live
+                  {total.live} LIVE NOW
                 </span>
               </>
             )}
