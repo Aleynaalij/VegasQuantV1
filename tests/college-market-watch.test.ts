@@ -176,7 +176,9 @@ test("college watch shows the game total only as one Over/Under pair at one line
     "src/components/sport/college-market-watch.tsx",
     "utf8",
   );
-  assert.match(desk, /<dt>Total<\/dt>/);
+  assert.match(desk, /<th scope="col">Total<\/th>/);
+  // Over on the away row and Under on the home row: one pair, one line.
+  assert.match(desk, /total\?\.\[side === "away" \? "over" : "under"\]/);
 });
 
 

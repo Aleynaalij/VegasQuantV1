@@ -52,3 +52,68 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.college-watch-matrix {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.college-watch-matrix th,
+.college-watch-matrix td {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 6px 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+.college-watch-matrix thead th {
+  padding-block: 0 4px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.college-watch-matrix thead th:first-child {
+  width: 34%;
+}
+.college-watch-matrix tbody tr + tr > * {
+  border-top: 1px solid var(--line);
+}
+.college-watch-matrix th[scope="row"] {
+  text-align: left;
+  font-weight: 800;
+}
+.college-watch-team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.college-watch-team > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.college-watch-team .vq-team-badge {
+  flex: none;
+}
+.college-watch-matrix td b,
+.college-watch-matrix td small {
+  display: block;
+  white-space: nowrap;
+}
+.college-watch-matrix td small {
+  font-size: 0.72rem;
+}
+.college-watch-quoted {
+  display: block;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  list-style: none;
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { collegeMarketCoverage, collegeMarketWatch } from "@/lib/college-market-watch";
 import type { SportPage } from "@/lib/sport-contract";
+import TeamBadge from "@/components/team-badge";
 import "./college-market-watch.css";
 
 const eastern = new Intl.DateTimeFormat("en-US", {
@@ -15,6 +16,34 @@ const eastern = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+
+type Quote = { current: boolean; observedAt: string } | null;
+
+/**
+ * When each price was seen. One line when every quoted market shares a time and is current;
+ * otherwise one line per market, so an older snapshot is never passed off as current.
+ */
+function Quoted({ markets }: { markets: [string, Quote][] }) {
+  const quoted = markets.filter((m): m is [string, NonNullable<Quote>] => m[1] !== null);
+  if (!quoted.length) return null;
+  const same =
+    quoted.every(([, q]) => q.current) &&
+    new Set(quoted.map(([, q]) => q.observedAt)).size === 1;
+  const when = (iso: string) => (
+    <time dateTime={iso}>{eastern.format(new Date(iso))} ET</time>
+  );
+  return same ? (
+    <small className="college-watch-quoted">Quoted {when(quoted[0][1].observedAt)}</small>
+  ) : (
+    <ul className="college-watch-quoted">
+      {quoted.map(([label, q]) => (
+        <li key={label}>
+          {label}: {q.current ? "Quoted" : "Older snapshot · refresh needed"} {when(q.observedAt)}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function CollegeMarketWatch({
   page,
@@ -68,69 +97,89 @@ export default function CollegeMarketWatch({
                     {eastern.format(new Date(game.start_time))} ET · Game Hub
                   </span>
                 </Link>
-                <dl>
-                  {(["Moneyline", "Spread"] as const).map((label) => {
-                    const pair = label === "Moneyline" ? moneyline : spread;
-                    return (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        {pair ? (
-                          <dd>
+                {/* One row per team, Spread · Total · Moneyline across (Elo's NCAAB brief). */}
+                <table className="college-watch-matrix">
+                  <caption className="sr-only">
+                    FanDuel spread, total and moneyline for{" "}
+                    {game.away.short_name || game.away.name} and{" "}
+                    {game.home.short_name || game.home.name}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="sr-only">Team</span>
+                      </th>
+                      <th scope="col">Spread</th>
+                      <th scope="col">Total</th>
+                      <th scope="col">
+                        <span aria-hidden="true">ML</span>
+                        <span className="sr-only">Moneyline</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(["away", "home"] as const).map((side) => {
+                      const team = game[side];
+                      const sp = spread?.[side];
+                      const ml = moneyline?.[side];
+                      const tot = total?.[side === "away" ? "over" : "under"];
+                      return (
+                        <tr key={side}>
+                          <th scope="row">
+                            <span className="college-watch-team">
+                            <TeamBadge
+                              name={team.name}
+                              abbr={team.abbreviation}
+                              sport="ncaab"
+                              espnId={/^\d+$/.test(team.provider_id) ? team.provider_id : null}
+                              size={24}
+                            />
                             <span>
-                              {game.away.abbreviation ||
-                                game.away.short_name ||
-                                game.away.name}{" "}
-                              {label === "Spread" && pair.away.line !== null
-                                ? `${signed(pair.away.line)} (${signed(pair.away.odds)})`
-                                : signed(pair.away.odds)}
+                              {team.abbreviation || team.short_name || team.name}
                             </span>
-                            <span>
-                              {game.home.abbreviation ||
-                                game.home.short_name ||
-                                game.home.name}{" "}
-                              {label === "Spread" && pair.home.line !== null
-                                ? `${signed(pair.home.line)} (${signed(pair.home.odds)})`
-                                : signed(pair.home.odds)}
                             </span>
-                            <small>
-                              {pair.current
-                                ? "Quoted"
-                                : "Older snapshot · refresh needed"}{" "}
-                              <time dateTime={pair.observedAt}>
-                                {eastern.format(new Date(pair.observedAt))} ET
-                              </time>
-                            </small>
-                          </dd>
-                        ) : (
-                          <dd>Unavailable</dd>
-                        )}
-                      </div>
-                    );
-                  })}
-                  <div>
-                    <dt>Total</dt>
-                    {total ? (
-                      <dd>
-                        <span>
-                          O {total.over.line} ({signed(total.over.odds)})
-                        </span>
-                        <span>
-                          U {total.under.line} ({signed(total.under.odds)})
-                        </span>
-                        <small>
-                          {total.current
-                            ? "Quoted"
-                            : "Older snapshot · refresh needed"}{" "}
-                          <time dateTime={total.observedAt}>
-                            {eastern.format(new Date(total.observedAt))} ET
-                          </time>
-                        </small>
-                      </dd>
-                    ) : (
-                      <dd>Unavailable</dd>
-                    )}
-                  </div>
-                </dl>
+                          </th>
+                          <td>
+                            {sp ? (
+                              <>
+                                <b>{sp.line !== null ? signed(sp.line) : "—"}</b>
+                                <small>{signed(sp.odds)}</small>
+                              </>
+                            ) : (
+                              <span aria-label="Unavailable">—</span>
+                            )}
+                          </td>
+                          <td>
+                            {tot ? (
+                              <>
+                                <b>
+                                  {side === "away" ? "O" : "U"} {tot.line}
+                                </b>
+                                <small>{signed(tot.odds)}</small>
+                              </>
+                            ) : (
+                              <span aria-label="Unavailable">—</span>
+                            )}
+                          </td>
+                          <td>
+                            {ml ? (
+                              <b>{signed(ml.odds)}</b>
+                            ) : (
+                              <span aria-label="Unavailable">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <Quoted
+                  markets={[
+                    ["Spread", spread],
+                    ["Total", total],
+                    ["Moneyline", moneyline],
+                  ]}
+                />
               </li>
             ))}
         </ul>
