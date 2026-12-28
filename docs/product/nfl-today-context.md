@@ -90,78 +90,110 @@ Next implementation needs reviewed evidence contracts for the current roster and
 
 The audit is intentionally a separate read-only aggregate query, not a member callback. It outputs counts rather than raw observation payloads, URLs, players or account data. The associated local PGlite fixture covers exact-game and time exclusions, no injury rows, wrong-athlete field presence, missing/ambiguous historical games, duplicate NGS player-week and same-time snapshot conflicts. A successful source join is a coverage diagnostic, not proof of current availability. The follow-up's tests also verify that legacy completeness flags and supposedly active statuses cannot promote TODAY.
 
-## December 28: actual source-bound matchup batch (review only)
+## December 28: revised evidence after Elo review #8149551777 (offline only)
 
-This revision supersedes the summary-only limitation above for historical matchup and
-opportunity context. The feature remains disabled pending independent review and owner
-approval. No source collection job, database migration, writer, grant, UI switch, new API,
-publication, or production data write has been activated.
+The earlier 11:29 UTC rank results are **withdrawn** pending completeness: the old
+producer could shrink its expected denominator by dropping canonical duplicates or
+missing fixtures. None of the earlier ranks is release evidence. Rank-only CAUTION
+is removed; descriptive context is not a forecast, EV, or success calibration.
+No production mutation or UI activation is authorized.
 
-`scripts/proposals/nfl-today-evidence.py` is a repeatable local-only producer; it reads
-four supplied snapshots and an optional official report, validates exact GSIS athlete
-and current-week roster, canonical game/season/week/team/opponent, and computes position-group
-market-specific allowance from **all 32 teams** and all matching scheduled prior-week games.
-Explicit LA→LAR and WAS→WSH are the only aliases. A missing game/group/stat or duplicate
-athlete makes the entire rank unavailable. Prior-week-only evaluation prevents leakage;
-historical comparable tiers are computed *as of each historical week*, not using today's rank.
-No L5 clear rate, inferred zero, or model score enters the calculation. Historical opportunity
-counts require an explicitly positive recorded attempt/carry/target; games with zero
-opportunity are not certified played-zero appearances. They are omitted, not converted to a
-miss. This is opportunity-conditioned historical context, not a complete participation
-inventory, future game script, or current confirmed depth-chart role.
+### Independent fixture and participation coverage
 
-**Real source snapshots** collected 11:24–11:28 UTC December 28, assembled 11:29 UTC:
-- [nflverse weekly player stat source](https://github.com/nflverse/nflverse-data/releases/tag/stats_player), `stats_player_week_2026.csv`, SHA256 `f46ff482ec3e02e49e352c87062141c775fd8ca0de1a54cacd0d3a1085083aea`. 16,538 rows; 224 canonical prior-week games match before week 16 (the partial week 16 is excluded).
-- [nflverse weekly rosters](https://nflreadr.nflverse.com/reference/load_rosters_weekly.html), 2026 weekly roster CSV, SHA256 `0e855206d2497b0f8a225c658706ee0a075e3911018d89e42198d959565b5055`. Exact unique current-week GSIS/name/team/position/status ACT for five distinct athletes / six Week 16 legs. ACT is roster status, not game-day active.
-- [Giants official Week 16 injury report](https://www.giants.com/news/injury-report-statuses-for-giants-vs-lions), published Dec 26 21:00 UTC, modified 21:19:05.806 UTC, raw HTML SHA256 `240d1d6f3d9d4639ee630580b499e5b60476c9a01f828784b34b48291e02ae39`. Exact report, event and unique roster-bound named row: Cam Skattebo full practice, no game designation. Five other selections are missing explicit game-day availability; absence from report is not clearance.
-- Read-only Vegas Quant canonical schedule export (256 rows, 2026 weeks 1–17) SHA256 `e9a497afa7cda310de17a47886097aa0dcebc8e7dbce7dee70e65625f8fd0457`; active leg export (eight rows, 11:23 UTC) SHA256 `07e964f5bed5672b09108407df0070a6509184539fd7128e5fdb5155d3e07694`. No source URLs or hashes returned to members.
+The producer now requires independent weekly ESPN scoreboard event/season/week/sides,
+explicit STATUS_FINAL and completed=true, and matching event IDs from the separate
+nflverse schedule listing. Both manifests must agree on the expected weekly fixtures.
+Every expected completed prior-week game must join exactly one canonical fixture by
+event ID, team pair, week, and kickoff. Missing, duplicate, unknown/nonfinal or extra
+canonical fixtures poison that week, even if 32 teams and ≥3 games remain. Current
+game must also match a pregame scoreboard event; no lookahead into same-week results.
+The final-source manifest is independent of the filtered canonical/stat rows.
 
-| Exact NYG @ DET leg | Opponent rank (1 = least allowed) | Allowed / game (14 games) | Same-tier comparable appearances | Recent opportunities/appearance (5) |
-|---|---:|---:|---:|---:|
-| Gibbs 4+ receptions | 5/32 | 3.643 RB receptions | 3 | 5.4 targets |
-| Gibbs 90+ rush yards | 17/32 | 96 RB rush yards | 4 | 21.8 carries |
-| Skattebo 40+ rush yards | 3/32 | 68.643 RB rush yards | 4 | 14.8 carries |
-| Nabers 50+ receiving yards | 20/32 | 152.357 WR receiving yards | 4 | 8.2 targets |
-| Goff 225+ pass yards | 6/32 | 215.143 QB passing yards | 4 | 30.4 attempts |
-| Williams 50+ receiving yards | 7/32 | 137 WR receiving yards | 4 | 6.6 targets |
+Positive offensive snaps from nflverse/PFR snap counts crosswalk by exact historical
+week/team/PFR ID to unique roster GSIS ID; duplicate or unknown skill participants
+fail closed. Each position group must exactly match the independently observed positive-snap athlete set, with finite explicit market-stat values; an unmatched stat row (even zero) or missing participant fails. This is a strict coverage check on the available participation
+feed, **not** proof that the snap-count publisher itself is exhaustive. Missing
+played-zero stats are not imputed. The next stage must reconcile a complete event-level
+play/boxscore inventory and participation before rank eligibility can be restored.
 
-Two future BAL @ CIN legs lack week-17 current roster coverage in this source snapshot;
-no packet generated. Six records in `scripts/proposals/evidence/nfl-today-2026-12-28.json`
-are **actual historical evidence at a stated cutoff**, not durable seed data, forecasts or live
-records; expire at 19:29 UTC or kickoff, whichever first. Do not replay these after expiry.
-The JSON includes the exact canonical and source game IDs, dates, values, prior ranks,
-opportunity metrics and internal SHA receipts. It is not an automatic migration.
+Fresh read-only Vegas Quant exports 12:08:47 UTC, assembled 12:09:56 UTC, same eight
+active legs. ESPN weeks 1–15: 224/224 explicit finals; all 224 match both the
+independent listing and canonical schedule. Week 16 has 15 finals and the still
+pregame NYG–DET fixture and is excluded from week-16 rankings.
 
-Proposed private store in the same standalone SQL file: typed records, RLS enabled,
-no member table privileges, exact leg/game/market/name/GSIS/season/week/team/opponent/kickoff
-binding; dated canonical history revalidated, newer packet invalidates prior even if newer
-is unusable; expiry ≤8h/kickoff; only whitelisted rank, sample dates/numbers and finite status
-tokens returned. No original source URLs, internal hashes, roster IDs or raw packet exposed.
-The local typed record import uses `jsonb_populate_recordset` in disposable PGlite only.
-An authorized operator can regenerate `--table-rows` output from reviewed fresh snapshots.
-Do not apply this proposal or import any rows without owner and independent review.
-No production ingestion transport, credentials, schedule or service grants are included.
+| Position | Explicit positive-snap group stat coverage | Incomplete team/game groups |
+|---|---:|---:|
+| QB | 438/448 | 10 |
+| RB | 254/448 | 194 |
+| WR | 209/448 | 239 |
 
-Example (local inputs only):
+Counts above are diagnostic exact participant/stat-row set coverage, not full participant
+completeness or valid rank assertions. No rank in the new diagnostic batch passes
+the all-team coverage rule. Six current-week roster/fixture-bound legs each have
+five individually linked positive-opportunity appearances; zero complete matchup
+records and zero admissible typed export rows. Two BAL/CIN legs lack week-17
+scoreboard/current roster evidence. The batch is not an intake file or seed.
 
+Both official club reports checked: Giants Dec 26 explicitly records Skattebo full
+practice/no designation; Detroit Dec 26 reports designated players but none of the
+selected Detroit athletes has an explicit entry. Absence is not clearance; no
+game-day ACTIVE in any of six selections. Detroit walkthrough practice estimates
+are not active status. No named teammate injury is transferred to another player.
+
+Read-only exact quote recheck at 12:10 UTC: 6/6 exact stored observations, one
+current original receipt and one current-book match on different legs, **0/6 both**.
+No paid provider call, refresh, publication odds change or withdrawal relaxation.
+
+### Reproducibility and private admission
+
+The 24 raw source files are archived privately in the owner's source-receipt ZIP
+(SHA256 `9abfc3db48d2ce9bbb0819907857886fdd957efdeab8f6b00430b4e443c54426`).
+Repo `scripts/proposals/evidence/nfl-today-source-manifest-2026-12-28.json` lists
+source/bytes/SHA256/capture file timestamps; SHA256
+`b8615afaa8bd4b474b329a0c463a4f29c888e3034e84d5518e45fdd72d03cab7`.
+The captured files can be reproduced byte-for-byte from that archive; source URLs
+are mutable and hashes alone do not authenticate publishers. Assembly time is not
+source publish time. Member JSON never includes URLs, hashes, raw snapshots or IDs.
+
+The producer verifies all 24 input byte hashes, lengths and capture chronology
+against this exact supplied manifest before typed output. A supplied manifest is
+not independent approval. No collector can self-admit: the SQL proposal creates
+an empty, separate reviewed-packet table with RLS and no app/member privileges.
+The read projection requires a current admission matching the exact typed row
+and source manifest hash, plus canonical past ID/date, raw sample athlete,
+final attestation, team/opponent, exact sample ordinal/value/opportunities.
+Any changed row, wrong same-week game, missing review, stale or superseded packet
+fails closed. Final/participation attestations remain the independent reviewer's
+responsibility after reproducing the archived bytes; no live writer or reviewer
+role is implemented/granted. This is an intentionally offline proposal.
+
+Reproduce from extracted archive folder (source-manifest.json is in the ZIP):
 ```sh
 python scripts/proposals/nfl-today-evidence.py --schedule schedule.json --legs active.json \
-  --stats stats_player_week_2026.csv --rosters roster_weekly_2026.csv \
-  --giants-report giants-injury.html --retrieved-at 2026-12-28T11:29:00Z --table-rows
+  --stats weekly2026.csv --rosters roster2026.csv --source-schedule games-source.csv \
+  --snap-counts snaps2026.csv --scoreboard-dir . --giants-report giants-injury.html \
+  --lions-report lions-injury.html --retrieved-at 2026-12-28T12:09:56Z \
+  --source-manifest source-manifest.json --table-rows
+# Expected: []
 python tests/nfl-today-evidence-test.py
 node --import tsx --test tests/nfl-today.test.ts tests/nfl-today-chip.test.ts
 ```
 
-**Quote currency is separate:** read-only comparison at 11:33 UTC found 6/6 exact quote
-observations, 1/6 current original observation, 1/6 matching fresh current book row,
-**0/6 pass both** (not the same leg); existing eight-hour rejection rule is unchanged.
-A source-bound historical detail packet can be shown with an explicit quote gap even when
-its immutable quote is stale, but status stays UNVERIFIED. With a current exact price and
-the source-bound packet, a strict-quartile opponent (rank 1–8), ≥3 dated comparable
-appearances and five recorded recent opportunities can emit CAUTION as a narrowly
-defined historical warning. Explicit official adverse status is also caution. Middle/soft
-matchups, unknown availability, inadequate role/rest/script/conditions and thin samples
-are not positive verdicts. The positive/neutral policy and general event-specific official
-active-status adapter still require independent review; these rows cannot support a
-FAVORABLE or NEUTRAL release. The official report parser is deliberately scoped to this
-observed report, no extrapolation to another opponent or week. Current live UI switch remains false.
+### Remaining practical activation path
+
+1. Offline reconstruct full position-specific stats from complete event boxscore/
+   play-by-play and participation (including explicit played-zero) and reconcile
+   source totals. Never infer a zero from a missing row; re-run all denominator
+   and event/athlete negative controls. Obtain independently verified full ranks.
+2. For both teams, after official event-specific active/inactive publication,
+   validate exact event + unique stable roster identity and primary timestamps,
+   current role, rest, material conditions; report unknown when unavailable.
+   The two Saturday reports are retained as reports, not active lists.
+3. Request separate owner authority for existing current exact-market quote
+   refresh/readback through existing protected path. Do not rewrite published
+   odds or use latest price to reclassify an immutable stale quote. No new spend.
+4. Independently review deterministic threshold/comparable performance policy
+   (rank stays descriptive); then review exact DB intake privileges, durable
+   immutable source receipts and fresh evidence. Mike clears exact release;
+   Claude activates only after reviewed DB apply and authenticated/guest controls.
+   No favorable/neutral path, source writer, DB apply, UI switch or deployment now.

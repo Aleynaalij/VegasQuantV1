@@ -45,6 +45,45 @@ create table private.nfl_today_matchup_evidence_v1 (
 );
 alter table private.nfl_today_matchup_evidence_v1 enable row level security;
 revoke all on private.nfl_today_matchup_evidence_v1 from public,anon,authenticated;
+-- Separate reviewed-packet admission boundary, intentionally empty and not writable by
+-- any app/member role. A future specifically authorized evidence reviewer must reproduce
+-- source bytes and approve the exact typed row; the collector cannot self-admit.
+create table private.nfl_today_reviewed_packets_v1 (
+ leg_key text not null,
+ recorded_at timestamptz not null,
+ reviewed_at timestamptz not null check(reviewed_at>=recorded_at),
+ source_manifest_sha text not null check(source_manifest_sha ~ '^[a-f0-9]{64}$'),
+ reviewed_row jsonb not null check(jsonb_typeof(reviewed_row)='object'),
+ primary key(leg_key,recorded_at)
+);
+alter table private.nfl_today_reviewed_packets_v1 enable row level security;
+revoke all on private.nfl_today_reviewed_packets_v1 from public,anon,authenticated;
+-- Every typed historical element must correspond to the independently reviewed raw
+-- packet, and its event/athlete/team/opponent must match the canonical fixture.
+-- Final and participation evidence are attested by reviewed packet intake, not by
+-- elapsed time or a regex hash. No live admission writer is included.
+create function private.nfl_today_history_matches(
+ p_packet jsonb,p_kind text,p_ids uuid[],p_dates timestamptz[],p_values integer[],
+ p_opportunities integer[],p_player text,p_season integer,p_week integer
+) returns boolean language sql stable set search_path='' as $$
+ select case when jsonb_typeof(p_packet->p_kind)='array' then
+  jsonb_array_length(p_packet->p_kind)=cardinality(p_ids)
+  and (select count(distinct past.id)=cardinality(p_ids)
+   from unnest(p_ids,p_dates,p_values,p_opportunities) with ordinality h(id,kickoff,value,opportunity,ordinal)
+   join public.games past on past.id=h.id and past.kickoff=h.kickoff and not past.kickoff_tbd
+   cross join lateral (select p_packet->p_kind->((h.ordinal-1)::int) sample) a
+   where lower(past.sport)='nfl' and past.season=p_season and past.week<p_week
+    and a.sample->>'gameId'=past.id::text and a.sample->>'playerId'=p_player
+    and a.sample->'final'='true'::jsonb and a.sample->>'week'=past.week::text
+    and private.nfl_gate_time(a.sample->>'date')=past.kickoff
+    and private.nfl_gate_number(a.sample->'value')=h.value
+    and private.nfl_gate_number(a.sample->'opportunities')=h.opportunity
+    and h.opportunity>0
+    and ((a.sample->>'team'=past.home_abbreviation and a.sample->>'opponent'=past.away_abbreviation)
+      or (a.sample->>'team'=past.away_abbreviation and a.sample->>'opponent'=past.home_abbreviation)))
+ else false end;
+$$;
+revoke all on function private.nfl_today_history_matches(jsonb,text,uuid[],timestamptz[],integer[],integer[],text,integer,integer) from public,anon,authenticated;
 -- Original source locations are never projected. A syntactically bounded recorded
 -- locator is not proof that its path is public or that source bytes are authenticated.
 create function private.member_nfl_today_context_v1(p_keys text[])
@@ -160,12 +199,20 @@ begin
      or (x.team=e.away_abbreviation and x.opponent=e.home_abbreviation))
    and (select count(*)=1 and bool_and(h.player_id=x.player_id) from public.leg_history h where h.leg_key=e.leg_key)
    and x.recorded_at<=now() and x.expires_at>now()
-   and (select count(distinct past.id)=cardinality(x.recent_game_ids) from unnest(x.recent_game_ids,x.recent_dates) as h(id,kickoff)
-     join public.games past on past.id=h.id and past.kickoff=h.kickoff and not past.kickoff_tbd
-     where lower(past.sport)='nfl' and past.season=x.season and past.week<x.week and past.kickoff<x.recorded_at)
-   and (select count(distinct past.id)=cardinality(x.comparable_game_ids) from unnest(x.comparable_game_ids,x.comparable_dates) as h(id,kickoff)
-     join public.games past on past.id=h.id and past.kickoff=h.kickoff and not past.kickoff_tbd
-     where lower(past.sport)='nfl' and past.season=x.season and past.week<x.week and past.kickoff<x.recorded_at)
+   and exists(select 1 from private.nfl_today_reviewed_packets_v1 a
+    where a.leg_key=x.leg_key and a.recorded_at=x.recorded_at
+     and a.reviewed_at<=now() and a.reviewed_at<x.expires_at
+     and a.reviewed_row=to_jsonb(x)
+     and a.source_manifest_sha=x.packet#>>'{receipts,sourceManifest}')
+   and x.packet->>'playerId'=x.player_id
+   and x.packet->>'gameId'=x.game_id::text
+   and x.packet->>'legKey'=x.leg_key
+   and x.packet->>'market'=x.market
+   and x.packet#>>'{receipts,stats}'=x.stats_sha and x.packet#>>'{receipts,roster}'=x.roster_sha
+   and x.packet#>>'{receipts,schedule}'=x.schedule_sha and x.packet#>>'{receipts,legs}'=x.legs_sha
+   and x.packet#>>'{receipts,availability}' is not distinct from x.availability_sha
+   and private.nfl_today_history_matches(x.packet,'recent',x.recent_game_ids,x.recent_dates,x.recent_values,x.recent_opportunities,x.player_id,x.season,x.week)
+   and private.nfl_today_history_matches(x.packet,'comparables',x.comparable_game_ids,x.comparable_dates,x.comparable_values,x.comparable_opportunities,x.player_id,x.season,x.week)
    and not exists(select 1 from private.nfl_today_matchup_evidence_v1 newer
     where newer.leg_key=x.leg_key and newer.recorded_at>x.recorded_at)
  ) m on true;

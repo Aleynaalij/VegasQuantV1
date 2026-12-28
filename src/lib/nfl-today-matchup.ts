@@ -1,6 +1,6 @@
 /** Proposed source-bound context. RPC has already enforced exact leg, roster ID, game/market,
  * current membership and packet currency. No raw packet, source locator or hash reaches UI.
- * This is a qualitative historical caution rule, not a forecast or an action authorization.
+ * Historical rank is descriptive only, not a forecast or an action authorization.
  */
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj =>
@@ -32,15 +32,10 @@ export function verifiedNflMatchup(input: unknown, now: number, kickoff: number)
     Number.isFinite(observed) && observed <= recorded && now - observed <= 48 * 3600000
       ? String(p.availability) : "UNKNOWN";
   const adverse = ["OUT","DOUBTFUL","QUESTIONABLE"].includes(availability);
-  // Strong defense + independently dated sample warrants caution, even if game-day
-  // availability remains unknown. Do not confuse rank with chance of the prop clearing.
-  const tough = p.rank <= 8 && comparable.dates.length >= 3 && recent.dates.length === 5;
   return {
     rank: p.rank, games: p.games, allowed: p.allowed, recordedAt: new Date(recorded).toISOString(),
     recent, comparable, availability, availabilityObservedAt: availability !== "UNKNOWN" ? new Date(observed).toISOString() : null,
-    caution: adverse || tough,
-    reason: adverse ? "Official report contains an adverse game designation." : tough
-      ? "Opponent ranks in the strictest allowance quartile for this position and market; historical comparable sample is available."
-      : "Dated matchup evidence is available; complete current-game context is not yet verified.",
+    caution: adverse,
+    reason: adverse ? "Official report contains an adverse game designation." : "Dated matchup evidence is available; complete current-game context is not yet verified.",
   };
 }

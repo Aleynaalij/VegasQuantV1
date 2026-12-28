@@ -33,13 +33,11 @@ await db.exec(
     "utf8",
   ),
 );
-// Actual dated offline batch must parse through the proposed typed store. Never
-// depends on wall-clock freshness; expiration and member access are tested separately.
+// Actual batch is review diagnostics, not a typed intake fixture. All ranks are
+// withheld because independent participant/stat completeness has not been established.
 const actual = JSON.parse(fs.readFileSync(new URL("../../scripts/proposals/evidence/nfl-today-2026-12-28.json", import.meta.url), "utf8"));
-assert.equal(actual.length,6);
-await db.query("insert into private.nfl_today_matchup_evidence_v1 select * from jsonb_populate_recordset(null::private.nfl_today_matchup_evidence_v1,$1::jsonb)",[JSON.stringify(actual)]);
-assert.equal((await db.query("select count(*)::int n from private.nfl_today_matchup_evidence_v1")).rows[0].n,6);
-await db.query("delete from private.nfl_today_matchup_evidence_v1");
+assert.equal(actual.filter(x=>x.playerId).length,6);
+assert.ok(actual.every(x=>x.status==="UNVERIFIED" && !x.matchup));
 const rid = "11111111-1111-4111-8111-111111111111",
   gid = "22222222-2222-4222-8222-222222222222";
 const oid = "33333333-3333-4333-8333-333333333333",
@@ -282,6 +280,16 @@ select $1,id,'00-0039139','Fixture Player','Full game · 5+ receptions',2026,16,
  array[$2::uuid],array[(select kickoff from games where id=$2)],array[10],array[4],
  'UNKNOWN',repeat('a',64),repeat('b',64),repeat('c',64),repeat('d',64),
  '{"private":"SECRET https://example.test"}'::jsonb from games where id=$3`,[key(1),pastId,gid]);
+// No projection from an unadmitted row, even with syntactically valid hashes.
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
+await db.query(`update private.nfl_today_matchup_evidence_v1 x set packet=jsonb_build_object(
+ 'playerId',x.player_id,'gameId',x.game_id,'legKey',x.leg_key,'market',x.market,
+ 'receipts',jsonb_build_object('stats',x.stats_sha,'roster',x.roster_sha,'schedule',x.schedule_sha,'legs',x.legs_sha,'sourceManifest',repeat('e',64)),
+ 'recent',jsonb_build_array(jsonb_build_object('gameId',x.recent_game_ids[1],'date',x.recent_dates[1],
+ 'week',15,'playerId',x.player_id,'team','DET','opponent','NYG','final',true,'value',10,'opportunities',4)),
+ 'comparables',jsonb_build_array(jsonb_build_object('gameId',x.comparable_game_ids[1],'date',x.comparable_dates[1],
+ 'week',15,'playerId',x.player_id,'team','DET','opponent','NYG','final',true,'value',10,'opportunities',4)))`);
+await db.query(`insert into private.nfl_today_reviewed_packets_v1 select leg_key,recorded_at,now(),repeat('e',64),to_jsonb(x) from private.nfl_today_matchup_evidence_v1 x`);
 const bound = (await invoke([key(1)]))[0].verifiedMatchup;
 assert.equal(bound.rank,3);
 assert.equal(bound.comparableValues[0],10);
@@ -293,6 +301,22 @@ await db.query("update leg_history set player_id='00-0039139'");
 await db.query("update private.nfl_today_matchup_evidence_v1 set comparable_game_ids=array[game_id]");
 assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
 await db.query("update private.nfl_today_matchup_evidence_v1 set comparable_game_ids=array[$1::uuid]",[pastId]);
+// Valid alternate same-week canonical game, but wrong athlete/team and forged packet.
+const otherPast="88888888-8888-4888-8888-888888888888";
+await db.query("insert into games(id,sport,kickoff,kickoff_tbd,week,home_abbreviation,away_abbreviation) values($1,'nfl',now()-interval '6 days',false,15,'BAL','CIN')",[otherPast]);
+await db.query(`update private.nfl_today_matchup_evidence_v1 set comparable_game_ids=array[$1::uuid],
+ comparable_dates=array[(select kickoff from games where id=$1)] where leg_key=$2`,[otherPast,key(1)]);
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
+// Even if the test reviewer copies the mutated typed row, historical packet correspondence fails.
+await db.query(`update private.nfl_today_reviewed_packets_v1 a set reviewed_row=to_jsonb(x) from private.nfl_today_matchup_evidence_v1 x where a.leg_key=x.leg_key`);
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
+// Forge both the packet and typed arrays to a real same-week game with wrong
+// athlete and team. Even a matching test admission cannot bypass canonical binding.
+await db.query(`update private.nfl_today_matchup_evidence_v1 x set packet=jsonb_set(packet,'{comparables,0}',
+ jsonb_build_object('gameId',x.comparable_game_ids[1],'date',x.comparable_dates[1],'week',15,
+ 'playerId','00-0040715','team','DET','opponent','NYG','final',true,'value',10,'opportunities',4))`);
+await db.query(`update private.nfl_today_reviewed_packets_v1 a set reviewed_row=to_jsonb(x) from private.nfl_today_matchup_evidence_v1 x where a.leg_key=x.leg_key`);
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
 await db.query("update private.nfl_today_matchup_evidence_v1 set expires_at=now()-interval '1 second'");
 assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
 await db.query("insert into nfl_research_withdrawals values($1)", [key(1)]);

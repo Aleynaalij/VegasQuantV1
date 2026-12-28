@@ -313,7 +313,7 @@ test("source-bound matchup detail is useful without promoting stale quote or abs
   };
   Object.assign(c, { verifiedMatchup: source });
   const a = assessNflToday(key, c, now);
-  assert.equal(a.status, "CAUTION");
+  assert.equal(a.status, "UNVERIFIED");
   assert(a.evidence.some(x => x.value.includes("Rank 3/32")));
   assert(a.evidence.some(x => x.value.includes("2026-12-14")));
   assert(a.evidence.some(x => x.value.includes("not confirmed active")));
