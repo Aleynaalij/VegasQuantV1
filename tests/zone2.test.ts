@@ -124,7 +124,7 @@ test("Zone2 is one community discussion feed: no categories, filters, search box
   assert.match(source, /const routeFollowing = false;/);
   assert.doesNotMatch(source, /memberProfileLink\(/);
   // Mockup order: Bet of the Day, This or That, Trivia, then the composer, then the feed.
-  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{botd\} \/>\s*<ThisOrThatCard poll=\{null\} \/>\s*<TriviaCard trivia=\{null\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{fixtureDaily\?\.pick \?\? botd\} \/>\s*<TriviaCard trivia=\{fixtureDaily\?\.trivia \?\? null\} \/>\s*<ThisOrThatCard poll=\{fixtureDaily\?\.poll \?\? null\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
   assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('className="zd-feed-label"'));
   // Dealer research lives in the Daily Cards sheet; no pinned strip, bookmarks or lays in the feed.
   assert.doesNotMatch(source, /<ZoneSheetPins/);

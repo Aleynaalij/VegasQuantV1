@@ -18,7 +18,7 @@ export const ZONE_DAILY_FIXTURE: { pick: BetOfDay; trivia: Trivia; poll: ThisOrT
   },
   trivia: {
     id: "fixture-trivia",
-    prompt: "Fictional: which sample QB holds the single-season passing TD record?",
+    prompt: "Which sample QB holds the season passing TD record?",
     choices: ["Sample Arden", "Sample Brook", "Sample Calder", "Sample Dane"],
     closesAt: LATER,
   },

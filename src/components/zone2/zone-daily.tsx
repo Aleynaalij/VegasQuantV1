@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
 import TeamBadge from "@/components/team-badge";
 import type { ResearchPin } from "@/lib/zone-sheet-pins";
@@ -111,6 +112,10 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
     const key = pinGroup(pin);
     groups.set(key, [...(groups.get(key) || []), pin]);
   }
+  // The trigger lives in the shell's top bar when that slot exists; inline otherwise.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("vq-zone-topbar-slot")), []);
+  const portal = (node: React.ReactNode) => (slot ? createPortal(node, slot) : node);
   const close = () => {
     dialog.current?.close();
     trigger.current?.focus();
@@ -123,7 +128,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
       </div>
       {pins !== null && (
         <>
-        <button
+        {portal(<button
           ref={trigger}
           type="button"
           className="zd-cards-trigger"
@@ -133,7 +138,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           Daily Cards
           {pins.length > 0 && <small>{pins.length}</small>}
           <Menu size={15} aria-hidden="true" />
-        </button>
+        </button>)}
       {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
       <dialog
         ref={dialog}
@@ -384,17 +389,19 @@ export function ThisOrThatCard({
                   </span>
                 )}
                 <span className="zd-tot-name">
-                  <b>
-                    {mine && <Check size={13} aria-label="Your pick" />}
-                    {initials(o.name)}
-                  </b>
+                  <span className="zd-tot-title">
+                    <b>
+                      {mine && <Check size={13} aria-label="Your pick" />}
+                      {initials(o.name)}
+                    </b>
+                    {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
+                  </span>
                   <small>
                     {o.name}
                     {o.detail ? ` (${o.detail})` : ""}
                   </small>
                   {o.note && <small className="zd-note">{o.note}</small>}
                 </span>
-                {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
               </span>
               {pct !== null && (
                 <i

@@ -37,7 +37,6 @@ import {
   Copy,
   Gem,
   ImagePlus,
-  Layers,
   Heart,
   MessageCircle,
   MessageSquare,
@@ -1745,7 +1744,7 @@ zoneSports.length > 1 ? (
                     maxLength={2000}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder={zone2 ? "What’s your read?" : "Share a take, a lay or a photo…"}
+                    placeholder={zone2 ? "What’s your take?" : "Share a take, a lay or a photo…"}
                     rows={body ? 3 : 1}
                   />
                 </div>
@@ -1813,7 +1812,8 @@ zoneSports.length > 1 ? (
                       <span>Poll</span>
                     </button>
                   )}
-                  {zoneSports.length > 1 ? (
+                  {/* The Zone is one feed with no categories (owner's mockup), so no sport picker. */}
+                  {!zone2 && zoneSports.length > 1 ? (
                     <label className="zone-sport-pick">
                       <span className="sr-only">Post sport</span>
                       <select
@@ -1831,12 +1831,7 @@ zoneSports.length > 1 ? (
                       </select>
                     </label>
                   ) : null}
-                  {zone2 ? (
-                    <Link className="zone-icon-button" href="/parlays" title="My lays">
-                      <Layers size={20} aria-hidden="true" />
-                      <span>My lays</span>
-                    </Link>
-                  ) : (
+                  {!zone2 && (
                     <Link className="zone-profile-link" href="/membership">
                       Profile
                     </Link>

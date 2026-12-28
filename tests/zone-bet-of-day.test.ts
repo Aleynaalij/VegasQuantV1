@@ -107,7 +107,7 @@ test("PASS (null) when nothing qualifies: not the Dealer, yesterday, started, st
 test("the Zone renders the selected pick, never an invented one", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.match(source, /betOfTheDay\(dealerToday, publisher, botdPicks\)/);
-  assert.match(source, /<BetOfDayCard pick=\{botd\} \/>/);
+  assert.match(source, /<BetOfDayCard pick=\{fixtureDaily\?\.pick \?\? botd\} \/>/);
   const lib = readFileSync("src/lib/zone-bet-of-day.ts", "utf8");
   assert.doesNotMatch(lib, /\.rpc\(|fetch\(|insert|upsert/);
 });
