@@ -114,8 +114,7 @@ test("Zone2 opens on All / Dealer / Members filters with no search box, and no F
   assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
   assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);
   assert.match(source, /const routeFollowing = false;/);
-  assert.match(source, /href=\{p\.user_id === uid \? memberProfileLink\(p\.user_id\) : null\}/);
-  assert.match(source, /profileHref=\{p\.user_id === uid \? memberProfileLink\(p\.user_id\) : undefined\}/);
+  assert.doesNotMatch(source, /memberProfileLink\(/);
   // Zone order (Mike/Elo, Dec 28): the daily cards, then the composer, then the feed filters and
   // the feed. Daily Cards live in the header sheet, so no pinned strip repeats them.
   assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{null\} \/>\s*<TriviaCard trivia=\{null\} \/>\s*<ThisOrThatCard poll=\{null\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);

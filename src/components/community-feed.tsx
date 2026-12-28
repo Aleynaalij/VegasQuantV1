@@ -15,7 +15,6 @@ import { Zone2Faces, Zone2Publication } from "./zone2/zone2-presentation";
 import { zone2Publication } from "@/lib/zone2";
 import NhlChartPreview from "./nhl-chart-preview";
 import { nhlChartRef } from "@/lib/nhl-chart-package";
-import { memberProfileLink } from "@/lib/member-profile";
 import { Shell } from "./ui";
 import { supabase } from "@/lib/supabase";
 import KalshiSourceLink from "./kalshi-source-link";
@@ -815,8 +814,9 @@ function ZoneLay({
   );
 }
 /**
- * A post's byline. The Zone links no other member's profile (Mike, Dec 28), so only your own
- * byline is a link; everyone else's is plain text.
+ * A post's byline. Member profiles are retired (Mike, Dec 28): no byline in The Zone opens a
+ * profile, your own included (edit your name and photo in Account). Kept as a component so a
+ * future in-Zone destination has one place to change.
  */
 function AuthorTag({
   href,
@@ -1951,14 +1951,14 @@ zoneSports.length > 1 ? (
                           card={card}
                           slip={slip}
                           uid={uid}
-                          profileHref={p.user_id === uid ? memberProfileLink(p.user_id) : undefined}
+                          profileHref={undefined}
                           follow={null}
                         />
                       ) : <>
                       <header className="zone-post-head">
                         <AuthorTag
                           className="zone-author"
-                          href={p.user_id === uid ? memberProfileLink(p.user_id) : null}
+                          href={null}
                         >
                           {face(p.author_name, avatars[p.user_id]?.avatar)}
                           <span>
