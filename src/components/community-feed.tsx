@@ -239,7 +239,7 @@ function Comments({
                   />
                 ) : null}
               </b>{" "}
-              <RichText text={c.body} />
+              <span className="zone-comment-body"><RichText text={c.body} /></span>
             </p>
             <div className="zone-comment-meta">
               <time dateTime={c.created_at} title={time(c.created_at)}>
@@ -2313,5 +2313,6 @@ zoneSports.length > 1 ? (
     </Shell>
   );
 }
+
 
 

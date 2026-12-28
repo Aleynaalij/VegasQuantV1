@@ -122,7 +122,8 @@
   color: rgb(255 255 255 / 9%);
   pointer-events: none;
 }
-.sr-kit img {
+.sr-kit img,
+.sr-kit .vq-team-badge {
   width: 60px;
   height: 60px;
   object-fit: contain;
@@ -160,7 +161,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sr-kit img {
+  .sr-kit img,
+  .sr-kit .vq-team-badge {
     animation: none;
   }
 }
+

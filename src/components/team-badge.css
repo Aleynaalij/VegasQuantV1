@@ -1,0 +1,16 @@
+/* Original VQ team emblems (team-badge.tsx): inline SVG, no remote images. */
+.vq-team-badge {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+}
+/* Desk containers that used to frame a fetched logo on a disc: the emblem carries its own shape. */
+.live-logo:has(> .vq-team-badge),
+.soccer-crest:has(> .vq-team-badge),
+.sd2 .sd-crest:has(> .vq-team-badge) {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+}
+

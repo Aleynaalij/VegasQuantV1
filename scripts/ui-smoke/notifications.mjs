@@ -105,10 +105,13 @@ for (const width of [390, 430, 1440]) {
   for(let i=0;i<153;i++)rows.push({...rows[1],id:`00000000-0000-4000-8000-${String(i+100).padStart(12,"0")}`,
     actor_name:"Fixture older activity",actor_names:["Fixture older activity"],event_count:1,
     updated_at:new Date(Date.now()-60000*(i+1)).toISOString(),read_at:i===152?new Date().toISOString():null});
-  const snapshots=new Map();let sequence=0,failNext=false,arriveOnClear=false;
+  const snapshots=new Map();let sequence=0,failNext=false,arriveOnClear=false,readMode="v1",legacyCalls=0,unexpectedV1=0;
   const counts=()=>({unread:rows.filter(n=>!n.read_at).length,unviewed:rows.filter(n=>!n.viewed_at).length,messages:0});
-  await ctx.route("**/rest/v1/rpc/notification_drawer_counts_v1",r=>r.fulfill({json:counts()}));
+  await ctx.route("**/rest/v1/rpc/notification_drawer_counts_v1",r=>readMode==="v1"?r.fulfill({json:counts()}):r.fulfill({status:readMode==="missing"?404:403,json:{code:readMode==="missing"?"PGRST202":"42501",message:"synthetic unavailable"}}));
+  await ctx.route("**/rest/v1/rpc/notification_counts",r=>{legacyCalls++;return r.fulfill({json:counts()})});
+  await ctx.route("**/rest/v1/rpc/notification_inbox",r=>r.fulfill({json:{items:rows,snapshot_at:new Date().toISOString()}}));
   await ctx.route("**/rest/v1/rpc/notification_drawer_page_v1",r=>{
+    if(readMode!=="v1"){unexpectedV1++;return r.fulfill({status:403,json:{message:"unexpected v1 page/action"}})}
     const p=r.request().postDataJSON();
     const token=p.p_token||`00000000-0000-4000-8000-${String(++sequence+10000).padStart(12,"0")}`;
     if(!p.p_token)snapshots.set(token,new Map(rows.map(n=>[n.id,n.updated_at])));
@@ -119,6 +122,7 @@ for (const width of [390, 430, 1440]) {
     return r.fulfill({json:{items:visible.slice(0,40),snapshot:token,snapshot_at:new Date().toISOString(),counts:counts()}});
   });
   await ctx.route("**/rest/v1/rpc/notification_drawer_dismiss_v1",r=>{
+    if(readMode!=="v1"){unexpectedV1++;return r.fulfill({status:403,json:{message:"unexpected v1 page/action"}})}
     const p=r.request().postDataJSON();
     if(failNext){failNext=false;return r.fulfill({status:500,json:{message:"synthetic failure"}})}
     if(p.p_snapshot&&arriveOnClear){
@@ -246,6 +250,25 @@ for (const width of [390, 430, 1440]) {
       .count(),
     1,
   );
+  // Real mounted missing-function fallback (no destructive legacy action).
+  readMode="missing";rows=[{...originalRows[0]}];
+  await page.goto("http://127.0.0.1:3100/notifications",{waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"Notifications · 1 unread",exact:true}).first().click();
+  const legacy=page.getByRole("dialog",{name:"Notifications"});
+  await legacy.getByText("Activity is read-only until the updated notification service is available.",{exact:true}).waitFor();
+  const link=legacy.getByRole("link",{name:/Sarah commented on your post/});
+  await link.waitFor();
+  assert.equal(await link.getAttribute("href"),originalRows[0].deep_link);
+  assert.equal(await legacy.getByRole("button",{name:"Clear all",exact:true}).isDisabled(),true);
+  assert.equal(await legacy.getByRole("button",{name:/Dismiss /}).count(),0);
+  assert.ok(legacyCalls>0);
+  const priorCalls=legacyCalls;
+  readMode="denied";
+  await page.goto("http://127.0.0.1:3100/notifications",{waitUntil:"networkidle"});
+  await page.getByRole("button",{name:"Notifications · reconnecting",exact:true}).first().click();
+  await page.getByRole("dialog",{name:"Notifications"}).getByRole("button",{name:"Retry",exact:true}).waitFor();
+  assert.equal(legacyCalls,priorCalls);
+  assert.equal(unexpectedV1,0);
   assert.equal(errors.length, 0, errors.join("\n"));
   await ctx.close();
 }
@@ -253,4 +276,5 @@ await browser.close();
 console.log(
   "PASS mobile/desktop drawer, 99+ badge, snapshot clear, new version retention, rollback, settings and exact comment deep links.",
 );
+
 

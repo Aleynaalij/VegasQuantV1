@@ -1076,7 +1076,7 @@ function PodcastFirstRow({
     <Link href={g.href} className={`hp-game ${g.phase}`}>
       {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
-        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} teamId={g.awayId && /^[1-9]\d*$/.test(g.awayId) ? `espn:${g.awayId}` : undefined} size={32} />
+        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={32} />
       </span>
       <span className="hp-game-main">
         <b className="hp-matchup">
@@ -2006,5 +2006,6 @@ export default function Home3({
     />
   );
 }
+
 
 

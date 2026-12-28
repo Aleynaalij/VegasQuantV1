@@ -5,14 +5,50 @@ import { useRouter } from "next/navigation";
 import { Bell, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { notificationText,type NotificationRow } from "@/lib/notifications";
-import { drawerCounts,drawerPage,drawerDestination,relativeActivityTime,removeExactVersion,type DrawerCounts,type DrawerPage } from "@/lib/notification-drawer";
+import { drawerCounts,drawerPage,legacyNotificationPage,drawerDestination,relativeActivityTime,removeExactVersion,type DrawerCounts,type DrawerPage,type NotificationReadMode } from "@/lib/notification-drawer";
 import "@/app/notification-drawer.css";
 
-type Props={uid:string|null;revision:number;counts:DrawerCounts;refresh:()=>void;titleId?:string;onClose?:()=>void;onCount?:(unread:number|null,pending:boolean)=>void};
+type Props={uid:string|null;mode:NotificationReadMode;revision:number;counts:DrawerCounts;refresh:()=>void;titleId?:string;onClose?:()=>void;onCount?:(unread:number|null,pending:boolean)=>void};
 
 export function NotificationActivity(props:Props){
  // Keyed isolation prevents old-account rows/optimistic state from appearing after a switch.
+ if(props.uid&&props.mode!=="v1")return <LegacyActivity key={props.uid+":"+props.mode} {...props}/>;
  return <Activity key={props.uid??"guest"} {...props}/>;
+}
+function LegacyActivity({uid,mode,revision,counts,titleId,onClose,refresh}:Props){
+ const localTitleId=useId();
+ const [rows,setRows]=useState<NotificationRow[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(false),[retry,setRetry]=useState(0),[more,setMore]=useState(false);
+ useEffect(()=>{
+  if(!uid||mode!=="legacy")return;
+  let alive=true;setLoading(true);setError(false);setRows([]);setMore(false);
+  void (async()=>{try{
+   const r=await supabase.rpc("notification_inbox",{p_type:null,p_search:"",p_unread:false,p_before:null,p_id:null}).abortSignal(AbortSignal.timeout(20000));
+   if(!alive)return;const parsed=r.error?null:legacyNotificationPage(r.data,uid);
+   if(!parsed){setError(true);return}
+   setRows(parsed.items);setMore(parsed.items.length===40);
+  }catch{if(alive)setError(true)}finally{if(alive)setLoading(false)}})();
+  return()=>{alive=false};
+ },[uid,mode,revision,retry]);
+ return <>
+  <header className="vq-notify-head"><div><h2 id={titleId??localTitleId}>Notifications</h2>{mode==="legacy"&&!error&&<p>{counts.unread} unread</p>}</div>
+   <button type="button" className="vq-notify-clear" disabled>Clear all</button>
+   {onClose&&<button className="vq-notify-x" type="button" aria-label="Close notifications" onClick={onClose}><X size={20}/></button>}
+  </header>
+  <div className="vq-notify-scroll" aria-busy={loading}>
+   {mode==="unavailable"?<p role="status" className="vq-notify-empty">Notification access is being checked or unavailable. <button type="button" onClick={refresh}>Retry</button></p>:<>
+    <p className="vq-notify-empty">Activity is read-only until the updated notification service is available.</p>
+    {error&&<p role="alert">Couldn’t load notifications. <button type="button" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}
+    {loading&&<p role="status">Loading activity…</p>}
+    {!loading&&!error&&!rows.length&&<p>No recent activity.</p>}
+    <ul className="vq-notify-list" aria-label="Activity">{rows.map(row=><li key={row.id+row.updated_at}>
+      <Link className="vq-notify-main" href={drawerDestination(row.deep_link)} onClick={onClose}>
+       <span className="vq-notify-copy"><span>{notificationText(row)}</span><time dateTime={row.updated_at}>{relativeActivityTime(row.updated_at)}</time></span>
+      </Link></li>)}</ul>
+    {more&&<p>Showing the latest 40 activities.</p>}
+   </>}
+  </div>
+  {onClose&&<footer className="vq-notify-footer"><Link href="/notifications#notification-preferences" onClick={onClose}>Notification settings</Link></footer>}
+ </>;
 }
 function Activity({uid,revision,refresh,onClose,onCount,titleId}:Props){
  const localTitleId=useId();
@@ -133,3 +169,4 @@ export function NotificationDrawer({onClose,...props}:Props&{onClose:()=>void}){
   <div className="vq-notify-panel"><NotificationActivity {...props} titleId={titleId} onClose={onClose}/></div>
  </dialog>;
 }
+

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { drawerCounts,drawerPage,drawerDestination,relativeActivityTime,removeExactVersion } from "../src/lib/notification-drawer.ts";
+import { drawerCounts,drawerPage,legacyNotificationPage,readNotificationCounts,drawerDestination,relativeActivityTime,removeExactVersion } from "../src/lib/notification-drawer.ts";
 import type { NotificationRow } from "../src/lib/notifications.ts";
 const uid="11111111-1111-4111-8111-111111111111",other="22222222-2222-4222-8222-222222222222",id="33333333-3333-4333-8333-333333333333";
 const row:NotificationRow={id,recipient_id:uid,actor_id:other,actor_name:"Synthetic user",actor_avatar:null,type:"reply",content_id:null,message:"Synthetic reply",priority:"high",deep_link:"/community?post="+id,event_count:1,actor_names:["Synthetic user"],created_at:"2026-12-28T20:00:00Z",updated_at:"2026-12-28T20:00:00Z",read_at:null,viewed_at:null};
@@ -27,4 +27,32 @@ test("version removal does not hide updated same ID and exact links survive",()=
 test("disposable database exact snapshot dismissal and recipient isolation",()=>{
  const result=spawnSync(process.execPath,["tests/sql/notification-drawer.mjs"],{encoding:"utf8",timeout:60000});
  assert.equal(result.status,0,result.stdout+result.stderr);
+});
+
+
+test("legacy counts only on explicitly missing v1 or registry opt-out",async()=>{
+ const counts={unread:1,unviewed:1,messages:0};
+ for(const code of ["PGRST202","42883","42501","503","XX000",undefined]){
+  const calls:string[]=[];
+  const result=await readNotificationCounts(async name=>{
+   calls.push(name);return name==="notification_counts"?{data:counts}:{data:null,error:{code}};
+  },true);
+  const missing=code==="PGRST202"||code==="42883";
+  assert.deepEqual(calls,missing?["notification_drawer_counts_v1","notification_counts"]:["notification_drawer_counts_v1"]);
+  assert.deepEqual(result,missing?{mode:"legacy",counts}:{mode:"unavailable",counts:null});
+ }
+ const calls:string[]=[];
+ assert.deepEqual(await readNotificationCounts(async name=>{calls.push(name);return {data:counts}},false),{mode:"legacy",counts});
+ assert.deepEqual(calls,["notification_counts"]);
+ assert.deepEqual(await readNotificationCounts(async()=>({data:{unread:"1"}}),true),{mode:"unavailable",counts:null});
+ assert.deepEqual(await readNotificationCounts(async()=>{throw Error("offline")},true),{mode:"unavailable",counts:null});
+ assert.deepEqual(await readNotificationCounts(async()=>({data:counts}),true),{mode:"v1",counts});
+ assert.deepEqual(await readNotificationCounts(async()=>({data:null,error:{code:"42501"}}),false),{mode:"unavailable",counts:null});
+});
+test("legacy inbox is bounded and never accepts foreign or duplicate rows",()=>{
+ const page={items:[row],snapshot_at:row.updated_at};
+ assert.deepEqual(legacyNotificationPage(page,uid),page);
+ assert.equal(legacyNotificationPage(page,other),null);
+ assert.equal(legacyNotificationPage({...page,items:[row,row]},uid),null);
+ assert.equal(legacyNotificationPage({...page,snapshot_at:"bad"},uid),null);
 });

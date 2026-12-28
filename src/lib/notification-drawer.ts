@@ -9,16 +9,47 @@ export function drawerCounts(value:unknown):DrawerCounts|null{
  return v&&count(v.unread)&&count(v.unviewed)&&count(v.messages)&&v.messages<=v.unread
  ? {unread:v.unread,unviewed:v.unviewed,messages:v.messages}:null;
 }
+type CountResult={data:unknown;error?:{code?:string}|null};
+export type NotificationReadMode="unavailable"|"legacy"|"v1";
+export type NotificationRead={mode:NotificationReadMode;counts:DrawerCounts|null};
+/** Only a missing function permits a legacy read. Permission, malformed data and outages fail closed. */
+export function unavailableDrawerRpc(error:CountResult["error"]){
+ return error?.code==="PGRST202"||error?.code==="42883";
+}
+export async function readNotificationCounts(
+ rpc:(name:"notification_drawer_counts_v1"|"notification_counts")=>PromiseLike<CountResult>,
+ allowV1:boolean,
+):Promise<NotificationRead>{
+ try{
+  if(allowV1){
+   const v=await rpc("notification_drawer_counts_v1");
+   if(!v.error){const counts=drawerCounts(v.data);return counts?{mode:"v1",counts}:{mode:"unavailable",counts:null}}
+   if(!unavailableDrawerRpc(v.error))return {mode:"unavailable",counts:null};
+  }
+  const r=await rpc("notification_counts");
+  const counts=r.error?null:drawerCounts(r.data);
+  return counts?{mode:"legacy",counts}:{mode:"unavailable",counts:null};
+ }catch{return {mode:"unavailable",counts:null}}
+}
+function validatedRows(items:unknown,uid:string):items is NotificationRow[]{
+ return Array.isArray(items)&&items.length<=40&&new Set(items.map(n=>n?.id)).size===items.length&&items.every(n=>
+  n&&typeof n.id==="string"&&uuid.test(n.id)&&n.recipient_id===uid&&isDate(n.updated_at)&&isDate(n.created_at)&&
+  (n.read_at===null||isDate(n.read_at))&&typeof n.actor_name==="string"&&typeof n.message==="string"&&
+  typeof n.type==="string"&&typeof n.deep_link==="string"&&Array.isArray(n.actor_names)&&
+  n.actor_names.every((a:unknown)=>typeof a==="string")&&count(n.event_count));
+}
+/** A legacy page is a read only; it is NOT a versioned clear-all snapshot. */
+export function legacyNotificationPage(value:unknown,uid:string){
+ const v=value as {items:unknown;snapshot_at:unknown}|null;
+ if(!v||!isDate(v.snapshot_at)||!validatedRows(v.items,uid))return null;
+ return {items:v.items,snapshot_at:v.snapshot_at};
+}
 export function drawerPage(value:unknown,uid:string,expectedSnapshot?:string):DrawerPage|null {
  const v=value as DrawerPage|null;
- if(!v||!uuid.test(v.snapshot)||!isDate(v.snapshot_at)||!Array.isArray(v.items)||v.items.length>40||
-  (expectedSnapshot&&v.snapshot!==expectedSnapshot))return null;
+ if(!v||typeof v.snapshot!=="string"||!uuid.test(v.snapshot)||!isDate(v.snapshot_at)||
+  (expectedSnapshot&&v.snapshot!==expectedSnapshot)||!validatedRows(v.items,uid))return null;
  const counts=drawerCounts(v.counts);
- if(!counts||new Set(v.items.map(n=>n?.id)).size!==v.items.length||v.items.some(n=>
-  !n||!uuid.test(n.id)||n.recipient_id!==uid||!isDate(n.updated_at)||!isDate(n.created_at)||
-  (n.read_at!==null&&!isDate(n.read_at))||typeof n.actor_name!=="string"||typeof n.message!=="string"||
-  typeof n.type!=="string"||typeof n.deep_link!=="string"||!Array.isArray(n.actor_names)||
-  !n.actor_names.every(a=>typeof a==="string")||!count(n.event_count)))return null;
+ if(!counts)return null;
  return {...v,counts};
 }
 /** Never route an activity item to another member's retired public profile. */
@@ -40,3 +71,4 @@ export function relativeActivityTime(iso:string,now=Date.now()):string{
 export function removeExactVersion(rows:NotificationRow[],id:string,version:string){
  return rows.filter(n=>n.id!==id||n.updated_at!==version);
 }
+

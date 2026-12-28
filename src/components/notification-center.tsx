@@ -51,7 +51,7 @@ export default function NotificationCenter({
   );
 }
 function OrdinaryNotificationCenter({burgundyPreview}: { burgundyPreview: boolean }) {
-  const { uid, counts, revision, refresh, preferences, connected, failed } = useNotifications();
+  const { uid, counts, revision, mode, refresh, preferences, connected, failed } = useNotifications();
   const [pref, setPref] = useState<NotificationPreferences | null>(null),
     [saving, setSaving] = useState(false),
     [emailReady, setEmailReady] = useState(false);
@@ -136,7 +136,7 @@ function OrdinaryNotificationCenter({burgundyPreview}: { burgundyPreview: boolea
     <Shell active="account">
       <section className="notification-center">
         <section className="vq-notify-page" aria-label="Notifications">
-          <NotificationActivity uid={uid} counts={counts} revision={revision} refresh={refresh}/>
+          <NotificationActivity uid={uid} mode={mode} counts={counts} revision={revision} refresh={refresh}/>
           {burgundyPreview && !uid && <p>Your activity and alert settings appear after sign-in.</p>}
           {uid && <p className="vq-notify-connection" role="status">{notificationConnectionLabel(combinedViewer, connected, failed)}</p>}
         </section>
@@ -301,4 +301,5 @@ function OrdinaryNotificationCenter({burgundyPreview}: { burgundyPreview: boolea
     </Shell>
   );
 }
+
 

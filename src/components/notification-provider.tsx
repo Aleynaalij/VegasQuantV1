@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { NotificationDrawer } from "./notification-drawer";
-import { drawerCounts, drawerDestination } from "@/lib/notification-drawer";
+import { drawerCounts, drawerDestination, readNotificationCounts, type NotificationReadMode } from "@/lib/notification-drawer";
 import { Bell } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
@@ -25,6 +25,7 @@ const Context = createContext({
   uid: null as string | null,
   counts: empty,
   revision: 0,
+  mode: "unavailable" as NotificationReadMode,
   connected: false,
   failed: false,
   refresh: () => {},
@@ -32,21 +33,22 @@ const Context = createContext({
 });
 export const useNotifications = () => useContext(Context);
 export function NotificationBell() {
-  const { uid, counts, revision, failed, connected, refresh } = useNotifications();
+  const { uid, counts, revision, mode, failed, connected, refresh } = useNotifications();
   const [open,setOpen]=useState(false);
   const [override,setOverride]=useState<{uid:string|null;unread:number;pending:boolean}|null>(null);
-  const unread=override?.uid===uid?override.unread:counts.unread;
+  const unread=mode==="v1"&&override?.uid===uid?override.unread:counts.unread;
   useEffect(()=>{setOpen(false);setOverride(null)},[uid]);
+  useEffect(()=>{setOverride(null)},[mode]);
   useEffect(()=>{setOverride(current=>current?.pending?current:null)},[revision]);
   const close=()=>{setOpen(false);setOverride(null);refresh()};
   const label=!uid?"Notifications · sign in":combinedViewer&&!connected
     ? "Notifications · unavailable in isolated staging"
-    : failed?"Notifications · reconnecting":`Notifications · ${unread} unread`;
-  const icon=<><Bell size={21}/>{uid&&unread>0&&<span className="notification-badge" aria-hidden="true">{unread>99?"99+":unread}</span>}</>;
+    : failed||mode==="unavailable"?"Notifications · reconnecting":`Notifications · ${unread} unread`;
+  const icon=<><Bell size={21}/>{uid&&!failed&&mode!=="unavailable"&&unread>0&&<span className="notification-badge" aria-hidden="true">{unread>99?"99+":unread}</span>}</>;
   if(combinedViewer&&!uid)return <Link className="update-bell" href="/notifications" aria-label={label}>{icon}</Link>;
   return <>
     <button type="button" className="update-bell" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{icon}</button>
-    {open&&<NotificationDrawer uid={uid} counts={counts} revision={revision} refresh={refresh} onClose={close}
+    {open&&<NotificationDrawer uid={uid} mode={mode} counts={counts} revision={revision} refresh={refresh} onClose={close}
       onCount={(n,pending)=>setOverride(n===null?null:{uid,unread:n,pending})}/>}
   </>;
 }
@@ -79,6 +81,7 @@ function CombinedNotificationSession({
   const [state, setState] = useState({
     counts: empty,
     revision: 0,
+    mode: "unavailable" as NotificationReadMode,
     connected: false,
     failed: true,
     preferences: null as NotificationPreferences | null,
@@ -91,7 +94,7 @@ function CombinedNotificationSession({
       if (!uid) return;
       const request = ++generation;
       const [counts, preferences] = await Promise.all([
-        supabase.rpc("notification_drawer_counts_v1"),
+        readNotificationCounts(name=>supabase.rpc(name),false),
         supabase
           .from("notification_preferences")
           .select("*")
@@ -99,9 +102,8 @@ function CombinedNotificationSession({
           .maybeSingle(),
       ]);
       if (!active || request !== generation) return;
-      const c = drawerCounts(counts.data);
+      const c = counts.counts;
       if (
-        counts.error ||
         preferences.error ||
         !c ||
         [c.unread, c.unviewed, c.messages].some(
@@ -111,6 +113,7 @@ function CombinedNotificationSession({
         setState((s) => ({
           ...s,
           counts: empty,
+          mode: "unavailable",
           connected: false,
           failed: true,
           preferences: null,
@@ -119,6 +122,7 @@ function CombinedNotificationSession({
       }
       setState((s) => ({
         counts: c,
+        mode: counts.mode,
         revision: s.revision + 1,
         connected: true,
         failed: false,
@@ -158,6 +162,7 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null>(null),
     [counts, setCounts] = useState(empty),
     [revision, setRevision] = useState(0),
+    [mode,setMode]=useState<NotificationReadMode>("unavailable"),
     [connected, setConnected] = useState(false),
     [failed, setFailed] = useState(false),
     [preferences, setPreferences] = useState<NotificationPreferences | null>(
@@ -190,7 +195,9 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
       timer: ReturnType<typeof setTimeout> | undefined;
     const seen = new Map<string, string>();
     const device = crypto.randomUUID();
+    countOwner.current=null;
     setCounts(empty);
+    setMode("unavailable");
     setToast(null);
     setPreferences(null);
     prefsRef.current = null;
@@ -203,11 +210,13 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
     let countRequest = 0;
     async function refresh() {
       const request = ++countRequest;
-      const r = await supabase.rpc("notification_drawer_counts_v1");
+      const r = await readNotificationCounts(name=>supabase.rpc(name),true);
       if (!live || request !== countRequest) return;
-      const parsed=drawerCounts(r.data);
-      setFailed(!!r.error||!parsed);
-      if (!r.error&&parsed) {
+      const parsed=r.counts;
+      setFailed(!parsed);
+      setMode(r.mode);
+      if (!parsed) {setCounts(empty);countOwner.current=null;}
+      if (parsed) {
         countOwner.current = uid;
         setCounts(parsed);
         setRevision((v) => v + 1);
@@ -358,6 +367,7 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
         uid,
         counts: countOwner.current === uid ? counts : empty,
         revision,
+        mode: countOwner.current === uid ? mode : "unavailable",
         connected,
         failed,
         preferences: preferences?.user_id === uid ? preferences : null,
@@ -373,6 +383,14 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
             toastBusy.current=true;
             const opened=toast;
             try{
+              if(mode==="legacy"){
+                const r=await supabase.rpc("notification_action",{p_action:"read",p_id:opened.id,p_before:opened.updated_at});
+                if(toastUid.current!==opened.recipient_id)return;
+                if(r.error){setToastError(true);return}
+                setToast(current=>current?.id===opened.id&&current.updated_at===opened.updated_at?null:current);
+                refreshRef.current();router.push(drawerDestination(opened.deep_link));return;
+              }
+              if(mode!=="v1"){setToastError(true);return}
               const r=await supabase.rpc("notification_drawer_dismiss_v1",{p_id:opened.id,p_version:opened.updated_at,p_snapshot:null});
               if(toastUid.current!==opened.recipient_id)return;
               if(r.error||!drawerCounts(r.data?.counts)){setToastError(true);return}
@@ -389,6 +407,8 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
             if(toastBusy.current||toast.recipient_id!==toastUid.current)return;
             toastBusy.current=true;const opened=toast;
             try{
+              if(mode==="legacy"){setToast(current=>current?.id===opened.id&&current.updated_at===opened.updated_at?null:current);return}
+              if(mode!=="v1"){setToastError(true);return}
               const r=await supabase.rpc("notification_drawer_dismiss_v1",{p_id:opened.id,p_version:opened.updated_at,p_snapshot:null});
               if(toastUid.current!==opened.recipient_id)return;
               if(r.error||!drawerCounts(r.data?.counts)){setToastError(true);return}
@@ -401,4 +421,5 @@ function OrdinaryNotificationProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
+
 

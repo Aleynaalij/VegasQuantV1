@@ -95,8 +95,8 @@ const SCHEDULE: TonightGame[] = [
   game("nba", "1", "Wizards", "Heat", 1.5),
   game("nba", "2", "Celtics", "Knicks", 2),
   game("nba", "3", "Mavericks", "Timberwolves", 2.5),
-  { ...game("nhl", "4", "Bruins", "Rangers", -1), awayId: "900004" },
-  game("ncaab", "5", "Princeton", "Vermont", -0.5),
+  { ...game("nhl", "4", "Bruins", "Rangers", -1), awayId: "900004", awayAbbr:"BOS" },
+  {...game("ncaab", "5", "Princeton", "Vermont", -0.5), awayId:"900005", homeId:"900006", awayAbbr:"PRIN", homeAbbr:"UVM"},
   game("nfl", "6", "Seahawks", "Broncos", 24),
   game("nba", "7", "Suns", "Nuggets", 3),
   // Long names on purpose: rows must truncate, never push the price or overflow.
@@ -227,5 +227,6 @@ export default function DesignHome({
     </Shell>
   );
 }
+
 
 

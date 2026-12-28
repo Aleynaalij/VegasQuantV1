@@ -374,7 +374,7 @@ function soccer(games: SportGame[], quotes: QuoteRow[], now: number, league: Com
         time: leg.tipoff,
         team: card.club?.abbr,
         teams: [game.home.abbreviation, game.away.abbreviation],
-        photo: card.photo ?? card.crest,
+        photo: card.photo,
         book: prop.best.book,
         room: soccerMatchHref(league, game.provider_id),
         sourceTime: prop.best.observedAt,
@@ -426,3 +426,4 @@ function CompetitionFeed({
             ),
   );
 }
+

@@ -31,7 +31,7 @@ export default function DesignPreviewEmblems() {
           <h2 style={{ fontSize: 13, letterSpacing: ".08em", color: "#A998A0" }}>{label}</h2>
           <ul style={{ display: "flex", flexWrap: "wrap", gap: 14, listStyle: "none", padding: 0 }}>
             {teams.map(([name, abbr]) => (
-              <li key={name} data-key={emblemKey(name, abbr, sport) ?? ""} style={{ display: "grid", justifyItems: "center", gap: 4, width: 70 }}>
+              <li key={name} data-key={emblemKey({name, abbr, sport}) ?? ""} style={{ display: "grid", justifyItems: "center", gap: 4, width: 70 }}>
                 <TeamBadge name={name} abbr={abbr || null} sport={sport} size={40} />
                 <TeamBadge name={name} abbr={abbr || null} sport={sport} size={30} />
                 <small style={{ fontSize: 10, color: "#A998A0", textAlign: "center" }}>{name}</small>
@@ -47,4 +47,5 @@ export default function DesignPreviewEmblems() {
     </main>
   );
 }
+
 

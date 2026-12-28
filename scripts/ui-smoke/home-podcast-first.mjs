@@ -202,7 +202,8 @@ try {
     {
       const {ctx,page}=await open(width,"/design-preview/home?clip=synthetic");
       const video=page.locator(".hp-hero video");
-      assert.equal(await page.locator('.hp-game .vq-team-badge[data-emblem="nhl:id:espn:900004"]').count(),1,"stable source identity binds to emblem");
+      assert.equal(await page.locator('.hp-game .vq-team-badge[data-emblem="nhl:BOS"]').count(),1,"canonical NHL code binds to emblem");
+      assert.equal(await page.locator('.hp-game .vq-team-badge[data-emblem="ncaab:espn:900005"]').count(),1,"college source team ID binds to emblem");
       await page.getByRole("button",{name:"Pause clip",exact:true}).waitFor({timeout:10000});
       assert.equal(await video.evaluate(v=>v.muted&&!v.paused&&v.playsInline),true);
       const mounted = await video.elementHandle();
@@ -265,5 +266,6 @@ try {
 } finally {
   await browser.close();
 }
+
 
 
