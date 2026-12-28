@@ -105,11 +105,17 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
   );
 });
 
-test("Zone2 opens on All / Dealer / Members / Following filters with no search box", () => {
+test("Zone2 opens on All / Dealer / Members filters with no search box, and no Follow", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
   assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
   assert.match(source, /\["Members", membersOnly, "members"\]/);
+  // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
+  assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
+  assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);
+  assert.match(source, /const routeFollowing = false;/);
+  assert.match(source, /href=\{p\.user_id === uid \? memberProfileLink\(p\.user_id\) : null\}/);
+  assert.match(source, /profileHref=\{p\.user_id === uid \? memberProfileLink\(p\.user_id\) : undefined\}/);
   // Zone order (Mike/Elo, Dec 28): the daily cards, then the composer, then the feed filters and
   // the feed. Daily Cards live in the header sheet, so no pinned strip repeats them.
   assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{null\} \/>\s*<TriviaCard trivia=\{null\} \/>\s*<ThisOrThatCard poll=\{null\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);

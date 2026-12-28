@@ -660,7 +660,7 @@ function ZoneLay({
       id={`lay-${lay.id}`}
     >
       <header className="zone-post-head">
-        <Link className="zone-author" href={memberProfileLink(lay.user_id)}>
+        <AuthorTag className="zone-author" href={null}>
           <span
             className="zone-avatar zone-avatar-initials zone-lay-mark"
             aria-hidden="true"
@@ -674,7 +674,7 @@ function ZoneLay({
               <time dateTime={lay.created_at}>{ago(lay.created_at)}</time>
             </small>
           </span>
-        </Link>
+        </AuthorTag>
       </header>
       <h2 className="zone-post-title">
         {lay.title}
@@ -814,6 +814,28 @@ function ZoneLay({
     </article>
   );
 }
+/**
+ * A post's byline. The Zone links no other member's profile (Mike, Dec 28), so only your own
+ * byline is a link; everyone else's is plain text.
+ */
+function AuthorTag({
+  href,
+  className,
+  children,
+}: {
+  href: string | null;
+  className: string;
+  children: ReactNode;
+}) {
+  return href ? (
+    <Link className={className} href={href}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  );
+}
+
 export default function CommunityFeed({ experience = "legacy", basePath = "/community" }: { experience?: "legacy" | "zone2"; basePath?: string } = {}) {
   const viewer = useViewerIdentity();
   const socialReady = !combinedViewer || viewer.capabilities.social;
@@ -835,8 +857,8 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     !hasTargetPost &&
     !targetLay &&
     (routeView === "dealer" || routeView === "vip");
-  const routeFollowing =
-    !hasTargetPost && !targetLay && routeView === "following";
+  // Follow left The Zone (Mike, Dec 28): an old ?view=following link opens the full feed.
+  const routeFollowing = false;
   // Zone2 only: everyone's posts except the Dealer's publications.
   const routeMembers =
     zone2 && !hasTargetPost && !targetLay && routeView === "members";
@@ -1407,22 +1429,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       setBusy(false);
     }
   }
-  async function follow(p: Post) {
-    if (!uid || busy) return;
-    setBusy(true);
-    const r = p.following
-      ? await supabase
-          .from("member_follows")
-          .delete()
-          .eq("user_id", uid)
-          .eq("target_user_id", p.user_id)
-      : await supabase
-          .from("member_follows")
-          .insert({ user_id: uid, target_user_id: p.user_id });
-    setBusy(false);
-    if (r.error) setNotice("Follow could not save.");
-    else await refresh();
-  }
   async function block(id: string, label: string) {
     if (!uid || busy) return;
     setBusy(true);
@@ -1528,11 +1534,9 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
             ["All", !followingOnly && !dealerOnly && !membersOnly, "all"],
             ["Dealer", dealerOnly, "dealer"],
             ["Members", membersOnly, "members"],
-            ["Following", followingOnly, "following"],
           ] as const)
         : ([
             ["For you", !followingOnly && !dealerOnly, "all"],
-            ["Following", followingOnly, "following"],
             ["Dealer only", dealerOnly, "dealer"],
           ] as const)
       ).map(([label, on, view]) => (
@@ -1947,18 +1951,14 @@ zoneSports.length > 1 ? (
                           card={card}
                           slip={slip}
                           uid={uid}
-                          profileHref={memberProfileLink(p.user_id)}
-                          follow={p.user_id !== uid && !(zone2 && p.following) ? (
-                            <button disabled={busy} aria-pressed={p.following} onClick={() => void follow(p)}>
-                              {p.following ? "Following" : "Follow"}
-                            </button>
-                          ) : null}
+                          profileHref={p.user_id === uid ? memberProfileLink(p.user_id) : undefined}
+                          follow={null}
                         />
                       ) : <>
                       <header className="zone-post-head">
-                        <Link
+                        <AuthorTag
                           className="zone-author"
-                          href={memberProfileLink(p.user_id)}
+                          href={p.user_id === uid ? memberProfileLink(p.user_id) : null}
                         >
                           {face(p.author_name, avatars[p.user_id]?.avatar)}
                           <span>
@@ -1982,17 +1982,7 @@ zoneSports.length > 1 ? (
                               </time>
                             </small>
                           </span>
-                        </Link>
-                        {p.user_id !== uid && !(zone2 && p.following) ? (
-                          <button
-                            className={`zone-follow ${p.following ? "is-on" : ""}`}
-                            disabled={busy}
-                            aria-pressed={p.following}
-                            onClick={() => void follow(p)}
-                          >
-                            {p.following ? "Following" : "Follow"}
-                          </button>
-                        ) : null}
+                        </AuthorTag>
                       </header>
                       {p.kind !== "talk" || p.sport !== "nfl" ? (
                         <div className="zone-post-tags">

@@ -59,6 +59,11 @@ try {
       assert.equal(await bet.getByRole("link").count(), 0, `${who}: a pass suggests nothing`);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0, `${who}: no trivia or poll without data`);
       assert.equal(await page.locator(".zone-sheet-pins").count(), 0, `${who}: no pinned strip repeating Daily Cards`);
+      // Follow and other members' profile links left The Zone (Mike, Dec 28).
+      await page.locator(".zone-post").first().waitFor();
+      assert.equal(await page.getByRole("button", { name: /^Follow(ing)?$/ }).count(), 0, `${who}: no Follow`);
+      assert.equal(await page.locator(".zone-tabs").getByRole("button", { name: "Following" }).count(), 0, `${who}: no Following tab`);
+      assert.equal(await page.locator("a.zone-author").count(), 0, `${who}: no links to other members' profiles`);
       const order = await page.evaluate(() => {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
         return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zx-top")];

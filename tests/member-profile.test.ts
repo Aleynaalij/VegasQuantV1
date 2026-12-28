@@ -112,13 +112,15 @@ test("no follower lists and no direct messages", () => {
   );
 });
 
-test("contributor authors open stable member profiles while slip links stay separate", () => {
+test("The Zone links only your own profile; contributor bylines are plain text and slip links stay separate", () => {
   assert.equal(
     memberProfileLink("00000000-0000-4000-8000-00000000000b"),
     "/community/00000000-0000-4000-8000-00000000000b",
   );
   const feed = readFileSync("src/components/community-feed.tsx", "utf8");
-  assert.match(feed, /href=\{memberProfileLink\(lay.user_id\)\}/);
-  assert.match(feed, /href=\{memberProfileLink\(p.user_id\)\}/);
+  // Other members' profiles are not linked from The Zone (Mike, Dec 28).
+  assert.doesNotMatch(feed, /href=\{memberProfileLink\(lay.user_id\)\}/);
+  assert.match(feed, /<AuthorTag className="zone-author" href=\{null\}>/);
+  assert.match(feed, /href=\{p.user_id === uid \? memberProfileLink\(p.user_id\) : null\}/);
   assert.match(feed, /className="zone-open" href=\{href\}/);
 });
