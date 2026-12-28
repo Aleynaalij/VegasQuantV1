@@ -162,6 +162,7 @@
       "claude/live-score-cold-start": false,
       "claude/nfl-prop-row-wrap": false,
       "claude/zone-mockup-1to1": false,
+      "claude/home-podcast-first": false,
       "claude/zone-daily-first": false
     }
   },

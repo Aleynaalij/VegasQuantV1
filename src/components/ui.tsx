@@ -16,7 +16,6 @@ import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
   BookOpen,
-  Layers,
   Users,
   History,
   LayoutDashboard,
@@ -183,7 +182,12 @@ export function Shell({
         <header className="topbar">
           <Link href="/" className="mobile-brand">
             <BrandMark />
-            VEGAS QUANT
+            <span className="mobile-brand-name">
+              VEGAS QUANT
+              {/* The owner's mockups put a place line under the wordmark (burgundy only). Home's
+                  line is the real Let's Sweat marker, shown only while a sweat is live. */}
+              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : null}
+            </span>
           </Link>
           <div className="breadcrumb">
             Vegas Quant <span>/</span>{" "}
@@ -218,7 +222,8 @@ export function Shell({
           </div>
           {deskSearch}
           <div className="top-actions">
-            {sport === "nfl" && !lobby && active !== "community" && (
+            {/* Home's header carries the Let's Sweat marker too, only while a sweat is live. */}
+            {(lobby || (sport === "nfl" && active !== "community")) && (
               <LetsSweat />
             )}
             <InstallApp />
@@ -357,16 +362,8 @@ export function Shell({
             </span>
             The Zone
           </Link>
-          <Link
-            aria-current={
-              active === "lays" || active === "props" ? "page" : undefined
-            }
-            className={active === "lays" || active === "props" ? "active" : ""}
-            href="/parlays"
-          >
-            <Layers size={19} />
-            Lays
-          </Link>
+          {/* Lays left the primary tabs (Mike, Dec 28). Saved, tailed and built lays stay at
+              /parlays, reached from Account, the research desks and every prop row. */}
           <AdminOnly>
             <Link
               className={
