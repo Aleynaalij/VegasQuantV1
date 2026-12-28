@@ -2,7 +2,7 @@
 import { gameStartLabel } from "@/components/game-start-label";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   Flame,
@@ -53,7 +53,8 @@ import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
 import { scorerCards } from "@/lib/nhl-scorer-cards";
 import { projectionFor } from "@/lib/nhl-projection";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
-import { faceInitials } from "@/lib/zone-faces";
+import { faceFor, faceInitials } from "@/lib/zone-faces";
+import { sized } from "@/lib/home-headlines";
 import HeadlineHero from "./headline-hero";
 import { useSoccerFeed } from "@/lib/use-soccer-feed";
 import { matchProps, matchState } from "@/lib/soccer-desk";
@@ -299,7 +300,11 @@ function useName() {
   return name;
 }
 
+// The redesign cannot request unreviewed player images. Preserve the existing legacy path.
+const LocalHomePlayerArt = createContext(false);
+
 function Face({
+  id,
   name,
   size = "sm",
 }: {
@@ -307,10 +312,34 @@ function Face({
   name: string;
   size?: "sm" | "hero";
 }) {
-  // Until player photo rights are documented, render a local text fallback.
+  const localOnly = useContext(LocalHomePlayerArt);
+  // Sized ESPN render first: the full PNG is ~1000px and can arrive cut off on a phone
+  // connection. If the resizer fails, try the full file once, then fall back to initials.
+  const full = `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`;
+  const [w, h] = size === "hero" ? [350, 254] : [96, 70];
+  const [src, setSrc] = useState(() => sized(full, w * 2, h * 2));
+  const [failed, setFailed] = useState(false);
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("");
   return (
     <span className={`h3-face h3-face-${size}`} aria-hidden="true">
-      <span>{faceInitials(name)}</span>
+      {localOnly || failed ? (
+        <span>{initials}</span>
+      ) : (
+        <img
+          src={src}
+          alt=""
+          width={w}
+          height={h}
+          loading={size === "hero" ? "eager" : "lazy"}
+          decoding="async"
+          onError={() => (src === full ? setFailed(true) : setSrc(full))}
+        />
+      )}
     </span>
   );
 }
@@ -1318,11 +1347,26 @@ function Board({
 
 /* ---------- Home redesign (Mike, Dec 13): compact rails, spotlight, two-column desktop ---------- */
 
-/** Rights-safe local fallback for player imagery. */
-function NhlFace({ name }: { name: string; team: string | null }) {
+/** An NHL skater's face from the shared registry, initials when unknown or the image fails. */
+function NhlFace({ name, team }: { name: string; team: string | null }) {
+  const localOnly = useContext(LocalHomePlayerArt);
+  const src = localOnly ? null : faceFor("nhl", name, team);
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <span className="h3-face h3-face-sm" aria-hidden="true">
-      <span>{faceInitials(name)}</span>
+      {src && failed !== src ? (
+        <img
+          src={src}
+          alt=""
+          width={96}
+          height={70}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        <span>{faceInitials(name)}</span>
+      )}
     </span>
   );
 }
@@ -1784,6 +1828,7 @@ export function Home3View({
     // components stay in the code and return by putting them back here. Player lines, streaks and
     // The Dealer follow the board unchanged.
     return (
+      <LocalHomePlayerArt.Provider value={true}>
       <div className="h3-layout hp-layout">
         <div className="home3 hr hp">
           <PodcastHero clip={clip} />
@@ -1817,6 +1862,7 @@ export function Home3View({
           </footer>
         </div>
       </div>
+      </LocalHomePlayerArt.Provider>
     );
   return (
     <div className="h3-layout">

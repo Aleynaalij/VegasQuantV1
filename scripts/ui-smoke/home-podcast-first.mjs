@@ -147,7 +147,7 @@ try {
     }
     // 2. Fixtures: the clip and its edge cases.
     {
-      const { ctx, page } = await open(width, "/design-preview/home");
+      const { ctx, page, external } = await open(width, "/design-preview/home");
       const who = `fixture @${width}`;
       await common(page, width, who);
       assert.equal(await page.locator(".hp-hero").count(), 0, `${who}: no clip by default`);
@@ -192,6 +192,9 @@ try {
         const rowBottom = await last.evaluate((r) => r.getBoundingClientRect().bottom);
         assert.ok(rowBottom <= navTop, `${who}: last row ${rowBottom} clears nav ${navTop}`);
       }
+      await page.locator(".hp-more").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(250);
+      assert.deepEqual(external, [], `${who}: redesigned Home uses locally rendered player imagery`);
       console.log(`ok ${who}: clip muted autoplay, explicit pause/unmute, length, full episode, captions, long names, no-price, nav clearance`);
       await ctx.close();
     }

@@ -139,3 +139,12 @@ test("home headliner: holds a placeholder while props load instead of flashing a
   assert.ok(wait < hl.indexOf("shownGame?.live"), "guard runs before any game or score card");
   assert.match(hl.slice(wait, wait + 400), /h3-hl-loading/);
 });
+
+
+test("podcast-first Home keeps unreviewed player headshots behind a local-only provider", () => {
+  const src = readFileSync("src/components/home3/home3.tsx", "utf8");
+  assert.match(src, /const LocalHomePlayerArt = createContext\(false\)/);
+  assert.match(src, /<LocalHomePlayerArt.Provider value=\{true\}>\s*<div className="h3-layout hp-layout">/);
+  assert.match(src, /\{localOnly \|\| failed \? \(/);
+  assert.match(src, /const src = localOnly \? null : faceFor\("nhl", name, team\)/);
+});
