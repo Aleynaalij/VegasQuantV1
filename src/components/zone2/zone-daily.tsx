@@ -108,9 +108,9 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
   return (
     <header className="zd-head">
       {/* As in the owner's mockup: a quiet eyebrow, not a big title. */}
-      <h1>
-        The Zone <span aria-hidden="true">·</span> Daily sports conversation &amp; picks
-      </h1>
+      <div className="zd-eyebrow">
+        <h1>The Zone</h1> <span aria-hidden="true">·</span> Daily sports conversation &amp; picks
+      </div>
       {pins !== null && (
         <>
         <button
