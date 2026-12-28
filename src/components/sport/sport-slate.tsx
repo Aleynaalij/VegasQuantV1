@@ -40,7 +40,8 @@ export default function SportSlate({
       className="vq-game-list"
       aria-label="This week's games"
     >
-      {slate.length === 0 && (
+      {/* An empty message of "" means the page already explains the state (e.g. a failed load). */}
+      {slate.length === 0 && empty && (
         <p className={loading ? "vq-slate-empty desk-loading" : "vq-slate-empty"}>
           {empty}
         </p>

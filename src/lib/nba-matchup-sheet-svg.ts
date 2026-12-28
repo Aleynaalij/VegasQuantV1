@@ -1,3 +1,4 @@
+import { emblemSvgBody } from "./team-emblem";
 import { MARK_PATHS } from "@/components/brand-mark";
 import { nbaNickname } from "./nba-home";
 import {
@@ -184,11 +185,13 @@ export function nbaMatchupSheetSvg(sheet: Sheet) {
       label = i === 0 ? 176 : 1024,
       anchor = i === 0 ? "start" : "end";
     rect(x, 97, 108, 103, inset, 10, edge);
-    if (t.logo && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(t.logo))
-      draw.push(
-        `<image x="${x + 10}" y="105" width="88" height="88" href="${t.logo}"/>`,
-      );
-    else text(abbr(t.code), x + 54, 156, 26, tones[i], 800, "middle");
+    // The team's original VQ emblem, drawn inline: no fetched league or team logo.
+    // Its 40-unit drawing is inlined (no nested <svg>) and scaled to the 88px slot.
+    const emblem = emblemSvgBody(
+      { name: t.name, abbr: t.code, sport: "nba" },
+      `sheet-emblem-${i}`,
+    );
+    draw.push(`<g transform="translate(${x + 10} 105) scale(2.2)">${emblem}</g>`);
     const nick = short(t),
       city = t.name.slice(0, -nick.length).trim();
     const wins = t.finals.filter((g) => g.won).length;

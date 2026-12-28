@@ -180,6 +180,10 @@ export function NbaAvailabilitySummary({ game }: { game: LineupGameIdentity }) {
   const state = useContext(Context);
   if (!state) return null;
   const g = lineupForGame(state.report, game, state.now);
+  // Collapsed rows stay one line: no report yet (still checking, or this visitor can't see
+  // lineups) says nothing here. The opened game still shows why lineups are missing.
+  if (!g && !state.report && (state.loading || state.message.startsWith("Sign in")))
+    return null;
   if (!g)
     return (
       <span className="nba-availability-note">

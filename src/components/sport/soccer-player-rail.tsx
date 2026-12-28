@@ -1,6 +1,7 @@
 "use client";
 // Premier League player cards: best anytime-goalscorer price across books, with the player's
 // lowest shots-on-target line. Presentational: the soccer desk owns the read and member check.
+import TeamBadge from "../team-badge";
 import { useState } from "react";
 import { faceInitials } from "@/lib/zone-faces";
 import { shirtName, type SoccerCard } from "@/lib/soccer-player-cards";
@@ -104,7 +105,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
       </div>
       <p className="nr-foot">
         Sportsbook prices, not picks. Quotes can be up to a day old; the time
-        each was taken is shown. Player photos and club crests: ESPN.
+        each was taken is shown. Player photos: ESPN. Club marks are original VQ emblems.
       </p>
     </section>
   );
@@ -112,10 +113,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
 
 function Face({ card }: { card: SoccerCard }) {
   const [failed, setFailed] = useState<string[]>([]);
-  const ok = (s: string | null) => (s && !failed.includes(s) ? s : null);
-  const photo = ok(card.photo),
-    crest = ok(card.crest);
-  const drop = (s: string) => () => setFailed((f) => [...f, s]);
+  const photo = card.photo && !failed.includes(card.photo) ? card.photo : null;
   if (photo)
     return (
       <span className="nr-face" aria-hidden="true">
@@ -126,55 +124,53 @@ function Face({ card }: { card: SoccerCard }) {
           height={112}
           loading="lazy"
           decoding="async"
-          onError={drop(photo)}
+          onError={() => setFailed((f) => [...f, photo])}
         />
       </span>
     );
   // No headshot (ESPN has one for few Premier League players): dress the card like the back of
-  // a shirt in club colours, with the crest, surname and squad number. Unknown club: initials.
-  if (!crest)
+  // a shirt in club colours, with the club's original VQ emblem (never its crest), surname and
+  // squad number. Unknown club: initials.
+  const club = card.club;
+  if (!club)
     return (
       <span className="sr-crest" aria-hidden="true">
         <span>{faceInitials(card.player)}</span>
       </span>
     );
-  const number = card.club?.number ?? null;
+  const team = card.game[club.side];
   return (
     <span className="sr-kit" aria-hidden="true">
-      {number ? <b className="sr-kit-num">{number}</b> : null}
-      <img
-        src={crest}
-        alt=""
-        width={64}
-        height={64}
-        loading="lazy"
-        decoding="async"
-        onError={drop(crest)}
+      {club.number ? <b className="sr-kit-num">{club.number}</b> : null}
+      <TeamBadge
+        name={team?.name ?? club.abbr}
+        abbr={club.abbr}
+        sport="soccer"
+        espnId={club.id}
+        size={64}
       />
       <span className="sr-kit-name">
         {shirtName(card.player)}
-        {number ? <i>#{number}</i> : null}
+        {club.number ? <i>#{club.number}</i> : null}
       </span>
     </span>
   );
 }
 
-/** A small round face for list rows: the ESPN headshot, else the club crest, else initials. */
+/** A small round face for list rows: the player headshot, else initials (never a club crest). */
 export function PlayerAvatar({
   player,
   photo,
-  crest,
 }: {
   player: string;
   photo: string | null;
-  crest: string | null;
 }) {
   const [failed, setFailed] = useState<string[]>([]);
-  const src = [photo, crest].find((s) => s && !failed.includes(s)) ?? null;
+  const src = photo && !failed.includes(photo) ? photo : null;
   return (
     <span
       className="sr-avatar"
-      data-kind={src === null ? "initials" : src === photo ? "photo" : "crest"}
+      data-kind={src === null ? "initials" : "photo"}
       aria-hidden="true"
     >
       {src ? (

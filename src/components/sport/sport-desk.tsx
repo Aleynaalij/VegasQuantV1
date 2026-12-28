@@ -220,7 +220,7 @@ export default function SportDesk({
           page
             ? `No ${info.name} games scheduled this week.`
             : error
-              ? "Games will show here once the schedule loads."
+              ? "" // The retry notice above already says the schedule failed.
               : "Loading games…"
         }
       >
@@ -424,17 +424,20 @@ export default function SportDesk({
             sport={sport}
             title="College Hoops"
             cue="NCAAB Desk · Division I men’s basketball"
+            // A failed schedule shows "—", never a loading shimmer that never resolves.
             stats={[
-              { label: "Games today", value: page ? stats.today : null },
+              { label: "Games today", value: page ? stats.today : error ? "—" : null },
               {
                 label: "Live now",
-                value: page ? stats.live : null,
+                value: page ? stats.live : error ? "—" : null,
                 live: stats.live > 0,
               },
               {
                 label: page && !page.access ? "This week" : "Priced lines",
                 value: !page
-                  ? null
+                  ? error
+                    ? "—"
+                    : null
                   : page.access
                     ? previews.size
                     : games.length,
@@ -504,7 +507,7 @@ export default function SportDesk({
           page
             ? `No ${info.name} games scheduled this week.`
             : error
-              ? "Games will show here once the schedule loads."
+              ? "" // The retry notice above already says the schedule failed.
               : "Loading games…"
         }
       >

@@ -405,3 +405,30 @@ html[data-theme] body :is(.rd, .shell.screen-lays) .lay-dock-go {
   margin: 0 0 12px;
   opacity: 0.85;
 }
+
+/* One sport rail on every desk (redesign, Dec 28): pill chips with Home's colour marks, as the
+   combat and college desks already had. */
+html[data-vq-burgundy][data-theme] body .shell .main-wrap nav.sports-rail.sport-switch > a {
+  border-radius: 999px !important;
+}
+.sports-rail .h3-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* Desk game lists (sport-slate): one compact line per game, the time and expand arrow side by
+   side, like Home's board rows (redesign, Dec 28). */
+html[data-vq-burgundy] body .vq-game-row > summary {
+  min-height: 56px;
+  padding: 10px 12px;
+  gap: 6px;
+}
+html[data-vq-burgundy] body .vq-game-row .vq-game-head {
+  align-items: center;
+}
+html[data-vq-burgundy] body .vq-game-row .vq-game-when {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}

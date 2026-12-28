@@ -1,3 +1,4 @@
+import TeamBadge from "@/components/team-badge";
 import Link from "next/link";
 import { competitions } from "@/lib/soccer-competitions";
 import type { MatchEvent, SoccerMatchPage } from "@/lib/soccer-match";
@@ -73,9 +74,7 @@ export default function SoccerMatch({
         </p>
         <h1>
           <span className="soccer-match-side">
-            {home.logo ? (
-              <img src={home.logo} alt="" width={40} height={40} />
-            ) : null}
+            <TeamBadge name={home.name} abbr={home.abbreviation} sport="soccer" espnId={home.espnId} size={40} />
             <span>{home.name}</span>
             <small>Home</small>
           </span>
@@ -83,9 +82,7 @@ export default function SoccerMatch({
             {score ? `${home.score}–${away.score}` : "v"}
           </b>
           <span className="soccer-match-side">
-            {away.logo ? (
-              <img src={away.logo} alt="" width={40} height={40} />
-            ) : null}
+            <TeamBadge name={away.name} abbr={away.abbreviation} sport="soccer" espnId={away.espnId} size={40} />
             <span>{away.name}</span>
             <small>Away</small>
           </span>

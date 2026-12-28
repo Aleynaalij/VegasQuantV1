@@ -36,7 +36,8 @@ import ResearchMembersNote from "../research/research-members-note";
 import { DeskHero, DeskTabs } from "./desk-frame";
 import DeskResearch from "./desk-research";
 import type { LiveGame } from "@/lib/live-scores";
-import { crestUrl, playerFace, soccerCards } from "@/lib/soccer-player-cards";
+import { playerFace, soccerCards } from "@/lib/soccer-player-cards";
+import TeamBadge from "../team-badge";
 import SoccerPlayerRail, { PlayerAvatar } from "./soccer-player-rail";
 import SoccerLineups, { LineupTag } from "./soccer-lineups";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
@@ -481,7 +482,8 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
       const team = (side: "away" | "home") => ({
         name: game[side].name,
         abbreviation: game[side].abbreviation || game[side].short_name || game[side].name,
-        logo: crestUrl(game[side].provider_id), score: game[`${side}_score`],
+        espnId: game[side].id === `soccer:espn:${game[side].provider_id}` ? game[side].provider_id : null,
+        logo: null, score: game[`${side}_score`],
       });
       return [{ id: game.provider_id, state: state === "live" ? "in" : "post",
         start: game.start_time, detail: game.detail ?? "", home: team("home"), away: team("away") }];
@@ -638,24 +640,16 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
 }
 
 function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "away" }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const src = team.id === `soccer:espn:${team.provider_id}` ? crestUrl(team.provider_id) : null;
   return (
     <span className="soccer-club">
       <span className="soccer-crest" aria-hidden="true">
-        {src && src !== failed ? (
-          <img
-            src={src}
-            alt=""
-            width={36}
-            height={36}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(src)}
-          />
-        ) : (
-          team.abbreviation?.slice(0, 3) || team.name.slice(0, 1)
-        )}
+        <TeamBadge
+          name={team.name}
+          abbr={team.abbreviation}
+          sport="soccer"
+          espnId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
+          size={36}
+        />
       </span>
       <span className="soccer-club-name">
         {team.name}
@@ -941,7 +935,7 @@ function PropItem({ r, game, market }: { market: Market; r: PropRow; game: Sport
   return (
     <li>
       <div className="epl-prop-top">
-      <PlayerAvatar player={r.player} photo={face.photo} crest={face.crest} />
+      <PlayerAvatar player={r.player} photo={face.photo} />
       <span className="soccer-prop-who">
         <b>
           {r.player}
