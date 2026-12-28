@@ -299,3 +299,41 @@ test("offline coverage audit counts gaps without treating report presence as ath
   );
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+test("source-bound matchup detail is useful without promoting stale quote or absent availability", () => {
+  const c = context();
+  const source = {
+    version: "source-matchup-v1", recordedAt: "2026-12-27T16:57:00Z",
+    expiresAt: "2026-12-27T17:57:00Z", rank: 3, of: 32, games: 14, allowed: 68.643,
+    recentDates: ["2026-12-21", "2026-12-14", "2026-12-07", "2026-11-30", "2026-11-23"].map(d => d+"T18:00:00Z"),
+    recentValues: [45,34,124,59,51], recentOpportunities: [11,14,17,13,16],
+    comparableDates: ["2026-12-14T18:00:00Z","2026-11-23T18:00:00Z","2026-10-20T18:00:00Z"],
+    comparableValues: [45,34,124], comparableOpportunities: [11,14,17],
+    availability: "NO_DESIGNATION", availabilityObservedAt: "2026-12-26T21:00:00Z",
+  };
+  Object.assign(c, { verifiedMatchup: source });
+  const a = assessNflToday(key, c, now);
+  assert.equal(a.status, "CAUTION");
+  assert(a.evidence.some(x => x.value.includes("Rank 3/32")));
+  assert(a.evidence.some(x => x.value.includes("2026-12-14")));
+  assert(a.evidence.some(x => x.value.includes("not confirmed active")));
+  Object.assign(c.quoteReceipt, { matchesCurrentPrice: false });
+  const stale = assessNflToday(key, c, now);
+  assert.equal(stale.status, "UNVERIFIED");
+  assert(stale.evidence.some(x => x.value.includes("Rank 3/32")));
+  assert.equal(stale.quoteAsOf, null);
+  Object.assign(c.quoteReceipt, { matchesCurrentPrice: true });
+  source.rank = 30;
+  assert.equal(assessNflToday(key, c, now).status, "UNVERIFIED");
+  Object.assign(source, { availability: "OUT" });
+  assert.equal(assessNflToday(key, c, now).status, "CAUTION");
+  Object.assign(source, { expiresAt: "2026-12-27T16:59:00Z" });
+  assert(!assessNflToday(key, c, now).evidence.some(x => x.label.startsWith("Source-bound")));
+});
+
+test("offline producer rejects incomplete, duplicate, wrong-team and stale source data", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const run = spawnSync("python3", ["tests/nfl-today-evidence-test.py"], { encoding: "utf8" });
+  assert.equal(run.error, undefined);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+});

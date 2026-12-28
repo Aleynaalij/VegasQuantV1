@@ -1,3 +1,4 @@
+import { verifiedNflMatchup } from "./nfl-today-matchup";
 /**
  * Read-only interpretation of the v1 member projection. L5 and action eligibility are
  * deliberately absent. This version cannot emit favorable/neutral: the current producer
@@ -162,6 +163,31 @@ export function assessNflToday(
       "Pregame research has expired or its dates cannot be verified.",
     );
   result.publishedAt = published;
+  const verified = verifiedNflMatchup(r.verifiedMatchup, now, Date.parse(kickoff));
+  if (verified) {
+    result.evidence.push({
+      id: "opponent", label: "Source-bound historical opponent allowance (collected)",
+      value: `Rank ${verified.rank}/32 (1 = least allowed); ${verified.allowed} per game over ${verified.games} prior games.`,
+      observedAt: verified.recordedAt, sourceUrl: null,
+    }, {
+      id: "comparables", label: "Dated same-tier historical matchups (collected)",
+      value: `${verified.comparable.dates.length} comparable appearances` +
+        (verified.comparable.dates.length ? ": " + verified.comparable.dates.map((d, i) =>
+          `${d.slice(0, 10)}: ${verified.comparable.values[i]} (${verified.comparable.opportunities[i]} opportunities)`).join("; ") : ""),
+      observedAt: verified.recordedAt, sourceUrl: null,
+    }, {
+      id: "opportunity", label: "Recent recorded opportunities (collected)",
+      value: verified.recent.dates.map((d, i) => `${d.slice(0, 10)}: ${verified.recent.opportunities[i]}`).join("; "),
+      observedAt: verified.recordedAt, sourceUrl: null,
+    });
+    if (verified.availability !== "UNKNOWN") result.evidence.push({
+      id: "availability", label: "Official report",
+      value: verified.availability === "NO_DESIGNATION" ? "Full practice; no game designation (not confirmed active)" : verified.availability,
+      observedAt: verified.availabilityObservedAt, sourceUrl: null,
+    });
+    result.gaps.push("Game-day activation, current role and material conditions require complete independently reviewed receipts.");
+    if (verified.comparable.dates.length < 3) result.gaps.push("Comparable sample is thinner than three games.");
+  }
   const receipt = obj(r.quoteReceipt);
   const observed = time(receipt.observedAt),
     recorded = time(receipt.recordedAt);
@@ -198,6 +224,14 @@ export function assessNflToday(
   });
   // As-of belongs only to the verified quote receipt, never to the whole assessment.
   result.quoteAsOf = observed;
+  if (verified) {
+    result.reason = verified.reason;
+    if (verified.caution || scout.hold === true || scout.risky === true || ADVERSE.has(publishedAvailability(scout.availability) || "")) {
+      result.status = "CAUTION";
+      if (!verified.caution) result.reason = "Published research contains an adverse-context warning; current verification is incomplete.";
+    }
+    return result;
+  }
   const matchup = obj(scout.matchup),
     rank = num(matchup.rank),
     of = num(matchup.of),

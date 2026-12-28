@@ -517,7 +517,7 @@ export default function LiveNow({
         {finals.map(card)}
       </ul>
       <p className="live-now-note">
-        {more ? `${more} more games live. ` : ""}
+        {more ? (stale ? `${more} more games were live at the last update. ` : `${more} more games live. `) : ""}
         {scoreboard ? "ESPN · Checking scores every minute" : "ESPN scores every 30 seconds"}
         {live.length && !stale && quotes.state === "ready"
           ? " · in-game sportsbook prices every 20 seconds, best price across books, not picks"

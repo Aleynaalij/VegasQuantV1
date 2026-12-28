@@ -1,7 +1,50 @@
 -- DRAFT ONLY. Not in supabase/migrations; not applied by deployment.
 -- Requires independent contract/security review and exact owner release authorization.
--- Bounded read projection over existing records. No producer, action, write or policy changes.
+-- Bounded read projection and private proposed evidence intake. No live writes or activation.
 begin;
+-- Proposal only: private, manually reviewed evidence intake. No automatic collector,
+-- member writes, service-key exposure, publication changes or runtime activation.
+create table private.nfl_today_matchup_evidence_v1 (
+ leg_key text not null,
+ game_id uuid not null,
+ player_id text not null check(player_id ~ '^00-[0-9]{7}$'),
+ player text not null,
+ market text not null,
+ season integer not null,
+ week integer not null check(week between 1 and 18),
+ team text not null check(team ~ '^[A-Z]{2,3}$'),
+ opponent text not null check(opponent ~ '^[A-Z]{2,3}$' and opponent<>team),
+ kickoff timestamptz not null,
+ recorded_at timestamptz not null,
+ expires_at timestamptz not null check(expires_at>recorded_at and expires_at<=kickoff and expires_at<=recorded_at+interval '8 hours'),
+ rank integer not null check(rank between 1 and 32),
+ rank_games integer not null check(rank_games between 3 and 17),
+ allowed numeric not null check(allowed between -1000 and 1000),
+ recent_game_ids uuid[] not null,
+ recent_dates timestamptz[] not null,
+ recent_values integer[] not null,
+ recent_opportunities integer[] not null,
+ comparable_game_ids uuid[] not null,
+ comparable_dates timestamptz[] not null,
+ comparable_values integer[] not null,
+ comparable_opportunities integer[] not null,
+ availability text not null check(availability in ('UNKNOWN','NO_DESIGNATION','OUT','DOUBTFUL','QUESTIONABLE','ACTIVE')),
+ availability_observed_at timestamptz,
+ -- Exact hashes of input bytes; not a claim of independent authentication.
+ stats_sha text not null check(stats_sha ~ '^[a-f0-9]{64}$'),
+ roster_sha text not null check(roster_sha ~ '^[a-f0-9]{64}$'),
+ schedule_sha text not null check(schedule_sha ~ '^[a-f0-9]{64}$'),
+ legs_sha text not null check(legs_sha ~ '^[a-f0-9]{64}$'),
+ availability_sha text check(availability_sha ~ '^[a-f0-9]{64}$'),
+ -- Full source-bound inventory stays private for independent review.
+ packet jsonb not null check(jsonb_typeof(packet)='object'),
+ primary key(leg_key,recorded_at),
+ check(cardinality(recent_game_ids)=cardinality(recent_dates) and cardinality(recent_dates)=cardinality(recent_values) and cardinality(recent_values)=cardinality(recent_opportunities) and cardinality(recent_dates) between 1 and 5),
+ check(cardinality(comparable_game_ids)=cardinality(comparable_dates) and cardinality(comparable_dates)=cardinality(comparable_values) and cardinality(comparable_values)=cardinality(comparable_opportunities) and cardinality(comparable_dates)<=17),
+ check((availability='UNKNOWN' and availability_observed_at is null) or (availability<>'UNKNOWN' and availability_sha is not null and availability_observed_at is not null and availability_observed_at<=recorded_at and availability_observed_at>=recorded_at-interval '48 hours'))
+);
+alter table private.nfl_today_matchup_evidence_v1 enable row level security;
+revoke all on private.nfl_today_matchup_evidence_v1 from public,anon,authenticated;
 -- Original source locations are never projected. A syntactically bounded recorded
 -- locator is not proof that its path is public or that source bytes are authenticated.
 create function private.member_nfl_today_context_v1(p_keys text[])
@@ -17,7 +60,7 @@ begin
  ) then raise exception using errcode='22023',message='Use up to 32 exact published leg keys';end if;
  with requested as (select distinct unnest(p_keys) k),
  chosen as (
-  select l.*, r.candidates->(l.leg_index-1) c, r.created_at, g.kickoff
+  select l.*, r.candidates->(l.leg_index-1) c, r.created_at, g.kickoff, g.season, g.week, g.home_abbreviation, g.away_abbreviation
   from requested k join public.published_legs l on l.leg_key=k.k
   join public.candidate_releases r on r.id=l.release_id
   join public.games g on g.id=l.game_id
@@ -54,6 +97,7 @@ begin
    'legIndex',leg_index,'gameId',game_id,'player',name,'market',market,
    'book',c->>'book','odds',c->'odds','quoteObservedAt',quote_observed_at),
   'quoteMatchCount',q.n,'quoteReceipt',case when q.n=1 then q.receipts->0 else null end,
+  'verifiedMatchup',case when q.n=1 then m.context else null end,
   'scouting',jsonb_build_object(
    'hold',case when jsonb_typeof(s->'hold')='boolean' then s->'hold' else null end,'risky',case when jsonb_typeof(s->'risky')='boolean' then s->'risky' else null end,'volume',case when jsonb_typeof(s->'volume')='number' and private.nfl_gate_number(s->'volume') between 0 and 1000 then s->'volume' else null end,
    'availability',case when jsonb_typeof(s->'availability')='string' and length(s->>'availability') between 1 and 80
@@ -99,7 +143,32 @@ begin
     where x->>'description'=e.name and x->>'name'='Over'
      and private.nfl_gate_number(x->'point')=target[1]::numeric-0.5
      and private.nfl_gate_number(x->'price')=e.odds)=1
- ) q;
+ ) q
+ left join lateral (
+  select jsonb_build_object(
+   'version','source-matchup-v1','recordedAt',x.recorded_at,'expiresAt',x.expires_at,
+   'rank',x.rank,'of',32,'games',x.rank_games,'allowed',x.allowed,
+   'recentDates',x.recent_dates,'recentValues',x.recent_values,'recentOpportunities',x.recent_opportunities,
+   'comparableDates',x.comparable_dates,'comparableValues',x.comparable_values,
+   'comparableOpportunities',x.comparable_opportunities,
+   'availability',x.availability,'availabilityObservedAt',x.availability_observed_at
+  ) context
+  from private.nfl_today_matchup_evidence_v1 x
+  where x.leg_key=e.leg_key and x.game_id=e.game_id and x.player=e.name
+   and x.market=e.market and x.season=e.season and x.week=e.week and x.kickoff=e.kickoff
+   and ((x.team=e.home_abbreviation and x.opponent=e.away_abbreviation)
+     or (x.team=e.away_abbreviation and x.opponent=e.home_abbreviation))
+   and (select count(*)=1 and bool_and(h.player_id=x.player_id) from public.leg_history h where h.leg_key=e.leg_key)
+   and x.recorded_at<=now() and x.expires_at>now()
+   and (select count(distinct past.id)=cardinality(x.recent_game_ids) from unnest(x.recent_game_ids,x.recent_dates) as h(id,kickoff)
+     join public.games past on past.id=h.id and past.kickoff=h.kickoff and not past.kickoff_tbd
+     where lower(past.sport)='nfl' and past.season=x.season and past.week<x.week and past.kickoff<x.recorded_at)
+   and (select count(distinct past.id)=cardinality(x.comparable_game_ids) from unnest(x.comparable_game_ids,x.comparable_dates) as h(id,kickoff)
+     join public.games past on past.id=h.id and past.kickoff=h.kickoff and not past.kickoff_tbd
+     where lower(past.sport)='nfl' and past.season=x.season and past.week<x.week and past.kickoff<x.recorded_at)
+   and not exists(select 1 from private.nfl_today_matchup_evidence_v1 newer
+    where newer.leg_key=x.leg_key and newer.recorded_at>x.recorded_at)
+ ) m on true;
  return answer;
 end $$;
 revoke all on function private.member_nfl_today_context_v1(text[]) from public,anon,authenticated;

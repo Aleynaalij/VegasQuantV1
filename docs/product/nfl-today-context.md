@@ -89,3 +89,79 @@ The existing `leg_history.games` rows are a useful starting point: 60 historical
 Next implementation needs reviewed evidence contracts for the current roster and official availability sources (no new paid API), and a source-bound historical inventory with participation and complete-stat controls. Only then review deterministic qualitative labels: same historical 5/5 can be favorable against a supported soft opponent and caution against a strong opponent; unknowns must not pass. No label is a probability, an EV claim, or Oddsmaker approval. No positive-label path, production RPC, migration, provider intake or publication mutation is enabled here.
 
 The audit is intentionally a separate read-only aggregate query, not a member callback. It outputs counts rather than raw observation payloads, URLs, players or account data. The associated local PGlite fixture covers exact-game and time exclusions, no injury rows, wrong-athlete field presence, missing/ambiguous historical games, duplicate NGS player-week and same-time snapshot conflicts. A successful source join is a coverage diagnostic, not proof of current availability. The follow-up's tests also verify that legacy completeness flags and supposedly active statuses cannot promote TODAY.
+
+## December 28: actual source-bound matchup batch (review only)
+
+This revision supersedes the summary-only limitation above for historical matchup and
+opportunity context. The feature remains disabled pending independent review and owner
+approval. No source collection job, database migration, writer, grant, UI switch, new API,
+publication, or production data write has been activated.
+
+`scripts/proposals/nfl-today-evidence.py` is a repeatable local-only producer; it reads
+four supplied snapshots and an optional official report, validates exact GSIS athlete
+and current-week roster, canonical game/season/week/team/opponent, and computes position-group
+market-specific allowance from **all 32 teams** and all matching scheduled prior-week games.
+Explicit LA→LAR and WAS→WSH are the only aliases. A missing game/group/stat or duplicate
+athlete makes the entire rank unavailable. Prior-week-only evaluation prevents leakage;
+historical comparable tiers are computed *as of each historical week*, not using today's rank.
+No L5 clear rate, inferred zero, or model score enters the calculation. Historical opportunity
+counts require an explicitly positive recorded attempt/carry/target; games with zero
+opportunity are not certified played-zero appearances. They are omitted, not converted to a
+miss. This is opportunity-conditioned historical context, not a complete participation
+inventory, future game script, or current confirmed depth-chart role.
+
+**Real source snapshots** collected 11:24–11:28 UTC December 28, assembled 11:29 UTC:
+- [nflverse weekly player stat source](https://github.com/nflverse/nflverse-data/releases/tag/stats_player), `stats_player_week_2026.csv`, SHA256 `f46ff482ec3e02e49e352c87062141c775fd8ca0de1a54cacd0d3a1085083aea`. 16,538 rows; 224 canonical prior-week games match before week 16 (the partial week 16 is excluded).
+- [nflverse weekly rosters](https://nflreadr.nflverse.com/reference/load_rosters_weekly.html), 2026 weekly roster CSV, SHA256 `0e855206d2497b0f8a225c658706ee0a075e3911018d89e42198d959565b5055`. Exact unique current-week GSIS/name/team/position/status ACT for five distinct athletes / six Week 16 legs. ACT is roster status, not game-day active.
+- [Giants official Week 16 injury report](https://www.giants.com/news/injury-report-statuses-for-giants-vs-lions), published Dec 26 21:00 UTC, modified 21:19:05.806 UTC, raw HTML SHA256 `240d1d6f3d9d4639ee630580b499e5b60476c9a01f828784b34b48291e02ae39`. Exact report, event and unique roster-bound named row: Cam Skattebo full practice, no game designation. Five other selections are missing explicit game-day availability; absence from report is not clearance.
+- Read-only Vegas Quant canonical schedule export (256 rows, 2026 weeks 1–17) SHA256 `e9a497afa7cda310de17a47886097aa0dcebc8e7dbce7dee70e65625f8fd0457`; active leg export (eight rows, 11:23 UTC) SHA256 `07e964f5bed5672b09108407df0070a6509184539fd7128e5fdb5155d3e07694`. No source URLs or hashes returned to members.
+
+| Exact NYG @ DET leg | Opponent rank (1 = least allowed) | Allowed / game (14 games) | Same-tier comparable appearances | Recent opportunities/appearance (5) |
+|---|---:|---:|---:|---:|
+| Gibbs 4+ receptions | 5/32 | 3.643 RB receptions | 3 | 5.4 targets |
+| Gibbs 90+ rush yards | 17/32 | 96 RB rush yards | 4 | 21.8 carries |
+| Skattebo 40+ rush yards | 3/32 | 68.643 RB rush yards | 4 | 14.8 carries |
+| Nabers 50+ receiving yards | 20/32 | 152.357 WR receiving yards | 4 | 8.2 targets |
+| Goff 225+ pass yards | 6/32 | 215.143 QB passing yards | 4 | 30.4 attempts |
+| Williams 50+ receiving yards | 7/32 | 137 WR receiving yards | 4 | 6.6 targets |
+
+Two future BAL @ CIN legs lack week-17 current roster coverage in this source snapshot;
+no packet generated. Six records in `scripts/proposals/evidence/nfl-today-2026-12-28.json`
+are **actual historical evidence at a stated cutoff**, not durable seed data, forecasts or live
+records; expire at 19:29 UTC or kickoff, whichever first. Do not replay these after expiry.
+The JSON includes the exact canonical and source game IDs, dates, values, prior ranks,
+opportunity metrics and internal SHA receipts. It is not an automatic migration.
+
+Proposed private store in the same standalone SQL file: typed records, RLS enabled,
+no member table privileges, exact leg/game/market/name/GSIS/season/week/team/opponent/kickoff
+binding; dated canonical history revalidated, newer packet invalidates prior even if newer
+is unusable; expiry ≤8h/kickoff; only whitelisted rank, sample dates/numbers and finite status
+tokens returned. No original source URLs, internal hashes, roster IDs or raw packet exposed.
+The local typed record import uses `jsonb_populate_recordset` in disposable PGlite only.
+An authorized operator can regenerate `--table-rows` output from reviewed fresh snapshots.
+Do not apply this proposal or import any rows without owner and independent review.
+No production ingestion transport, credentials, schedule or service grants are included.
+
+Example (local inputs only):
+
+```sh
+python scripts/proposals/nfl-today-evidence.py --schedule schedule.json --legs active.json \
+  --stats stats_player_week_2026.csv --rosters roster_weekly_2026.csv \
+  --giants-report giants-injury.html --retrieved-at 2026-12-28T11:29:00Z --table-rows
+python tests/nfl-today-evidence-test.py
+node --import tsx --test tests/nfl-today.test.ts tests/nfl-today-chip.test.ts
+```
+
+**Quote currency is separate:** read-only comparison at 11:33 UTC found 6/6 exact quote
+observations, 1/6 current original observation, 1/6 matching fresh current book row,
+**0/6 pass both** (not the same leg); existing eight-hour rejection rule is unchanged.
+A source-bound historical detail packet can be shown with an explicit quote gap even when
+its immutable quote is stale, but status stays UNVERIFIED. With a current exact price and
+the source-bound packet, a strict-quartile opponent (rank 1–8), ≥3 dated comparable
+appearances and five recorded recent opportunities can emit CAUTION as a narrowly
+defined historical warning. Explicit official adverse status is also caution. Middle/soft
+matchups, unknown availability, inadequate role/rest/script/conditions and thin samples
+are not positive verdicts. The positive/neutral policy and general event-specific official
+active-status adapter still require independent review; these rows cannot support a
+FAVORABLE or NEUTRAL release. The official report parser is deliberately scoped to this
+observed report, no extrapolation to another opponent or week. Current live UI switch remains false.

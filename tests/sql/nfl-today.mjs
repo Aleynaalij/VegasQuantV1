@@ -12,7 +12,8 @@ $$;
 create function private.nfl_gate_number(x jsonb) returns numeric language sql immutable as $$ select case when jsonb_typeof(x)='number' then (x#>>'{}')::numeric else null end $$;
 create function private.nfl_gate_time(x text) returns timestamptz language sql stable as $$select x::timestamptz$$;
 create function private.is_research_release(x jsonb) returns boolean language sql immutable as $$select not exists(select 1 from jsonb_array_elements(x) c where c->>'research'<>'true' or c->>'analysis_kind'<>'RESEARCH_BOARD')$$;
-create table games(id uuid primary key,sport text,kickoff timestamptz,kickoff_tbd boolean);
+create table games(id uuid primary key,sport text,kickoff timestamptz,kickoff_tbd boolean,season integer default 2026,week integer default 16,home_abbreviation text default 'DET',away_abbreviation text default 'NYG');
+create table leg_history(leg_key text,player_id text);
 create table candidate_releases(id uuid primary key,candidates jsonb,created_at timestamptz,expires_at timestamptz);
 create table private.nfl_selection_gate_decisions(entity text,entity_id uuid,accepted boolean,evidence jsonb);
 create table leg_book_prices(leg_key text,book text,price numeric,point numeric,observed_at timestamptz,kickoff timestamptz,updated_at timestamptz);
@@ -32,6 +33,13 @@ await db.exec(
     "utf8",
   ),
 );
+// Actual dated offline batch must parse through the proposed typed store. Never
+// depends on wall-clock freshness; expiration and member access are tested separately.
+const actual = JSON.parse(fs.readFileSync(new URL("../../scripts/proposals/evidence/nfl-today-2026-12-28.json", import.meta.url), "utf8"));
+assert.equal(actual.length,6);
+await db.query("insert into private.nfl_today_matchup_evidence_v1 select * from jsonb_populate_recordset(null::private.nfl_today_matchup_evidence_v1,$1::jsonb)",[JSON.stringify(actual)]);
+assert.equal((await db.query("select count(*)::int n from private.nfl_today_matchup_evidence_v1")).rows[0].n,6);
+await db.query("delete from private.nfl_today_matchup_evidence_v1");
 const rid = "11111111-1111-4111-8111-111111111111",
   gid = "22222222-2222-4222-8222-222222222222";
 const oid = "33333333-3333-4333-8333-333333333333",
@@ -73,7 +81,7 @@ const candidates = [
   candidate("Full game · 6+ receptions"),
 ];
 await db.query(
-  "insert into games values($1,'nfl',now()+interval '1 hour',false)",
+  "insert into games(id,sport,kickoff,kickoff_tbd) values($1,'nfl',now()+interval '1 hour',false)",
   [gid],
 );
 await db.query(
@@ -259,6 +267,34 @@ assert.equal((await invoke([key(3)]))[0].quoteReceipt.isLatest, false); // Remov
 await db.query(
   "delete from source_observations where id='66666666-6666-4666-8666-666666666666'",
 );
+// Complete private packet; only typed context leaves private schema.
+const pastId = "77777777-7777-4777-8777-777777777777";
+await db.query("insert into games(id,sport,kickoff,kickoff_tbd,week) values($1,'nfl',now()-interval '7 days',false,15)",[pastId]);
+await db.query("insert into leg_history values($1,'00-0039139')",[key(1)]);
+await db.query(`insert into private.nfl_today_matchup_evidence_v1
+(leg_key,game_id,player_id,player,market,season,week,team,opponent,kickoff,
+recorded_at,expires_at,rank,rank_games,allowed,recent_game_ids,recent_dates,recent_values,recent_opportunities,
+comparable_game_ids,comparable_dates,comparable_values,comparable_opportunities,
+availability,stats_sha,roster_sha,schedule_sha,legs_sha,packet)
+select $1,id,'00-0039139','Fixture Player','Full game · 5+ receptions',2026,16,'DET','NYG',kickoff,
+ now()-interval '1 minute',now()+interval '30 minutes',3,14,68.643,
+ array[$2::uuid],array[(select kickoff from games where id=$2)],array[10],array[4],
+ array[$2::uuid],array[(select kickoff from games where id=$2)],array[10],array[4],
+ 'UNKNOWN',repeat('a',64),repeat('b',64),repeat('c',64),repeat('d',64),
+ '{"private":"SECRET https://example.test"}'::jsonb from games where id=$3`,[key(1),pastId,gid]);
+const bound = (await invoke([key(1)]))[0].verifiedMatchup;
+assert.equal(bound.rank,3);
+assert.equal(bound.comparableValues[0],10);
+assert.doesNotMatch(JSON.stringify(bound), /SECRET|https:|0039139/);
+assert.equal((await invoke([key(3)]))[0].verifiedMatchup,null);
+await db.query("update leg_history set player_id='00-0040715'");
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
+await db.query("update leg_history set player_id='00-0039139'");
+await db.query("update private.nfl_today_matchup_evidence_v1 set comparable_game_ids=array[game_id]");
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
+await db.query("update private.nfl_today_matchup_evidence_v1 set comparable_game_ids=array[$1::uuid]",[pastId]);
+await db.query("update private.nfl_today_matchup_evidence_v1 set expires_at=now()-interval '1 second'");
+assert.equal((await invoke([key(1)]))[0].verifiedMatchup,null);
 await db.query("insert into nfl_research_withdrawals values($1)", [key(1)]);
 assert.deepEqual(
   (await invoke([key(1), key(3)])).map((x) => x.identity.legIndex),
