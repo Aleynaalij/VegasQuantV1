@@ -15,7 +15,6 @@ import { Zone2Faces, Zone2Publication } from "./zone2/zone2-presentation";
 import { zone2Publication } from "@/lib/zone2";
 import NhlChartPreview from "./nhl-chart-preview";
 import { nhlChartRef } from "@/lib/nhl-chart-package";
-import { memberProfileLink } from "@/lib/member-profile";
 import { Shell } from "./ui";
 import { supabase } from "@/lib/supabase";
 import KalshiSourceLink from "./kalshi-source-link";
@@ -55,7 +54,8 @@ import { weeklyCardRef } from "@/lib/nfl-weekly-cards";
 import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
-import ZoneSheetPins from "./zone-sheet-pins";
+import { useResearchPins } from "./zone-sheet-pins";
+import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader } from "./zone2/zone-daily";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard } from "@/lib/dealer-post";
@@ -659,7 +659,7 @@ function ZoneLay({
       id={`lay-${lay.id}`}
     >
       <header className="zone-post-head">
-        <Link className="zone-author" href={memberProfileLink(lay.user_id)}>
+        <AuthorTag className="zone-author" href={null}>
           <span
             className="zone-avatar zone-avatar-initials zone-lay-mark"
             aria-hidden="true"
@@ -673,7 +673,7 @@ function ZoneLay({
               <time dateTime={lay.created_at}>{ago(lay.created_at)}</time>
             </small>
           </span>
-        </Link>
+        </AuthorTag>
       </header>
       <h2 className="zone-post-title">
         {lay.title}
@@ -813,6 +813,29 @@ function ZoneLay({
     </article>
   );
 }
+/**
+ * A post's byline. Member profiles are retired (Mike, Dec 28): no byline in The Zone opens a
+ * profile, your own included (edit your name and photo in Account). Kept as a component so a
+ * future in-Zone destination has one place to change.
+ */
+function AuthorTag({
+  href,
+  className,
+  children,
+}: {
+  href: string | null;
+  className: string;
+  children: ReactNode;
+}) {
+  return href ? (
+    <Link className={className} href={href}>
+      {children}
+    </Link>
+  ) : (
+    <span className={className}>{children}</span>
+  );
+}
+
 export default function CommunityFeed({ experience = "legacy", basePath = "/community" }: { experience?: "legacy" | "zone2"; basePath?: string } = {}) {
   const viewer = useViewerIdentity();
   const socialReady = !combinedViewer || viewer.capabilities.social;
@@ -834,8 +857,8 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     !hasTargetPost &&
     !targetLay &&
     (routeView === "dealer" || routeView === "vip");
-  const routeFollowing =
-    !hasTargetPost && !targetLay && routeView === "following";
+  // Follow left The Zone (Mike, Dec 28): an old ?view=following link opens the full feed.
+  const routeFollowing = false;
   // Zone2 only: everyone's posts except the Dealer's publications.
   const routeMembers =
     zone2 && !hasTargetPost && !targetLay && routeView === "members";
@@ -1406,22 +1429,6 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       setBusy(false);
     }
   }
-  async function follow(p: Post) {
-    if (!uid || busy) return;
-    setBusy(true);
-    const r = p.following
-      ? await supabase
-          .from("member_follows")
-          .delete()
-          .eq("user_id", uid)
-          .eq("target_user_id", p.user_id)
-      : await supabase
-          .from("member_follows")
-          .insert({ user_id: uid, target_user_id: p.user_id });
-    setBusy(false);
-    if (r.error) setNotice("Follow could not save.");
-    else await refresh();
-  }
   async function block(id: string, label: string) {
     if (!uid || busy) return;
     setBusy(true);
@@ -1527,11 +1534,9 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
             ["All", !followingOnly && !dealerOnly && !membersOnly, "all"],
             ["Dealer", dealerOnly, "dealer"],
             ["Members", membersOnly, "members"],
-            ["Following", followingOnly, "following"],
           ] as const)
         : ([
             ["For you", !followingOnly && !dealerOnly, "all"],
-            ["Following", followingOnly, "following"],
             ["Dealer only", dealerOnly, "dealer"],
           ] as const)
       ).map(([label, on, view]) => (
@@ -1618,13 +1623,16 @@ zoneSports.length > 1 ? (
   const face = (name: string, avatar: string | null | undefined) => (
     <Avatar name={name} avatar={avatar} />
   );
+  // The Zone's Daily Cards sheet lists every research card published today, whatever the filter.
+  const dailyPins = useResearchPins(zone2 ? uid : null, "all");
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
         {zone2 ? (
-          <h1 className="sr-only">The Zone</h1>
+          // Daily Cards appear for signed-in members only: the research feed is member-gated.
+          <ZoneDailyHeader pins={uid ? dailyPins : null} />
         ) : (
           <header className="zone-head">
             <h1>The Zone</h1>
@@ -1693,16 +1701,18 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
+            {/* Zone order (Mike/Elo, Dec 28): Bet of the Day, Trivia, This or That, the composer,
+                then the discussion with its filters. Daily Cards moved into the header sheet, so
+                the inline pinned-research strip is not repeated here. Each daily card renders
+                server state only; until it is bound, Bet of the Day reads PASS and the others
+                are absent. */}
             {zone2 && (
-              <div className="zx-top">
-                {feedTabs}
-                {sportChips}
+              <div className="zd-daily">
+                <BetOfDayCard pick={null} />
+                <TriviaCard trivia={null} />
+                <ThisOrThatCard poll={null} />
               </div>
             )}
-            {zone2 &&
-              (sport === "all" || sport === "nba" || sport === "nhl") &&
-              !followingOnly &&
-              !membersOnly && <ZoneSheetPins uid={uid} sport={sport} />}
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
@@ -1834,8 +1844,17 @@ zoneSports.length > 1 ? (
                 </Link>
               </p>
             )}
-            {!zone2 && feedTabs}
-            {!zone2 && sportChips}
+            {zone2 ? (
+              <div className="zx-top">
+                {feedTabs}
+                {sportChips}
+              </div>
+            ) : (
+              <>
+                {feedTabs}
+                {sportChips}
+              </>
+            )}
             {dealerOnly ? (
               <p className="zone-status">
                 TheDealer’s cheat sheets, matchup charts and published plays.
@@ -1932,18 +1951,14 @@ zoneSports.length > 1 ? (
                           card={card}
                           slip={slip}
                           uid={uid}
-                          profileHref={memberProfileLink(p.user_id)}
-                          follow={p.user_id !== uid && !(zone2 && p.following) ? (
-                            <button disabled={busy} aria-pressed={p.following} onClick={() => void follow(p)}>
-                              {p.following ? "Following" : "Follow"}
-                            </button>
-                          ) : null}
+                          profileHref={undefined}
+                          follow={null}
                         />
                       ) : <>
                       <header className="zone-post-head">
-                        <Link
+                        <AuthorTag
                           className="zone-author"
-                          href={memberProfileLink(p.user_id)}
+                          href={null}
                         >
                           {face(p.author_name, avatars[p.user_id]?.avatar)}
                           <span>
@@ -1957,8 +1972,9 @@ zoneSports.length > 1 ? (
                                 />
                               ) : null}
                             </b>
-                            <small>
-                              {zone2 ? "· " : `@${p.author_name} · `}
+                            {/* zone2: the time sits at the card's top right, as in the owner's mockup. */}
+                            <small className={zone2 ? "zone-post-time" : undefined}>
+                              {zone2 ? "" : `@${p.author_name} · `}
                               <time
                                 dateTime={p.created_at}
                                 title={time(p.created_at)}
@@ -1967,17 +1983,7 @@ zoneSports.length > 1 ? (
                               </time>
                             </small>
                           </span>
-                        </Link>
-                        {p.user_id !== uid && !(zone2 && p.following) ? (
-                          <button
-                            className={`zone-follow ${p.following ? "is-on" : ""}`}
-                            disabled={busy}
-                            aria-pressed={p.following}
-                            onClick={() => void follow(p)}
-                          >
-                            {p.following ? "Following" : "Follow"}
-                          </button>
-                        ) : null}
+                        </AuthorTag>
                       </header>
                       {p.kind !== "talk" || p.sport !== "nfl" ? (
                         <div className="zone-post-tags">

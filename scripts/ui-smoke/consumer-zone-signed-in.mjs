@@ -292,22 +292,24 @@ try {
       0,
       "The feed must not open behind a focus-trapping modal",
     );
-    // The Zone opens on its quick filters (no search box), ahead of the composer and posts.
+    // Zone order (Mike/Elo, Dec 28): daily cards, then the composer, then the quick filters
+    // (no search box) directly above the posts.
     assert.equal(await page.getByRole("searchbox").count(), 0);
     const feedFilters = page.getByRole("group", { name: "Feed", exact: true });
-    assert.equal(await feedFilters.getByRole("button").count(), 5);
+    // Follow left The Zone (Mike, Dec 28): All / Dealer / Members, then Refresh.
+    assert.equal(await feedFilters.getByRole("button").count(), 4);
     assert.equal(await feedFilters.locator('[aria-pressed="true"]').count(), 1);
     assert(
       await page.evaluate(() => {
         const tabs = document.querySelector(".zone-tabs");
         const composer = document.querySelector(".zone-composer");
-        return Boolean(tabs && composer && tabs.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return Boolean(tabs && composer && composer.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING);
       }),
-      "Feed filters sit above the composer",
+      "Feed filters sit below the composer, above the posts",
     );
     await feedFilters.locator("button.zone-refresh:not(:disabled)").waitFor();
     await feedFilters.getByRole("button", { name: "All", exact: true }).focus();
-    for (const [index, name] of ["All", "Dealer", "Members", "Following", "Refresh"].entries()) {
+    for (const [index, name] of ["All", "Dealer", "Members", "Refresh"].entries()) {
       const control = feedFilters.getByRole("button", { name, exact: true });
       if (index > 0) await page.keyboard.press("Tab");
       assert(await control.evaluate((el) => el === document.activeElement));
