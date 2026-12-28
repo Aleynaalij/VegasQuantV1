@@ -24,7 +24,7 @@ export default function SportLogo({
       name={team}
       abbr={abbreviation}
       sport={sport}
-      teamId={espnId}
+      espnId={espnId}
       size={size}
       className="team-logo"
     />

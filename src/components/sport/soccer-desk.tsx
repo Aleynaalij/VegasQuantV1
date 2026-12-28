@@ -482,6 +482,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
       const team = (side: "away" | "home") => ({
         name: game[side].name,
         abbreviation: game[side].abbreviation || game[side].short_name || game[side].name,
+        espnId: game[side].id === `soccer:espn:${game[side].provider_id}` ? game[side].provider_id : null,
         logo: null, score: game[`${side}_score`],
       });
       return [{ id: game.provider_id, state: state === "live" ? "in" : "post",
@@ -646,7 +647,7 @@ function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "
           name={team.name}
           abbr={team.abbreviation || team.short_name}
           sport="soccer"
-          teamId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
+          espnId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
           size={36}
         />
       </span>

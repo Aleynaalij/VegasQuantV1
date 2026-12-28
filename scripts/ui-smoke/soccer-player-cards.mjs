@@ -258,9 +258,9 @@ try {
       const badges = match.locator(".soccer-crest");
       await match.scrollIntoViewIfNeeded();
       assert.equal(await badges.count(), 2);
-      // Club marks are original VQ emblems keyed by the club's ESPN id: no crest image at all.
+      // Club marks are original VQ emblems keyed by the club's ESPN team ID: no crest image at all.
       for (const club of [homeClub, awayClub]) {
-        assert.equal(await match.locator(`.soccer-crest svg[data-emblem="soccer:id:${club}"]`).count(), 1);
+        assert.equal(await match.locator(`.soccer-crest svg[data-emblem="soccer:espn:${club}"]`).count(), 1);
       }
       assert.equal(await badges.locator("img").count(), 0);
       assert.deepEqual(images.filter((u) => u.includes("/teamlogos/")), [], "no club crest is fetched");
@@ -296,7 +296,7 @@ try {
         assert.equal(await second.locator(".sr-kit img").count(), 0);
         assert.equal(
           await second.locator(".sr-kit svg.vq-team-badge").getAttribute("data-emblem"),
-          `soccer:id:${awayClub}`,
+          `soccer:espn:${awayClub}`,
         );
         assert.equal(
           await second

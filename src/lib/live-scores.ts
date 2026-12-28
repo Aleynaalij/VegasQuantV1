@@ -33,6 +33,8 @@ const LOGO = /^https:\/\/a\.espncdn\.com\/[\w./-]+\.png$/;
 export type LiveTeam = {
   name: string;
   abbreviation: string;
+  /** ESPN's team ID (digits), when the scoreboard gives one: the emblem identity off the code tables. */
+  espnId?: string | null;
   score: number | null;
   /** ESPN's team logo, when it is one of ESPN's own images. */
   logo?: string | null;
@@ -73,6 +75,7 @@ export function parseScoreboard(data: unknown): LiveGame[] {
       return t && team.displayName
         ? {
             name: String(team.displayName),
+            espnId: /^\d{1,9}$/.test(String(team.id ?? "")) ? String(team.id) : null,
             abbreviation: String(
               team.abbreviation || team.shortDisplayName || team.displayName,
             ),

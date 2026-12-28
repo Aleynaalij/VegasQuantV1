@@ -1,5 +1,4 @@
-import { Fragment, isValidElement, type ReactNode } from "react";
-import TeamBadge from "@/components/team-badge";
+import { emblemSvgBody } from "./team-emblem";
 import { MARK_PATHS } from "@/components/brand-mark";
 import { nbaNickname } from "./nba-home";
 import {
@@ -113,46 +112,6 @@ export function sheetBoard(sheet: Sheet) {
   );
 }
 
-/** SVG attribute names for the React props TeamBadge uses (react-dom/server is not allowed here). */
-const SVG_ATTR: Record<string, string> = {
-  className: "class",
-  clipPath: "clip-path",
-  strokeWidth: "stroke-width",
-  strokeDasharray: "stroke-dasharray",
-  strokeLinejoin: "stroke-linejoin",
-  strokeLinecap: "stroke-linecap",
-  fillOpacity: "fill-opacity",
-  strokeOpacity: "stroke-opacity",
-  textAnchor: "text-anchor",
-  dominantBaseline: "dominant-baseline",
-  paintOrder: "paint-order",
-  fontSize: "font-size",
-  fontWeight: "font-weight",
-};
-const xml = (v: string) =>
-  v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-/** Serializes an emblem's element tree (plain SVG elements, fragments, arrays and text). */
-function svgMarkup(node: ReactNode): string {
-  if (node == null || typeof node === "boolean") return "";
-  if (typeof node === "string" || typeof node === "number") return xml(String(node));
-  if (Array.isArray(node)) return node.map(svgMarkup).join("");
-  if (!isValidElement(node)) return "";
-  const { children, ...props } = node.props as Record<string, unknown> & { children?: ReactNode };
-  if (node.type === Fragment) return svgMarkup(children);
-  if (typeof node.type !== "string") throw Error("Emblem markup must be plain SVG elements");
-  const attrs = Object.entries(props)
-    .filter(([, v]) => v != null && v !== false)
-    .map(([k, v]) => ` ${SVG_ATTR[k] ?? k}="${xml(v === true ? "" : String(v))}"`)
-    .join("");
-  return `<${node.type}${attrs}>${svgMarkup(children)}</${node.type}>`;
-}
-/** The inside of the emblem's root <svg>, so the sheet keeps a single <svg> element. */
-function svgChildren(root: ReactNode) {
-  return isValidElement(root)
-    ? svgMarkup((root.props as { children?: ReactNode }).children)
-    : "";
-}
-
 export function nbaMatchupSheetSvg(sheet: Sheet) {
   const { game, teams, quotes, availability, cutoff } = sheet;
   const short = (t: Team) => nbaNickname(t.name);
@@ -228,8 +187,9 @@ export function nbaMatchupSheetSvg(sheet: Sheet) {
     rect(x, 97, 108, 103, inset, 10, edge);
     // The team's original VQ emblem, drawn inline: no fetched league or team logo.
     // Its 40-unit drawing is inlined (no nested <svg>) and scaled to the 88px slot.
-    const emblem = svgChildren(
-      TeamBadge({ name: t.name, abbr: t.code, sport: "nba", size: 88 }),
+    const emblem = emblemSvgBody(
+      { name: t.name, abbr: t.code, sport: "nba" },
+      `sheet-emblem-${i}`,
     );
     draw.push(`<g transform="translate(${x + 10} 105) scale(2.2)">${emblem}</g>`);
     const nick = short(t),

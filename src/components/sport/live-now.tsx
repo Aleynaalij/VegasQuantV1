@@ -534,7 +534,7 @@ export default function LiveNow({
 function TeamLogo({ team, sport }: { team: LiveGame["home"]; sport: ScoreSport }) {
   return (
     <span className="live-logo" aria-hidden="true">
-      <TeamBadge name={team.name} abbr={team.abbreviation} sport={sport} size={28} />
+      <TeamBadge name={team.name} abbr={team.abbreviation} sport={sport} espnId={team.espnId} size={28} />
     </span>
   );
 }

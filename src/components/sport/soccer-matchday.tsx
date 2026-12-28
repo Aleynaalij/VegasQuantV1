@@ -85,7 +85,7 @@ function Crest({
         name={team.name}
         abbr={abbr(team)}
         sport="soccer"
-        teamId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
+        espnId={team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null}
         size={size}
       />
     </span>

@@ -146,7 +146,7 @@ function Face({ card }: { card: SoccerCard }) {
         name={team?.name ?? club.abbr}
         abbr={club.abbr}
         sport="soccer"
-        teamId={club.id}
+        espnId={club.id}
         size={64}
       />
       <span className="sr-kit-name">
