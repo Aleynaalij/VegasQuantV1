@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deskSlipState } from "../src/lib/nba-desk-view";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   layLineCurrent,
   combinedPrice,
@@ -143,6 +143,18 @@ test("one place for props: no Props tab, Home's full list opens Build a Lay", ()
   assert.doesNotMatch(nav.slice(0, nav.indexOf("</nav>")), /href="\/nba\/props"/);
   const home = readFileSync("src/components/home3/home3.tsx", "utf8");
   assert.match(home, /href: "\/parlays",\s*label: bookCount \? `\$\{bookCount\} book lines` : "Prop Finder"/);
+});
+
+test("Lays is not a primary tab, and saved lays stay one tap away from Account (Mike, Dec 28)", () => {
+  const ui = readFileSync("src/components/ui.tsx", "utf8");
+  const nav = ui.slice(ui.indexOf('className="mobile-nav"'));
+  const tabs = nav.slice(0, nav.indexOf("</nav>"));
+  assert.doesNotMatch(tabs, /href="\/parlays"/);
+  assert.doesNotMatch(tabs, />\s*Lays\s*</);
+  const account = readFileSync("src/components/membership.tsx", "utf8");
+  assert.match(account, /<Link href="\/parlays">\s*Your lays/);
+  // The routes themselves are untouched.
+  assert.ok(existsSync("src/app/parlays/page.tsx") && existsSync("src/app/parlays/tailed/page.tsx"));
 });
 
 test("saving sends only what the server re-checks: never a price, never a tipped-off leg", () => {
