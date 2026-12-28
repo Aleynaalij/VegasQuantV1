@@ -39,10 +39,10 @@ export function NotificationBell() {
   useEffect(()=>{setOpen(false);setOverride(null)},[uid]);
   useEffect(()=>{setOverride(current=>current?.pending?current:null)},[revision]);
   const close=()=>{setOpen(false);setOverride(null);refresh()};
-  const label=combinedViewer&&!connected
+  const label=!uid?"Notifications · sign in":combinedViewer&&!connected
     ? "Notifications · unavailable in isolated staging"
     : failed?"Notifications · reconnecting":`Notifications · ${unread} unread`;
-  const icon=<><Bell size={21}/>{unread>0&&<span className="notification-badge" aria-hidden="true">{unread>99?"99+":unread}</span>}</>;
+  const icon=<><Bell size={21}/>{uid&&unread>0&&<span className="notification-badge" aria-hidden="true">{unread>99?"99+":unread}</span>}</>;
   if(combinedViewer&&!uid)return <Link className="update-bell" href="/notifications" aria-label={label}>{icon}</Link>;
   return <>
     <button type="button" className="update-bell" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{icon}</button>

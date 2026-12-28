@@ -10,6 +10,7 @@ export type PodcastClip = {
   durationSec: number;
   title: string;
   creatorName: string;
+  show: string;
   episodeHref: string;
   episodeLabel?: string;
   autoplay?: boolean;
@@ -21,7 +22,7 @@ const clock = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
-  if (!clip || !Number.isFinite(clip.durationSec) || clip.durationSec <= 0 || typeof clip.creatorName!=="string" || !clip.creatorName.trim()) return null;
+  if (!clip || !Number.isFinite(clip.durationSec) || clip.durationSec <= 0 || clip.durationSec > 600 || !clip.show?.trim() || typeof clip.creatorName!=="string" || !clip.creatorName.trim()) return null;
   return <ClipPlayer key={clip.src} clip={clip}/>;
 }
 function ClipPlayer({clip}:{clip:PodcastClip}) {
@@ -29,14 +30,17 @@ function ClipPlayer({clip}:{clip:PodcastClip}) {
   const attempted=useRef(false), active=useRef(true);
   const [playing,setPlaying]=useState(false),[time,setTime]=useState(0),
     [ready,setReady]=useState(false),[failed,setFailed]=useState(false),
-    [blocked,setBlocked]=useState(false),[muted,setMuted]=useState(true);
+    [blocked,setBlocked]=useState(false),[muted,setMuted]=useState(true),[cue,setCue]=useState("");
   const length=clip.durationSec;
   useEffect(()=>{
     active.current=true;
     const v=video.current;
+    const track=v?.textTracks[0];
+    const onCue=()=>setCue(track?.activeCues?Array.from(track.activeCues,c=>(c as VTTCue).text).join("\n"):"");
+    if(track){track.mode="hidden";track.addEventListener("cuechange",onCue)}
     const onHidden=()=>{if(document.visibilityState!=="visible")v?.pause()};
     document.addEventListener("visibilitychange",onHidden);
-    return ()=>{active.current=false;document.removeEventListener("visibilitychange",onHidden);v?.pause()};
+    return ()=>{active.current=false;track?.removeEventListener("cuechange",onCue);document.removeEventListener("visibilitychange",onHidden);v?.pause()};
   },[]);
   async function play(v:HTMLVideoElement) {
     try {setBlocked(false);await v.play()}
@@ -47,7 +51,7 @@ function ClipPlayer({clip}:{clip:PodcastClip}) {
     const ratio=v.videoWidth/v.videoHeight;
     if(!Number.isFinite(ratio)||Math.abs(ratio-16/9)>.055){v.pause();setFailed(true);return}
     setReady(true);
-    if(v.textTracks[0])v.textTracks[0].mode="showing";
+    if(v.textTracks[0])v.textTracks[0].mode="hidden";
     const saveData=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData===true;
     if(attempted.current)return;
     attempted.current=true;
@@ -74,28 +78,28 @@ function ClipPlayer({clip}:{clip:PodcastClip}) {
         {!failed&&<video ref={video} src={clip.src} poster={clip.poster} muted={muted} playsInline preload="metadata"
           onLoadedMetadata={e=>loaded(e.currentTarget)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
           onEnded={()=>setPlaying(false)} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)}
-          onError={()=>{video.current?.pause();setFailed(true)}} onClick={toggle}>
+          onError={()=>{video.current?.pause();setCue("");setFailed(true)}} onClick={toggle}>
           {clip.captionsSrc&&<track kind="captions" src={clip.captionsSrc} srcLang="en" label="English" default/>}
         </video>}
-        <span className="hp-tag"><Star size={11} aria-hidden="true"/> VQ · Featured clip</span>
+        <span className="hp-tag"><Star size={11} aria-hidden="true"/> {clip.show} · Featured by VQ</span>
         {(!ready||failed)&&<div className="hp-media-status" role="status">{failed?"Clip unavailable":"Loading clip…"}</div>}
+        {cue&&ready&&!failed&&<p className="hp-cue">{cue}</p>}
         {ready&&!failed&&<>
-          <button type="button" className="hp-play" data-playing={playing||undefined}
-            aria-label={playing?"Pause clip":"Play clip"} onClick={toggle}>
-            {playing?<Pause size={24} aria-hidden="true"/>:<Play size={24} aria-hidden="true"/>}
-          </button>
-          <button type="button" className="hp-sound" aria-label={muted?"Unmute clip":"Mute clip"} onClick={toggleSound}>
-            {muted?<VolumeX size={18} aria-hidden="true"/>:<Volume2 size={18} aria-hidden="true"/>}
-          </button>
           <div className="hp-scrub">
+            <button type="button" className="hp-ctl" aria-label={playing?"Pause clip":"Play clip"} onClick={toggle}>
+              {playing?<Pause size={16} aria-hidden="true"/>:<Play size={16} aria-hidden="true"/>}
+            </button>
             <input type="range" min={0} max={length} step={0.1} value={Math.min(time,length)}
               aria-label="Clip position" aria-valuetext={`${clock(time)} of ${clock(length)}`}
               style={{["--hp-pos" as string]:`${Math.min(time,length)/length*100}%`}} onChange={e=>seek(Number(e.target.value))}/>
             <span className="hp-time">{clock(time)} / {clock(length)}</span>
+            <button type="button" className="hp-ctl" aria-label={muted?"Unmute clip":"Mute clip"} aria-pressed={!muted} onClick={toggleSound}>
+              {muted?<VolumeX size={16} aria-hidden="true"/>:<Volume2 size={16} aria-hidden="true"/>}
+            </button>
           </div>
         </>}
-        {blocked&&!failed&&<span className="hp-playback-note" role="status">Browser blocked playback. Tap play.</span>}
       </div>
+      {blocked&&!failed&&<p className="hp-note" role="status">Browser blocked playback. Tap play.</p>}
       <div className="hp-meta">
         <div className="hp-meta-text">
           <h2 id="hp-hero-title">{clip.title}</h2>

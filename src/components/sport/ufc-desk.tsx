@@ -68,6 +68,59 @@ export default function UfcDesk() {
     .filter((b) => b.segment === "main")
     .map((b) => b.start)
     .sort()[0];
+  const updates = (
+    <CombatUpdates sport="ufc">
+      {(q) => {
+        const fighters = (card?.bouts ?? [])
+          .flatMap((b) => b.fighters)
+          .filter((f) =>
+            foldName(f.name + " " + (f.nickname ?? "")).includes(foldName(q)),
+          );
+        return (
+          <>
+            <a
+              href="https://www.ufc.com/athletes/all"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Full UFC roster ↗
+            </a>
+            {fighters.length ? (
+              <ul className="box-fighters">
+                {fighters.map((f) => (
+                  <li className="box-fighter" key={f.id}>
+                    <Face f={f} />
+                    <div>
+                      <a
+                        href={"https://www.espn.com/mma/fighter/_/id/" + f.id}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <b>{f.name} ↗</b>
+                      </a>
+                      <small>
+                        {[f.record, f.nickname, f.weight, f.stance]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                      <small>
+                        {[f.height, f.reach && "Reach " + f.reach, f.team]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                      <Form f={f} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <small>No matching fighter on this card.</small>
+            )}
+          </>
+        );
+      }}
+    </CombatUpdates>
+  );
   return (
     <section className="ufc-desk" aria-labelledby="ufc-desk-title">
       <DeskHero
@@ -116,57 +169,8 @@ export default function UfcDesk() {
           </p>
         )}
       </DeskHero>
-      <CombatUpdates sport="ufc">
-        {(q) => {
-          const fighters = (card?.bouts ?? [])
-            .flatMap((b) => b.fighters)
-            .filter((f) =>
-              foldName(f.name + " " + (f.nickname ?? "")).includes(foldName(q)),
-            );
-          return (
-            <>
-              <a
-                href="https://www.ufc.com/athletes/all"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Full UFC roster ↗
-              </a>
-              {fighters.length ? (
-                <ul className="box-fighters">
-                  {fighters.map((f) => (
-                    <li className="box-fighter" key={f.id}>
-                      <Face f={f} />
-                      <div>
-                        <a
-                          href={"https://www.espn.com/mma/fighter/_/id/" + f.id}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <b>{f.name} ↗</b>
-                        </a>
-                        <small>
-                          {[f.record, f.nickname, f.weight, f.stance]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        <small>
-                          {[f.height, f.reach && "Reach " + f.reach, f.team]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        <Form f={f} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <small>No matching fighter on this card.</small>
-              )}
-            </>
-          );
-        }}
-      </CombatUpdates>
+      {/* With a card, the main event leads; news and the calendar follow it (Elo, Dec 28). */}
+      {!card && updates}
       {cardState === "loading" ? (
         <p role="status" className="ufc-note desk-loading desk-loading-fight">
           Loading the card…
@@ -190,6 +194,7 @@ export default function UfcDesk() {
           {main ? (
             <Headliner bout={main} quotes={quotes} now={now} lines={lines} />
           ) : null}
+          {updates}
           {SEGMENTS.map((s) => {
             const bouts = card.bouts.filter(
               (b) => b.segment === s.id && b !== main,
@@ -255,6 +260,8 @@ export function Face({
   fill?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
+  // A flag that fails to load is dropped, so its alt text never prints over the initials.
+  const [flagBroken, setFlagBroken] = useState(false);
   const initials = f.name
     .split(" ")
     .map((w) => w[0])
@@ -281,12 +288,17 @@ export function Face({
           {initials}
         </span>
       )}
-      {f.flag ? (
+      {f.flag && !flagBroken ? (
         <img
           className="ufc-flag"
           src={f.flag}
           alt={f.country ?? ""}
           loading="lazy"
+          onError={() => setFlagBroken(true)}
+          // An error before hydration fires no React handler: check once on mount.
+          ref={(el) => {
+            if (el?.complete && !el.naturalWidth) setFlagBroken(true);
+          }}
         />
       ) : null}
     </span>

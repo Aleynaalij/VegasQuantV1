@@ -8,13 +8,14 @@ import { deskQuery, researchParams } from "../src/lib/research-desk.ts";
 import { researchOnDesk } from "../src/lib/desk-research-route.ts";
 const now = Date.parse("2026-12-28T20:00:00Z");
 const P1="11111111-1111-4111-8111-111111111111",P2="22222222-2222-4222-8222-222222222222",D="33333333-3333-4333-8333-333333333333";
-const clip={id:"synthetic-clip",title:"Synthetic episode",creatorName:"Synthetic creator",mediaSrc:"/media/podcast/synthetic-clip.mp4",captionsSrc:"/media/podcast/synthetic-clip.vtt",durationSeconds:42,fullEpisodeHref:"https://www.youtube.com/watch?v=abcdefghijk",approved:true,approvedAt:"2026-12-28T19:00:00Z",expiresAt:"2026-12-29T01:00:00Z",rightsReceiptId:"synthetic-only"};
+const clip={id:"synthetic-clip",title:"Synthetic episode",creatorName:"Synthetic creator",show:"Synthetic Show",mediaSrc:"/media/podcast/synthetic-clip.mp4",captionsSrc:"/media/podcast/synthetic-clip.vtt",durationSeconds:42,fullEpisodeHref:"https://www.youtube.com/watch?v=abcdefghijk",approved:true,approvedAt:"2026-12-28T19:00:00Z",expiresAt:"2026-12-29T01:00:00Z",rightsReceiptId:"synthetic-only"};
 test("no production clip installed; exact cleared clip only, private approval omitted",()=>{
  assert.equal(currentHomePodcast(),null);assert.equal(podcastHeroProps(null),null);
  const v=approvedHomeClip([clip],now)!; assert.equal(v.muted,true); assert.equal(v.autoplay,true);assert.equal(v.playsInline,true);assert.equal(v.durationSeconds,42);
- assert.deepEqual(podcastHeroProps(v),{src:clip.mediaSrc,captionsSrc:clip.captionsSrc,durationSec:42,title:clip.title,creatorName:clip.creatorName,episodeHref:clip.fullEpisodeHref,muted:true,autoplay:true,playsInline:true});
+ for (const seconds of [26.8,18]) assert.equal(approvedHomeClip([{...clip,durationSeconds:seconds}],now)?.durationSeconds,seconds);
+ assert.deepEqual(podcastHeroProps(v),{src:clip.mediaSrc,captionsSrc:clip.captionsSrc,durationSec:42,title:clip.title,creatorName:clip.creatorName,show:clip.show,episodeHref:clip.fullEpisodeHref,muted:true,autoplay:true,playsInline:true});
  assert(!("rightsReceiptId" in v));assert(!("approvedAt" in v));
- for(const patch of [{approved:false},{expiresAt:"2026-12-28T19:00:00Z"},{durationSeconds:0},{durationSeconds:61},{mediaSrc:"https://example.test/movie.mp4"},{captionsSrc:"//example.test/a.vtt"},{fullEpisodeHref:"https://www.youtube.com/watch?v=abcdefghijk&autoplay=1"},{rightsReceiptId:""},{creatorName:""},{id:"../evil"}]) assert.equal(approvedHomeClip([{...clip,...patch}],now),null);
+ for(const patch of [{approved:false},{expiresAt:"2026-12-28T19:00:00Z"},{durationSeconds:0},{durationSeconds:601},{durationSeconds:NaN},{durationSeconds:"26.8"},{show:""},{mediaSrc:"https://example.test/movie.mp4"},{captionsSrc:"//example.test/a.vtt"},{fullEpisodeHref:"https://www.youtube.com/watch?v=abcdefghijk&autoplay=1"},{rightsReceiptId:""},{creatorName:""},{id:"../evil"}]) assert.equal(approvedHomeClip([{...clip,...patch}],now),null);
  assert.equal(approvedHomeClip([clip,{...clip,id:"different"}],now),null);
  assert.equal(podcastEpisodeLink("https://www.youtube.com.evil.test/watch?v=abcdefghijk"),null);
 });

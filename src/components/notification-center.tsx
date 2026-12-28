@@ -9,6 +9,7 @@ import { NotificationActivity } from "./notification-drawer";
 import { supabase } from "@/lib/supabase";
 import {
   defaultNotificationPreferences,
+  notificationConnectionLabel,
   type NotificationPreferences,
 } from "@/lib/notifications";
 import {
@@ -49,8 +50,8 @@ export default function NotificationCenter({
     <OrdinaryNotificationCenter burgundyPreview={burgundyPreview} />
   );
 }
-function OrdinaryNotificationCenter(_props: { burgundyPreview: boolean }) {
-  const { uid, counts, revision, refresh, preferences } = useNotifications();
+function OrdinaryNotificationCenter({burgundyPreview}: { burgundyPreview: boolean }) {
+  const { uid, counts, revision, refresh, preferences, connected, failed } = useNotifications();
   const [pref, setPref] = useState<NotificationPreferences | null>(null),
     [saving, setSaving] = useState(false),
     [emailReady, setEmailReady] = useState(false);
@@ -136,6 +137,8 @@ function OrdinaryNotificationCenter(_props: { burgundyPreview: boolean }) {
       <section className="notification-center">
         <section className="vq-notify-page" aria-label="Notifications">
           <NotificationActivity uid={uid} counts={counts} revision={revision} refresh={refresh}/>
+          {burgundyPreview && !uid && <p>Your activity and alert settings appear after sign-in.</p>}
+          {uid && <p className="vq-notify-connection" role="status">{notificationConnectionLabel(combinedViewer, connected, failed)}</p>}
         </section>
         {uid && (
           <>

@@ -28,6 +28,19 @@ const dismiss=async(i=null,v=null,t=null)=>(await db.query("select public.notifi
 await db.exec("set role anon");
 await assert.rejects(db.query("select public.notification_drawer_page_v1()"));
 await as(A);
+// The app role cannot supply arbitrary metadata, malformed/oversized JSON, a token or slot.
+for(const sql of [
+ "insert into private.notification_drawer_snapshot_v1(recipient_id,versions) values(auth.uid(),'[]')",
+ "insert into private.notification_drawer_snapshot_v1(recipient_id,versions) values(auth.uid(),'{}')",
+ "insert into private.notification_drawer_snapshot_v1(recipient_id,versions) select auth.uid(),jsonb_agg(x) from generate_series(1,10001) x",
+ "insert into private.notification_drawer_snapshot_v1(recipient_id,slot) values(auth.uid(),1)",
+ "insert into private.notification_drawer_snapshot_v1(recipient_id,captured_at) values(auth.uid(),now())",
+ "insert into private.notification_drawer_snapshot_v1(recipient_id,token) values(auth.uid(),gen_random_uuid())",
+]) await assert.rejects(db.exec(sql),/permission denied/i);
+await assert.rejects(db.query("insert into private.notification_drawer_snapshot_v1(recipient_id) values($1)",[B]),/Invalid recipient|row-level security/);
+const direct=(await db.query("insert into private.notification_drawer_snapshot_v1(recipient_id) values(auth.uid()) returning token,versions,slot")).rows[0];
+assert.equal(direct.versions.length,155);assert.equal(direct.slot,1);
+assert(!direct.versions.some(v=>v.id===id(156)||v.id===id(157)));
 const s=await page();assert.equal(s.items.length,40);assert.equal(s.counts.unread,154);
 const last=s.items.at(-1);const next=await page(s.snapshot,last.updated_at,last.id);assert.equal(next.items.length,40);assert(!next.items.some(n=>s.items.some(p=>p.id===n.id)));
 await as(B);await assert.rejects(dismiss(null,null,s.snapshot));assert.equal((await page()).counts.unread,1);
@@ -46,5 +59,15 @@ await db.exec("reset role");
 assert.equal((await db.query("select count(*)::int n from public.notifications")).rows[0].n,158);
 assert.equal((await db.query("select count(*)::int n from private.notification_deliveries")).rows[0].n,1);
 await as(B);assert.equal((await page()).counts.unread,1);
+// Per-owner cap is enforced for direct recipient-only INSERT as well as RPC.
+await as(A);
+let slots=(await db.query("select count(*)::int n from private.notification_drawer_snapshot_v1")).rows[0].n;
+for(;slots<120;slots++)await db.exec("insert into private.notification_drawer_snapshot_v1(recipient_id) values(auth.uid())");
+await assert.rejects(page(),/refresh limit/);
+await assert.rejects(db.exec("insert into private.notification_drawer_snapshot_v1(recipient_id) values(auth.uid())"),/refresh limit/);
+await as(B);assert.equal((await page()).counts.unread,1);
+await db.exec("reset role");
+await db.query("update private.notification_drawer_snapshot_v1 set captured_at=now()-interval '11 minutes' where recipient_id=$1",[A]);
+await as(A);await assert.rejects(page(s.snapshot),/expired/);assert.equal((await page()).items.length,1);
 await db.close();
-console.log("pass: 154 unread, pagination, clear-all old read/unread, same-ID version, late arrival, retry, role/recipient isolation, history/delivery retained");
+console.log("pass: 154 unread, pagination, clear-all old read/unread, same-ID version, late arrival, retry, role/recipient isolation, history/delivery retained, direct metadata denial, exact generated set, recipient cap and expiry");

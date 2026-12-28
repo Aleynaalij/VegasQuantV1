@@ -5,6 +5,7 @@ export type ApprovedPodcastClip = {
   id: string;
   title: string;
   creatorName: string;
+  show: string;
   mediaSrc: string;
   captionsSrc: string;
   durationSeconds: number;
@@ -15,7 +16,7 @@ export type ApprovedPodcastClip = {
   approved: true;
 };
 export type HomePodcastClip = Pick<ApprovedPodcastClip,
-  "id" | "title" | "creatorName" | "mediaSrc" | "captionsSrc" | "durationSeconds" | "fullEpisodeHref"
+  "id" | "title" | "creatorName" | "show" | "mediaSrc" | "captionsSrc" | "durationSeconds" | "fullEpisodeHref"
 > & { muted: true; autoplay: true; playsInline: true };
 const object = (x: unknown): Record<string, unknown> =>
   x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, unknown> : {};
@@ -40,22 +41,22 @@ export function approvedHomeClip(rows: unknown, now: number): HomePodcastClip | 
   if (current.length !== 1) return null;
   const r = current[0];
   if (!text(r.id,64) || !key.test(r.id) || !text(r.title,120) || !text(r.creatorName,80) ||
-      !text(r.rightsReceiptId,128) || !Number.isInteger(r.durationSeconds) ||
-      Number(r.durationSeconds) < 30 || Number(r.durationSeconds) > 60) return null;
+      !text(r.show,80) || !text(r.rightsReceiptId,128) || typeof r.durationSeconds !== "number" || !Number.isFinite(r.durationSeconds) ||
+      r.durationSeconds <= 0 || r.durationSeconds > 600) return null;
   // A reserved same-origin path, to be separately configured after actual owner approval.
   // No public clip in this draft; this cannot load any arbitrary URL or secret token.
   const mediaSrc = `/media/podcast/${r.id}.mp4`;
   const captionsSrc = `/media/podcast/${r.id}.vtt`;
   const fullEpisodeHref = podcastEpisodeLink(r.fullEpisodeHref);
   if (r.mediaSrc !== mediaSrc || r.captionsSrc !== captionsSrc || !fullEpisodeHref) return null;
-  return {id:r.id,title:r.title,creatorName:r.creatorName,mediaSrc,captionsSrc,durationSeconds:Number(r.durationSeconds),
+  return {id:r.id,title:r.title,creatorName:r.creatorName,show:r.show,mediaSrc,captionsSrc,durationSeconds:Number(r.durationSeconds),
     fullEpisodeHref,muted:true,autoplay:true,playsInline:true};
 }
 /** Deliberate no-clip default until an approved server source exists. */
 export const currentHomePodcast = (): HomePodcastClip | null => null;
 
 /** Exact Claude presentation prop; no approval receipt or arbitrary URL crosses the boundary. */
-export type PodcastHeroProps = { src:string; captionsSrc:string; durationSec:number; title:string; creatorName:string; episodeHref:string; muted:true; autoplay:true; playsInline:true };
+export type PodcastHeroProps = { src:string; captionsSrc:string; durationSec:number; title:string; creatorName:string; show:string; episodeHref:string; muted:true; autoplay:true; playsInline:true };
 export function podcastHeroProps(clip:HomePodcastClip|null):PodcastHeroProps|null {
-  return clip ? {src:clip.mediaSrc,captionsSrc:clip.captionsSrc,durationSec:clip.durationSeconds,title:clip.title,creatorName:clip.creatorName,episodeHref:clip.fullEpisodeHref,muted:true,autoplay:true,playsInline:true} : null;
+  return clip ? {src:clip.mediaSrc,captionsSrc:clip.captionsSrc,durationSec:clip.durationSeconds,title:clip.title,creatorName:clip.creatorName,show:clip.show,episodeHref:clip.fullEpisodeHref,muted:true,autoplay:true,playsInline:true} : null;
 }

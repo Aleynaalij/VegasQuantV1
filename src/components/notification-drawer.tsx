@@ -14,7 +14,7 @@ export function NotificationActivity(props:Props){
  // Keyed isolation prevents old-account rows/optimistic state from appearing after a switch.
  return <Activity key={props.uid??"guest"} {...props}/>;
 }
-function Activity({uid,revision,counts,refresh,onClose,onCount,titleId}:Props){
+function Activity({uid,revision,refresh,onClose,onCount,titleId}:Props){
  const localTitleId=useId();
  const router=useRouter();
  const [rows,setRows]=useState<NotificationRow[]>([]),[page,setPage]=useState<DrawerPage|null>(null),
@@ -88,7 +88,7 @@ function Activity({uid,revision,counts,refresh,onClose,onCount,titleId}:Props){
  const touch=useRef<{id:string;x:number;y:number}|null>(null),swiped=useRef<string|null>(null);
  return <>
   <header className="vq-notify-head">
-   <div><h2 id={titleId??localTitleId}>Notifications</h2><p aria-live="polite"><span className="vq-notify-count">{page?.counts.unread??counts.unread}</span> unread</p></div>
+   <div><h2 id={titleId??localTitleId}>Notifications</h2>{uid&&page&&!notice&&<p aria-live="polite"><span className="vq-notify-count">{page.counts.unread}</span> unread</p>}</div>
    <button type="button" className="vq-notify-clear" disabled={!uid||!page||busy||loading||(!rows.length&&!more)} onClick={()=>void dismiss()}>Clear all</button>
    {onClose&&<button className="vq-notify-x" type="button" aria-label="Close notifications" autoFocus onClick={onClose}><X size={20}/></button>}
   </header>

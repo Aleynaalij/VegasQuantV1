@@ -157,10 +157,11 @@ try {
       assert.equal(await video.evaluate(v=>v.muted&&!v.paused&&v.playsInline),true,`${who}: muted inline autoplay`);
       const frameBox=await hero.locator(".hp-frame").boundingBox();
       assert.ok(Math.abs(frameBox.width/frameBox.height-16/9)<.06,`${who}: permanent 16:9 frame`);
-      assert.match(await hero.innerText(), /VQ · Featured clip/i);
+      assert.match(await hero.innerText(), /Synthetic Show · Featured by VQ/i);
       assert.match(await hero.locator(".hp-time").innerText(), /0:\d{2} \/ 0:08/);
       assert.equal(await hero.getByRole("link", { name: /Watch Full Episode/ }).getAttribute("href"), "#synthetic-episode");
       assert.equal(await video.locator("track[kind=captions]").count(), 1, `${who}: captions track`);
+      await hero.locator(".hp-cue").waitFor({timeout:5000});
       assert.match(await hero.innerText(),/Synthetic creator/);
       await hero.getByRole("button",{name:"Unmute clip"}).click();
       assert.equal(await video.evaluate(v=>v.muted),false);

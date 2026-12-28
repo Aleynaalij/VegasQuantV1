@@ -59,6 +59,9 @@ test("signed-out Burgundy notifications do not show a misleading empty inbox cou
   assert.match(center, /burgundyPreview && !uid/);
   assert.match(center, /Your activity and alert settings appear after sign-in/);
   assert.match(center, /combinedViewer && !viewer.capabilities.notifications/);
+  const drawer = fromRepo("src/components/notification-drawer.tsx");
+  assert.match(drawer, /uid&&page&&!notice&&<p aria-live="polite"/);
+  assert.doesNotMatch(drawer, /page\?\.counts.unread\?\?counts.unread/);
 });
 
 test("desk shortcuts use distinct action labels and preserve the NFL records surfaces", () => {

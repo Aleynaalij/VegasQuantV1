@@ -229,6 +229,11 @@ export default function BoxingDesk() {
       </>
     );
 
+  const updates = (
+    <CombatUpdates sport="boxing">
+      {(q) => <FighterList now={now} rows={profiled} q={q} />}
+    </CombatUpdates>
+  );
   return (
     <section
       className="ufc-desk boxing-desk"
@@ -264,11 +269,12 @@ export default function BoxingDesk() {
           },
         ]}
       />
-      <CombatUpdates sport="boxing">
-        {(q) => <FighterList now={now} rows={profiled} q={q} />}
-      </CombatUpdates>
+      {/* With fights on the board, the headline fight leads; news and the calendar follow
+          (Elo, Dec 28). With none, the calendar stays up top to point to what's next. */}
+      {!cards.length && updates}
       <h2 className="ufc-kicker">Sportsbook board</h2>
       {body}
+      {cards.length ? updates : null}
       {cards.length ? (
         <>
           <p className="ufc-fine">
