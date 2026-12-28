@@ -160,7 +160,8 @@
       "claude/nfl-today-chip": false,
       "claude/live-score-stale-ui": false,
       "claude/live-score-cold-start": false,
-      "claude/nfl-prop-row-wrap": false
+      "claude/nfl-prop-row-wrap": false,
+      "claude/zone-daily-first": false
     }
   },
   "headers": [

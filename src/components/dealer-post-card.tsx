@@ -457,6 +457,11 @@ export function DealerTicketCard({
     </>
   );
 }
+/** TheDealer's byline: a link only when it is the viewer's own profile. */
+function DealerByline({ href, children }: { href?: string; children: ReactNode }) {
+  return href ? <a href={href}>{children}</a> : <span className="dc-byline">{children}</span>;
+}
+
 export function DealerPostCard({
   card,
   post,
@@ -466,7 +471,8 @@ export function DealerPostCard({
 }: {
   card: DealerPostCardProps;
   post: DealerPost;
-  profileHref: string;
+  /** Omitted for anyone but the viewer: The Zone links no other member's profile. */
+  profileHref?: string;
   follow: ReactNode;
 } & Actions) {
   const update = card.variant === "pick_update",
@@ -484,7 +490,7 @@ export function DealerPostCard({
   return (
     <div className={"dc " + card.variant}>
       <div className="dc-head">
-        <a href={profileHref}>
+        <DealerByline href={profileHref}>
           <span>
             <BrandMark />
           </span>
@@ -512,7 +518,7 @@ export function DealerPostCard({
               )}
             </small>
           </div>
-        </a>
+        </DealerByline>
         <div>
           <b>
             {update ? (

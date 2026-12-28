@@ -29,7 +29,7 @@ const signedIn = [
   { path: "/membership", expect: ["Your account", "Privacy · Delete account"] },
   { path: "/", expect: ["Your sports research starts here."] },
   { path: "/nfl", expect: ["Next kickoff"] },
-  { path: "/community", expect: ["The Zone", "For you", "Following", "SampleMember", "Sample post body."] },
+  { path: "/community", expect: ["The Zone", "For you", "Dealer only", "SampleMember", "Sample post body."] },
   { path: "/history", expect: ["Your sports research starts here."] },
 ];
 const admin = [

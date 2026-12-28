@@ -7,7 +7,8 @@ import type { PublicationPost } from "@/lib/zone-publication-card";
 import { todaysResearchPins, type ResearchPin, type ZonePinSport } from "@/lib/zone-sheet-pins";
 import "./zone-sheet-pins.css";
 
-export default function ZoneSheetPins({ uid, sport }: { uid: string | null; sport: ZonePinSport }) {
+/** Today's verified research cards for this member and sport; null until read (or signed out). */
+export function useResearchPins(uid: string | null, sport: ZonePinSport): ResearchPin[] | null {
   const [snapshot, setSnapshot] = useState<{ uid: string; sport: ZonePinSport; pins: ResearchPin[] } | null>(null);
   useEffect(() => {
     if (!uid) return;
@@ -41,12 +42,17 @@ export default function ZoneSheetPins({ uid, sport }: { uid: string | null; spor
     };
   }, [uid, sport]);
 
-  if (!uid || snapshot?.uid !== uid || snapshot.sport !== sport || !snapshot.pins.length) return null;
+  return uid && snapshot?.uid === uid && snapshot.sport === sport ? snapshot.pins : null;
+}
+
+export default function ZoneSheetPins({ uid, sport }: { uid: string | null; sport: ZonePinSport }) {
+  const pins = useResearchPins(uid, sport);
+  if (!pins?.length) return null;
   return (
     <section className="zone-sheet-pins" aria-label="Pinned research">
       <h2>Pinned research</h2>
       <ul data-no-tab-swipe>
-        {snapshot.pins.map((pin) => (
+        {pins.map((pin) => (
           <li key={pin.href}>
             <Link prefetch={false} href={pin.href}>
               <strong>{pin.label}</strong>

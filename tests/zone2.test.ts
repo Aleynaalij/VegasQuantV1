@@ -105,15 +105,22 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
   );
 });
 
-test("Zone2 opens on All / Dealer / Members / Following filters with no search box", () => {
+test("Zone2 opens on All / Dealer / Members filters with no search box, and no Follow", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
   assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
   assert.match(source, /\["Members", membersOnly, "members"\]/);
-  // Filters lead the signed-in Zone2 page, ahead of the composer; legacy keeps its old spot.
-  // Research pins may sit between filters and composer, never in Members or Following.
-  assert.match(source, /<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\)\}\s*(?:\{zone2 &&\s*\(sport === "all" \|\| sport === "nba" \|\| sport === "nhl"\) &&\s*!followingOnly &&\s*!membersOnly && <ZoneSheetPins uid=\{uid\} sport=\{sport\} \/>\}\s*)?<form className="zone-composer"/);
-  assert.match(source, /\{!zone2 && feedTabs\}/);
+  // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
+  assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
+  assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);
+  assert.match(source, /const routeFollowing = false;/);
+  assert.doesNotMatch(source, /memberProfileLink\(/);
+  // Zone order (Mike/Elo, Dec 28): the daily cards, then the composer, then the feed filters and
+  // the feed. Daily Cards live in the header sheet, so no pinned strip repeats them.
+  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{null\} \/>\s*<TriviaCard trivia=\{null\} \/>\s*<ThisOrThatCard poll=\{null\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  assert.match(source, /\{zone2 \? \(\s*<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/);
+  assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('<div className="zx-top">'));
+  assert.doesNotMatch(source, /<ZoneSheetPins/);
   // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
   assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
   assert.match(source, /p\.user_id !== dealerId/);

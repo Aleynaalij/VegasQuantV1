@@ -1,0 +1,555 @@
+/* The Zone's daily layer (Mike/Elo design contract, Dec 28). Tokens: surfaces #1C1015/#22131A,
+   hero tint #13221D → #1A1216, hairline rgba(255,224,232,.10), ivory #F5F1F3, muted #A998A0,
+   gold for identity and CTAs, emerald for verified/selected, rose only for the second poll bar. */
+
+html[data-theme="dark"] body .shell.screen-community:has(.zone2-experience) {
+  background: radial-gradient(ellipse 95% 520px at 50% 0, #241219, transparent),
+    linear-gradient(#241219, #140a0e 45%, #0e070a) !important;
+}
+
+html[data-theme] body .zone-feed.zone2-experience {
+  --zd-ivory: #f5f1f3;
+  --zd-muted: #a998a0;
+  --zd-gold: #e5b85c;
+  --zd-gold-deep: #d4a24c;
+  --zd-emerald: #34d399;
+  --zd-rose: #f43f5e;
+  --zd-surface: #1c1015;
+  --zd-surface-2: #22131a;
+  --zd-line: rgb(255 224 232 / 10%);
+}
+html[data-theme] .zone2-experience :is(.zd-head, .zd-card, .zd-sheet) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Header: an eyebrow and a compact gold Daily Cards pill (owner's mockup) ---------- */
+html[data-theme] .zone2-experience .zd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0 10px;
+  .zd-eyebrow {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--zd-muted) !important;
+    font: 600 12px / 1.3 var(--font-body);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .zd-eyebrow h1 {
+    display: inline;
+    margin: 0;
+    color: inherit !important;
+    font: inherit !important;
+    letter-spacing: inherit;
+  }
+}
+html[data-theme] .zone2-experience .zd-cards-trigger {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px !important;
+  height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid rgb(229 184 92 / 80%);
+  border-radius: 999px;
+  background: rgb(229 184 92 / 8%);
+  color: var(--zd-gold) !important;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  &::after { content: ""; position: absolute; inset: -5px 0; }
+  small {
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--zd-gold) !important;
+    color: #140a0e !important;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+  }
+  &:focus-visible { outline: 3px solid var(--zd-gold); outline-offset: 2px; }
+}
+
+/* ---------- Daily Cards sheet ---------- */
+.zd-sheet {
+  width: min(430px, 100vw);
+  max-height: min(78vh, 640px);
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid rgb(255 224 232 / 12%);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: #1c1015;
+  color: #f5f1f3;
+  overflow: hidden;
+}
+.zd-sheet[open] { display: flex; flex-direction: column; }
+.zd-sheet::backdrop { background: rgb(8 4 6 / 70%); }
+@media (min-width: 760px) {
+  .zd-sheet { margin: auto; border-radius: 20px; border-bottom: 1px solid rgb(255 224 232 / 12%); }
+}
+.zd-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid rgb(255 224 232 / 10%);
+}
+html[data-theme] .zd-sheet h2 {
+  margin: 0;
+  color: #e5b85c !important;
+  font: 800 16px / 1.2 var(--font-body);
+}
+.zd-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 6%);
+  color: #f5f1f3;
+  cursor: pointer;
+}
+.zd-sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  section + section { margin-top: 12px; }
+  ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  a {
+    display: grid;
+    gap: 2px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid rgb(255 224 232 / 10%);
+    border-radius: 12px;
+    background: #22131a;
+    color: #f5f1f3 !important;
+    text-decoration: none;
+  }
+  a:focus-visible { outline: 3px solid #e5b85c; outline-offset: 1px; }
+  small { color: #a998a0; font-size: 12px; }
+}
+html[data-theme] .zd-sheet h3 {
+  margin: 8px 0 6px;
+  color: #a998a0 !important;
+  font: 700 11px / 1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.zd-quiet { margin: 12px 0; color: #a998a0; font-size: 14px; }
+
+/* ---------- Cards (sizes from the owner's mockup at phone scale) ---------- */
+html[data-theme] .zone2-experience .zd-card {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 10px;
+  padding: 13px 14px 14px;
+  border: 1px solid var(--zd-line);
+  border-radius: 14px;
+  background: var(--zd-surface);
+  color: var(--zd-ivory);
+  h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--zd-muted) !important;
+    font: 600 12.5px / 1.2 var(--font-body);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    span { color: inherit; }
+  }
+  p { margin: 0; color: var(--zd-ivory); }
+}
+.zone2-experience .zd-ico-trivia { color: #fda4af; }
+.zone2-experience .zd-ico-poll { color: #7dd3fc; }
+.zone2-experience .zd-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html[data-theme] .zone2-experience .zd-meta { color: var(--zd-muted) !important; font-size: 12px; }
+html[data-theme] .zone2-experience .zd-prompt { font-size: 15px; font-weight: 600; line-height: 1.35; }
+html[data-theme] .zone2-experience .zd-foot { margin-top: 1px; }
+
+/* Bet of the Day: emerald-tinted hero card, gold label, the pick in large type. */
+html[data-theme] .zone2-experience .zd-bet {
+  border-color: rgb(52 211 153 / 32%);
+  background: linear-gradient(160deg, #13221d, #191217 75%);
+  h2 { color: var(--zd-gold) !important; font-weight: 700; }
+}
+html[data-theme] .zone2-experience .zd-pass {
+  border-color: var(--zd-line);
+  background: var(--zd-surface);
+  p { color: var(--zd-muted); font-size: 13px; }
+}
+.zone2-experience .zd-pass-tag {
+  padding: 2px 9px;
+  border: 1px solid rgb(255 224 232 / 18%);
+  border-radius: 999px;
+  color: #f5f1f3;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.zone2-experience .zd-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid rgb(52 211 153 / 45%);
+  border-radius: 999px;
+  background: rgb(52 211 153 / 10%);
+  color: var(--zd-emerald);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  svg { fill: currentColor; }
+}
+html[data-theme] .zone2-experience .zd-bet-matchup { color: var(--zd-ivory); font-size: 15px; font-weight: 600; }
+html[data-theme] .zone2-experience .zd-bet-market { color: var(--zd-muted); font-weight: 500; }
+.zone2-experience .zd-bet-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  b {
+    min-width: 0;
+    font: 800 21px / 1.15 var(--font-board, var(--font-body));
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+  small { color: var(--zd-muted); font-size: 12px; }
+}
+.zone2-experience .zd-dot { color: var(--zd-muted); font-size: 14px; }
+.zone2-experience .zd-price { flex: none; font: 800 21px / 1.15 var(--font-board, var(--font-body)); white-space: nowrap; }
+html[data-theme] .zone2-experience .zd-bet-why { font-size: 13.5px; line-height: 1.45; }
+html[data-theme] .zone2-experience .zd-caveat { color: var(--zd-muted); font-size: 12px; }
+.zone2-experience .zd-bet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+html[data-theme] body .zone2-experience .zd-gold-link {
+  position: relative;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 8px;
+  background: var(--zd-gold);
+  color: #140a0e !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  &::after { content: ""; position: absolute; inset: -5px 0; }
+}
+
+/* Trivia: 2x2 outlined pills, centred text, folding to one column on the narrowest phones. */
+.zone2-experience .zd-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 340px) {
+  .zone2-experience .zd-choices { grid-template-columns: minmax(0, 1fr); }
+}
+html[data-theme] .zone2-experience .zd-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 224 232 / 16%);
+  border-radius: 999px;
+  background: rgb(14 7 10 / 40%);
+  color: var(--zd-ivory) !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  &:disabled { cursor: default; opacity: 1 !important; }
+  /* Your pick is marked neutrally: green would read as "right" before the answer is shown. */
+  &[aria-pressed="true"] {
+    border-color: rgb(245 241 243 / 70%) !important;
+    background: #2b1820 !important;
+    color: var(--zd-ivory) !important;
+  }
+  &[data-answer] { border-color: var(--zd-gold) !important; }
+}
+html[data-theme] .zone2-experience .zd-reveal {
+  display: grid;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--zd-line);
+  p { font-size: 13px; line-height: 1.45; }
+  a { color: var(--zd-gold) !important; font-size: 12px; }
+}
+html[data-theme] .zone2-experience .zd-error { color: #fda4af !important; font-size: 13px; }
+
+/* This or That: two choices side by side with a VS marker, bars under each once revealed. */
+.zone2-experience .zd-tot-options {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  &::after {
+    content: "VS";
+    position: absolute;
+    inset: 0;
+    width: 26px;
+    height: 26px;
+    margin: auto;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--zd-line);
+    border-radius: 50%;
+    background: #1c1015;
+    color: var(--zd-muted);
+    font-size: 10px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+}
+@media (max-width: 340px) {
+  .zone2-experience .zd-tot-options { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .zone2-experience .zd-tot-options::after { display: none; }
+}
+html[data-theme] .zone2-experience .zd-tot-option {
+  display: grid;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 10px 11px;
+  border: 1px solid var(--zd-line);
+  border-radius: 10px;
+  background: rgb(14 7 10 / 35%);
+  color: var(--zd-ivory) !important;
+  text-align: left;
+  cursor: pointer;
+  &:disabled { cursor: default; opacity: 1 !important; }
+  &[data-revealed][data-side="a"] { border-color: rgb(52 211 153 / 55%) !important; background: rgb(52 211 153 / 7%) !important; }
+  &[data-revealed][data-side="b"] { border-color: rgb(244 63 94 / 50%) !important; background: rgb(244 63 94 / 7%) !important; }
+  &[aria-pressed="true"]:not([data-revealed]) {
+    border-color: var(--zd-emerald) !important;
+    background: #12271f !important;
+    color: var(--zd-ivory) !important;
+  }
+}
+.zone2-experience .zd-tot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.zone2-experience .zd-initials {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #2b1820;
+  box-shadow: 0 0 0 1px rgb(255 224 232 / 16%);
+  color: #f5f1f3;
+  font-size: 11px;
+  font-weight: 800;
+}
+html[data-theme] .zone2-experience .zd-tot-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  b {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  b svg { flex: none; color: var(--zd-emerald); }
+  small { overflow: hidden; color: #a998a0 !important; font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .zd-note { color: #fda4af !important; white-space: normal; }
+}
+.zone2-experience .zd-tot-pct {
+  flex: none;
+  align-self: flex-start;
+  font-size: 15px;
+  font-weight: 700;
+}
+.zone2-experience [data-side="a"] .zd-tot-pct { color: var(--zd-emerald); }
+.zone2-experience [data-side="b"] .zd-tot-pct { color: #fb7190; }
+.zone2-experience .zd-bar {
+  display: block;
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--zd-rose) var(--zd-pct), rgb(255 255 255 / 10%) var(--zd-pct));
+}
+.zone2-experience [data-side="a"] .zd-bar {
+  background: linear-gradient(90deg, var(--zd-emerald) var(--zd-pct), rgb(255 255 255 / 10%) var(--zd-pct));
+}
+
+/* Fine-tuned against the mockup at 430px: VQ's body face runs wider than the mockup's, so text
+   sits about 1px smaller here to match its line lengths. */
+html[data-theme] body .zone-feed.zone2-experience {
+  .zd-card h2 { font-size: 12px !important; }
+  .zd-bet-matchup { font-size: 14px !important; }
+  .zd-bet-line b, .zd-price { font: 800 20px / 1.15 var(--font-body) !important; letter-spacing: -0.015em; }
+  .zd-bet-why { font-size: 13px !important; }
+  .zd-prompt { font-size: 14.5px !important; }
+  .zd-choices button { min-height: 42px; font-size: 13px !important; }
+  .zd-choices button::after { content: none; }
+  .zd-tot-name b { color: var(--zd-ivory) !important; font-size: 13.5px; }
+  .zd-cards-trigger { font-size: 12.5px; }
+}
+
+/* ---------- Composer, filters and posts at the mockup's scale (owner review, Dec 28) ----------
+   One more theme attribute than zone-x.css so these win over its feed-reader sizes. */
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer {
+  margin: 0 0 14px !important;
+  padding: 12px 12px 10px !important;
+  border: 1px solid rgb(52 211 153 / 26%) !important;
+  border-radius: 14px !important;
+  background: linear-gradient(160deg, #13221d, #191217 75%) !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer textarea {
+  min-height: 40px !important;
+  padding: 9px 12px !important;
+  border: 1px solid var(--zd-line) !important;
+  border-radius: 10px !important;
+  background: rgb(14 7 10 / 55%) !important;
+  font-size: 15px !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar { gap: 0 !important; padding-left: 44px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar .zone-icon-button { min-height: 36px !important; padding: 0 8px !important; color: var(--zd-muted) !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar :is(svg) { width: 19px; height: 19px; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar select { min-height: 32px !important; height: 32px; padding-block: 0 !important; font-size: 13px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-button {
+  position: relative;
+  min-height: 32px !important;
+  padding: 0 14px !important;
+  border-radius: 8px !important;
+  background: var(--zd-gold) !important;
+  color: #140a0e !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-button::after { content: ""; position: absolute; inset: -6px 0; }
+
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top { border-bottom: 0 !important; padding-bottom: 6px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-tabs button { min-height: 40px !important; font-size: 14px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-tabs button[aria-pressed="true"]::after { width: 34px !important; height: 3px !important; }
+/* One scrolling row of sport chips, not two rows of large buttons. */
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  padding: 2px 0 6px !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports::-webkit-scrollbar { display: none; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports button[aria-pressed] {
+  position: relative;
+  flex: none;
+  width: auto !important;
+  min-height: 30px !important;
+  height: 30px;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top .zone-sports button[aria-pressed]::after { content: ""; position: absolute; inset: -7px 0; }
+
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post,
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:not(.zone-lay) {
+  margin: 0 0 10px !important;
+  border: 1px solid var(--zd-line) !important;
+  border-radius: 14px !important;
+  background: var(--zd-surface) !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author > .zone-avatar { left: 14px !important; top: 14px !important; width: 34px !important; height: 34px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author > .zone-avatar-initials { font-size: 12px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author b { font-size: 14px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-author small { font-size: 12px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-title { font-size: 14.5px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-body { font-size: 14px !important; line-height: 1.4 !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions { justify-content: flex-start !important; gap: 14px !important; max-width: none !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > button,
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more > summary { min-height: 36px !important; font-size: 12.5px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions :is(button, summary) svg { width: 17px; height: 17px; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer :is(.zone-avatar, .zone-avatar-initials) {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+}
+
+/* Feed cards as in the owner's feed mockup: avatar left, name with the time at the top right,
+   small tinted tag pills, the body, then a compact action row with counts. */
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:not(.zone-lay) {
+  position: relative !important;
+  gap: 6px !important;
+  padding: 12px 14px 6px 56px !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post .zone-post-time {
+  position: absolute !important;
+  top: 13px !important;
+  right: 14px !important;
+  font-size: 12px !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-head { min-height: 20px !important; padding-right: 64px; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-tags { gap: 5px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-tags span {
+  padding: 2px 8px !important;
+  border: 1px solid rgb(255 224 232 / 14%) !important;
+  border-radius: 999px !important;
+  background: rgb(255 224 232 / 6%) !important;
+  color: #d9ccd2 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-tags span:first-child {
+  border-color: rgb(52 211 153 / 35%) !important;
+  background: rgb(52 211 153 / 12%) !important;
+  color: #6ee7b7 !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-tags span.is-warn {
+  border-color: rgb(229 184 92 / 40%) !important;
+  background: rgb(229 184 92 / 12%) !important;
+  color: var(--zd-gold) !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions { gap: 4px !important; margin: 0 0 0 -8px !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > button,
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more > summary {
+  min-height: 34px !important;
+  padding: 0 8px !important;
+  gap: 5px !important;
+  color: var(--zd-muted) !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more { margin-left: auto !important; }
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions :is(button, summary) svg {
+  width: 17px !important;
+  height: 17px !important;
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions :is(button, summary) span {
+  font-size: 12.5px !important;
+}

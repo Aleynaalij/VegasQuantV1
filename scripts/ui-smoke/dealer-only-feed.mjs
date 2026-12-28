@@ -253,26 +253,18 @@ try {
       waitUntil: "networkidle",
     });
     await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
-    const followingTab = page.getByRole("tab", {
-      name: "Following",
-      exact: true,
+    // Follow left The Zone (Mike, Dec 28): no Following tab or Follow buttons, and an old
+    // ?view=following link opens the full feed without the server-side follow filter.
+    assert.equal(await page.getByRole("tab", { name: "Following", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /^Follow(ing)?$/ }).count(), 0);
+    await page.goto(base + "/community?view=following", {
+      waitUntil: "networkidle",
     });
-    await followingTab.click();
-    await page.locator(`#post-${members[0].id}`).waitFor();
-    assert.equal(await followingTab.getAttribute("aria-selected"), "true");
-    assert.equal(await tab.getAttribute("aria-selected"), "false");
-    assert.ok(
-      followingReads > 0,
-      "Following uses the normal feed with its server-side follow filter",
-    );
-    assert.equal(await page.locator(`#post-${dealerPosts[0].id}`).count(), 0);
-    await page.goBack({ waitUntil: "networkidle" });
-    await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
-    assert.equal(await tab.getAttribute("aria-selected"), "true");
-    assert.equal(await page.locator(`#post-${members[0].id}`).count(), 0);
-    await page.goForward({ waitUntil: "networkidle" });
-    await page.locator(`#post-${members[0].id}`).waitFor();
-    assert.equal(await followingTab.getAttribute("aria-selected"), "true");
+    const forYou = page.getByRole("tab", { name: "For you", exact: true });
+    await forYou.waitFor();
+    assert.equal(await forYou.getAttribute("aria-selected"), "true", "old Following links land on For you");
+    await page.locator(".zone-post").first().waitFor();
+    assert.equal(followingReads, 0, "no follow-filtered reads");
     await tab.click();
     await page.locator(`#post-${dealerPosts[0].id}`).waitFor();
     assert.ok(
@@ -293,7 +285,7 @@ try {
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log(
-      `PASS ${width}px Dealer feed: originals inline, source-only NBA, plays, pagination, repeat tab, outage/retry, sport, stale response, legacy/deep links, Following, Back/Forward, sign out, overflow.`,
+      `PASS ${width}px Dealer feed: originals inline, source-only NBA, plays, pagination, repeat tab, outage/retry, sport, stale response, legacy/deep links, no Following (old links land on For you), sign out, overflow.`,
     );
   }
 } finally {
