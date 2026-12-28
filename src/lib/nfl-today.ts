@@ -1,3 +1,4 @@
+import { verifiedNflMatchup } from "./nfl-today-matchup";
 /**
  * Read-only interpretation of the v1 member projection. L5 and action eligibility are
  * deliberately absent. This version cannot emit favorable/neutral: the current producer
@@ -47,14 +48,20 @@ const time = (v: unknown) => {
     ? s
     : null;
 };
-const https = (v: unknown) => {
-  if (typeof v !== "string") return null;
-  try {
-    const u = new URL(v);
-    return u.protocol === "https:" && !u.username && !u.password ? v : null;
-  } catch {
-    return null;
-  }
+// No source URL is a member field. Even a public-looking host/path can carry secrets.
+const AVAILABILITY = new Set([
+  "Q", "O", "D", "IR", "PUP", "OUT", "DOUBTFUL", "QUESTIONABLE",
+  "INACTIVE", "INJURED RESERVE", "SUSPENDED", "PHYSICALLY UNABLE TO PERFORM",
+  "ACTIVE", "AVAILABLE", "HEALTHY", "PROBABLE",
+]);
+const ADVERSE = new Set([
+  "Q", "O", "D", "IR", "PUP", "OUT", "DOUBTFUL", "QUESTIONABLE",
+  "INACTIVE", "INJURED RESERVE", "SUSPENDED", "PHYSICALLY UNABLE TO PERFORM",
+]);
+const publishedAvailability = (v: unknown) => {
+  if (typeof v !== "string" || v.length > 80) return null;
+  const status = v.trim().toUpperCase();
+  return AVAILABILITY.has(status) ? status : null;
 };
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export function nflTodayTarget(market: string) {
@@ -133,8 +140,12 @@ export function assessNflToday(
   }
   if (r.version !== "nfl-today-context-v1" || r.gateAccepted !== true)
     return fail("Gate-accepted research evidence is unavailable.");
-  if (r.withdrawn === true)
-    return fail("This exact research selection was withdrawn.");
+  if (r.withdrawn !== false)
+    return fail(
+      r.withdrawn === true
+        ? "This exact research selection was withdrawn."
+        : "Withdrawal status is unverified.",
+    );
   const kickoff = time(r.kickoff),
     expires = time(r.expiresAt),
     published = time(r.publishedAt);
@@ -152,20 +163,50 @@ export function assessNflToday(
       "Pregame research has expired or its dates cannot be verified.",
     );
   result.publishedAt = published;
+  const verified = verifiedNflMatchup(r.verifiedMatchup, now, Date.parse(kickoff));
+  if (verified) {
+    result.evidence.push({
+      id: "opponent", label: "Source-bound historical opponent allowance (collected)",
+      value: `Rank ${verified.rank}/32 (1 = least allowed); ${verified.allowed} per game over ${verified.games} prior games.`,
+      observedAt: verified.recordedAt, sourceUrl: null,
+    }, {
+      id: "comparables", label: "Dated same-tier historical matchups (collected)",
+      value: `${verified.comparable.dates.length} comparable appearances` +
+        (verified.comparable.dates.length ? ": " + verified.comparable.dates.map((d, i) =>
+          `${d.slice(0, 10)}: ${verified.comparable.values[i]} (${verified.comparable.opportunities[i]} opportunities)`).join("; ") : ""),
+      observedAt: verified.recordedAt, sourceUrl: null,
+    }, {
+      id: "opportunity", label: "Recent recorded opportunities (collected)",
+      value: verified.recent.dates.map((d, i) => `${d.slice(0, 10)}: ${verified.recent.opportunities[i]}`).join("; "),
+      observedAt: verified.recordedAt, sourceUrl: null,
+    });
+    if (verified.availability !== "UNKNOWN") result.evidence.push({
+      id: "availability", label: "Official report",
+      value: verified.availability === "NO_DESIGNATION" ? "Full practice; no game designation (not confirmed active)" : verified.availability,
+      observedAt: verified.availabilityObservedAt, sourceUrl: null,
+    });
+    result.gaps.push("Game-day activation, current role and material conditions require complete independently reviewed receipts.");
+    if (verified.comparable.dates.length < 3) result.gaps.push("Comparable sample is thinner than three games.");
+  }
   const receipt = obj(r.quoteReceipt);
   const observed = time(receipt.observedAt),
     recorded = time(receipt.recordedAt);
   if (
     r.quoteMatchCount !== 1 ||
     receipt.isLatest !== true ||
+    receipt.matchesCurrentPrice !== true ||
     !uuid.test(String(receipt.id)) ||
     !/^[a-f0-9]{64}$/.test(String(receipt.fingerprint)) ||
-    !https(receipt.sourceUrl) ||
+    // Source location stays private; this marker is only a bounded recorded locator,
+    // NOT public-resource validation or source-byte authentication.
+    receipt.sourceRecorded !== true ||
+    receipt.sourceUrl != null ||
     !observed ||
     !recorded ||
     Date.parse(observed) !== Date.parse(expected.quoteObservedAt) ||
     Date.parse(observed) > now ||
     Date.parse(recorded) > now ||
+    Date.parse(recorded) < Date.parse(observed) ||
     now - Date.parse(observed) > 8 * 3600000 ||
     now - Date.parse(recorded) > 8 * 3600000 ||
     Date.parse(observed) > Date.parse(published) ||
@@ -179,10 +220,18 @@ export function assessNflToday(
     label: "Published book / line / price",
     value: `${expected.book} · ${expected.market} · ${expected.odds > 0 ? "+" : ""}${expected.odds}`,
     observedAt: observed,
-    sourceUrl: https(receipt.sourceUrl),
+    sourceUrl: null,
   });
   // As-of belongs only to the verified quote receipt, never to the whole assessment.
   result.quoteAsOf = observed;
+  if (verified) {
+    result.reason = verified.reason;
+    if (verified.caution || scout.hold === true || scout.risky === true || ADVERSE.has(publishedAvailability(scout.availability) || "")) {
+      result.status = "CAUTION";
+      if (!verified.caution) result.reason = "Published research contains an adverse-context warning; current verification is incomplete.";
+    }
+    return result;
+  }
   const matchup = obj(scout.matchup),
     rank = num(matchup.rank),
     of = num(matchup.of),
@@ -227,18 +276,18 @@ export function assessNflToday(
       ? "Comparable-opponent sample is missing or thinner than three games."
       : "Comparable-opponent game dates and source receipts are not retained.",
   );
-  const availability = txt(scout.availability);
+  const availability = publishedAvailability(scout.availability);
   if (availability)
     result.evidence.push({
       id: "availability",
       label: "Published availability report",
       value: availability + " · current status unverified",
       observedAt: null,
-      sourceUrl: https(scout.injurySource),
+      sourceUrl: null,
     });
   // availabilityFresh/evidenceCount are producer summaries, not independently dated receipts.
   result.gaps.push(
-    "No independently bound, timestamped official availability confirmation.",
+    "No independently bound, timestamped official availability confirmation; absence from a report is not clearance.",
   );
   result.gaps.push(
     "Current team/subject and exact opponent binding are not independently retained.",
@@ -249,10 +298,7 @@ export function assessNflToday(
   if (
     scout.hold === true ||
     scout.risky === true ||
-    (availability &&
-      /^(Q|O|D|IR|PUP)$|out|doubtful|inactive|questionable|injured reserve|suspend/i.test(
-        availability,
-      ))
+    (availability !== null && ADVERSE.has(availability))
   ) {
     result.status = "CAUTION";
     result.reason =

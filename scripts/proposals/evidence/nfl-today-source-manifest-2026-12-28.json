@@ -1,0 +1,174 @@
+{
+  "assembledAt": "2026-12-28T12:09:56Z",
+  "scope": "Exact raw read-only source snapshots, no credentials; public source URLs identify mutable locations, digest verifies bytes not authenticity. No admission authorized.",
+  "sources": [
+    {
+      "file": "schedule.json",
+      "source": "Vegas Quant read-only canonical NFL schedule export 2026 weeks 1\u201317",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:08:47.667220+00:00",
+      "bytes": 56003,
+      "sha256": "e9a497afa7cda310de17a47886097aa0dcebc8e7dbce7dee70e65625f8fd0457"
+    },
+    {
+      "file": "active.json",
+      "source": "Vegas Quant read-only active exact NFL published research legs",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:08:48.028204+00:00",
+      "bytes": 5649,
+      "sha256": "333899d45411eb506d8240e284a2692e1a855a7c995089ebf6f3ea51ba3ec1a9"
+    },
+    {
+      "file": "weekly2026.csv",
+      "source": "https://github.com/nflverse/nflverse-data/releases/tag/stats_player",
+      "captureLocalFileMtimeUtc": "2026-12-28T11:25:04.487692+00:00",
+      "bytes": 7367340,
+      "sha256": "f46ff482ec3e02e49e352c87062141c775fd8ca0de1a54cacd0d3a1085083aea"
+    },
+    {
+      "file": "roster2026.csv",
+      "source": "https://nflreadr.nflverse.com/reference/load_rosters_weekly.html",
+      "captureLocalFileMtimeUtc": "2026-12-28T11:25:16.139651+00:00",
+      "bytes": 13073615,
+      "sha256": "0e855206d2497b0f8a225c658706ee0a075e3911018d89e42198d959565b5055"
+    },
+    {
+      "file": "games-source.csv",
+      "source": "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:04:45.639887+00:00",
+      "bytes": 2197382,
+      "sha256": "a832d44a657e6e3c781467d0fac71a7fa554fb583bbf44270845ba9673882bfb"
+    },
+    {
+      "file": "snaps2026.csv",
+      "source": "https://github.com/nflverse/nflverse-data/releases/download/snap_counts/snap_counts_2026.csv",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:04:51.559873+00:00",
+      "bytes": 2012895,
+      "sha256": "5d25e4b0b6cdfd92a2a700d6d8339a5fc2e44e33fbaa4552b17e74e663e26853"
+    },
+    {
+      "file": "giants-injury.html",
+      "source": "https://www.giants.com/news/injury-report-statuses-for-giants-vs-lions",
+      "captureLocalFileMtimeUtc": "2026-12-28T11:24:57.004492+00:00",
+      "bytes": 946502,
+      "sha256": "240d1d6f3d9d4639ee630580b499e5b60476c9a01f828784b34b48291e02ae39"
+    },
+    {
+      "file": "lions-injury.html",
+      "source": "https://www.detroitlions.com/news/lions-vs-giants-injury-report-dec-26-stbrown-miller-cochran",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:09:23.439116+00:00",
+      "bytes": 297583,
+      "sha256": "565dcd625be464f59caef3426eb0c6401de26d99f9f26d75796d1eea3c4e37f2"
+    },
+    {
+      "file": "espn-week1.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=1&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:32.855768+00:00",
+      "bytes": 141313,
+      "sha256": "ab9c5c9a8114d5c6070424b8b992f1d7a3bd3058e0a069792b6d450deeb69fae"
+    },
+    {
+      "file": "espn-week2.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=2&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:32.591768+00:00",
+      "bytes": 141181,
+      "sha256": "983302e91184f7a52cb9ac3e76c8eff1098060b93e9920c4f0758238f734f97c"
+    },
+    {
+      "file": "espn-week3.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=3&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:33.087767+00:00",
+      "bytes": 140509,
+      "sha256": "de5655ee5906106592d028ed8bdc7bcd7c6b0a5ec1c3e5ce98b66a8092c1ee67"
+    },
+    {
+      "file": "espn-week4.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=4&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:32.671768+00:00",
+      "bytes": 142744,
+      "sha256": "25d8fc13c945bb62bc43afde8fbed6f1fccdb6c53ea006f652d7de71b1d83cdb"
+    },
+    {
+      "file": "espn-week5.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=5&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:36.155760+00:00",
+      "bytes": 135458,
+      "sha256": "50d60265ac829852d380e7c853ef55e3b6cbd52ed885070192a5d45078197f03"
+    },
+    {
+      "file": "espn-week6.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=6&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:36.111760+00:00",
+      "bytes": 126645,
+      "sha256": "4f615d51cf82d36f581ed7171bdcda2133f125c500685483292565c95baadc2a"
+    },
+    {
+      "file": "espn-week7.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=7&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:36.207759+00:00",
+      "bytes": 126806,
+      "sha256": "1ef6f782d70601b00660f3ea836fa2a325897194e48af813abd31ba3636f3209"
+    },
+    {
+      "file": "espn-week8.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=8&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:36.103760+00:00",
+      "bytes": 126166,
+      "sha256": "e1cdcafc29a09df6fa5d9b76a265db7cfe8d5755b95ac247b34f45114d2de839"
+    },
+    {
+      "file": "espn-week9.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=9&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:39.227752+00:00",
+      "bytes": 134070,
+      "sha256": "8fbff048e7b02d89434c7d1b3a29df1aa77fd2aa63ff8e2981c0c891281aa4d6"
+    },
+    {
+      "file": "espn-week10.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=10&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:39.263752+00:00",
+      "bytes": 126004,
+      "sha256": "738e2f98e823d529847c95fe6ae4cd7af2b78ecf0c10cf2675b9af6b35b82833"
+    },
+    {
+      "file": "espn-week11.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=11&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:39.211752+00:00",
+      "bytes": 118684,
+      "sha256": "294bae64f6609be5da79e0ab493e5b8291424a673ac13fbe8d55c9257038e33b"
+    },
+    {
+      "file": "espn-week12.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=12&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:39.175752+00:00",
+      "bytes": 141111,
+      "sha256": "6413ba68b43d0a7e8cf0c470655670a5337b5a88f1c4400db8bf2ccc320a3c70"
+    },
+    {
+      "file": "espn-week13.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=13&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:41.515746+00:00",
+      "bytes": 126613,
+      "sha256": "d143cd1e65e7777c82b1c884a0adce2fc709b04fa70b648b02eae7564f148a20"
+    },
+    {
+      "file": "espn-week14.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=14&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:41.623746+00:00",
+      "bytes": 133752,
+      "sha256": "65b4ca18b6046b7dde2d234758ea9bb2df31c5d45672532a53649d021dce533b"
+    },
+    {
+      "file": "espn-week15.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=15&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:41.615746+00:00",
+      "bytes": 141686,
+      "sha256": "0ee5052f763dc7a03df34f932586a42f4162a0fa160335613d872b334e336f17"
+    },
+    {
+      "file": "espn-week16.json",
+      "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=16&dates=2026",
+      "captureLocalFileMtimeUtc": "2026-12-28T12:05:41.619746+00:00",
+      "bytes": 251084,
+      "sha256": "744091bcd582e603cea7af97643fa65d6118ee3b1df85e84c021ef609d7dfa4d"
+    }
+  ]
+}

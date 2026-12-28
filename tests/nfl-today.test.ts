@@ -32,15 +32,15 @@ const context = () => ({
     id: "33333333-3333-4333-8333-333333333333",
     fingerprint: "a".repeat(64),
     isLatest: true,
+    matchesCurrentPrice: true,
     observedAt: key.quoteObservedAt,
     recordedAt: "2026-12-27T16:51:00Z",
-    sourceUrl: "https://example.test/quote",
+    sourceRecorded: true,
   },
   scouting: {
     hold: false,
     risky: false,
     availability: null,
-    injurySource: "https://example.test/injury",
     matchup: { rank: 30, of: 32, games: 14, allowed: 78 },
     volume: 6.2,
     comparableSample: 5,
@@ -113,6 +113,8 @@ test("unsupported period, side, thresholds and malformed identities fail closed"
 test("unverified, missing, withdrawn or expired rows cannot retain prior labels", () => {
   for (const edit of [
     { gateAccepted: false },
+    { withdrawn: undefined },
+    { withdrawn: null },
     { withdrawn: true },
     { expiresAt: new Date(now).toISOString() },
     { publishedAt: new Date(now + 1).toISOString() },
@@ -156,15 +158,22 @@ test("current warning is caution with incomplete verification, never clearance",
   c.quoteReceipt.observedAt = "2026-12-20T16:50:00Z";
   assert.equal(assessNflToday(key, c, now).status, "UNVERIFIED");
 });
-test("receipt identity, malformed URLs, ambiguity and chronology are fail closed", () => {
+test("receipt identity, unexpected legacy URLs, ambiguity and chronology are fail closed", () => {
   const bad = [
     { quoteMatchCount: 0 },
     { quoteMatchCount: 2 },
     ...[
       { fingerprint: "not-a-hash" },
       { isLatest: false },
+      { matchesCurrentPrice: false },
+      { sourceRecorded: false },
+      { sourceRecorded: undefined },
+      { recordedAt: "2026-12-27T16:49:00Z" },
       { sourceUrl: "http://example.test" },
+      { sourceUrl: "https://127.0.0.1/private" },
+      { sourceUrl: "https://www.nfl.com/quote?api_key=secret" },
       { sourceUrl: "https://user:secret@example.test" },
+      { sourceUrl: "https://github.com/private-repo/SYNTHETIC_SECRET" },
       { observedAt: "2026-12-27" },
       { observedAt: "2026-12-27T17:01:00Z" },
       { recordedAt: "2026-12-27T16:56:00Z" },
@@ -250,4 +259,81 @@ test("expected identity comes from displayed row, not scouting or player name", 
     nflTodayIdentity({ ...row, market: "Q1 · 5+ receptions" }),
     null,
   );
+});
+
+test("member assessment cannot echo source links or arbitrary availability text", () => {
+  const c = context();
+  Object.assign(c.scouting, {
+    injurySource: "https://raw.githubusercontent.com/private/SYNTHETIC_SECRET",
+    availability: "Inactive",
+  });
+  const a = assessNflToday(key, c, now);
+  assert.equal(a.status, "CAUTION");
+  assert(a.evidence.every((e) => e.sourceUrl === null));
+  assert.doesNotMatch(JSON.stringify(a), /https:|SYNTHETIC_SECRET/);
+  Object.assign(c.scouting, { availability: "OUT https://example.test/SYNTHETIC_SECRET" });
+  const invalid = assessNflToday(key, c, now);
+  assert.equal(invalid.status, "UNVERIFIED");
+  assert(!invalid.evidence.some((e) => e.id === "availability"));
+  assert.doesNotMatch(JSON.stringify(invalid), /https:|SYNTHETIC_SECRET/);
+});
+
+test("team report completeness and missing athlete are not current active status", () => {
+  for (const availability of [null, "ACTIVE", "AVAILABLE", "HEALTHY"]) {
+    const c = context();
+    Object.assign(c.scouting, {
+      availability, availabilityFresh: true, coverageComplete: true,
+      evidenceCount: 4, teamReport: { complete: true, athletes: [] },
+    });
+    const a = assessNflToday(key, c, now);
+    assert.equal(a.status, "UNVERIFIED");
+    assert(a.gaps.some((g) => g.includes("absence from a report is not clearance")));
+  }
+});
+
+test("offline coverage audit counts gaps without treating report presence as athlete confirmation", () => {
+  const r = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./sql/nfl-today-evidence-audit.mjs", import.meta.url))],
+    { encoding: "utf8", timeout: 60000 },
+  );
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test("source-bound matchup detail is useful without promoting stale quote or absent availability", () => {
+  const c = context();
+  const source = {
+    version: "source-matchup-v1", recordedAt: "2026-12-27T16:57:00Z",
+    expiresAt: "2026-12-27T17:57:00Z", rank: 3, of: 32, games: 14, allowed: 68.643,
+    recentDates: ["2026-12-21", "2026-12-14", "2026-12-07", "2026-11-30", "2026-11-23"].map(d => d+"T18:00:00Z"),
+    recentValues: [45,34,124,59,51], recentOpportunities: [11,14,17,13,16],
+    comparableDates: ["2026-12-14T18:00:00Z","2026-11-23T18:00:00Z","2026-10-20T18:00:00Z"],
+    comparableValues: [45,34,124], comparableOpportunities: [11,14,17],
+    availability: "NO_DESIGNATION", availabilityObservedAt: "2026-12-26T21:00:00Z",
+  };
+  Object.assign(c, { verifiedMatchup: source });
+  const a = assessNflToday(key, c, now);
+  assert.equal(a.status, "UNVERIFIED");
+  assert(a.evidence.some(x => x.value.includes("Rank 3/32")));
+  assert(a.evidence.some(x => x.value.includes("2026-12-14")));
+  assert(a.evidence.some(x => x.value.includes("not confirmed active")));
+  Object.assign(c.quoteReceipt, { matchesCurrentPrice: false });
+  const stale = assessNflToday(key, c, now);
+  assert.equal(stale.status, "UNVERIFIED");
+  assert(stale.evidence.some(x => x.value.includes("Rank 3/32")));
+  assert.equal(stale.quoteAsOf, null);
+  Object.assign(c.quoteReceipt, { matchesCurrentPrice: true });
+  source.rank = 30;
+  assert.equal(assessNflToday(key, c, now).status, "UNVERIFIED");
+  Object.assign(source, { availability: "OUT" });
+  assert.equal(assessNflToday(key, c, now).status, "CAUTION");
+  Object.assign(source, { expiresAt: "2026-12-27T16:59:00Z" });
+  assert(!assessNflToday(key, c, now).evidence.some(x => x.label.startsWith("Source-bound")));
+});
+
+test("offline producer rejects incomplete, duplicate, wrong-team and stale source data", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const run = spawnSync("python3", ["tests/nfl-today-evidence-test.py"], { encoding: "utf8" });
+  assert.equal(run.error, undefined);
+  assert.equal(run.status, 0, run.stderr || run.stdout);
 });
