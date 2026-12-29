@@ -162,6 +162,7 @@
       "claude/live-score-cold-start": false,
       "claude/nfl-prop-row-wrap": false,
       "claude/home-board-only": false,
+      "claude/sports-desk-menu": false,
       "elo/home-hazie-media-binding-20261229": false,
       "claude/home-podcast-first": false,
       "claude/zone-daily-first": false

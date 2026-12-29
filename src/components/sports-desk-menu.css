@@ -1,0 +1,157 @@
+/* Sports Desk menu (Mike, Dec 29): glowing gold button, top-left of the header; a panel of every
+   sport we track. */
+html[data-theme] body .topbar .sdm-toggle {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 52px;
+  min-height: 48px;
+  margin: 0 6px 0 0;
+  padding: 4px 6px;
+  border: 1px solid rgb(243 201 105 / 45%);
+  border-radius: 12px;
+  background: rgb(243 201 105 / 8%);
+  color: #f3c969;
+  font: 800 9.5px/1.05 var(--font-body, system-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px rgb(243 201 105 / 70%);
+  box-shadow: 0 0 14px rgb(243 201 105 / 22%), inset 0 0 8px rgb(243 201 105 / 10%);
+  cursor: pointer;
+  order: -1;
+}
+html[data-theme] body .topbar .sdm-toggle svg {
+  filter: drop-shadow(0 0 5px rgb(243 201 105 / 80%));
+}
+html[data-theme] body .topbar .sdm-toggle span {
+  max-width: 48px;
+  text-align: center;
+  white-space: normal;
+}
+html[data-theme] body .topbar .sdm-toggle:hover,
+html[data-theme] body .topbar .sdm-toggle[aria-expanded="true"] {
+  background: rgb(243 201 105 / 16%);
+  box-shadow: 0 0 20px rgb(243 201 105 / 38%), inset 0 0 10px rgb(243 201 105 / 14%);
+}
+html[data-theme] body .topbar .sdm-toggle:focus-visible {
+  outline: 2px solid #f3c969;
+  outline-offset: 2px;
+}
+@media (min-width: 700px) {
+  html[data-theme] body .topbar .sdm-toggle {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+  html[data-theme] body .topbar .sdm-toggle span {
+    max-width: none;
+    white-space: nowrap;
+  }
+}
+
+.sdm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.sdm-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgb(8 4 6 / 62%);
+  backdrop-filter: blur(2px);
+  cursor: pointer;
+}
+.sdm-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 86vw);
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-right: 1px solid rgb(243 201 105 / 30%);
+  background: linear-gradient(180deg, #2a1119, #160a0e);
+  box-shadow: 12px 0 40px rgb(0 0 0 / 50%);
+  animation: sdm-in 180ms ease-out;
+}
+@keyframes sdm-in {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sdm-panel { animation: none; }
+}
+.sdm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 2px 12px;
+}
+html[data-theme] body .sdm-head h2 {
+  margin: 0;
+  color: #f3c969;
+  font: 800 15px/1.2 var(--font-body, system-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgb(243 201 105 / 65%);
+}
+.sdm-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 6%);
+  color: #f4ece6;
+  cursor: pointer;
+}
+.sdm-panel nav {
+  display: grid;
+  gap: 6px;
+}
+html[data-theme] body .sdm-panel nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 3%);
+  color: #f4ece6;
+  font: 700 16px/1.2 var(--font-body, system-ui);
+  text-decoration: none;
+}
+html[data-theme] body .sdm-panel nav a small {
+  display: block;
+  margin-top: 2px;
+  color: rgb(244 236 230 / 60%);
+  font-size: 12px;
+  font-weight: 500;
+}
+html[data-theme] body .sdm-panel nav a[aria-current="page"] {
+  border-color: rgb(243 201 105 / 55%);
+  background: rgb(243 201 105 / 10%);
+}
+html[data-theme] body .sdm-panel nav a:hover {
+  background: rgb(255 255 255 / 7%);
+}
+.sdm-panel nav a .sdm-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.sdm-panel nav a .sdm-go {
+  margin-left: auto;
+  color: rgb(243 201 105 / 80%);
+}
+.sdm-panel nav a .sdm-icon svg {
+  width: 28px;
+  height: 28px;
+}
