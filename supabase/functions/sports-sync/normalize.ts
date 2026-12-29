@@ -166,7 +166,7 @@ const collegeAliases = new Map<string, string>([
   ["South Dakota St Jackrabbits", "South Dakota State Jackrabbits"],
 ].map(([book, espn]) => [key(book), key(espn)] as const));
 const collegeKey = (s: string) => collegeAliases.get(key(s)) ?? key(s);
-const sameName = (a: string, b: string, sport: string) =>
+export const sameName = (a: string, b: string, sport: string) =>
   key(a) === key(b) || (sport === "soccer" && loose(a) === loose(b)) ||
   (sport === "ncaab" && collegeKey(a) === collegeKey(b));
 /** Match names to the SAME pair and start, never fuzzy text. Short/team abbreviations are aliases. */

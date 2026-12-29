@@ -6,6 +6,7 @@ import {
   scoreboardGames,
   normalizeMarkets,
   gameForEvent,
+  sameName,
   scoreboardUrl,
   bookSnapshots,
   BOOKMAKERS,
@@ -591,4 +592,25 @@ test("NCAAB exact observed roster aliases retain canonical side, reject ambiguit
  // No generic "St" substitution; different Saint/State schools must remain distinct.
  const g={...game,sport:"ncaab",home:{...game.home,name:"Example State Saints",short_name:"Example State Saints"}} as SportGame;
  assert.equal(gameForEvent({...e,home_team:"Example St Saints"},[g]),null);
+});
+
+
+test("NCAAB college aliases reject unobserved Saint/State and Mount rewrites", () => {
+  const unsafePairs = [
+    ["North St Angels", "North State Angels"],
+    ["Mt Fictional Falcons", "Mount Fictional Falcons"],
+    ["Example St Saints", "Example State Saints"],
+  ];
+  for (const [bookName, espnName] of unsafePairs) {
+    assert.equal(sameName(bookName, espnName, "ncaab"), false, bookName);
+    const g = {...game, sport:"ncaab", home:{...game.home,name:espnName,short_name:espnName}, neutral_site:false} as SportGame;
+    const incoming = {...e, sport_key:"basketball_ncaab", home_team:bookName, away_team:g.away.name, commence_time:g.start_time};
+    // The only in-window fixture is the wrong school. The intended school may
+    // exist outside the 15-minute window; neither absence nor uniqueness permits substitution.
+    const intended = {...g,id:"intended",home:{...g.home,name:bookName,short_name:bookName},start_time:new Date(Date.parse(g.start_time)+16*60000).toISOString()} as SportGame;
+    assert.equal(gameForEvent(incoming,[g]),null,bookName);
+    assert.equal(gameForEvent(incoming,[g,intended]),null,bookName);
+    assert.equal(gameForEvent(incoming,[g,{...intended,start_time:g.start_time}])?.id,"intended",bookName);
+  }
+  assert.equal(sameName("Mt. St. Mary's Mountaineers", "Mount St. Mary's Mountaineers", "ncaab"),true);
 });

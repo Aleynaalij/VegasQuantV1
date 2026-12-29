@@ -88,7 +88,7 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
       // A failed refresh keeps the earlier games, marked stale; a failed first load is an error.
       setLoads((l) => {
         const prev = l[sport];
-        return { ...l, [sport]: prev.state === "ok" ? { ...prev, moneylines: undefined, stale: true } : { state: "error" } };
+        return { ...l, [sport]: prev.state === "ok" ? { ...prev, stale: true } : { state: "error" } };
       });
     }
   }, [day, enabled, showPrices]);

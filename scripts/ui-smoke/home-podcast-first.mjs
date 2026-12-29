@@ -147,9 +147,15 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
   if (path === "/") {
     const search = page.getByRole("searchbox", { name: "Find a team" });
     await search.fill("Sample Northwestern");
-    await page.locator('.hp-game[href="/nba/games/home-podcast-first-fixture"]').waitFor({ timeout: 60000 });
-    assert.equal(await page.locator('.hp-game[href="/nba/games/home-podcast-first-tomorrow"]').count(), 0,
+    // Both synthetic games share names; only tonight's may show. Mike, Dec 29: a row opens its
+    // sport's desk, not the game page.
+    const sample = page.locator(".hp-game", { hasText: "Sample Northwestern" });
+    await sample.first().waitFor({ timeout: 60000 });
+    assert.equal(await sample.count(), 1,
       `Home @${width}: next Eastern day's synthetic game never enters Tonight's Board`);
+    assert.equal(await sample.getAttribute("href"), "/nba", `Home @${width}: a board game opens the NBA desk`);
+    assert.equal(await page.locator('[data-podcast-first] .hp-game[href*="/games/"]').count(), 0,
+      `Home @${width}: no board row links to a game page`);
     await search.fill("");
     await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
   }
@@ -283,7 +289,13 @@ try {
       assert.equal(await tbd.locator(".hp-price").count(),0);
       assert.match(await tbd.innerText(),/Time not confirmed/i);
       await boardSearch.fill("Lightning");
+      // Mike, Dec 29: a price never expires before tip-off; it changes when the line moves.
       await page.clock.setFixedTime(new Date(boardClock+120000));
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(1500);
+      assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/,`${who}: the last price stays after its quote window`);
+      // At tip-off (start is 30 minutes after the board clock) the pregame price leaves.
+      await page.clock.setFixedTime(new Date(boardClock+31*60000));
       await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
       await upcoming.locator(".hp-price").waitFor({state:"hidden",timeout:20000});
       await boardSearch.fill("");
