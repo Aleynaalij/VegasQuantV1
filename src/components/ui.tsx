@@ -242,7 +242,9 @@ export function Shell({
               )[active] || "Workspace"}
             </b>
           </div>
-          {deskSearch}
+          {/* Its own slot, so on desktop the search sits between the centered tabs and the
+              actions instead of over the tabs (Mike, Dec 29). display: contents elsewhere. */}
+          {deskSearch ? <div className="desk-search-slot">{deskSearch}</div> : null}
           <div className="top-actions">
             {/* Let's Sweat left the header (Mike, Dec 28). */}
             <InstallApp />
