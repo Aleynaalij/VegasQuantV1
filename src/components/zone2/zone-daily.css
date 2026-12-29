@@ -711,3 +711,53 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
 /* Trivia footer: rule left, source credit (CC BY-SA) right, one line. */
 .zd-foot:has(.zd-credit) { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .zd-foot .zd-credit { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 10.5px; color: #d8b45a; text-decoration: none; }
+
+/* Phones (Mike, Dec 29): with the vote pill, the action row was wider than a 360-390px card and
+   pushed the post's ⋯ menu outside it. On phones the row may not overflow: the action buttons
+   share the width (never under 34px), the vote pill tightens, and ⋯ stays at the row's end. */
+@media (max-width: 480px) {
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions {
+    gap: 0 !important;
+    min-width: 0 !important;
+    max-width: calc(100% + 8px) !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > button,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > .reaction-picker,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > .zone-more {
+    flex: 0 1 auto !important;
+    min-width: 34px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions > button,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more > summary,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .reaction-picker > button {
+    min-width: 34px !important;
+    padding: 0 5px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions .zone-more {
+    margin-left: auto !important;
+  }
+  html[data-theme] body .zone-feed .zone-actions .zone-vote button {
+    width: 32px;
+  }
+}
+
+/* Narrow phones (Mike, Dec 29): "VEGAS QUANT" ran under the Daily Cards button (about 50px short at
+   360px, 20px at 390px). The wordmark never shrinks out of its box; it, the button and the gaps
+   tighten instead, and "Daily Cards" stacks on two lines (up to 440px, where they would touch). */
+@media (max-width: 440px) {
+  html[data-theme] body .shell.screen-community:has(.zone-topbar-slot .zd-cards-trigger) .topbar .mobile-brand { flex-shrink: 0; gap: 6px; }
+  html[data-theme] body .shell.screen-community:has(.zone-topbar-slot .zd-cards-trigger) .mobile-brand-name { font-size: 13.5px; letter-spacing: 0.04em; }
+  html[data-theme] body .shell.screen-community:has(.zone-topbar-slot .zd-cards-trigger) .top-actions { gap: 4px; min-width: 0; }
+  html[data-theme] body .shell.screen-community .zone-topbar-slot { margin-left: 0; }
+  html[data-theme] body .zone-topbar-slot .zd-cards-trigger {
+    max-width: 82px;
+    min-height: 34px !important;
+    padding: 2px 8px;
+    white-space: normal;
+    line-height: 1.05;
+    text-align: left;
+    font-size: 10.5px;
+  }
+}
