@@ -743,3 +743,35 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
 /* Trivia footer: rule left, source credit (CC BY-SA) right, one line. */
 .zd-foot:has(.zd-credit) { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .zd-foot .zd-credit { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 10.5px; color: #d8b45a; text-decoration: none; }
+
+/* Phones (Mike, Dec 29): with the vote pill, the action row was wider than a 360-390px card and
+   pushed the post's ⋯ menu outside it. On phones the row may not overflow: the action buttons
+   share the width (never under 34px), the vote pill tightens, and ⋯ stays at the row's end. Only
+   while the menu is closed: an open ⋯ keeps zone-feed.css's wrap onto its own full-width row. */
+@media (max-width: 480px) {
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) {
+    gap: 0 !important;
+    min-width: 0 !important;
+    max-width: calc(100% + 8px) !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > button,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > .reaction-picker,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > .zone-more {
+    flex: 0 1 auto !important;
+    min-width: 34px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > button,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) .zone-more > summary,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) .reaction-picker > button {
+    min-width: 34px !important;
+    padding: 0 5px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) .zone-more {
+    margin-left: auto !important;
+  }
+  html[data-theme] body .zone-feed .zone-actions .zone-vote button {
+    width: 32px;
+  }
+}
