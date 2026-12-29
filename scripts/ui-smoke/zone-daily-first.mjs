@@ -229,7 +229,9 @@ try {
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         const volume = sheet.getByRole("link", { name: /3PT Volume/ });
         await volume.waitFor({ timeout: 60000 });
-        assert.equal(await volume.getAttribute("href"), "/community?sport=nba&post=fixture-real-volume#post-fixture-real-volume");
+        // Mike, Dec 29: a Daily Card opens as a PDF in a new tab, not in the feed.
+        assert.match(await volume.getAttribute("href"), /^\/api\/zone\/card-pdf\/threes\/\d{4}-\d{2}-\d{2}$/);
+        assert.equal(await volume.getAttribute("target"), "_blank");
         assert.equal(await trigger.locator("small").innerText(), "1", `${who}: one real publication`);
         assert.equal(await sheet.locator("li").count(), 1);
         assert.doesNotMatch(await sheet.innerText(), /No daily cards have been published/);
