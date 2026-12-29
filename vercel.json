@@ -161,6 +161,7 @@
       "claude/live-score-stale-ui": false,
       "claude/live-score-cold-start": false,
       "claude/nfl-prop-row-wrap": false,
+      "claude/home-board-only": false,
       "claude/home-podcast-first": false,
       "claude/zone-daily-first": false
     }

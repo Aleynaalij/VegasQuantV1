@@ -4,7 +4,6 @@ import "@/app/zone-focus.css";
 import BrandMark from "./brand-mark";
 import InstallApp from "./install-app";
 import { NotificationBell as UpdateInbox } from "./notification-provider";
-import LetsSweat from "./lets-sweat";
 import AccountLink from "./account-link";
 import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
@@ -184,8 +183,7 @@ export function Shell({
             <BrandMark />
             <span className="mobile-brand-name">
               VEGAS QUANT
-              {/* The owner's mockups put a place line under the wordmark (burgundy only). Home's
-                  line is the real Let's Sweat marker, shown only while a sweat is live. */}
+              {/* The owner's mockups put a place line under the wordmark (burgundy only). */}
               {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : null}
             </span>
           </Link>
@@ -222,10 +220,7 @@ export function Shell({
           </div>
           {deskSearch}
           <div className="top-actions">
-            {/* Home's header carries the Let's Sweat marker too, only while a sweat is live. */}
-            {(lobby || (sport === "nfl" && active !== "community")) && (
-              <LetsSweat />
-            )}
+            {/* Let's Sweat left the header (Mike, Dec 28). */}
             <InstallApp />
             <UpdateInbox />
             <span className="desktop">Research desk</span>
