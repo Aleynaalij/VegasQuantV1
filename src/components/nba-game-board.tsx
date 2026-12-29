@@ -156,7 +156,7 @@ export default function NbaGameBoard() {
           aria-pressed={!recent}
           onClick={() => {
             setRecent(false);
-            setLimit(12);
+            setLimit(DESK_GAMES_FIRST);
           }}
         >
           Upcoming & live
@@ -166,7 +166,7 @@ export default function NbaGameBoard() {
           aria-pressed={recent}
           onClick={() => {
             setRecent(true);
-            setLimit(12);
+            setLimit(DESK_GAMES_FIRST);
           }}
         >
           Recent finals & changes
