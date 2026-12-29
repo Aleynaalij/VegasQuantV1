@@ -89,8 +89,8 @@ export default function ResearchSpotlightCard({uid}:{spotlight:ResearchSpotlight
     {candidate?<>
       <p className="zd-bet-matchup">{candidate.matchup}</p>
       <p className="zd-bet-line"><b>{lineSelectionLabel(candidate)}</b><span className="zd-dot" aria-hidden="true">•</span><span className="zd-price">{candidate.americanPrice>0?"+":""}{candidate.americanPrice}</span><small>({candidate.book})</small></p>
-      <div className="zd-bet-foot"><span className="zd-meta">{candidate.sport==="nba"?(canTransfer?`Seen ${fmtRecorded(candidate.quotedAt)}`:`Reviewed quote · as of ${fmtRecorded(candidate.quotedAt)}${candidate.quoteStatus==="review-required"?" · Market changed · Recheck quote":""}`):`Seen ${fmtTime(candidate.quotedAt)}`}</span>
-        {canTransfer&&candidate.gamblyText?<GamblyLink key={JSON.stringify(candidate)} url="https://gambly.com/" selection={candidate.gamblyText} label="Open with Gambly ↗" showKalshi={false} portalDialog beforeOpen={recheck} allowTransfer={current}/>:<div className="ticket-destinations"><button type="button" className="btn" disabled aria-label="Open with Gambly — waiting for current quote">Open with Gambly ↗</button></div>}
+      <div className="zd-bet-foot"><span className="zd-meta">{candidate.sport==="nba"?(canTransfer?`Seen ${fmtRecorded(candidate.quotedAt)}`:`Reviewed quote · as of ${fmtRecorded(candidate.quotedAt)}${candidate.quoteStatus==="review-required"?" · Recheck quote":""}`):`Seen ${fmtTime(candidate.quotedAt)}`}</span>
+        {canTransfer&&candidate.gamblyText?<GamblyLink key={JSON.stringify(candidate)} url="https://gambly.com/" selection={candidate.gamblyText} label="Open with Gambly ↗" showKalshi={false} portalDialog beforeOpen={recheck} allowTransfer={current}/>:<div className="ticket-destinations"><button type="button" className="btn" disabled aria-label="Gambly unavailable for this line">Open with Gambly ↗</button></div>}
       </div>
       <p className="zd-bet-why">{candidate.reasoning}{candidate.sport==="nba"&&<small className="zd-meta"> · {candidate.availabilityLabel}</small>}</p>
     </>:<>

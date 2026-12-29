@@ -236,6 +236,7 @@ export default function BoxingDesk() {
     >
       <DeskHero
         sport="boxing"
+        deskName="Boxing Desk"
         headingId="boxing-desk-title"
         cue="Fight calendar and coverage"
         stats={[

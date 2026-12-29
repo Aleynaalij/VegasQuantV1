@@ -72,8 +72,9 @@ export default function UfcDesk() {
     <section className="ufc-desk" aria-labelledby="ufc-desk-title">
       <DeskHero
         sport="ufc"
+        deskName="UFC Desk"
         headingId="ufc-desk-title"
-        title={card?.name ?? "UFC"}
+        title={card?.name}
         cue={card ? "" : "Fight card"}
         stats={[
           {
