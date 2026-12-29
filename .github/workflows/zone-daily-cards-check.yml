@@ -12,6 +12,11 @@ on:
       - 'supabase/migrations/20261229005904_zone_daily_cards_closure.sql'
       - 'src/lib/zone-trivia-import.ts'
       - 'tests/zone-trivia-import.test.ts'
+      - 'supabase/migrations/20261229011054_zone_nfl_this_or_that.sql'
+      - 'src/lib/zone-nfl-stats.ts'
+      - 'tests/zone-nfl-stats.test.ts'
+      - 'tests/sql/zone-nfl-polls.mjs'
+      - 'supabase/functions/zone-nfl-stats/**'
       - '.github/workflows/zone-daily-cards-check.yml'
 permissions:
   contents: read
@@ -26,5 +31,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --import tsx --test tests/zone2.test.ts tests/zone-trivia-import.test.ts
+      - run: node --import tsx --test tests/zone2.test.ts tests/zone-trivia-import.test.ts tests/zone-nfl-stats.test.ts
       - run: node tests/sql/zone-daily-cards.mjs
+      - run: node tests/sql/zone-nfl-polls.mjs
