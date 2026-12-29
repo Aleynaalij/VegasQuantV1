@@ -7,6 +7,7 @@ import TeamBadge from "@/components/team-badge";
 import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
 import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
+import ResearchSpotlightCard from "./research-spotlight-card";
 import "./zone-trivia-feedback.css";
 import { dailyDeskGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
 
@@ -226,16 +227,7 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
 /* ---------- Bet of the Day ---------- */
 
 export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
-  if (!pick)
-    return (
-      <section className="zd-card zd-bet zd-pass" aria-labelledby="zd-bet-title">
-        <div className="zd-card-top">
-          <h2 id="zd-bet-title">Line of the Day</h2>
-          <span className="zd-pass-tag">Pass</span>
-        </div>
-        <p>No research card is approved as today&rsquo;s Line of the Day. A pass is a valid decision.</p>
-      </section>
-    );
+  if (!pick) return <ResearchSpotlightCard spotlight={null} />;
   const seen = etTime(pick.observedAt);
   return (
     <section className="zd-card zd-bet" aria-labelledby="zd-bet-title">

@@ -255,11 +255,16 @@ try {
               "/nhl/games/fixture-bos-tor",
             );
           } else {
-            await p
-              .getByRole("link", { name: "See membership", exact: true })
-              .first()
-              .waitFor();
-            assert.equal(await p.locator(".nhl-shots").count(), 0);
+            // Dec 25 shared MembersOnly card replaced the old "See membership" label.
+            // Scope to the actual Shots panel, not another membership CTA on the desk.
+            const panel=p.getByRole("tabpanel",{name:"Shots on goal",exact:true});
+            const locked=panel.locator(".members-only-preview");
+            await locked.waitFor();
+            const join=locked.getByRole("link",{name:"Sign in or join",exact:true});
+            await join.waitFor();
+            assert.equal(await join.getAttribute("href"),"/membership");
+            assert.equal(await panel.locator(".nhl-shots,.ns-table,.ns-room").count(),0);
+            assert.doesNotMatch(await panel.innerText(),/Fixture Alpha|Fixture Bravo|O -115|U -105/);
           }
           await p.goBack();
           await p

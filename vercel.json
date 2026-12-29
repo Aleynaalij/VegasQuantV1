@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "elo/home-board-price-status-20261229": false,
+      "elo/zone-research-spotlight-20261229": false,
       "elo/dubai-bout-reconcile-20261224": false,
       "claude/threes-recovery-smoke": false,
       "claude/records-owner-only": false,

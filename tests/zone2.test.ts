@@ -126,15 +126,15 @@ test("Zone2 is one community discussion feed: no categories, filters, search box
   // Same order and authorization, now via account/day-scoped state and mounted keys (Elo #615).
   assert.match(source, /const daily = useZoneDailyCards\(zone2 && authReady && socialReady && !fixtureDaily \? uid : null, dailyAuthEpoch\)/);
   assert.match(source, /sessionUid\.current = id;\s*advanceDailyAuthEpoch\(value => value \+ 1\);/);
-  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{fixtureDaily\?\.pick \?\? botd\} \/>\s*<TriviaCard\s+key=\{\x60trivia:\$\{daily\.scope \?\? "fixture-or-guest"\}\x60\}\s+trivia=\{fixtureDaily \? fixtureDaily\.trivia : daily\.value\.trivia\}\s+now=\{daily\.now\}\s+onAnswer=\{fixtureDaily \|\| !daily\.scope \? undefined : daily\.answer\}\s+\/>\s*<ThisOrThatCard\s+key=\{\x60poll:\$\{daily\.scope \?\? "fixture-or-guest"\}\x60\}\s+poll=\{fixtureDaily \? fixtureDaily\.poll : daily\.value\.poll\}\s+now=\{daily\.now\}\s+onVote=\{fixtureDaily \|\| !daily\.scope \? undefined : daily\.vote\}\s+\/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  assert.match(source, /<div className="zd-daily">\s*\{fixtureDaily \? <BetOfDayCard pick=\{fixtureDaily\.pick\} \/> : <ResearchSpotlightCard spotlight=\{spotlight\} \/>\}\s*<TriviaCard\s+key=\{\x60trivia:\$\{daily\.scope \?\? "fixture-or-guest"\}\x60\}\s+trivia=\{fixtureDaily \? fixtureDaily\.trivia : daily\.value\.trivia\}\s+now=\{daily\.now\}\s+onAnswer=\{fixtureDaily \|\| !daily\.scope \? undefined : daily\.answer\}\s+\/>\s*<ThisOrThatCard\s+key=\{\x60poll:\$\{daily\.scope \?\? "fixture-or-guest"\}\x60\}\s+poll=\{fixtureDaily \? fixtureDaily\.poll : daily\.value\.poll\}\s+now=\{daily\.now\}\s+onVote=\{fixtureDaily \|\| !daily\.scope \? undefined : daily\.vote\}\s+\/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
   assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('className="zd-feed-label"'));
   // Dealer research lives in the Daily Cards sheet; no pinned strip, bookmarks or lays in the feed.
   assert.doesNotMatch(source, /<ZoneSheetPins/);
   assert.match(source, /\{uid && !zone2 && <DealerBookmarks/);
   assert.match(source, /zone2 \|\| followingOnly \|\| dealerOnly \|\|/);
   // The Dealer is identified by the server registry (zone_dealer_identity), not by posts; the
-  // NBA pool for Line of the Day is a separate read. Members view fails closed without an identity.
-  assert.match(source, /supabase\.rpc\("zone_dealer_identity"\)[\s\S]*community_dealer_feed", \{ p_sport: "nba", p_limit: 30 \}/);
+  // All-sport publication Spotlight remains separate from identity; members view fails closed without it.
+  assert.match(source, /supabase\.rpc\("zone_dealer_identity"\)[\s\S]*community_dealer_feed", \{ p_sport: "all", p_limit: SPOTLIGHT_LIMIT \}/);
   assert.match(source, /if \(membersOnly && !dealerIdentity\) \{\s*setFeedError\("Member posts could not refresh\. Please retry\."\);\s*return;/);
   assert.match(source, /!membersOnly \|\| p\.user_id !== dealerIdentity/);
   assert.match(source, /setPublisher\(dealerOnly \? [^;]*: dealerIdentity\)/);
