@@ -6,6 +6,8 @@
 //     button and returns focus to its trigger. As a guest: no Daily Cards, no daily cards.
 //  2. /design-preview/zone: fixture pick, trivia and poll states, failed saves and empty data.
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+mkdirSync("artifacts/ui-smoke", { recursive: true });
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 const base = process.env.UI_SMOKE_URL || "http://127.0.0.1:3100";
@@ -24,7 +26,7 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, member) {
+async function open(width, path, member, configure) {
   const phone = width < 600;
   const ctx = await browser.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
@@ -37,12 +39,27 @@ async function open(width, path, member) {
     const url = new URL(route.request().url());
     return url.origin === new URL(base).origin || url.hostname === "127.0.0.1" ? route.continue() : route.abort();
   });
+  if (configure) await configure(ctx);
   const page = await ctx.newPage();
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
   return { ctx, page };
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+const deskLinks = [["NFL", "/nfl"], ["NBA", "/nba"], ["NHL", "/nhl"], ["NCAAB", "/ncaab"],
+  ["Soccer", "/soccer"], ["UFC", "/ufc"], ["Boxing", "/boxing"]];
+async function assertDeskLinks(sheet, who) {
+  const links = sheet.locator("h3 a.zd-desk-link");
+  assert.equal(await links.count(), deskLinks.length, `${who}: every desk is listed`);
+  for (const [label, href] of deskLinks) {
+    const link = sheet.getByRole("link", { name: label, exact: true });
+    assert.equal(await link.getAttribute("href"), href, `${who}: ${label} desk destination`);
+    assert.ok((await link.boundingBox()).height >= 44, `${who}: touch target`);
+  }
+  assert.equal(await sheet.locator(".zd-sheet-body").evaluate(el => el.scrollWidth > el.clientWidth + 1), false,
+    `${who}: no drawer horizontal overflow`);
+}
+
 
 try {
   for (const width of [390, 430, 1440]) {
@@ -72,6 +89,40 @@ try {
       // Mike, Dec 28: ONLY community discussion, no categories or filters.
       assert.equal(await page.locator(".zone-tabs, .zone-sports, .zx-top").count(), 0, `${who}: no feed categories or sport filters`);
       assert.match(await page.locator(".zd-feed-label").innerText(), /The Feed · Community discussion/i);
+      // Owner's live iPhone regression: the actual portal must be below the shell header,
+      // before Line of the Day, and leave the visible brand, bell and account independently usable.
+      const header = page.locator(".topbar");
+      // The burgundy glass header renders the mobile-brand link at every width.
+      const brand = header.locator(".mobile-brand:visible");
+      const bell = header.locator(".update-bell");
+      const account = header.locator(".top-profile");
+      await Promise.all([brand.waitFor(), bell.waitFor(), account.waitFor()]);
+      assert.equal(await brand.count(), 1, `${who}: visible header wordmark`);
+      assert.equal(await brand.getAttribute("href"), "/", `${who}: brand links Home`);
+      assert.match(await brand.innerText(), /VEGAS QUANT/i);
+      assert.ok(await brand.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return r.width > 0 && r.height > 0 && el.contains(hit);
+      }), `${who}: brand has unobstructed hit target`);
+      const [headBox, brandBox, bellBox, acctBox, buttonBox, betBox] = await Promise.all(
+        [header, brand, bell, account, trigger, bet].map(el => el.boundingBox()));
+      assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: separate Daily Cards row`);
+      assert.ok(buttonBox.y + buttonBox.height <= betBox.y + 1 && buttonBox.height >= 44, `${who}: reachable Daily Cards above Line of the Day`);
+      for (const [name, box] of [["brand", brandBox], ["bell", bellBox], ["account", acctBox], ["Daily Cards", buttonBox]]) {
+        assert.ok(box.x >= -1 && box.x + box.width <= width + 1, `${who}: ${name} not clipped`);
+      }
+      assert.ok(brandBox.x + brandBox.width <= bellBox.x + 1, `${who}: brand does not collide with bell`);
+      assert.ok(bellBox.x + bellBox.width <= acctBox.x + 1, `${who}: bell does not collide with account`);
+      for (const control of [bell, account, trigger]) {
+        assert.ok(await control.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return r.width >= 36 && r.height >= 36 && el.contains(hit);
+        }), `${who}: control has a visible, unobstructed hit target`);
+      }
+      assert.equal(await overflow(page), false, `${who}: header does not cause overflow`);
+      await page.screenshot({ path: `artifacts/ui-smoke/zone-daily-header-${width}.png` });
       // Daily Cards sheet: open, focus inside, Escape closes, focus returns; the close button too.
       await trigger.click();
       const sheet = page.getByRole("dialog", { name: "Daily Cards" });
@@ -81,7 +132,14 @@ try {
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus stays in the sheet`);
+      await sheet.getByRole("link", { name: /NHL Cheat Sheet/ }).waitFor({ timeout: 60000 });
       assert.match(await sheet.innerText(), /NHL Cheat Sheet/);
+      await assertDeskLinks(sheet, who);
+      const count = await sheet.locator("li").count();
+      assert.equal(await trigger.locator("small").count(), count ? 1 : 0, `${who}: badge only for real cards`);
+      if (count) assert.equal(await trigger.locator("small").innerText(), String(count));
+      else assert.match(await sheet.innerText(), /No daily cards have been published/);
+      await page.screenshot({ path: `artifacts/ui-smoke/zone-daily-drawer-${width}.png` });
       const box = await sheet.boundingBox();
       assert.ok(box.y >= 0 && box.y + box.height <= (width < 600 ? 860 : 1000) + 1, `${who}: sheet within the viewport`);
       await page.keyboard.press("Escape");
@@ -91,7 +149,16 @@ try {
       await sheet.getByRole("button", { name: "Close Daily Cards" }).click();
       await sheet.waitFor({ state: "hidden" });
       assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
-      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet`);
+      for (const [label, href] of deskLinks) {
+        await trigger.click();
+        await sheet.getByRole("link", { name: label, exact: true }).click({ timeout: 60000 });
+        await page.waitForURL(url => url.pathname === href, { timeout: 60000 });
+        await page.locator("#main-content").waitFor({ timeout: 60000 });
+        await page.goBack({ waitUntil: "domcontentloaded", timeout: 60000 });
+        await trigger.waitFor({ timeout: 60000 });
+        await sheet.waitFor({ state: "hidden" });
+      }
+      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet and desk navigation`);
       await ctx.close();
     }
     // 1b. Guest: the join panel, no Daily Cards or daily cards.
@@ -104,6 +171,78 @@ try {
       console.log(`ok ${who}: join panel only`);
       await ctx.close();
     }
+    // 1c. Actual member Zone, delayed then failed Dealer requests. Desks are not cards.
+    {
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      let started = 0;
+      let recover = false;
+      let populated = false;
+      const { ctx, page } = await open(width, "/community", true, async ctx => {
+        await ctx.route("**/rest/v1/rpc/community_dealer_feed*", async route => {
+          if (route.request().method() !== "POST") return route.fallback();
+          const body = route.request().postDataJSON();
+          if (body?.p_limit !== 60 || !["nba", "nhl"].includes(body?.p_sport)) {
+            return route.fallback();
+          }
+          started++;
+          await pending;
+          if (recover) {
+            const now = new Date();
+            const cards = populated && body.p_sport === "nba" ? [{
+              id: "fixture-real-volume", title: "NBA 3PT Volume", body: "", sport: "nba", legs: [],
+              card: "nba-threes:" + new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+              }).format(now), created_at: now.toISOString(),
+            }] : [];
+            return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, json: cards });
+          }
+          return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, json: { code: "fixture", message: "fixture unavailable" } });
+        });
+      });
+      const who = `/community pending/error @${width}`;
+      try {
+        const trigger = page.getByRole("button", { name: /Daily Cards/ });
+        await trigger.waitFor({ timeout: 60000 });
+        await trigger.click();
+        const sheet = page.getByRole("dialog", { name: "Daily Cards" });
+        await sheet.getByRole("status").filter({ hasText: "Loading daily cards" }).waitFor();
+        await assertDeskLinks(sheet, who);
+        assert.equal(await sheet.locator("li").count(), 0, `${who}: no pending cards`);
+        assert.equal(await trigger.locator("small").count(), 0, `${who}: no pending count`);
+        for (let i = 0; i < 100 && !started; i++) await new Promise(resolve => setTimeout(resolve, 100));
+        assert.ok(started > 0, `${who}: actual Dealer request intercepted`);
+        release();
+        await sheet.getByRole("status").filter({ hasText: "Daily cards could not load" }).waitFor({ timeout: 60000 });
+        await assertDeskLinks(sheet, who);
+        assert.doesNotMatch(await sheet.innerText(), /No daily cards have been published/);
+        assert.equal(await sheet.locator("li").count(), 0, `${who}: no error cards`);
+        assert.equal(await trigger.locator("small").count(), 0, `${who}: no error count`);
+        recover = true;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await sheet.getByRole("link", { name: /NHL Cheat Sheet/ }).waitFor({ timeout: 60000 });
+        assert.equal(await sheet.getByRole("status").count(), 0, `${who}: recover clears error`);
+        assert.match(await sheet.innerText(), /No daily cards have been published yet today/);
+        assert.equal(await sheet.locator("li").count(), 0, `${who}: shortcut is not a publication`);
+        assert.equal(await trigger.locator("small").count(), 0, `${who}: successful empty response has no badge`);
+        populated = true;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        const volume = sheet.getByRole("link", { name: /3PT Volume/ });
+        await volume.waitFor({ timeout: 60000 });
+        assert.equal(await volume.getAttribute("href"), "/community?sport=nba&post=fixture-real-volume#post-fixture-real-volume");
+        assert.equal(await trigger.locator("small").innerText(), "1", `${who}: one real publication`);
+        assert.equal(await sheet.locator("li").count(), 1);
+        assert.doesNotMatch(await sheet.innerText(), /No daily cards have been published/);
+        assert.equal(await sheet.locator(".zd-desk-shortcut").count(), 1);
+        await assertDeskLinks(sheet, who);
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "hidden" });
+        console.log(`ok ${who}: real delayed, failed and recovered requests preserve seven links`);
+      } finally {
+        release();
+        await ctx.close();
+      }
+    }
     // 2. Fixture states.
     {
       const { ctx, page } = await open(width, "/design-preview/zone", false);
@@ -114,6 +253,14 @@ try {
       assert.equal(await bet.locator(".zd-verified").count(), 0, `${who}: no Verified badge unless verified`);
       assert.match(await bet.getByRole("link", { name: /View Research/ }).getAttribute("href"), /#research$/);
       assert.doesNotMatch(await bet.innerText(), /tail|wager now|bet now/i);
+      await page.getByRole("button", { name: /Daily Cards/ }).click();
+      const mixedSheet = page.getByRole("dialog", { name: "Daily Cards" });
+      await assertDeskLinks(mixedSheet, who);
+      assert.equal(await mixedSheet.locator("li").count(), 3);
+      assert.equal(await page.locator(".zd-cards-trigger small").innerText(), "3");
+      assert.equal(await mixedSheet.locator(".zd-desk-shortcut").count(), 1);
+      await page.keyboard.press("Escape");
+      await mixedSheet.waitFor({ state: "hidden" });
       // Trivia: 2x2 before answering, nothing revealed; then the answer, explanation and source.
       const trivia = page.locator(".zd-trivia");
       const choices = trivia.locator(".zd-choices button");
@@ -164,7 +311,11 @@ try {
       assert.match(await bet.innerText(), /Pass/i);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0);
       await page.getByRole("button", { name: /Daily Cards/ }).click();
-      assert.match(await page.getByRole("dialog", { name: "Daily Cards" }).innerText(), /No daily cards have been published yet today/);
+      const emptySheet = page.getByRole("dialog", { name: "Daily Cards" });
+      assert.match(await emptySheet.innerText(), /No daily cards have been published yet today/);
+      await assertDeskLinks(emptySheet, who);
+      assert.equal(await emptySheet.locator("li").count(), 0, `${who}: no synthetic cards`);
+      assert.equal(await page.locator(".zd-cards-trigger small").count(), 0, `${who}: links don't inflate count`);
       await page.keyboard.press("Escape");
       assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
       console.log(`ok ${who}: pick, trivia reveal, poll split and states, failed saves, empty data`);

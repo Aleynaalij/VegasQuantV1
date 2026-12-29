@@ -65,7 +65,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
 /* Burned-in style captions, as in the mockup: bold white with a dark outline, no box. */
 html[data-theme] .home3.hp .hp-cue {
   position: absolute;
-  inset: auto 14px 60px;
+  inset: auto 14px 12px;
   z-index: 2;
   width: fit-content;
   max-width: calc(100% - 28px);
@@ -82,90 +82,42 @@ html[data-theme] .home3.hp .hp-cue {
   white-space: pre-line;
   pointer-events: none;
 }
+.home3.hp .hp-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-top: 1px solid var(--hp-hairline);
+  background: var(--hp-surface);
+}
 .home3.hp .hp-ctl {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: rgb(14 7 10 / 62%);
+  border-radius: 8px;
+  background: transparent;
   color: var(--hp-ivory);
   cursor: pointer;
-  &:focus-visible { outline: 3px solid var(--hp-gold); outline-offset: 1px; }
+  &:focus-visible { outline: 2px solid var(--hp-gold); outline-offset: -2px; }
+  &:disabled { opacity: 0.45; cursor: default; }
 }
 .home3.hp .hp-ctl svg { fill: none; }
-.home3.hp .hp-ctls {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  gap: 6px;
-}
-.home3.hp :is(.hp-tag, .hp-play, .hp-scrub, .hp-ctls) {
-  z-index: 2;
-}
-.home3.hp .hp-tag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: rgb(14 7 10 / 72%);
-  border: 1px solid rgb(229 184 92 / 45%);
-  color: var(--hp-gold);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  pointer-events: none;
-  /* Long show names stop short of the pause and sound controls. */
-  max-width: calc(100% - 100px);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.home3.hp .hp-tag svg { fill: currentColor; }
-.home3.hp .hp-play {
-  /* Centred with auto margins, not a transform: shared button styles scale on :active, and a
-     transform here would jump the control off the pointer mid-click. */
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--hp-gold);
-  color: #140a0e;
-  box-shadow: 0 0 0 6px rgb(229 184 92 / 22%);
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-.home3.hp .hp-play svg { fill: currentColor; }
-.home3.hp .hp-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .home3.hp .hp-scrub {
-  position: absolute;
-  inset: auto 12px 2px;
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
-  gap: 0;
-}
-.home3.hp .hp-scrub-row {
-  display: flex;
-  justify-content: flex-end;
 }
 .home3.hp .hp-scrub input[type="range"] {
   width: 100%;
   min-width: 0;
-  height: 20px !important;
-  min-height: 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
   margin: 0;
   padding: 0 !important;
   appearance: none;
@@ -192,9 +144,8 @@ html[data-theme] .home3.hp .hp-cue {
 }
 .home3.hp .hp-time {
   flex: none;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgb(14 7 10 / 70%);
+  padding: 0 3px;
+  white-space: nowrap;
   color: var(--hp-ivory);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -218,8 +169,8 @@ html[data-theme] .home3.hp .hp-meta h2 {
   overflow: hidden;
   color: var(--hp-ivory) !important;
   font: 700 15px / 1.3 var(--font-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 html[data-theme] .home3.hp .hp-meta small {
   color: var(--hp-muted) !important;
@@ -232,13 +183,38 @@ html[data-theme] .home3.hp .hp-meta small {
   align-items: center;
   gap: 4px;
   min-height: 44px;
-  margin-block: -14px;
+  margin-block: -8px;
+  margin-inline-start: auto;
   color: var(--hp-gold) !important;
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   text-decoration: none;
 }
+.home3.hp .hp-meta-row:has(.hp-next) {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.home3.hp .hp-meta-row:has(.hp-next) .hp-full { margin-block: 0; }
+.home3.hp .hp-next {
+  flex: 0 0 100px;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid var(--hp-hairline);
+  border-radius: 8px;
+  background: var(--hp-surface);
+  color: var(--hp-ivory);
+  font-size: 12px;
+  line-height: 1.15;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--hp-gold); outline-offset: 1px; }
+}
+.home3.hp .hp-next small { font-weight: 500; }
 .home3.hp .hp-note {
   margin: 0;
   padding: 8px 14px 0;
