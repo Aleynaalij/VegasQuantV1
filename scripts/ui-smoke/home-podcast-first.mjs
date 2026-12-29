@@ -75,6 +75,11 @@ async function open(width, path, { media = "ok", denyPlay = false, role = "guest
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
   await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
+  // Mike, Dec 28: Home is only the clip and Tonight's Board. Lines, streaks, The Dealer and goal
+  // prices live on the sport desks; Let's Sweat left the header.
+  const extra = await page.locator(".hr-lines, .hr-streaks, .hr-dealer, .hp-more, .h3-section:not(.hr-board *), .hl-section").evaluateAll((els) => els.map((e) => e.className));
+  assert.deepEqual(extra, [], `${path} @${width}: Home is clip + board only`);
+  assert.equal(await page.getByText(/Let.s Sweat/).count(), 0, `${path} @${width}: no Let's Sweat`);
   return { ctx, page, external };
 }
 
