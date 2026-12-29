@@ -19,6 +19,10 @@ test("every close path (Escape, backdrop, X, link, navigation) goes through the 
   assert.match(tsx, /useEffect\(hide, \[path, hide\]\)/);
   assert.match(tsx, /button\.current\.focus\(\{ preventScroll: true \}\)/);
 });
+test("a closed menu renders no links (no hidden duplicates of the site's sport links)", () => {
+  assert.match(tsx, /\{open && \(\s*<div className="sdm-panel">/);
+  assert.match(tsx, /if \(open\) dialog\.current\?\.querySelector<HTMLElement>\("nav a"\)\?\.focus\(\)/);
+});
 test("Tab wraps inside the dialog", () => {
   assert.match(tsx, /e\.shiftKey && document\.activeElement === first\)[\s\S]*last\.focus\(\)[\s\S]*document\.activeElement === last\)[\s\S]*first\.focus\(\)/);
 });

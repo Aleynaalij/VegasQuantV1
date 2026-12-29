@@ -30,10 +30,13 @@ export default function SportsDeskMenu({ children }: { children: ReactNode }) {
     const d = dialog.current;
     if (!d || d.open) return;
     d.showModal();
-    // First sport, not the close button: the list is what the member opened this for.
-    d.querySelector<HTMLElement>("nav a")?.focus();
     setOpen(true);
   };
+  // The links exist only while open (a closed menu adds no hidden duplicates of the site's sport
+  // links); once rendered, focus goes to the first sport, the list the member opened this for.
+  useEffect(() => {
+    if (open) dialog.current?.querySelector<HTMLElement>("nav a")?.focus();
+  }, [open]);
   // Every way of closing (Escape, backdrop, X, a link, navigation) ends here.
   const onClose = () => {
     setOpen(false);
@@ -81,15 +84,17 @@ export default function SportsDeskMenu({ children }: { children: ReactNode }) {
           if (e.target === e.currentTarget || (e.target as HTMLElement).closest("a")) hide();
         }}
       >
-        <div className="sdm-panel">
-          <header className="sdm-head">
-            <h2 id={title}>Sports Desk</h2>
-            <button type="button" className="sdm-close" aria-label="Close Sports Desk" onClick={hide}>
-              <X size={20} aria-hidden="true" />
-            </button>
-          </header>
-          <nav aria-label="Sports we track">{children}</nav>
-        </div>
+        {open && (
+          <div className="sdm-panel">
+            <header className="sdm-head">
+              <h2 id={title}>Sports Desk</h2>
+              <button type="button" className="sdm-close" aria-label="Close Sports Desk" onClick={hide}>
+                <X size={20} aria-hidden="true" />
+              </button>
+            </header>
+            <nav aria-label="Sports we track">{children}</nav>
+          </div>
+        )}
       </dialog>
     </>
   );
