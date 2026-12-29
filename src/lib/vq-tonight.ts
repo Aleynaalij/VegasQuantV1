@@ -12,6 +12,7 @@ export type TonightGame = {
   awayName?: string;
   homeName?: string;
   awayId?: string;
+  homeId?: string;
   providerIdInvalid?: boolean;
   providerId?: string; // exact ESPN event identity, not the internal game UUID
   scheduleScore?: { away: number; home: number; observedAt: number };
@@ -122,6 +123,7 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
       ...(str(away.name) && { awayName: str(away.name) }),
       ...(str(home.name) && { homeName: str(home.name) }),
       ...(str(away.provider_id) && { awayId: str(away.provider_id) }),
+      ...(str(home.provider_id) && { homeId: str(home.provider_id) }),
       start: str(g.start_time), tbd: g.start_time_tbd === true, status: g.completed === true ? "STATUS_FINAL" : str(g.status) || null, href: gameHubPath(sport, g.slug),
     }];
   });
