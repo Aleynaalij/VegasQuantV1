@@ -350,10 +350,11 @@ html[data-theme] .home3.hp .hp-game-main small {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
 }
 
-/* Phones: keep the last board row clear of the fixed bottom nav. */
+/* Phones: keep the page clear of the fixed bottom nav (67px tall, safe area inside it) and no more;
+   the footer ends just above it (Mike, Dec 29: no empty space before the tab bar). */
 @media (max-width: 1099px) {
   html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 
