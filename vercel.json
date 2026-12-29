@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/nba-player-line-of-day-20261229": false,
       "elo/line-of-day-same-price-receipt-refresh-20261229": false,
       "elo/home-price-observation-20261229": false,
       "elo/ncaab-exact-book-aliases-20261229": false,
@@ -44,7 +45,6 @@
       "elo/combat-coverage-copy": false,
       "elo/desk-coverage-and-navigation": false,
       "elo/soccer-goal-average-copy": false,
-      "codex/nfl-w16-incentives": false,
       "codex/nfl-desk-finals": false,
       "codex/nfl-week15-incentives": false,
       "codex/nfl-incentive-radar": false,
