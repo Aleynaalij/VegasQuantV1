@@ -307,15 +307,15 @@ try {
             visible: true,
           },
         ];
-      if (path.endsWith("notification_counts"))
+      if (path.endsWith("notification_drawer_counts_v1"))
         data = { unread: 0, unviewed: 0, messages: 0 };
-      if (path.endsWith("notification_inbox"))
+      if (path.endsWith("notification_drawer_page_v1"))
         data =
           inboxMode === "null"
             ? null
             : inboxMode === "malformed"
-              ? { items: "invalid", snapshot_at: now }
-              : { items: [], snapshot_at: now };
+              ? { items: "invalid", snapshot_at: now, snapshot:"00000000-0000-4000-8000-000000009999", counts:{unread:0,unviewed:0,messages:0} }
+              : { items: [], snapshot_at: now, snapshot:"00000000-0000-4000-8000-000000009999", counts:{unread:0,unviewed:0,messages:0} };
       if (path.endsWith("published_leg_catalog")) {
         catalogCalls++;
         if (catalogFails)
@@ -618,19 +618,19 @@ try {
     inboxMode = "null";
     await page.goto(base + "/notifications");
     await page
-      .getByText("Notifications could not load. Please retry.", { exact: true })
+      .getByRole("alert").filter({hasText:"Couldn\x27t load notifications. Try again."})
       .waitFor();
     await page.screenshot({ path: `${out}/${width}-inbox-unavailable.png` });
     inboxMode = "malformed";
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
     await page
-      .getByText("Notifications could not load. Please retry.", { exact: true })
+      .getByRole("alert").filter({hasText:"Couldn\x27t load notifications. Try again."})
       .waitFor();
     inboxMode = "ok";
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await page.locator(".notification-empty").waitFor();
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await page.getByText("You\x27re all caught up.",{exact:true}).waitFor();
     assert.match(
-      await page.locator(".notification-empty").innerText(),
+      await page.getByText("You\x27re all caught up.",{exact:true}).innerText(),
       /all caught up/,
     );
     await page.goto(base + "/parlays?build=1");
