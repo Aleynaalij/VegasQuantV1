@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/ncaab-exact-book-aliases-20261229": false,
       "elo/home-board-price-status-20261229": false,
       "elo/zone-research-spotlight-20261229": false,
       "elo/dubai-bout-reconcile-20261224": false,

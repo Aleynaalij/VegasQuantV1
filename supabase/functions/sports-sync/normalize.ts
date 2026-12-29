@@ -133,30 +133,42 @@ const key = (s: string) =>
     .replace(/[^a-z0-9]/g, "");
 /** Soccer books write "Brighton and Hove Albion" where ESPN writes "Brighton & Hove Albion". */
 const loose = (s: string) => key(s.replace(/&|\band\b/gi, " "));
-/**
- * The Odds API abbreviates college names that ESPN spells out ("Florida St Seminoles", "Mt. St.
- * Mary's", "Albany Great Danes"). Exact full names only: each alias is one book spelling, and
- * a bare "St" is State only when it is not the first word (so "St. John's" is unchanged).
- */
-const COLLEGE_ALIASES: Record<string, string> = {
-  "Albany Great Danes": "UAlbany Great Danes",
-  "Seattle Redhawks": "Seattle U Redhawks",
-  "LIU Sharks": "Long Island University Sharks",
-  "Miss Valley St Delta Devils": "Mississippi Valley State Delta Devils",
-  "Prairie View Panthers": "Prairie View A&M Panthers",
-  "New Orleans Privateers": "LSU New Orleans Privateers",
-  "Texas A&M-CC Islanders": "Texas A&M-Corpus Christi Islanders",
-};
-const college = (s: string) =>
-  key(
-    (COLLEGE_ALIASES[s.trim()] ?? s)
-      .replace(/^Mt\.?\s/i, "Mount ")
-      .replace(/(\S\s+)St(?![.\w])/g, "$1State"),
-  );
+// Full-team provider aliases observed on the same scheduled opponent + kickoff in the
+// retained 2026-12-29 NCAAB odds receipt. Exact aliases only: never expand every "St"
+// (State vs Saint), accept nicknames alone, or use fuzzy similarity.
+const collegeAliases = new Map<string, string>([
+  ["Oklahoma St Cowboys", "Oklahoma State Cowboys"],
+  ["Texas A&M-CC Islanders", "Texas A&M-Corpus Christi Islanders"],
+  ["Coppin St Eagles", "Coppin State Eagles"],
+  ["Delaware St Hornets", "Delaware State Hornets"],
+  ["LIU Sharks", "Long Island University Sharks"],
+  ["South Carolina St Bulldogs", "South Carolina State Bulldogs"],
+  ["Florida St Seminoles", "Florida State Seminoles"],
+  ["Albany Great Danes", "UAlbany Great Danes"],
+  ["Indiana St Sycamores", "Indiana State Sycamores"],
+  ["Mt. St. Mary's Mountaineers", "Mount St. Mary's Mountaineers"],
+  ["Miss Valley St Delta Devils", "Mississippi Valley State Delta Devils"],
+  ["Norfolk St Spartans", "Norfolk State Spartans"],
+  ["Seattle Redhawks", "Seattle U Redhawks"],
+  ["Northwestern St Demons", "Northwestern State Demons"],
+  ["Alcorn St Braves", "Alcorn State Braves"],
+  ["Chicago St Cougars", "Chicago State Cougars"],
+  ["Illinois St Redbirds", "Illinois State Redbirds"],
+  ["New Orleans Privateers", "LSU New Orleans Privateers"],
+  ["Kansas St Wildcats", "Kansas State Wildcats"],
+  ["Michigan St Spartans", "Michigan State Spartans"],
+  ["Prairie View Panthers", "Prairie View A&M Panthers"],
+  ["Murray St Racers", "Murray State Racers"],
+  ["Morgan St Bears", "Morgan State Bears"],
+  ["Fresno St Bulldogs", "Fresno State Bulldogs"],
+  ["Arizona St Sun Devils", "Arizona State Sun Devils"],
+  ["San Diego St Aztecs", "San Diego State Aztecs"],
+  ["South Dakota St Jackrabbits", "South Dakota State Jackrabbits"],
+].map(([book, espn]) => [key(book), key(espn)] as const));
+const collegeKey = (s: string) => collegeAliases.get(key(s)) ?? key(s);
 export const sameName = (a: string, b: string, sport: string) =>
-  key(a) === key(b) ||
-  (sport === "soccer" && loose(a) === loose(b)) ||
-  (sport === "ncaab" && college(a) === college(b));
+  key(a) === key(b) || (sport === "soccer" && loose(a) === loose(b)) ||
+  (sport === "ncaab" && collegeKey(a) === collegeKey(b));
 /** Match names to the SAME pair and start, never fuzzy text. Short/team abbreviations are aliases. */
 export function gameForEvent(e: any, games: SportGame[]) {
   const matches = (t: SportGame["home"], name: string, sport: string) =>
