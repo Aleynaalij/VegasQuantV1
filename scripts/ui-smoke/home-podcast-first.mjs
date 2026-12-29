@@ -20,10 +20,19 @@ const secondWebm = fixture("podcast-playlist-second.webm");
 // One synthetic upcoming NBA game with long names, so the real Home has a board row to check.
 // Home reads tonight's NBA list in the browser, so the list request is answered here.
 const iso = (h) => new Date(Date.now() + h * 3600000).toISOString();
+// Home's board is tonight in Eastern time, so the game must start before ET midnight: two hours
+// out in the evening ran past midnight and left the board empty from 10 PM ET every night.
+const etMidnight = (() => {
+  const now = Date.now();
+  const [h, m, s] = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+    .format(now).split(":").map(Number);
+  return (24 * 3600 - (h * 3600 + m * 60 + s)) / 3600;
+})();
+const tipHours = Math.max(5 / 60, Math.min(2, etMidnight - 10 / 60));
 const nbaGame = {
   id: "00000000-0000-4000-8000-000401995001", slug: "home-podcast-first-fixture",
   away_team: "Sample Northwestern Longname Wildcats", home_team: "Sample Southern Extended Name Hawks",
-  away_abbreviation: "SNW", tipoff: iso(2), tipoff_tbd: false, status: "STATUS_SCHEDULED",
+  away_abbreviation: "SNW", tipoff: iso(tipHours), tipoff_tbd: false, status: "STATUS_SCHEDULED",
 };
 
 const browser = await chromium.launch({
