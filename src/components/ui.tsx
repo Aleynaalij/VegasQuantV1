@@ -221,14 +221,14 @@ export function Shell({
           {deskSearch}
           <div className="top-actions">
             {/* Let's Sweat left the header (Mike, Dec 28). */}
-            {/* The Zone puts its Daily Cards button here, as in the owner's mockup. */}
-            {active === "community" && <span id="vq-zone-topbar-slot" className="zone-topbar-slot" />}
             <InstallApp />
             <UpdateInbox />
             <span className="desktop">Research desk</span>
             <AccountLink />
           </div>
         </header>
+        {/* Daily Cards has a dedicated row, so the wordmark, bell and account never compete with it. */}
+        {active === "community" && <div id="vq-zone-topbar-slot" className="zone-topbar-slot" />}
         {/* The Zone filters by sport inside its own feed, so it carries no second sport row. */}
         {!lobby && active !== "community" && (
           <nav
