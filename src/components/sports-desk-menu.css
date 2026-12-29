@@ -208,3 +208,10 @@ html[data-theme] body .sdm-panel nav a:hover {
     .top-actions { gap: 2px !important; }
   }
 }
+
+/* Signed-out phones (live check, Dec 29): with the Sports Desk button at the left, the header's
+   "Install app" text link landed on the VEGAS QUANT wordmark on The Zone and the desks (360-430px).
+   Home already hides it on phones; the header does the same wherever the Sports Desk button is. */
+@media (max-width: 480px) {
+  html[data-theme] body .topbar:has(> .sdm-toggle) .top-actions .install-trigger { display: none; }
+}
