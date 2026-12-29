@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { sameName } from "../supabase/functions/sports-sync/normalize";
 import { divisionOneMatchup, NCAAB_DIVISION_ONE } from "../src/lib/ncaab-division-one";
-import { boardPriceCurrent } from "../src/lib/home3";
+import { boardPriceCurrent, boardPriceLastSeen } from "../src/lib/home3";
 
 // Book spelling (The Odds API) vs ESPN schedule spelling, from the Dec 29 slate.
 const pairs: [string, string][] = [
@@ -47,4 +47,11 @@ test("a board price holds until tip-off, then leaves", () => {
   const price = { observed: start - 6 * 3600000, expiresAt: start };
   assert.ok(boardPriceCurrent(g, price, start - 60000), "a six-hour-old price still shows a minute before tip");
   assert.ok(!boardPriceCurrent(g, price, start + 1));
+});
+
+
+test("retained price labels show exact Eastern observation time, including prior date", () => {
+ const now=Date.parse("2026-12-29T10:00:00Z");
+ assert.equal(boardPriceLastSeen(Date.parse("2026-12-29T07:30:00Z"),now),"FD · Last seen 2:30 AM ET");
+ assert.equal(boardPriceLastSeen(Date.parse("2026-12-29T02:30:00Z"),now),"FD · Last seen 12/28 9:30 PM ET");
 });

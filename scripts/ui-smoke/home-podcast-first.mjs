@@ -6,7 +6,7 @@
 //     credits its show, pauses for good when paused, falls back on denial, keeps the board
 //     still; reduced motion means no autoplay; denied playback is explained; media that fails to
 //     load keeps its card with an honest note; long names truncate; members without a price read
-//     "No price yet"; the last row clears the fixed bottom nav; nothing overflows the page.
+//     "Price unverified"; the last row clears the fixed bottom nav; nothing overflows the page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -46,7 +46,8 @@ const nhlFuture={...nhlLive,id:"00000000-0000-4000-8000-000401893016",provider_i
 const nhlFinal={...nhlLive,id:"00000000-0000-4000-8000-000401893017",provider_id:"401893017",slug:"nyr-bos-401893017",status:"STATUS_FINAL",away:{name:"New York Rangers",short_name:"Rangers",abbreviation:"NYR"},home:{name:"Boston Bruins",short_name:"Bruins",abbreviation:"BOS"},away_score:3,home_score:1};
 const nhlTbd={...nhlFuture,id:"00000000-0000-4000-8000-000401893018",provider_id:"401893018",slug:"tor-mtl-401893018",start_time_tbd:true,away:{name:"Maple Leafs",short_name:"Maple Leafs",abbreviation:"TOR"},home:{name:"Canadiens",short_name:"Canadiens",abbreviation:"MTL"}};
 const nhlBadQuote={...nhlFuture,id:"00000000-0000-4000-8000-000401893019",provider_id:"401893019",slug:"van-sea-401893019",away:{name:"Vancouver Canucks",short_name:"Canucks",abbreviation:"VAN"},home:{name:"Seattle Kraken",short_name:"Kraken",abbreviation:"SEA"}};
-const nhlMarkets=[nhlFuture,nhlTbd,nhlFinal,nhlLive,nhlBadQuote].flatMap(g=>["away","home"].map((side,i)=>({id:g.id+"-"+side,game_id:g.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:g.id===nhlBadQuote.id?g[side==="away"?"home":"away"].name:g[side].name,odds:i?-120:105,observed_at:iso(-0.01),expires_at:iso(0.02),line:null,player:null,athlete_id:null,direction:null})));
+const nhlOldQuote={...nhlFuture,id:"00000000-0000-4000-8000-000401893020",provider_id:"401893020",slug:"ana-lak-401893020",away:{name:"Anaheim Ducks",short_name:"Ducks",abbreviation:"ANA",provider_id:"25"},home:{name:"Los Angeles Kings",short_name:"Kings",abbreviation:"LAK",provider_id:"26"}};
+const nhlMarkets=[nhlFuture,nhlTbd,nhlFinal,nhlLive,nhlBadQuote,nhlOldQuote].flatMap(g=>["away","home"].map((side,i)=>({id:g.id+"-"+side,game_id:g.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:g.id===nhlBadQuote.id?g[side==="away"?"home":"away"].name:g[side].name,odds:i?-120:105,observed_at:g.id===nhlOldQuote.id?iso(-25):iso(-0.01),expires_at:g.id===nhlOldQuote.id?iso(-24.5):iso(0.02),line:null,player:null,athlete_id:null,direction:null})));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
   headless: true,
@@ -126,7 +127,7 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
     if (path === "/" && url.pathname === "/api/live" && url.searchParams.get("sport") === "nhl")
       return route.fulfill({json:{games:[{id:"401893999",start:nhlLive.start_time,state:"in",detail:"Wrong fixture",away:{name:"Oilers",abbreviation:"EDM",score:9},home:{name:"Capitals",abbreviation:"WSH",score:0}},{id:"401893015",start:nhlLive.start_time,state:"in",detail:"Reversed same fixture",away:{name:"Washington Capitals",abbreviation:"WSH",score:8},home:{name:"Edmonton Oilers",abbreviation:"EDM",score:1}}],retrievedAt:iso(0)}});
     if (path === "/" && url.pathname === "/rest/v1/rpc/sports_home" && route.request().postDataJSON()?.p_sport === "nhl")
-      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture,nhlFinal,nhlTbd,nhlBadQuote],markets:nhlMarkets}});
+      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture,nhlFinal,nhlTbd,nhlBadQuote,nhlOldQuote],markets:nhlMarkets}});
     if (path === "/" && url.pathname === "/rest/v1/rpc/membership_status")
       return route.fulfill({json:{allowed:role!=="guest"}});
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
@@ -250,13 +251,14 @@ try {
       await boardSearch.fill("Lightning");
       const upcoming=page.locator(".hp-game",{hasText:"Lightning"});await upcoming.waitFor();
       assert.equal(await upcoming.locator(".hp-price").count(),0,"guest rejects even leaked protected fixture");
+      assert.doesNotMatch(await upcoming.innerText(),/FD · Last seen|Price unverified/);
       await boardSearch.fill("");
       assert.deepEqual(external, [], `${who}: no third-party images requested`);
       console.log(`ok ${who}: board leads, no greeting/pills/carousel, no Lays tab`);
       await ctx.close();
     }
     // Roles: a member sees no Records; the owner sees Records with its Owner tag, still equal tabs.
-    for (const role of width === 430 ? [] : ["member", "owner"]) {
+    for (const role of width === 430 ? ["member"] : ["member", "owner"]) {
       const { ctx, page } = await open(width, "/", { role });
       const who = `/ ${role} @${width}`;
       await common(page, width, who);
@@ -276,18 +278,38 @@ try {
       const upcoming=page.locator(".hp-game",{hasText:"Lightning"});
       await upcoming.locator(".hp-price").waitFor({timeout:20000});
       assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/);
+      const priceGeometry=async(row, who)=>{
+        const g=await row.evaluate(e=>{
+          const box=e.getBoundingClientRect(),main=e.querySelector(".hp-game-main").getBoundingClientRect(),price=e.querySelector(".hp-side").getBoundingClientRect();
+          const text=e.querySelector(".hp-price");
+          return {left:box.left,right:box.right,mainLeft:main.left,mainRight:main.right,mainWidth:main.width,priceLeft:price.left,priceRight:price.right,priceScroll:text.scrollWidth,priceWidth:text.clientWidth,docScroll:document.documentElement.scrollWidth,viewport:innerWidth};
+        });
+        assert.ok(g.mainWidth>=90&&g.mainRight<=g.priceLeft+1&&g.priceRight<=g.right+1,`${who}: price/matchup geometry ${JSON.stringify(g)}`);
+        assert.ok(g.priceScroll<=g.priceWidth+1&&g.docScroll<=g.viewport+1,`${who}: price label does not overflow`);
+      };
+      assert.match(await upcoming.locator(".hp-price").innerText(),/FD · Last seen .+ ET/);
+      assert.match(await upcoming.locator(".hp-price").innerText(),/% implied/);
+      await priceGeometry(upcoming,who);
+      await boardSearch.fill("Ducks");
+      const prior=page.locator(".hp-game",{hasText:"Ducks"});
+      await prior.locator(".hp-price").waitFor({timeout:20000});
+      assert.match(await prior.locator(".hp-price").innerText(),/FD · Last seen \d+\/\d+ .+ ET/,`${who}: prior ET date appears on retained observation`);
+      await priceGeometry(prior,who);
+
       await boardSearch.fill("Canucks");
       const wrongQuote=page.locator(".hp-game",{hasText:"Canucks"});await wrongQuote.waitFor();
       assert.equal(await wrongQuote.locator(".hp-price").count(),0,"same game ID but reversed quote team is not current price");
-      assert.match(await wrongQuote.innerText(),/No price yet/i);
+      assert.match(await wrongQuote.innerText(),/Price unverified/i);
       await boardSearch.fill("Rangers");
       const final=page.locator(".hp-game",{hasText:"Rangers"});await final.waitFor();
       assert.match(await final.innerText(),/Rangers 3 – 1 Bruins/);
       assert.equal(await final.locator(".hp-price").count(),0);
+      assert.doesNotMatch(await final.innerText(),/FD · Last seen|Price unverified/);
       await boardSearch.fill("Maple Leafs");
       const tbd=page.locator(".hp-game",{hasText:"Maple Leafs"});await tbd.waitFor();
       assert.equal(await tbd.locator(".hp-price").count(),0);
       assert.match(await tbd.innerText(),/Time not confirmed/i);
+      assert.doesNotMatch(await tbd.innerText(),/FD · Last seen|Price unverified/);
       await boardSearch.fill("Lightning");
       // Mike, Dec 29: a price never expires before tip-off; it changes when the line moves.
       await page.clock.setFixedTime(new Date(boardClock+120000));
@@ -298,6 +320,7 @@ try {
       await page.clock.setFixedTime(new Date(boardClock+31*60000));
       await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
       await upcoming.locator(".hp-price").waitFor({state:"hidden",timeout:20000});
+      assert.doesNotMatch(await upcoming.innerText(),/FD · Last seen/);
       await boardSearch.fill("");
       console.log(`ok ${who}: role-correct tabs, no Lays and exact current market/score guards`);
       await ctx.close();
@@ -365,7 +388,7 @@ try {
       // Long names truncate; a member without a current price is told so.
       const long = page.locator(".hp-game", { hasText: "Western Illinois" });
       assert.equal(await long.locator(".hp-matchup").evaluate((e) => getComputedStyle(e).textOverflow), "ellipsis");
-      assert.match(await long.locator(".hp-side").innerText(), /No price yet/);
+      assert.match(await long.locator(".hp-side").innerText(), /Price unverified/);
       // The last row scrolls clear of the fixed bottom nav (phones).
       if (width < 1100) {
         await page.getByRole("button", { name: /Show all \d+ games/ }).click();
