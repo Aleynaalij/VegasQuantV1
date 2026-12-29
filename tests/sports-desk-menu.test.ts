@@ -39,3 +39,7 @@ test("seven sport links, with the NHL hold kept", () => {
 test("on the Zone's phone header the Sports Desk button takes the VQ mark's place so the row fits", () => {
   assert.match(css, /@media \(max-width: 440px\) \{\s*html\[data-theme\] body \.shell\.screen-community \.topbar:has\(> \.sdm-toggle\):has\(\.zd-cards-trigger\) \{[\s\S]*\.mobile-brand > :not\(\.mobile-brand-name\) \{ display: none; \}/);
 });
+
+test("phones hide the header's Install app link wherever the Sports Desk button is", () => {
+  assert.match(css, /@media \(max-width: 480px\) \{\s*html\[data-theme\] body \.topbar:has\(> \.sdm-toggle\) \.top-actions \.install-trigger \{ display: none; \}/);
+});
