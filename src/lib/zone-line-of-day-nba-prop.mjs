@@ -19,7 +19,7 @@ export function parseNBAPropPacket(value){
       typeof p.reviewedRationale==="string"&&typeof p.reviewedRisk==="string"&&typeof p.reviewedUnknowns==="string"&&
       p.reviewedRationale.includes(p.shortReason)&&p.reviewedRisk.length>0&&p.reviewedUnknowns.length>0&&
       hash(p.originalQuote.fingerprint)&&hash(p.reviewedQuote.fingerprint)&&observed(p.originalQuote.odds)&&observed(p.reviewedQuote.odds)&&
-      Number.isFinite(date(p.approvedAt))&&Number.isFinite(date(p.reviewExpiresAt))&&p.availability&&
+      Number.isFinite(date(p.approvedAt))&&Number.isFinite(date(p.evidenceReviewedAt))&&Number.isFinite(date(p.reviewExpiresAt))&&p.availability&&
       p.availability.status==="not-listed-lineup-unconfirmed"&&p.availability.athleteId===p.athleteId&&p.availability.team===p.team&&p.availability.gameId===p.game.id&&
       p.availability.bothTeamsReported===true&&leagueReport(p.availability.url)&&hash(p.availability.sha256)&&
       Number.isFinite(date(p.availability.checkedAt))&&Number.isFinite(date(p.availability.reportAt))&&
@@ -55,8 +55,8 @@ export function nbaEditorialLine(p,publication,game,original,reviewed,latest,cha
     s.rationale!==p.reviewedRationale||s.risk!==p.reviewedRisk||s.unknowns!==p.reviewedUnknowns||s.odds!==p.originalQuote.odds||
     !sameTime(s.quote_observed_at,p.originalQuote.observedAt)||!sameTime(s.quote_recorded_at,p.originalQuote.recordedAt)||
     !sameTime(s.published_at,p.publishedAt)||!sameTime(s.expires_at,p.publicationExpiresAt)||s.quote_source_url!==original?.source||
-    !Number.isFinite(date(s.published_at))||date(s.published_at)>date(p.approvedAt)||date(p.approvedAt)>now||
-    date(p.approvedAt)<date(p.reviewedQuote.recordedAt)||date(p.reviewedQuote.observedAt)<date(p.originalQuote.observedAt)||date(a.checkedAt)>date(p.approvedAt)||date(a.reportAt)>date(a.checkedAt)||
+    !Number.isFinite(date(s.published_at))||date(s.published_at)>date(p.approvedAt)||date(p.approvedAt)>date(p.evidenceReviewedAt)||date(p.evidenceReviewedAt)>now||
+    date(p.approvedAt)<date(p.reviewedQuote.recordedAt)||date(p.reviewedQuote.observedAt)<date(p.originalQuote.observedAt)||date(a.checkedAt)>date(p.evidenceReviewedAt)||date(a.reportAt)>date(a.checkedAt)||
     ETDay.format(date(a.reportAt))!==ETDay.format(now)||ETDay.format(date(s.published_at))!==ETDay.format(now))return null;
   if(game.id!==g.id||game.provider_id!==g.providerId||!sameTime(game.tipoff,g.startAt)||game.tipoff_tbd!==false||
     game.status!=="STATUS_SCHEDULED"||game.away_score!==null||game.home_score!==null||game.away_team!==g.away||game.home_team!==g.home||
