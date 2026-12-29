@@ -618,3 +618,30 @@ html body .vq-tonight-skybox a.vq-tonight-card {
 }
 .vq-tonight-skybox .vq-tonight-card small { display: none; }
 .vq-tonight-skybox .vq-tonight-card svg { width: 20px; height: 20px; flex: none; }
+
+/* Home footer, compact (Mike, Dec 29: "too much space"). The page already reserves room for the
+   bottom tab bar, so the footer does not add its own; links sit in two short rows; legal text is
+   one small block. Applies to Home only. */
+html[data-theme] body .screen-lobby main > footer.vq-footer {
+  margin-top: 14px;
+  padding: 12px 0 8px;
+}
+html[data-theme] body .screen-lobby main > footer.vq-footer > p,
+html[data-theme] body .screen-lobby main > footer.vq-footer > small {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+html[data-theme] body .screen-lobby main > footer.vq-footer > p + p { margin-top: 6px; }
+html[data-theme] body .screen-lobby main > footer.vq-footer .vq-footer-links {
+  margin: 8px 0 6px;
+  gap: 0 14px;
+}
+html[data-theme] body .screen-lobby main > footer.vq-footer .vq-footer-links a {
+  min-height: 32px;
+  font-size: 12.5px;
+}
+@media (max-width: 950px) {
+  html[data-theme] body .screen-lobby main > footer.vq-footer { padding-bottom: 8px; }
+}
+html[data-theme] body .shell.screen-lobby main .home3.hr.hp { padding-bottom: 4px; }
+html[data-theme] body .screen-lobby .h3-foot { margin-bottom: 0; }
