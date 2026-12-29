@@ -37,7 +37,7 @@ create table public.games(id uuid primary key default gen_random_uuid(), sport t
 // Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
 await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);
-for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql"])
+for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql", "20261229011757_zone_nfl_uncertain_schedule.sql"])
   await db.exec(fs.readFileSync(`supabase/migrations/${f}`, "utf8"));
 assert.deepEqual((await db.query("select name, schedule from cron.jobs order by name")).rows,
   [{ name: "zone-nfl-stats", schedule: "23 11 * * *" }, { name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
@@ -111,6 +111,12 @@ if (!clock.ok) {
   await assert.rejects(vote(R, poll.id, "a"), /Poll unavailable/);
   await assert.rejects(vote(C, poll.id, "c"), /Poll closed|Unknown poll option/);
   const G = "00000000-0000-4000-8000-200000000001";
+  // Uncertain schedule: an unknown (NULL) status or a TBD tipoff never allows a vote.
+  await db.exec(`update public.nba_games set status = null where id = '${G}'`);
+  await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/, "unknown status");
+  await db.exec(`update public.nba_games set status = 'STATUS_SCHEDULED', tipoff_tbd = true where id = '${G}'`);
+  await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/, "TBD tipoff");
+  await db.exec(`update public.nba_games set tipoff_tbd = false where id = '${G}'`);
   // The game is moved earlier and has tipped: voting closes at the game's real tipoff, even though
   // the poll's stored close is later; counts show to everyone.
   await db.exec(`update public.nba_games set tipoff = now() - interval '1 minute' where id = '${G}'`);
@@ -133,6 +139,12 @@ if (!clock.ok) {
    update public.nba_games set status = 'STATUS_IN_PROGRESS', tipoff = now() - interval '2 hours' where id = '${G}'`);
   // Live, no final yet: stays open (no result), no votes.
   assert.equal((await cards(B)).poll.status, "open");
+  // Unknown status with box lines present: not final, so nothing settles.
+  await db.exec(`update public.nba_games set status = null where id = '${G}';
+   insert into public.nba_player_results(game_id, athlete_id, player, team, played, minutes, points, rebounds, assists, threes) values
+   ('${G}','t1','Jordan Tate','${HAR}',true,34,20,6,4,2), ('${G}','b1','Jalen Booth','${SUM}',true,30,18,5,5,1)`);
+  assert.equal((await cards(B)).poll.status, "open", "unknown status does not settle");
+  await db.exec(`delete from public.nba_player_results where game_id = '${G}'; update public.nba_games set status = 'STATUS_IN_PROGRESS' where id = '${G}'`);
   // Final with a player who sat: void.
   await db.exec(`update public.nba_games set status = 'STATUS_FINAL' where id = '${G}';
    insert into public.nba_player_results(game_id, athlete_id, player, team, played, minutes, points, rebounds, assists, threes) values
