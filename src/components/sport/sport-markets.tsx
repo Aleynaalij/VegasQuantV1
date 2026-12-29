@@ -112,7 +112,12 @@ export default function SportMarkets({
                   <span>
                     {m.player ? <b>{m.player}</b> : null}
                     {marketLine(m)}
-                    {isStale(m, now) && <small>Last-known quote · {easternTime(m.observed_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET · price may have changed</small>}
+                    {/* Prices hold until tip-off, so each quote keeps its own time whenever it is older than the newest one in the footer. */}
+                    {isStale(m, now) ? (
+                      <small>Last-known quote · {easternTime(m.observed_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET · price may have changed</small>
+                    ) : m.observed_at !== quoted ? (
+                      <small>As of {easternTime(m.observed_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET</small>
+                    ) : null}
                   </span>
                   <b className="sport-odds">
                     {americanPrice(m.odds)}
