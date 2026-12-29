@@ -159,7 +159,7 @@ test("Zone2 daily cards come only from the server's zone_daily_cards, answer and
   assert.match(feed, /supabase\.rpc\("zone_daily_cards"\)/);
   assert.match(feed, /supabase\.rpc\("zone_trivia_answer", \{ p_day: id, p_choice: choice \}\)/);
   assert.match(feed, /supabase\.rpc\("zone_poll_vote", \{ p_poll: id, p_option: option \}\)/);
-  const sql = readFileSync("supabase/migrations/20261229003000_zone_daily_trivia_polls.sql", "utf8");
+  const sql = readFileSync("supabase/migrations/20261229002150_zone_daily_trivia_polls.sql", "utf8");
   // Imports always land pending; members never read the tables directly.
   assert.match(sql, /r->>'external_key', 'pending'/);
   assert.match(sql, /revoke all on public\.zone_trivia_questions, public\.zone_trivia_days, public\.zone_trivia_answers,\s*public\.zone_polls, public\.zone_poll_votes from public, anon, authenticated;/);

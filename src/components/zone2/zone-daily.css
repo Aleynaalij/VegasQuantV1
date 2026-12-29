@@ -708,3 +708,6 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
   .zone-composer-bar svg { width: 16px; height: 16px; }
   .zone-post-button { min-height: 26px !important; height: 26px; padding: 0 12px !important; border-radius: 7px !important; font-size: 12px !important; }
 }
+/* Trivia footer: rule left, source credit (CC BY-SA) right, one line. */
+.zd-foot:has(.zd-credit) { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.zd-foot .zd-credit { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 10.5px; color: #d8b45a; text-decoration: none; }

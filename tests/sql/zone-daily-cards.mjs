@@ -30,9 +30,13 @@ create table public.nba_games(id uuid primary key default gen_random_uuid(), pro
  tipoff_tbd boolean default false, season integer, season_type integer, status text);
 create table public.nba_player_results(game_id uuid, athlete_id text, player text, team text, side text,
  played boolean, minutes integer, points integer, rebounds integer, assists integer, threes integer);`);
-await db.exec(
-  fs.readFileSync("supabase/migrations/20261229003000_zone_daily_trivia_polls.sql", "utf8"),
-);
+// Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
+await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
+create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);
+for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql"])
+  await db.exec(fs.readFileSync(`supabase/migrations/${f}`, "utf8"));
+assert.deepEqual((await db.query("select name, schedule from cron.jobs order by name")).rows,
+  [{ name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
 
 // Six final games for each team; tonight's game tips 35+ minutes from now, same Eastern day.
 const { rows: [clock] } = await db.query(`select
@@ -102,12 +106,24 @@ if (!clock.ok) {
   assert.deepEqual((await vote(C, poll.id, "b")).counts, { a: 1, b: 1 });
   await assert.rejects(vote(R, poll.id, "a"), /Poll unavailable/);
   await assert.rejects(vote(C, poll.id, "c"), /Poll closed|Unknown poll option/);
-  // Tipoff passes: voting closes; counts show to everyone.
-  await db.exec(`update public.zone_polls set closes_at = now() - interval '1 minute'`);
+  const G = "00000000-0000-4000-8000-200000000001";
+  // The game is moved earlier and has tipped: voting closes at the game's real tipoff, even though
+  // the poll's stored close is later; counts show to everyone.
+  await db.exec(`update public.nba_games set tipoff = now() - interval '1 minute' where id = '${G}'`);
   await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/);
   assert.deepEqual((await cards(ADMIN)).poll.counts, { a: 1, b: 1 });
+  // Back to later, but the game went live: still closed.
+  await db.exec(`update public.nba_games set tipoff = now() + interval '2 hours', status = 'STATUS_IN_PROGRESS' where id = '${G}'`);
+  await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/);
+  // Postponed: void at once.
+  await db.exec(`update public.nba_games set status = 'STATUS_POSTPONED' where id = '${G}'`);
+  assert.equal((await cards(B)).poll.status, "canceled");
+  await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/);
+  await db.exec(`update public.zone_polls set status = 'open', result_note = null;
+   update public.nba_games set status = 'STATUS_IN_PROGRESS', tipoff = now() - interval '2 hours' where id = '${G}'`);
+  // Live, no final yet: stays open (no result), no votes.
+  assert.equal((await cards(B)).poll.status, "open");
   // Final with a player who sat: void.
-  const G = "00000000-0000-4000-8000-200000000001";
   await db.exec(`update public.nba_games set status = 'STATUS_FINAL' where id = '${G}';
    insert into public.nba_player_results(game_id, athlete_id, player, team, played, minutes, points, rebounds, assists, threes) values
    ('${G}','t1','Jordan Tate','${HAR}',true,34,20,6,4,2), ('${G}','b1','Jalen Booth','${SUM}',false,0,0,0,0,0)`);
@@ -123,6 +139,21 @@ if (!clock.ok) {
   assert.match(c.poll.result, /^Jordan Tate \d+, Jalen Booth \d+ (PTS|REB|AST|3PM)$/);
   const { rows: [{ result }] } = await db.query("select result from public.zone_polls");
   assert.equal(result, "b");
+  // Yesterday's poll still open after a late final: the hourly job settles it, no visitor needed.
+  await db.exec(`update public.zone_polls set status = 'open', result = null, result_note = null, day = day - 1`);
+  assert.equal((await db.query("select private.zone_poll_settle_due() n")).rows[0].n, 1);
+  assert.equal((await db.query("select status from public.zone_polls")).rows[0].status, "closed");
+  // A player with no box score line a day after the final: void, naming him.
+  await db.exec(`update public.zone_polls set status = 'open', result = null, result_note = null;
+   delete from public.nba_player_results where game_id = '${G}' and athlete_id = 'b1';
+   update public.nba_games set tipoff = now() - interval '25 hours' where id = '${G}'`);
+  await db.query("select private.zone_poll_settle_due()");
+  assert.match((await db.query("select result_note from public.zone_polls")).rows[0].result_note, /^Jalen Booth has no box score line/);
+  // Never final three days after tip: void.
+  await db.exec(`update public.zone_polls set status = 'open', result_note = null, closes_at = now() - interval '4 days';
+   update public.nba_games set status = 'STATUS_IN_PROGRESS', tipoff = now() - interval '4 days' where id = '${G}'`);
+  await db.query("select private.zone_poll_settle_due()");
+  assert.equal((await db.query("select result_note from public.zone_polls")).rows[0].result_note, "No final box score, so the poll is void.");
 }
 
 // 3. Trivia: nothing until an admin approves an imported question.
@@ -151,6 +182,7 @@ assert.equal(t.prompt, qs[0].prompt);
 assert.deepEqual(t.choices, qs[0].choices);
 assert.equal(t.answered, null);
 assert.equal(JSON.stringify(t).includes("correct"), false, "answer not sent before answering");
+assert.deepEqual(t.credit, { label: "Open Trivia DB · CC BY-SA 4.0", href: "https://opentdb.com/" }, "credit shown before answering");
 await assert.rejects(answer(B, t.id, 7), /Unknown answer/);
 await assert.rejects(answer(R, t.id, 1), /Trivia unavailable/);
 t = await answer(B, t.id, 1);
@@ -162,7 +194,17 @@ assert.equal((await cards(C)).trivia.answered, null, "another member's answer is
 // The draw is fixed for the day even if more questions are approved.
 await db.exec("update public.zone_trivia_questions set status = 'approved'");
 assert.equal((await cards(C)).trivia.prompt, qs[0].prompt);
+// Taken down after the draw: gone from The Zone at once, cannot be answered, answers kept.
+await as(ADMIN, "select public.zone_trivia_review($1, false)", [first.id]);
+assert.equal((await cards(C)).trivia, null);
+assert.equal((await cards(B)).trivia, null);
+await assert.rejects(answer(C, t.id, 0), /Trivia closed/);
+assert.equal((await db.query("select count(*)::int n from public.zone_trivia_answers")).rows[0].n, 1, "answers kept");
+await as(ADMIN, "select public.zone_trivia_review($1, true)", [first.id]);
+// Import RPC: service role only.
+await assert.rejects(as(B, "select public.zone_trivia_import('[]'::jsonb)"), /permission denied/);
+assert.equal((await as(null, "select public.zone_trivia_import('[]'::jsonb) n", [], "service_role"))[0].n, 0);
 // Closed for the day.
 await db.exec("update public.zone_trivia_days set closes_at = now() - interval '1 minute'");
 await assert.rejects(answer(C, t.id, 0), /Trivia closed/);
-console.log("PASS zone daily cards: review queue, daily draw, generated poll, one answer/vote, reveal rules, settle/void, no direct access");
+console.log("PASS zone daily cards: review queue, take-down, credit, daily draw, generated poll, game-checked votes, hourly settle/void, no direct access");

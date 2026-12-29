@@ -2,11 +2,13 @@ name: Zone daily cards check
 on:
   pull_request:
     paths:
-      - 'supabase/migrations/20261229003000_zone_daily_trivia_polls.sql'
+      - 'supabase/migrations/20261229002150_zone_daily_trivia_polls.sql'
       - 'src/components/zone2/zone-daily.tsx'
       - 'src/components/community-feed.tsx'
       - 'tests/zone2.test.ts'
       - 'tests/sql/zone-daily-cards.mjs'
+      - 'supabase/migrations/20261229002605_zone_trivia_import_rpc.sql'
+      - 'supabase/migrations/20261229004357_zone_daily_cards_hardening.sql'
       - 'src/lib/zone-trivia-import.ts'
       - 'tests/zone-trivia-import.test.ts'
       - '.github/workflows/zone-daily-cards-check.yml'

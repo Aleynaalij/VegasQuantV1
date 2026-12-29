@@ -36,6 +36,8 @@ export type Trivia = {
   prompt: string;
   choices: string[];
   closesAt?: string | null;
+  /** Source credit (CC BY-SA), shown before and after answering. */
+  credit?: { label: string; href: string } | null;
   /** Present only after this member answered: the server's record of it. */
   answered?: {
     choice: number;
@@ -292,7 +294,12 @@ export function TriviaCard({
       )}
       {!done && !error && (
         <p className="zd-meta zd-foot">
-          Vote to reveal answer{closes ? ` · Closes ${closes}` : ""}
+          <span>Vote to reveal{closes ? ` · Closes ${closes}` : ""}</span>
+          {state.credit && (
+            <a className="zd-credit" href={state.credit.href} target="_blank" rel="noopener noreferrer nofollow">
+              {state.credit.label}
+            </a>
+          )}
         </p>
       )}
       {done && (
