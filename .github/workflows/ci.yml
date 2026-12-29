@@ -103,6 +103,7 @@ jobs:
           node scripts/ui-smoke/nfl-game.mjs
           node scripts/ui-smoke/nfl-weather-tile.mjs
           node scripts/ui-smoke/nfl-today-chip.mjs
+          node scripts/ui-smoke/notifications.mjs
           node scripts/ui-smoke/home-podcast-first.mjs
           node scripts/ui-smoke/zone-daily-first.mjs
           node scripts/ui-smoke/zone-daily-state.mjs

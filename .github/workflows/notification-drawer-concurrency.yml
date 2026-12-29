@@ -1,0 +1,41 @@
+name: Notification drawer disposable concurrency
+on:
+  pull_request:
+    paths:
+      - 'scripts/proposals/notification-drawer.sql'
+      - 'tests/sql/notification-drawer-concurrency.mjs'
+      - '.github/workflows/notification-drawer-concurrency.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-notification
+          POSTGRES_DB: vq_notification_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vq_notification_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: disposable-notification
+      PGDATABASE: vq_notification_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ensure local PostgreSQL client
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Verify isolated PostgreSQL concurrency and session guard
+        run: node tests/sql/notification-drawer-concurrency.mjs
