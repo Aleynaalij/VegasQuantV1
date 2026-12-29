@@ -45,7 +45,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   cursor: pointer;
 }
 .home3.hp .hp-frame video::cue {
