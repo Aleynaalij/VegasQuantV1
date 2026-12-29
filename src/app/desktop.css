@@ -219,3 +219,47 @@
 .zd-main {
   display: contents;
 }
+
+/* Sport desks put a search field in the header. The tabs are fixed at the center from 1100px, so
+   the search gets its own lane between them and the actions instead of covering them. If the lane
+   is too narrow (small laptops, the owner's extra Records tab), the search hides rather than
+   overlap; each desk keeps its in-page search and filters. */
+.desk-search-slot {
+  display: contents;
+}
+@media (min-width: 1100px) {
+  html[data-theme] body .shell {
+    --vq-nav-half: 135px;
+  }
+  html[data-theme] body .shell:has(.mobile-nav a[data-owner]) {
+    --vq-nav-half: 190px;
+  }
+  /* Desk pages raise the header to z-index 42, above the fixed tabs (41), so it swallowed their
+     clicks. The tabs only occupy the header's empty center, so they sit above it. */
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav {
+    z-index: 45 !important;
+  }
+  html[data-theme] body .shell .topbar .desk-search-slot {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% + var(--vq-nav-half) + 24px);
+    right: 236px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+  html[data-theme][data-theme] body .shell .topbar .desk-search-slot > * {
+    width: min(100%, 400px) !important;
+    max-width: 400px !important;
+    margin: 0 !important;
+    pointer-events: auto;
+  }
+  @container (max-width: 150px) {
+    html[data-theme][data-theme] body .shell .topbar .desk-search-slot > * {
+      display: none !important;
+    }
+  }
+}
