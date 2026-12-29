@@ -107,3 +107,25 @@ export function todaysResearchPins(
     ...charts.slice(sheets.length),
   ];
 }
+
+export type ResearchPinsState = {
+  status: "loading" | "ready" | "unavailable";
+  pins: ResearchPin[];
+};
+
+/** A null read is unavailable, never evidence of an empty slate. Keep successful sources only. */
+export function researchPinsReadState(
+  nba: PublicationPost[] | null,
+  nhl: PublicationPost[] | null,
+  sport: ZonePinSport,
+  now = new Date(),
+): ResearchPinsState {
+  const nbaFailed = sport !== "nhl" && nba === null;
+  const nhlFailed = sport !== "nba" && nhl === null;
+  const nbaAvailable = sport !== "nhl" && !nbaFailed;
+  const nhlAvailable = sport !== "nba" && !nhlFailed;
+  const pins = nbaAvailable && nhlAvailable ? todaysResearchPins(nba!, nhl!, "all", now) :
+    nbaAvailable ? todaysResearchPins(nba!, [], "nba", now) :
+    nhlAvailable ? todaysResearchPins([], nhl!, "nhl", now) : [];
+  return { status: nbaFailed || nhlFailed ? "unavailable" : "ready", pins };
+}

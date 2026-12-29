@@ -114,3 +114,10 @@ jobs:
           name: nhl-chart-previews
           path: artifacts/ui-smoke/nhl-charts-*.png
           if-no-files-found: ignore
+      - name: Save Zone Daily Cards header and drawer previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zone-daily-cards-previews
+          path: artifacts/ui-smoke/zone-daily-*.png
+          if-no-files-found: ignore
