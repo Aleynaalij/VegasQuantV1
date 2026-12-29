@@ -37,7 +37,7 @@ export async function GET(req: Request) {
         auth.db.from("nba_observations").select("id,payload").eq("game_id", packet.game.id).eq("kind", "injury").filter("payload->>player", "eq", packet.player).gt("recorded_at", packet.availability.checkedAt).limit(20),
         auth.db.from("nba_player_results").select("game_id,athlete_id,player,team,played").eq("game_id", packet.historyGameId).eq("athlete_id", packet.athleteId).maybeSingle(),
       ]);
-      if ([pub, game, original, latest, injury, history].some(r=>r.error)) return reply(null, 503);
+      if ([pub, superseded, game, original, reviewed, latest, injury, history].some(r=>r.error)) return reply(null, 503);
       if (superseded.data?.length || !pub.data?.length || pub.data[0].id !== packet.selectionId ||
           (pub.data.length === 2 && Date.parse(pub.data[0].published_at) <= Date.parse(pub.data[1].published_at))) return reply(null);
       return reply(nbaEditorialLine(packet, pub.data[0], game.data, original.data, reviewed.data, latest.data, injury.data, history.data, Date.now()));

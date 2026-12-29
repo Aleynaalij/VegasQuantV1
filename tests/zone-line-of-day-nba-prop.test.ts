@@ -51,6 +51,8 @@ test("route does not bypass member/age or mutate and never falls back to team li
  assert.match(route,/if \(nbaConfigured !== undefined\)/);
  assert.match(route,/if \(!packet\) return reply\(null\)/);
  assert.match(route,/pub.data\[0\].id !== packet.selectionId/);
+ assert.match(route,/if \(\[pub, superseded, game, original, reviewed, latest, injury, history\]\.some\(r=>r.error\)\) return reply\(null, 503\)/);
+ assert.ok(route.indexOf("[pub, superseded, game, original, reviewed, latest, injury, history].some")<route.indexOf("superseded.data?.length"));
  assert.match(route,/auth.db.from\("nba_observations"\)/);
  assert.doesNotMatch(route,/serviceDb|\.insert\(|\.upsert\(|\.update\(|\.delete\(|fetch\(/);
 });
