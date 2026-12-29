@@ -130,10 +130,13 @@ test("Zone2 is one community discussion feed: no categories, filters, search box
   assert.doesNotMatch(source, /<ZoneSheetPins/);
   assert.match(source, /\{uid && !zone2 && <DealerBookmarks/);
   assert.match(source, /zone2 \|\| followingOnly \|\| dealerOnly \|\|/);
-  // The feed leaves out the verified Dealer publisher, named by the Dealer feed itself; the same
-  // read supplies today's Dealer plays for Bet of the Day.
-  assert.match(source, /community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}[\s\S]*community_dealer_feed", \{ p_sport: "nba", p_limit: 30 \}/);
-  assert.match(source, /p\.user_id !== dealerId/);
+  // The Dealer is identified by the server registry (zone_dealer_identity), not by posts; the
+  // NBA pool for Line of the Day is a separate read. Members view fails closed without an identity.
+  assert.match(source, /supabase\.rpc\("zone_dealer_identity"\)[\s\S]*community_dealer_feed", \{ p_sport: "nba", p_limit: 30 \}/);
+  assert.match(source, /if \(membersOnly && !dealerIdentity\) \{\s*setFeedError\("Member posts could not refresh\. Please retry\."\);\s*return;/);
+  assert.match(source, /!membersOnly \|\| p\.user_id !== dealerIdentity/);
+  assert.match(source, /setPublisher\(dealerOnly \? [^;]*: dealerIdentity\)/);
+  assert.doesNotMatch(source, /community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}/);
   // Paging counts what the server returned, so hiding Dealer posts never removes "Load more".
   assert.match(source, /setFetched\(\(\(r\.data \|\| \[\]\) as Post\[\]\)\.length\)/);
   assert.match(source, /rows\.length >= limit \|\| fetched >= limit/);

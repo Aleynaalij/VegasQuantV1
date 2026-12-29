@@ -13,6 +13,8 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create schema private; create schema auth;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create table auth.users(id uuid primary key);
+create function private.zone_dealer_publisher_id() returns uuid language sql stable as $$select '00000000-0000-4000-8000-0000000000de'::uuid where auth.uid() is not null$$;
+grant execute on function private.zone_dealer_publisher_id() to authenticated;
 insert into auth.users values ('${ADMIN}'),('${B}'),('${C}'),('${R}');
 create table private.restricted(user_id uuid);
 insert into private.restricted values ('${R}');
@@ -33,7 +35,7 @@ create table public.nba_player_results(game_id uuid, athlete_id text, player tex
 // Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
 await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);
-for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql"])
+for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql"])
   await db.exec(fs.readFileSync(`supabase/migrations/${f}`, "utf8"));
 assert.deepEqual((await db.query("select name, schedule from cron.jobs order by name")).rows,
   [{ name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
@@ -115,6 +117,12 @@ if (!clock.ok) {
   // Back to later, but the game went live: still closed.
   await db.exec(`update public.nba_games set tipoff = now() + interval '2 hours', status = 'STATUS_IN_PROGRESS' where id = '${G}'`);
   await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/);
+  // Closure is persisted: the game reverting to scheduled with a later tipoff cannot reopen voting.
+  await cards(B);
+  assert.ok((await db.query("select voting_closed_at from public.zone_polls")).rows[0].voting_closed_at, "closure stamped");
+  await db.exec(`update public.nba_games set status = 'STATUS_SCHEDULED', tipoff = now() + interval '3 hours' where id = '${G}'`);
+  await assert.rejects(vote(ADMIN, poll.id, "a"), /Poll closed/, "status reversal does not reopen");
+  assert.deepEqual((await cards(C)).poll.counts, { a: 1, b: 1 }, "still closed for everyone");
   // Postponed: void at once.
   await db.exec(`update public.nba_games set status = 'STATUS_POSTPONED' where id = '${G}'`);
   assert.equal((await cards(B)).poll.status, "canceled");
@@ -148,7 +156,23 @@ if (!clock.ok) {
    delete from public.nba_player_results where game_id = '${G}' and athlete_id = 'b1';
    update public.nba_games set tipoff = now() - interval '25 hours' where id = '${G}'`);
   await db.query("select private.zone_poll_settle_due()");
-  assert.match((await db.query("select result_note from public.zone_polls")).rows[0].result_note, /^Jalen Booth has no box score line/);
+  assert.match((await db.query("select result_note from public.zone_polls")).rows[0].result_note, /^Jalen Booth has no confirmed box score line/);
+  // Final with the player's line present but participation unknown: waits, then voids a day after tip.
+  await db.exec(`update public.zone_polls set status = 'open', result_note = null;
+   update public.nba_games set status = 'STATUS_FINAL', tipoff = now() - interval '2 hours' where id = '${G}';
+   insert into public.nba_player_results(game_id, athlete_id, player, team, played, minutes, points, rebounds, assists, threes)
+    values ('${G}','b1','Jalen Booth','${SUM}',null,null,null,null,null,null)`);
+  await db.query("select private.zone_poll_settle_due()");
+  assert.equal((await db.query("select status from public.zone_polls")).rows[0].status, "open", "unknown waits");
+  await db.exec(`update public.nba_games set tipoff = now() - interval '25 hours' where id = '${G}'`);
+  await db.query("select private.zone_poll_settle_due()");
+  assert.match((await db.query("select result_note from public.zone_polls")).rows[0].result_note, /^Jalen Booth has no confirmed box score line/);
+  // Played, but the stat itself is missing: same bounded void.
+  await db.exec(`update public.zone_polls set status = 'open', result_note = null;
+   update public.nba_player_results set played = true, minutes = 20, points = null, rebounds = null, assists = null, threes = null
+    where game_id = '${G}' and athlete_id = 'b1'`);
+  await db.query("select private.zone_poll_settle_due()");
+  assert.match((await db.query("select result_note from public.zone_polls")).rows[0].result_note, /no confirmed box score line/);
   // Never final three days after tip: void.
   await db.exec(`update public.zone_polls set status = 'open', result_note = null, closes_at = now() - interval '4 days';
    update public.nba_games set status = 'STATUS_IN_PROGRESS', tipoff = now() - interval '4 days' where id = '${G}'`);
@@ -207,4 +231,7 @@ assert.equal((await as(null, "select public.zone_trivia_import('[]'::jsonb) n", 
 // Closed for the day.
 await db.exec("update public.zone_trivia_days set closes_at = now() - interval '1 minute'");
 await assert.rejects(answer(C, t.id, 0), /Trivia closed/);
-console.log("PASS zone daily cards: review queue, take-down, credit, daily draw, generated poll, game-checked votes, hourly settle/void, no direct access");
+// Dealer identity comes from the registry; signed out gets none; anon cannot call it.
+assert.equal((await as(B, "select public.zone_dealer_identity() id"))[0].id, "00000000-0000-4000-8000-0000000000de");
+await assert.rejects(as(null, "select public.zone_dealer_identity()", [], "anon"), /permission denied/);
+console.log("PASS zone daily cards: review queue, take-down, credit, daily draw, generated poll, game-checked votes, persisted closure, hourly settle/bounded void, Dealer identity, no direct access");

@@ -1057,7 +1057,7 @@ export default function CommunityFeed({
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
-    const [r, a, target, dealer, tonight] = await Promise.all([
+    const [r, a, target, identity, tonight] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
             p_sport: sport,
@@ -1072,9 +1072,9 @@ export default function CommunityFeed({
       targetPost && !dealerOnly
         ? supabase.rpc("community_post", { p_id: targetPost })
         : Promise.resolve({ data: null, error: null }),
-      // Use the server's Dealer identity in every view; a handle is not provenance.
+      // The server-configured Dealer identity (registry), independent of any posts or cards.
       !dealerOnly
-        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: 1 })
+        ? supabase.rpc("zone_dealer_identity")
         : Promise.resolve({ data: null, error: null }),
       // Tonight's NBA plays, the Bet of the Day pool; separate from the identity lookup above.
       zone2
@@ -1092,19 +1092,19 @@ export default function CommunityFeed({
       );
       return;
     }
-    if (membersOnly && dealer.error) {
+    const dealerIdentity =
+      !identity.error && typeof identity.data === "string" && identity.data ? (identity.data as string) : undefined;
+    // Members view fails closed when the Dealer cannot be identified: it never shows unfiltered rows.
+    if (membersOnly && !dealerIdentity) {
       setFeedError("Member posts could not refresh. Please retry.");
       return;
     }
     setFeedError("");
     setFetched(((r.data || []) as Post[]).length);
-    setPublisher((dealerOnly ? r.data : dealer.data)?.[0]?.user_id);
+    setPublisher(dealerOnly ? (r.data as { user_id?: string }[] | null)?.[0]?.user_id : dealerIdentity);
     if (zone2) setDealerToday(tonight.error ? [] : ((tonight.data || []) as DealerPost[]));
-    const dealerId: string | undefined = membersOnly
-      ? (dealer.data as { user_id?: string }[] | null)?.[0]?.user_id
-      : undefined;
     const posts: Post[] = ((r.data || []) as Post[]).filter(
-      (p) => !dealerId || p.user_id !== dealerId,
+      (p) => !membersOnly || p.user_id !== dealerIdentity,
     );
     if (targetPost && target.error) {
       setNotice("That post could not load. Please refresh to try again.");
