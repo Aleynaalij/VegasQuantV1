@@ -167,6 +167,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/home-board-only": false,
       "claude/desk-search-nav": false,
+      "claude/home-board-desk-links": false,
       "claude/board-prices": false,
       "claude/desktop-home-wide": false,
       "claude/zone-cards-nba": false,

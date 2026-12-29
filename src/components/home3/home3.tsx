@@ -1060,7 +1060,8 @@ function PodcastFirstRow({
   const priced = member && price != null && boardPriceCurrent(g, price, Date.now());
   const when = boardStatus(g, Date.now());
   return (
-    <Link href={g.href} className={`hp-game ${g.phase}`}>
+    // Mike, Dec 29: a game opens its sport's desk; the member picks the game from there.
+    <Link href={SPORTS[g.sport].home} className={`hp-game ${g.phase}`} aria-label={`${g.away} vs ${g.home} · open the ${SPORTS[g.sport].label} desk`}>
       {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
         <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={28} />
