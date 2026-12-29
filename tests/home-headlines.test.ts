@@ -79,7 +79,7 @@ test("headlines: Home reads approved headlines only, admin page needs MFA admin,
   // The podcast-first Home (Mike/Elo, Dec 28) archives the carousel: its branch renders the clip and
   // Tonight's Board, with no HeadlineHero, greeting or sport pills. The records stay untouched.
   const podcast = home.slice(home.indexOf('<div className="home3 hr hp">'), home.indexOf("<footer", home.indexOf('<div className="home3 hr hp">')));
-  assert.match(podcast, /^<div className="home3 hr hp">\s*<PodcastHero clip=\{clip\} \/>\s*<div className="hr-board">/);
+  assert.match(podcast, /^<div className="home3 hr hp">\s*<PodcastHero clip=\{clip\} clips=\{clips\} \/>\s*<div className="hr-board">/);
   assert.doesNotMatch(podcast, /HeadlineHero|SportChips|\{hello\}|<Headliner/);
   // One lead story: the computed headliner steps aside while approved headlines show.
   assert.match(home, /\{headlines \? null : \(\s*<Headliner/);
