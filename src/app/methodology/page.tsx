@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Panel, Shell } from "@/components/ui";
 import validation from "../../../research/probability/artifacts/v0.3/validation.json";
 export default function Methodology() {
@@ -49,9 +50,9 @@ export default function Methodology() {
             income or wagering opportunity are promised.
           </p>
           <p>
-            Founder pricing: $5 per month until canceled, or $20 once for the
-            remaining 2026 season, playoffs and Super Bowl. The season pass does
-            not renew automatically.
+            <Link href="/membership">See current membership plans and billing terms.</Link>
+            {" "}Monthly memberships renew until canceled. An offered season pass is
+            a one-time payment with an end date.
           </p>
         </div>
       </Panel>
