@@ -11,6 +11,8 @@ import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
 import OutlineSportIcon from "./sport-icon";
 import ColorSportIcon from "./home3/home-sport-mark";
+import SportsDeskMenu from "./sports-desk-menu";
+import { ChevronRight } from "lucide-react";
 import { liveSports, SPORTS, type Sport } from "@/lib/sports";
 import {
   ArrowUpRight,
@@ -179,6 +181,28 @@ export function Shell({
       </a>
       <div className="main-wrap">
         <header className="topbar">
+          {/* Every sport we track, from every page (Mike, Dec 29). */}
+          <SportsDeskMenu>
+            {[
+              ...liveSports().map((key) => ({ key, href: SPORTS[key].home, label: SPORTS[key].label, sub: SPORTS[key].name === SPORTS[key].label ? `${SPORTS[key].label} desk` : SPORTS[key].name, current: pageSport === key })),
+              { key: "soccer" as const, href: "/soccer", label: "Soccer", sub: "Every league we track", current: soccer },
+              { key: "ufc" as const, href: "/ufc", label: "UFC", sub: "Fight cards", current: ufc },
+              { key: "boxing" as const, href: "/boxing", label: "Boxing", sub: "Fight cards", current: boxing },
+            ].map((d) => {
+              const row = (
+                <Link key={d.key} href={d.href} aria-current={d.current ? "page" : undefined} data-sport={d.key}>
+                  <span className="sdm-icon" aria-hidden="true"><ColorSportIcon sport={d.key} /></span>
+                  <span>
+                    {d.label}
+                    <small>{d.sub}</small>
+                  </span>
+                  <ChevronRight className="sdm-go" size={18} aria-hidden="true" />
+                </Link>
+              );
+              // NHL waits for Frank's invitation status, as its rail chip does.
+              return d.key === "nhl" && pageSport !== "nhl" ? <NhlChipHold key={d.key}>{row}</NhlChipHold> : row;
+            })}
+          </SportsDeskMenu>
           <Link href="/" className="mobile-brand">
             <BrandMark />
             <span className="mobile-brand-name">
