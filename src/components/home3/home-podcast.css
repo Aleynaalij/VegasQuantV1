@@ -437,3 +437,35 @@ html[data-theme] body .shell.screen-lobby main .home3.hp {
   .hr-board .h3-search input::placeholder { color: var(--hp-muted); opacity: 1; }
   .hp-game .h3-live { padding-block: 0; }
 }
+
+/* Sleeker phone Home (Mike, Dec 29: "trim that top bar", "tonight's board columns are really
+   big"). Less space above the video and the board, 46px rows with 28px emblems, 32px chips and a
+   36px search. Chips keep a 44px tap area through ::after. */
+@media (max-width: 599px) {
+  html[data-theme] body .shell.screen-lobby:has(.home3.hp) main { padding-top: 4px !important; }
+  html[data-theme] body .shell.screen-lobby main .home3.hp {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    .hp-hero { margin-bottom: 16px; }
+    .hp-board-head h2 { font-size: 17px !important; }
+    .hp-board-head p { font-size: 12px !important; }
+    .hr-board .h3-section { gap: 9px; }
+    .hr-board .h3-chips { gap: 6px; }
+    .hr-board .h3-chips > button {
+      min-height: 32px !important;
+      height: 32px;
+      padding-inline: 10px !important;
+      font-size: 11.5px !important;
+    }
+    .hr-board .h3-chips > button::after { inset: -6px 0; }
+    .hr-board .h3-chips > button svg { width: 14px; height: 14px; }
+    .hr-board .h3-search { min-height: 36px !important; height: 36px; }
+    /* 16px text: smaller makes iPhone Safari zoom the page when the search is tapped. */
+    .hr-board .h3-search input { min-height: 34px !important; height: 34px; font-size: 16px !important; }
+    .hp-game { min-height: 46px; padding-block: 6px; gap: 10px; }
+    .hp-matchup { font-size: 13.5px !important; }
+    .hp-game-main small { font-size: 11px !important; line-height: 1.3; }
+    .hp-price b { font-size: 12.5px; padding: 1px 5px; }
+    .hp-price small, .hp-state { font-size: 10.5px; }
+  }
+}
