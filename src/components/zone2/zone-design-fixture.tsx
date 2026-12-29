@@ -105,7 +105,7 @@ function DailyFixture() {
           </button>
         ))}
       </div>
-      <ZoneDailyHeader pins={full ? PINS : []} />
+      <ZoneDailyHeader canNavigate cards={{ status: "ready", pins: full ? PINS : [] }} />
       <div className="zd-daily">
         <BetOfDayCard pick={full ? PICK : null} />
         <TriviaCard
