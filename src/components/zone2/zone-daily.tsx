@@ -8,7 +8,8 @@ import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
 import ResearchSpotlightCard from "./research-spotlight-card";
 import "./zone-trivia-feedback.css";
-import { dailyCardGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
+import { dailyCardGroups, dailyPublicationPins, shortcutSport, type ShortcutSport } from "@/lib/zone-daily-desks";
+import { zoneSportLabel } from "@/lib/zone-sports";
 
 /*
  * The Zone's daily layer (Mike/Elo design contract, Dec 28): header with Daily Cards, then Bet of
@@ -108,11 +109,11 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
   const trigger = useRef<HTMLButtonElement>(null);
   const { pins, status } = cards;
   const publicationPins = dailyPublicationPins(pins);
-  const shortcut = pins.find(isDailyDeskShortcut);
-  const groups = dailyCardGroups(canNavigate ? publicationPins : [], Boolean(shortcut));
+  const shortcuts = new Map(pins.flatMap(pin => { const sport = shortcutSport(pin); return sport ? [[zoneSportLabel(sport), pin] as const] : []; }));
+  const groups = dailyCardGroups(canNavigate ? publicationPins : [], pins.map(shortcutSport).filter((s): s is ShortcutSport => s !== null));
   const close = () => {
     dialog.current?.close();
-    trigger.current?.focus();
+    trigger.current?.focus({ preventScroll: true });
   };
   return (
     <header className="zd-head">
@@ -143,7 +144,7 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
           // A tap on the backdrop (outside the sheet's box) closes it.
           if (e.target === e.currentTarget) close();
         }}
-        onClose={() => trigger.current?.focus()}
+        onClose={() => trigger.current?.focus({ preventScroll: true })}
       >
         <div className="zd-sheet-head">
           <h2 id="zd-sheet-title">Daily Cards</h2>
@@ -165,10 +166,10 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
             <section key={label} aria-label={label}>
               {/* A plain label: desks are reached from the Sports Desk menu. */}
               <h3>{label}</h3>
-              {label === "NHL" && shortcut && (
-                <Link className="zd-desk-shortcut" prefetch={false} href={shortcut.href}
+              {shortcuts.get(label) && (
+                <Link className="zd-desk-shortcut" prefetch={false} href={shortcuts.get(label)!.href}
                   onClick={() => dialog.current?.close()}>
-                  <b>{shortcut.label}</b>
+                  <b>{shortcuts.get(label)!.label}</b>
                   <small>Build your own · desk tool</small>
                 </Link>
               )}
