@@ -11,7 +11,7 @@ const clips = {
 const ASSET_BASE = "https://uowearboulykfcwnuirn.supabase.co/storage/v1/object/public/vq-podcast/";
 const filenames = {
   nba: ["hazie-nba-f4e4cc96", "hazie-nba-6e63b5a6"],
-  nfl: ["hazie-nfl-b583cc41", "hazie-nfl-fe5ddaaa"],
+  nfl: ["hazie-nfl-b583cc41", "hazie-nfl-fe5ddaaa", "hazie-nfl-14da26c0"],
 } as const;
 const channel = "https://www.youtube.com/@HazieThoughts";
 function exactTimestamp(value: string | undefined) {
@@ -55,6 +55,10 @@ export function currentHomePodcast(env: Env, now = Date.now()): PodcastClip | nu
   const captions = approvedAsset(base, captionsRaw, "vtt");
   const posterRaw = env[`VQ_HOME_PODCAST_${prefix}_POSTER`];
   const poster = approvedAsset(base, posterRaw, "jpg");
+  // The corrected NFL render has burned-in captions and an exact matching poster.
+  // Keep the two prior versions usable for rollback without relaxing this asset gate.
+  if (key === "nfl" && basename === "hazie-nfl-14da26c0" &&
+      (env.VQ_HOME_PODCAST_NFL_BURNED_IN !== "1" || captionsRaw || poster !== expected + ".jpg")) return null;
   const meta = { ...clips[key], burnedInCaptions: clips[key].burnedInCaptions || (key === "nfl" && env.VQ_HOME_PODCAST_NFL_BURNED_IN === "1") };
   if (env.VQ_HOME_PODCAST_NBA_MEDIA && env.VQ_HOME_PODCAST_NBA_MEDIA === env.VQ_HOME_PODCAST_NFL_MEDIA) return null;
   // Captions may be omitted only for an independently verified burned-in asset.
