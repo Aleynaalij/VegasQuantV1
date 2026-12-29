@@ -10,6 +10,7 @@ on:
       - 'supabase/migrations/20261229002605_zone_trivia_import_rpc.sql'
       - 'supabase/migrations/20261229004357_zone_daily_cards_hardening.sql'
       - 'supabase/migrations/20261229005904_zone_daily_cards_closure.sql'
+      - 'supabase/migrations/20261229011732_zone_daily_cards_uncertain_schedule.sql'
       - 'src/lib/zone-trivia-import.ts'
       - 'tests/zone-trivia-import.test.ts'
       - '.github/workflows/zone-daily-cards-check.yml'
