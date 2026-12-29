@@ -17,14 +17,26 @@ const webm = fixture("podcast-synthetic.webm");
 const vtt = fixture("podcast-synthetic.vtt");
 const secondWebm = fixture("podcast-playlist-second.webm");
 
-// One synthetic upcoming NBA game with long names, so the real Home has a board row to check.
-// Home reads tonight's NBA list in the browser, so the list request is answered here.
-const iso = (h) => new Date(Date.now() + h * 3600000).toISOString();
+// Real-route Board smoke uses a deliberately late, fixed Eastern clock on the current
+// local day. The old wall-clock +2h fixture crossed into tomorrow after 10 PM ET,
+// so a correct Tonight's Board could be empty. Exercise both sides of midnight instead.
+// Only Date is fixed; timers, playback, and design-fixture journeys run normally.
+const etDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+const [year, month, day] = etDay.format(new Date()).split("-").map(Number);
+// 03:15 UTC next day = 22:15 EST / 23:15 EDT; +30m remains today in either case.
+const boardClock = Date.UTC(year, month - 1, day + 1, 3, 15);
+const iso = (h) => new Date(boardClock + h * 3600000).toISOString();
 const nbaGame = {
   id: "00000000-0000-4000-8000-000401995001", slug: "home-podcast-first-fixture",
   away_team: "Sample Northwestern Longname Wildcats", home_team: "Sample Southern Extended Name Hawks",
-  away_abbreviation: "SNW", tipoff: iso(2), tipoff_tbd: false, status: "STATUS_SCHEDULED",
+  away_abbreviation: "SNW", tipoff: iso(0.5), tipoff_tbd: false, status: "STATUS_SCHEDULED",
 };
+const nextDayGame = {
+  ...nbaGame, id: "00000000-0000-4000-8000-000401995002",
+  slug: "home-podcast-first-tomorrow", tipoff: iso(2),
+};
+assert.equal(etDay.format(new Date(boardClock)), etDay.format(new Date(nbaGame.tipoff)));
+assert.notEqual(etDay.format(new Date(boardClock)), etDay.format(new Date(nextDayGame.tipoff)));
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
@@ -77,15 +89,25 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
       return route.fulfill({ body: vtt, contentType: "text/vtt" });
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
     if (url.pathname === "/rest/v1/nba_games" && url.searchParams.has("tipoff") && !url.searchParams.has("slug"))
-      return route.fulfill({ json: [nbaGame] });
+      return route.fulfill({ json: [nbaGame, nextDayGame] });
     if (url.origin === new URL(base).origin || url.hostname === "127.0.0.1") return route.continue();
     if (route.request().resourceType() === "image") external.push(url.hostname);
     return route.abort();
   });
   const page = await ctx.newPage();
+  if (path === "/") await page.clock.setFixedTime(new Date(boardClock));
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
   await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
+  if (path === "/") {
+    const search = page.getByRole("searchbox", { name: "Find a team" });
+    await search.fill("Sample Northwestern");
+    await page.locator('.hp-game[href="/nba/games/home-podcast-first-fixture"]').waitFor({ timeout: 60000 });
+    assert.equal(await page.locator('.hp-game[href="/nba/games/home-podcast-first-tomorrow"]').count(), 0,
+      `Home @${width}: next Eastern day's synthetic game never enters Tonight's Board`);
+    await search.fill("");
+    await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
+  }
   // Mike, Dec 28: Home is only the clip and Tonight's Board. Lines, streaks, The Dealer and goal
   // prices live on the sport desks; Let's Sweat left the header.
   const extra = await page.locator(".hr-lines, .hr-streaks, .hr-dealer, .hp-more, .h3-section:not(.hr-board *), .hl-section").evaluateAll((els) => els.map((e) => e.className));
