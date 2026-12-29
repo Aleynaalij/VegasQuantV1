@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowRight, BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
+import { ArrowRight, BarChart3, Brain, Check, Files, Star, X } from "lucide-react";
 import TeamBadge from "@/components/team-badge";
 import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
 import { openMemberPdf } from "@/lib/open-card-pdf";
@@ -111,10 +110,6 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
   const publicationPins = dailyPublicationPins(pins);
   const shortcut = pins.find(isDailyDeskShortcut);
   const groups = dailyCardGroups(canNavigate ? publicationPins : [], Boolean(shortcut));
-  // Keep the shell portal, now in its dedicated row below the top bar.
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => setSlot(document.getElementById("vq-zone-topbar-slot")), []);
-  const portal = (node: React.ReactNode) => (slot ? createPortal(node, slot) : node);
   const close = () => {
     dialog.current?.close();
     trigger.current?.focus();
@@ -127,7 +122,8 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
       </div>
       {canNavigate && (
         <>
-        {portal(<button
+        {/* On The Zone's title line, not a band of its own under the header (Mike, Dec 29). */}
+        <button
           ref={trigger}
           type="button"
           className="zd-cards-trigger"
@@ -136,8 +132,8 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
         >
           Daily Cards
           {publicationPins.length > 0 && <small>{publicationPins.length}</small>}
-          <Menu size={15} aria-hidden="true" />
-        </button>)}
+          <Files size={14} aria-hidden="true" />
+        </button>
       {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
       <dialog
         ref={dialog}
