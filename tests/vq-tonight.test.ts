@@ -89,3 +89,23 @@ test("an NFL kickoff marked unconfirmed is labelled, not given a clock time", ()
   assert.equal(g.tbd, true);
   assert.equal(startLabel(g), "Time not confirmed");
 });
+
+test("stored schedule score requires exact numeric event id and validated pair with source time",()=>{
+ const row={id:"game",provider_id:"401893015",slug:"edm-wsh-401893015",start_time:"2026-12-29T00:00:00Z",status:"STATUS_IN_PROGRESS",away:{name:"Oilers"},home:{name:"Capitals"},away_score:2,home_score:0,source:{retrieved_at:"2026-12-29T01:08:00Z"}};
+ const parse=(g:unknown)=>fromSportsHome("nhl",{version:1,sport:"nhl",games:[g]})![0];
+ assert.equal(parse(row).providerId,"401893015");
+ assert.deepEqual(parse(row).scheduleScore,{away:2,home:0,observedAt:Date.parse(row.source.retrieved_at)});
+ assert.equal(parse({...row,provider_id:"espn:401893015",away_score:null}).providerIdInvalid,true);
+ assert.equal(parse({...row,provider_id:""}).providerIdInvalid,undefined);
+ assert.equal(parse({...row,completed:true}).status,"STATUS_FINAL");
+ assert.equal(parse({...row,home_score:null}).scheduleScore,undefined);
+ assert.equal(parse({...row,source:{}}).scheduleScore,undefined);
+});
+
+
+test("NFL adapter preserves raw optional provider identity without adding an incompatible Game property", ()=>{
+ const row={id:"nfl-game",slug:"nfl-a-b",away_team:"Away",home_team:"Home",kickoff:"2026-12-29T00:00:00Z",sport:"nfl",provider_id:"401234567"};
+ assert.equal(fromDeskGames([row])[0].providerId,"401234567");
+ assert.equal(fromDeskGames([{...row,provider_id:null}])[0].providerId,undefined);
+ assert.equal(fromDeskGames([{...row,provider_id:"bad"}])[0].providerIdInvalid,true);
+});

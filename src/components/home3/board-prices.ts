@@ -7,7 +7,7 @@ import { NBA_QUOTE_MAX_AGE_MS } from "@/lib/nba-slate";
 import { supabase } from "@/lib/supabase";
 import type { TonightGame } from "@/lib/vq-tonight";
 
-export type Price = MoneylineRead["away"] & { observed: number };
+export type Price = MoneylineRead["away"] & { observed: number; expiresAt: number };
 type Quote = {
   game_id: string;
   observed_at: string;
@@ -61,7 +61,7 @@ async function read(sport: "nfl" | "nba", games: TonightGame[]) {
       if (!(observed <= now && observed >= now - ttl)) return [];
       const pair = moneylineRead(outcomes, g.home, g.away);
       return pair
-        ? [[sport + ":" + g.id, { ...pair.away, observed }] as const]
+        ? [[sport + ":" + g.id, { ...pair.away, observed, expiresAt: Math.min(observed + ttl, Date.parse(g.start)) }] as const]
         : [];
     });
 }

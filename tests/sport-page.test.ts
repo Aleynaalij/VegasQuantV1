@@ -232,3 +232,25 @@ test("injuries come only from provider facts and keep the availability caveat", 
   assert.equal(out.notes.length, 2);
   assert.deepEqual(sportInjuries([], "g"), { lines: [], notes: [] });
 });
+
+test("Home paired price expires at the earlier side and rejects conflicting exact pairs",()=>{
+ const rows = [m({side:"away",odds:105,observed_at:"2026-11-01T11:59:00Z",expires_at:"2026-11-01T12:01:00Z"}),m({id:"home",side:"home",selection:"Sample b",odds:-120,observed_at:"2026-11-01T11:59:00Z",expires_at:"2026-11-01T12:02:00Z"})];
+ assert.equal(homeMoneylines(rows,now).quoteTimes[base.game_id].expiresAt,rows[0].expires_at);
+ assert.equal(homeMoneylines(rows,now+60000).quoteTimes[base.game_id].stale,true);
+ assert.equal(Object.keys(homeMoneylines([rows[0],{...rows[1],game_id:"other"}],now).faces).length,0);
+ const teams=new Map([[base.game_id,{away:rows[0].selection,home:rows[1].selection}]]);
+ assert.equal(Object.keys(homeMoneylines([...rows,{...rows[0],id:"duplicate",odds:115}],now,teams).faces).length,0);
+ // Existing desk aging replay remains a display-only last-known snapshot; it is never
+ // accepted by Home as a verified current pair when both same-side rows have one timestamp.
+ assert.equal(homeMoneylines([...rows,{...rows[0],id:"duplicate",odds:115}],now).faces[base.game_id].away.price,105);
+});
+
+test("Home quote side must match the exact scheduled canonical team names", ()=>{
+ const away=m({side:"away",selection:"Washington Capitals",odds:105,observed_at:"2026-11-01T11:59:00Z"});
+ const home=m({id:"home",side:"home",selection:"Edmonton Oilers",odds:-120,observed_at:away.observed_at});
+ const teams=new Map([[away.game_id,{away:"Washington Capitals",home:"Edmonton Oilers"}]]);
+ assert.equal(homeMoneylines([away,home],now,teams).faces[away.game_id].away.price,105);
+ assert.equal(Object.keys(homeMoneylines([{...away,selection:home.selection},{...home,selection:away.selection}],now,teams).faces).length,0);
+ assert.equal(Object.keys(homeMoneylines([away,{...home,selection:"Other team"}],now,teams).faces).length,0);
+ assert.equal(Object.keys(homeMoneylines([away,home],now,new Map()).faces).length,0);
+});

@@ -193,6 +193,24 @@ try {
           errors = [];
         p.on("pageerror", (e) => errors.push(e.message));
         await p.goto(base + route, { waitUntil: "networkidle" });
+        if (route === "/") {
+          // Approved Podcast-first Home intentionally no longer embeds the scorer rail.
+          // Exercise the real replacement journey; do not weaken the scorer assertions below.
+          await p.locator(".home3.hp [data-podcast-first]").waitFor();
+          assert.equal(await p.locator(".home3.hp .nr-card").count(), 0, "Home does not reintroduce the removed player rail");
+          const desk = p.getByRole("button", { name: "Sports Desk", exact: true });
+          await desk.click();
+          const nhl = p.getByRole("dialog", { name: "Sports Desk" }).locator('nav a[href="/nhl"]');
+          await nhl.waitFor({timeout:60000});
+          assert.equal(await nhl.getAttribute("href"), "/nhl");
+          await nhl.click();
+          await p.waitForURL("**/nhl");
+          const scorerLink=p.getByRole("link",{name:/Anytime goal scorers: price vs his season/});
+          await scorerLink.waitFor({timeout:60000});
+          assert.equal(await scorerLink.getAttribute("href"),"/nhl/scorers");
+          await scorerLink.click();
+          await p.waitForURL("**/nhl/scorers");
+        }
         if (route === "/nhl") {
           const tabs = p.getByRole("tablist", { name: "NHL desk" });
           const games = tabs.getByRole("tab", { name: /^Games(?: |$)/ });
@@ -237,11 +255,16 @@ try {
               "/nhl/games/fixture-bos-tor",
             );
           } else {
-            await p
-              .getByRole("link", { name: "See membership", exact: true })
-              .first()
-              .waitFor();
-            assert.equal(await p.locator(".nhl-shots").count(), 0);
+            // Dec 25 shared MembersOnly card replaced the old "See membership" label.
+            // Scope to the actual Shots panel, not another membership CTA on the desk.
+            const panel=p.getByRole("tabpanel",{name:"Shots on goal",exact:true});
+            const locked=panel.locator(".members-only-preview");
+            await locked.waitFor();
+            const join=locked.getByRole("link",{name:"Sign in or join",exact:true});
+            await join.waitFor();
+            assert.equal(await join.getAttribute("href"),"/membership");
+            assert.equal(await panel.locator(".nhl-shots,.ns-table,.ns-room").count(),0);
+            assert.doesNotMatch(await panel.innerText(),/Fixture Alpha|Fixture Bravo|O -115|U -105/);
           }
           await p.goBack();
           await p
