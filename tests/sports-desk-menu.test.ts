@@ -36,8 +36,15 @@ test("seven sport links, with the NHL hold kept", () => {
   assert.match(ui, /NhlChipHold/);
 });
 
-test("on the Zone's phone header the Sports Desk button takes the VQ mark's place so the row fits", () => {
-  assert.match(css, /@media \(max-width: 440px\) \{\s*html\[data-theme\] body \.shell\.screen-community \.topbar:has\(> \.sdm-toggle\):has\(\.zd-cards-trigger\) \{[\s\S]*\.mobile-brand > :not\(\.mobile-brand-name\) \{ display: none; \}/);
+test("phones get a round 44px Sports Desk button; the label returns on wide screens", () => {
+  assert.match(css, /\.sdm-toggle \{[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%;/);
+  assert.match(css, /@media \(min-width: 700px\) \{[\s\S]*\.sdm-toggle span \{[^}]*position: static;/);
+  assert.match(tsx, /aria-label="Sports Desk"/);
+});
+
+test("Daily Cards sits on The Zone's title line, not in the shell header", () => {
+  assert.doesNotMatch(ui, /vq-zone-topbar-slot/);
+  assert.doesNotMatch(css, /:has\(\.zd-cards-trigger\)/);
 });
 
 test("phones hide the header's Install app link wherever the Sports Desk button is", () => {

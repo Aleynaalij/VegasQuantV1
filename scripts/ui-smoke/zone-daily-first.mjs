@@ -49,13 +49,14 @@ async function open(width, path, member, configure, fixedTime) {
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 const deskLinks = [["NFL", "/nfl"], ["NBA", "/nba"], ["NHL", "/nhl"], ["NCAAB", "/ncaab"],
   ["Soccer", "/soccer"], ["UFC", "/ufc"], ["Boxing", "/boxing"]];
+// Daily Cards holds only today's cards (Mike, Dec 29): no desk links, and every
+// section is a plain sport label with at least one card (NHL may hold just the builder).
 async function assertDeskLinks(sheet, who) {
-  const links = sheet.locator("h3 a.zd-desk-link");
-  assert.equal(await links.count(), deskLinks.length, `${who}: every desk is listed`);
-  for (const [label, href] of deskLinks) {
-    const link = sheet.getByRole("link", { name: label, exact: true });
-    assert.equal(await link.getAttribute("href"), href, `${who}: ${label} desk destination`);
-    assert.ok((await link.boundingBox()).height >= 44, `${who}: touch target`);
+  assert.equal(await sheet.locator("h3 a, .zd-desk-link").count(), 0, `${who}: no desk links in Daily Cards`);
+  for (const section of await sheet.locator(".zd-sheet-body section").all()) {
+    const label = await section.locator("h3").innerText();
+    const items = await section.locator("li, .zd-desk-shortcut").count();
+    assert.ok(items > 0, `${who}: ${label} section has a card`);
   }
   assert.equal(await sheet.locator(".zd-sheet-body").evaluate(el => el.scrollWidth > el.clientWidth + 1), false,
     `${who}: no drawer horizontal overflow`);
@@ -268,15 +269,6 @@ try {
       await sheet.getByRole("button", { name: "Close Daily Cards" }).click();
       await sheet.waitFor({ state: "hidden" });
       assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
-      for (const [label, href] of deskLinks) {
-        await trigger.click();
-        await sheet.getByRole("link", { name: label, exact: true }).click({ timeout: 60000 });
-        await page.waitForURL(url => url.pathname === href, { timeout: 60000 });
-        await page.locator("#main-content").waitFor({ timeout: 60000 });
-        await page.goBack({ waitUntil: "domcontentloaded", timeout: 60000 });
-        await trigger.waitFor({ timeout: 60000 });
-        await sheet.waitFor({ state: "hidden" });
-      }
       await assertSportsDesk(page, who, width === 390);
       await assertPostActions(page, who);
       console.log(`ok ${who}: header, neutral spotlight, no empty cards, order, Daily Cards sheet, desk navigation and post action geometry`);
@@ -360,7 +352,7 @@ try {
         await assertDeskLinks(sheet, who);
         await page.keyboard.press("Escape");
         await sheet.waitFor({ state: "hidden" });
-        console.log(`ok ${who}: real delayed, failed and recovered requests preserve seven links`);
+        console.log(`ok ${who}: real delayed, failed and recovered requests; cards only, no desk links`);
       } finally {
         release();
         await ctx.close();
