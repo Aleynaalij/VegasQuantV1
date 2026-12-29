@@ -209,3 +209,27 @@ html[data-theme] body .sdm-panel nav a:hover {
 @media (max-width: 480px) {
   html[data-theme] body .topbar:has(> .sdm-toggle) .top-actions .install-trigger { display: none; }
 }
+
+/* A slimmer top bar on phones (Mike, Dec 29: "trim that top bar"): 48px tall with 38px round
+   controls (Sports Desk, bell, avatar), on every page. Each control keeps a 44px tap area. */
+@media (max-width: 599px) {
+  /* Outranks the burgundy theme's 56px phone header (.shell:is(.screen-lobby, .screen-community)). */
+  html[data-theme] body .shell .topbar.topbar.topbar.topbar {
+    height: 48px !important;
+    min-height: 48px !important;
+  }
+  html[data-theme] body .topbar .sdm-toggle { width: 38px; height: 38px; min-height: 38px; margin-right: 10px; }
+  html[data-theme] body .topbar .sdm-toggle svg { width: 18px; height: 18px; }
+  html[data-theme] body .topbar .top-actions :is(.update-bell, .top-profile) {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+  html[data-theme] body .topbar :is(.sdm-toggle, .update-bell, .top-profile) { position: relative; }
+  html[data-theme] body .topbar :is(.sdm-toggle, .update-bell, .top-profile)::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+}

@@ -1062,7 +1062,7 @@ function PodcastFirstRow({
     <Link href={g.href} className={`hp-game ${g.phase}`}>
       {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
-        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={32} />
+        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={28} />
       </span>
       <span className="hp-game-main">
         <b className="hp-matchup">
