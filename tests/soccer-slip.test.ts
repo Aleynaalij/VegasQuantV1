@@ -67,7 +67,6 @@ const card = (o: Partial<SoccerCard> = {}): SoccerCard => ({
   player: " Fixture Striker ",
   club: null,
   photo: null,
-  crest: null,
   scorer: row(null),
   shots: row(1.5, { book: "BetMGM", price: -120 }),
   assist: null,

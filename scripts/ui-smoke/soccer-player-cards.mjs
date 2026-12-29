@@ -226,6 +226,9 @@ try {
       await ctx.route("**/rest/v1/rpc/sports_home", (r) =>
         r.fulfill({ json: page(access) }),
       );
+      await ctx.route("**/rest/v1/rpc/membership_status", (r) =>
+        r.fulfill({ json: { allowed: access } }),
+      );
       // The player desk must remain usable when independent research is unavailable.
       // Keep the synthetic session local, just like the sports_home and quotes fixtures.
       let researchReads = 0;
@@ -350,6 +353,20 @@ try {
         await rows.nth(0).locator(".sr-avatar img").dispatchEvent("error");
         await rows.nth(0).locator(".sr-avatar[data-kind='emblem'] svg").waitFor();
         assert.equal(await rows.nth(0).locator("svg").getAttribute("data-emblem"), `soccer:espn:${homeClub}`);
+        const research = p.locator("#soccer-research");
+        const researchSearch = research.getByRole("searchbox");
+        await researchSearch.fill(noPhoto);
+        const researchKnown = research.locator(".rd-rail button").filter({ hasText: noPhoto }).first();
+        await researchKnown.locator(".rd-face svg.vq-team-badge").waitFor();
+        assert.equal(await researchKnown.locator(".rd-face svg").getAttribute("data-emblem"), `soccer:espn:${awayClub}`);
+        assert.equal(await researchKnown.locator(".rd-face img").count(), 0);
+        await researchSearch.fill(unknown);
+        const researchUnknown = research.locator(".rd-rail button").filter({ hasText: unknown }).first();
+        await researchUnknown.locator(".rd-face").waitFor();
+        assert.equal(await researchUnknown.locator(".rd-face svg[data-emblem]").count(), 0);
+        assert.equal(await researchUnknown.locator(".rd-face img").count(), 0);
+        assert.equal(await researchUnknown.locator(".rd-face").innerText(), "FS");
+        await researchSearch.fill("");
         assert.equal(images.filter(url => url.includes("/teamlogos/soccer/")).length, 0);
         for (const h of await rows
           .locator(".soccer-prop-who > small")
