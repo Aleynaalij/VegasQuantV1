@@ -18,16 +18,24 @@ export default function ResearchSpotlightCard({uid}:{spotlight:ResearchSpotlight
     if(!uid)return;
     const own:Scope={uid,generation:0,line:null,active:true,pending:false};
     scope.current=own;
+    let nullExpiry:ReturnType<typeof setTimeout>|undefined,nullValidUntil=0;
     const live=(n:number)=>own.active&&scope.current===own&&own.generation===n;
     const publish=(value:QualifiedLine|null,verifiedNull=false)=>{
+      clearTimeout(nullExpiry);nullValidUntil=0;
       own.line=value;setLine(value||verifiedNull?{uid,line:value}:null);
+      if(verifiedNull){
+        nullValidUntil=Date.now()+70000;
+        nullExpiry=setTimeout(()=>{if(own.active&&scope.current===own){nullValidUntil=0;setLine(null)}},70000);
+      }
     };
     const clear=()=>{own.generation++;own.controller?.abort();own.pending=false;publish(null)};
     const refresh=async()=>{
       const n=++own.generation;own.controller?.abort();own.pending=true;
-      setLine(previous=>previous?.uid===uid&&previous.line===null?null:previous);
+      // Preserve an already verified no-line result through a routine same-session refresh.
+      // Its deadline is anchored to the last success, never to a new pending request.
+      if(nullValidUntil&&Date.now()>=nullValidUntil)publish(null);
       const controller=new AbortController();own.controller=controller;
-      const timeout=setTimeout(()=>controller.abort(),10000);
+      const timeout=setTimeout(()=>{if(live(n)){own.generation++;own.pending=false;controller.abort();publish(null)}},10000);
       let candidate:QualifiedLine|null=null,verifiedNull=false;
       try{
         const {data,error}=await supabase.auth.getSession();
@@ -49,7 +57,7 @@ export default function ResearchSpotlightCard({uid}:{spotlight:ResearchSpotlight
     const wake=()=>{if(document.visibilityState==="visible")void refresh();else clear()};
     void refresh();window.addEventListener("focus",wake);document.addEventListener("visibilitychange",wake);
     const timer=setInterval(wake,60000);
-    return()=>{own.active=false;own.generation++;own.controller?.abort();own.line=null;subscription.unsubscribe();clearInterval(timer);window.removeEventListener("focus",wake);document.removeEventListener("visibilitychange",wake);if(scope.current===own){scope.current=null;read.current=null}};
+    return()=>{own.active=false;own.generation++;own.controller?.abort();clearTimeout(nullExpiry);own.line=null;subscription.unsubscribe();clearInterval(timer);window.removeEventListener("focus",wake);document.removeEventListener("visibilitychange",wake);if(scope.current===own){scope.current=null;read.current=null}};
   },[uid]);
   const candidate=line&&line.uid===uid?parseQualifiedLine(line.line):null;
   useEffect(()=>{

@@ -471,6 +471,49 @@ try {
       try{await priority.page.locator(".zd-line-of-day").getByText("Fixture Home Moneyline",{exact:true}).waitFor();assert.equal(await priority.page.locator(".zd-owner-line-demo").count(),0);assert.equal(requests,prior)}finally{await priority.ctx.close()}
       console.log(`ok owner demo @${width}: ordinary owner fallback, real priority, failed source/guest/member deny, revocation fallback, simulated local Gambly handoff, no outbound/copy, no overflow`);
     }
+    // A non-wager owner proof must stay open through an unchanged, delayed same-session refresh.
+    // Both independently guarded reads are held, then released; true denial, real-line arrival,
+    // and an actual SDK cross-tab auth invalidation must remove the simulated dialog.
+    if(width===390){
+      let allowed=true,hold=false,lineBody={line:null};
+      let startLine,startOwner,releaseLine,releaseOwner;
+      const lineStarted=new Promise(r=>{startLine=r}),ownerStarted=new Promise(r=>{startOwner=r});
+      const lineGate=new Promise(r=>{releaseLine=r}),ownerGate=new Promise(r=>{releaseOwner=r});
+      const payload={enabled:true,demo:{matchup:"Sample City vs Example Bay",line:"Sample City Moneyline",price:"−110",book:"Mock sportsbook",reasoning:"Illustrative matchup context only; no real team, quote or recommendation.",research:"Fictional fixture; no live odds."}};
+      const fixed="2026-12-29T15:00:00Z",now=Date.parse(fixed),iso=n=>new Date(now+n).toISOString();
+      const {ctx,page}=await open(width,"/community",true,async ctx=>{
+        await ctx.route("**/api/zone/line-of-day",async route=>{if(hold){startLine();await lineGate}return route.fulfill({json:lineBody})});
+        await ctx.route("**/api/consumer/owner-line-demo",async route=>{if(hold){startOwner();await ownerGate}return route.fulfill({status:allowed?200:404,json:allowed?payload:{enabled:false}})});
+      },fixed);
+      try{
+        const card=page.locator(".zd-owner-line-demo"),modal=page.getByRole("dialog",{name:"Simulated Gambly handoff"});
+        await card.getByRole("button",{name:"Open with Gambly — simulated demo"}).click();await modal.waitFor();
+        hold=true;
+        const lineResponse=page.waitForResponse(r=>r.url().endsWith("/api/zone/line-of-day")&&r.status()===200);
+        const ownerResponse=page.waitForResponse(r=>r.url().endsWith("/api/consumer/owner-line-demo")&&r.status()===200);
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await Promise.race([Promise.all([lineStarted,ownerStarted]),new Promise((_,reject)=>setTimeout(()=>reject(Error("both routine refreshes must start")),10000))]);
+        assert.equal(await modal.isVisible(),true,"unchanged in-flight refresh retains open modal");
+        hold=false;releaseLine();releaseOwner();await Promise.all([lineResponse,ownerResponse]);
+        await modal.waitFor({state:"visible"});
+        assert.equal(await modal.getByRole("link").count(),0);
+        allowed=false;
+        const denied=page.waitForResponse(r=>r.url().endsWith("/api/consumer/owner-line-demo")&&r.status()===404);
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));await denied;
+        await modal.waitFor({state:"detached"});await page.locator(".zd-line-of-day").waitFor();
+        allowed=true;await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByRole("button",{name:"Open with Gambly — simulated demo"}).click();await modal.waitFor();
+        lineBody={line:{id:"fixture-real-arrives",sport:"nhl",eventId:"fixture-event",matchup:"Fixture Away @ Fixture Home",market:"Moneyline",selectionLabel:"Fixture Home",side:"home",threshold:null,americanPrice:-115,book:"FanDuel",quotedAt:iso(-60000),expiresAt:iso(60000),startAt:iso(3600000),reasoning:"Synthetic qualified route result.",gamblyText:"NHL: Fixture Home moneyline (Fixture Away @ Fixture Home, Dec 29, 2026 ET)"}};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await page.locator(".zd-line-of-day").getByText("Fixture Home Moneyline",{exact:true}).waitFor();await modal.waitFor({state:"detached"});
+        lineBody={line:null};await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByRole("button",{name:"Open with Gambly — simulated demo"}).click();await modal.waitFor();
+        // A cross-tab SDK sign-out, not a query flag, immediately invalidates the local owner proof.
+        await page.evaluate(()=>{localStorage.removeItem("sb-127-auth-token");const channel=new BroadcastChannel("sb-127-auth-token");channel.postMessage({event:"SIGNED_OUT",session:null});channel.close()});
+        await modal.waitFor({state:"detached"});await page.getByRole("heading",{name:"Join the conversation"}).waitFor();
+        console.log("ok owner demo unchanged delayed refresh keeps modal, denial/real line/sign-out remove it");
+      }finally{releaseLine();releaseOwner();await ctx.close()}
+    }
     // Single current line from server: exact side, current price, and a real existing Gambly
     // 21+ copy dialog. No external navigation, actual account, real event or wager in the fixture.
     {
