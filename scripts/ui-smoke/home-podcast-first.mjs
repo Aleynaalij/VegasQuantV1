@@ -289,7 +289,13 @@ try {
       assert.equal(await tbd.locator(".hp-price").count(),0);
       assert.match(await tbd.innerText(),/Time not confirmed/i);
       await boardSearch.fill("Lightning");
+      // Mike, Dec 29: a price never expires before tip-off; it changes when the line moves.
       await page.clock.setFixedTime(new Date(boardClock+120000));
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(1500);
+      assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/,`${who}: the last price stays after its quote window`);
+      // At tip-off (start is 30 minutes after the board clock) the pregame price leaves.
+      await page.clock.setFixedTime(new Date(boardClock+31*60000));
       await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
       await upcoming.locator(".hp-price").waitFor({state:"hidden",timeout:20000});
       await boardSearch.fill("");
