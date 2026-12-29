@@ -191,10 +191,10 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
     return (
       <section className="zd-card zd-bet zd-pass" aria-labelledby="zd-bet-title">
         <div className="zd-card-top">
-          <h2 id="zd-bet-title">Bet of the Day</h2>
+          <h2 id="zd-bet-title">Line of the Day</h2>
           <span className="zd-pass-tag">Pass</span>
         </div>
-        <p>No research card is approved as today&rsquo;s Bet of the Day. A pass is a valid decision.</p>
+        <p>No research card is approved as today&rsquo;s Line of the Day. A pass is a valid decision.</p>
       </section>
     );
   const seen = etTime(pick.observedAt);
@@ -206,7 +206,7 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
             <Star size={11} aria-hidden="true" /> Verified pick
           </span>
         )}
-        <h2 id="zd-bet-title">Bet of the Day</h2>
+        <h2 id="zd-bet-title">Line of the Day</h2>
       </div>
       <p className="zd-bet-matchup">{pick.matchup}</p>
       <p className="zd-bet-line">
