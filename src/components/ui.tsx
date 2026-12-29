@@ -245,6 +245,8 @@ export function Shell({
           {deskSearch}
           <div className="top-actions">
             {/* Let's Sweat left the header (Mike, Dec 28). */}
+            {/* The Zone puts its Daily Cards button here, as in the owner's mockup. */}
+            {active === "community" && <span id="vq-zone-topbar-slot" className="zone-topbar-slot" />}
             <InstallApp />
             <UpdateInbox />
             <span className="desktop">Research desk</span>

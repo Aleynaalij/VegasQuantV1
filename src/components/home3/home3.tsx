@@ -81,6 +81,7 @@ export type Home3Props = {
   zoneHref?: string;
   burgundyPreview?: boolean;
   clip?: PodcastClip | null;
+  clips?: readonly PodcastClip[];
 } & (
   | { schedule: Promise<Schedule>; nflGames?: never; nflUnavailable?: never }
   | { schedule?: never; nflGames: Game[]; nflUnavailable?: boolean }
@@ -1748,6 +1749,7 @@ export type Home3ViewProps = {
   scoreTimes?: Partial<Record<Sport, number>>;
   /** Today's approved podcast clip; null until one is bound, and the hero is then absent. */
   clip?: PodcastClip | null;
+  clips?: readonly PodcastClip[];
 };
 
 /**
@@ -1769,6 +1771,7 @@ export function Home3View({
   scoreTimes = {},
   prices,
   clip = null,
+  clips,
 }: Home3ViewProps) {
   // Rails filter on the later of the page clock and when the edge rows were last rebuilt.
   const clock = Math.max(now, edges.now);
@@ -1826,7 +1829,7 @@ export function Home3View({
     return (
       <div className="h3-layout hp-layout">
         <div className="home3 hr hp">
-          <PodcastHero clip={clip} />
+          <PodcastHero clip={clip} clips={clips} />
           <div className="hr-board">
             <Board
               prices={prices}
@@ -1901,6 +1904,7 @@ export default function Home3({
   zoneHref = "/community",
   burgundyPreview = false,
   clip = null,
+  clips,
 }: Home3Props) {
   // The owner preview also accepts an already-read schedule.
   const schedule = useMemo(
@@ -1959,6 +1963,7 @@ export default function Home3({
       name={name}
       burgundyPreview={burgundyPreview}
       clip={clip}
+      clips={clips}
       scoreTimes={retrievedAt}
       rows={rows}
       edges={edges}
