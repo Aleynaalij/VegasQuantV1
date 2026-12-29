@@ -2,6 +2,15 @@ import { recoveryDesk } from "./sports";
 import { isZoneSport, zoneSportKeys, zoneSportLabel, type ZoneSport } from "./zone-sports";
 import type { ResearchPin } from "./zone-sheet-pins";
 
+/** The legacy builder shortcut is navigation, not a Dealer publication. */
+export function isDailyDeskShortcut(pin: ResearchPin): boolean {
+  return pin.href === "/nhl?tab=cheat-sheet";
+}
+
+export function dailyPublicationPins(pins: readonly ResearchPin[]): ResearchPin[] {
+  return pins.filter(pin => !isDailyDeskShortcut(pin));
+}
+
 type DeskGroup = { label: string; href: string | null; pins: ResearchPin[] };
 
 function pinSport(pin: ResearchPin): ZoneSport | null {
