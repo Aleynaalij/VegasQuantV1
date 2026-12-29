@@ -37,7 +37,7 @@ create table public.games(id uuid primary key default gen_random_uuid(), sport t
 // Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
 await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);
-for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql", "20261229011757_zone_nfl_uncertain_schedule.sql"])
+for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql", "20261229011757_zone_nfl_uncertain_schedule.sql", "20261229012144_zone_nfl_playoff_weeks.sql"])
   await db.exec(fs.readFileSync(`supabase/migrations/${f}`, "utf8"));
 assert.deepEqual((await db.query("select name, schedule from cron.jobs order by name")).rows,
   [{ name: "zone-nfl-stats", schedule: "23 11 * * *" }, { name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
@@ -134,4 +134,25 @@ assert.equal(after.poll.result, "Avery Sample 281, Blake Fixture 244 pass yds");
 // A day with no eligible NFL game falls back to NBA (no NBA games here, so no poll at all).
 await db.exec(`delete from public.zone_poll_votes; delete from public.zone_polls; delete from public.games`);
 assert.equal((await cards(B)).poll, null);
-console.log("PASS zone NFL This or That: service-only import, leader draw with team codes, persisted kickoff closure, settle, late-load wait, bounded voids");
+
+// Playoffs: ESPN restarts weeks (1 Wild Card ... 5 Super Bowl); nflverse continues them (19 ... 22).
+const W18 = "00000000-0000-4000-8000-300000000018", WC = "00000000-0000-4000-8000-300000000019";
+await db.exec(`delete from public.zone_polls;
+ insert into public.games(id, sport, season, week, kickoff, away_abbreviation, home_abbreviation) values
+ ('${W18}', 'nfl', 2026, 18, now() - interval '9 days', 'HAR', 'SUM'),
+ ('${WC}', 'nfl', 2026, 1, '${new Date(clock.kick).toISOString()}', 'WSH', 'LAR'),
+ ('00000000-0000-4000-8000-300000000022', 'nfl', 2026, 5, now() + interval '30 days', 'HAR', 'SUM'),
+ ('00000000-0000-4000-8000-300000000004', 'nfl', 2026, 4, now() + interval '25 days', 'AFC', 'NFC'),
+ ('00000000-0000-4000-8000-300000000001', 'nfl', 2026, 1, now() - interval '120 days', 'HAR', 'SUM')`);
+assert.deepEqual((await db.query(`select week, private.zone_nfl_week(id) w from public.games order by kickoff`)).rows.map((r) => [r.week, r.w]),
+  [[1, 1], [18, 18], [1, 19], [4, 0], [5, 22]], "regular week 1 stays 1; Wild Card 19; Pro Bowl 0; Super Bowl 22");
+const wc = (await cards(B)).poll;
+assert.equal(wc.sport, "nfl", "Wild Card poll uses regular-season history");
+assert.deepEqual(wc.options.map((o) => o.name), ["Avery Sample", "Blake Fixture"]);
+await vote(B, wc.id, "b");
+await imp([{ ...row("00-avery", "Avery Sample", "WAS", "LA", 8, 199), week: 19, season_type: "POST", game_key: "2026_19_WAS_LA" },
+  { ...row("00-blake", "Blake Fixture", "LA", "WAS", 8, 305), week: 19, season_type: "POST", game_key: "2026_19_WAS_LA" }], "service_role");
+await db.exec(`update public.games set kickoff = now() - interval '4 hours' where id = '${WC}'`);
+await settle();
+assert.deepEqual(await poll(), { status: "closed", result: "b", result_note: "Avery Sample 199, Blake Fixture 305 pass yds" }, "settles from nflverse week 19");
+console.log("PASS zone NFL This or That: service-only import, leader draw with team codes, persisted kickoff closure, settle, late-load wait, bounded voids, playoff weeks");

@@ -15,6 +15,7 @@ on:
       - 'tests/zone-trivia-import.test.ts'
       - 'supabase/migrations/20261229011054_zone_nfl_this_or_that.sql'
       - 'supabase/migrations/20261229011757_zone_nfl_uncertain_schedule.sql'
+      - 'supabase/migrations/20261229012144_zone_nfl_playoff_weeks.sql'
       - 'src/lib/zone-nfl-stats.ts'
       - 'tests/zone-nfl-stats.test.ts'
       - 'tests/sql/zone-nfl-polls.mjs'
