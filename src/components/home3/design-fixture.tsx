@@ -138,7 +138,7 @@ export default function DesignHome({
   const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
   // Podcast hero states: no clip (the default until a real one is bound) or a synthetic test clip.
   // The synthetic media is served only by the UI smoke; elsewhere it fails to load and hides.
-  const [clipOn, setClipOn] = useState<boolean | "replacement">(false);
+  const [clipOn, setClipOn] = useState<boolean | "replacement" | "cobrand" | "playlist">(false);
   const rows: BoardRow[] = useMemo(() => {
     if (!burgundyPreview || phase === "live")
       return board(SCHEDULE, LIVE as never);
@@ -178,14 +178,14 @@ export default function DesignHome({
             ))}
           </div>
           <div role="group" aria-label="Podcast clip">
-            {([false, true, "replacement"] as const).map((value) => (
+            {([false, true, "replacement", "cobrand", "playlist"] as const).map((value) => (
               <button
                 key={String(value)}
                 type="button"
                 aria-pressed={clipOn === value}
                 onClick={() => setClipOn(value)}
               >
-                {value === "replacement" ? "replacement fixture" : value ? "synthetic clip" : "no clip"}
+                {value === "playlist" ? "playlist fixture" : value === "cobrand" ? "co-brand fixture" : value === "replacement" ? "replacement fixture" : value ? "synthetic clip" : "no clip"}
               </button>
             ))}
           </div>
@@ -196,15 +196,20 @@ export default function DesignHome({
         scoreTimes={{ nhl: NOW, ncaab: NOW }}
         now={NOW}
         dayLabel="Thu, Dec 3"
+        clips={clipOn === "playlist" ? [
+          { src:"/design-preview/fixtures/podcast-synthetic.webm", captionsSrc:"/design-preview/fixtures/podcast-synthetic.vtt", durationSec:8, title:"Hazie Thoughts × High Codes · NBA", show:"High Codes", creatorName:"Hazie Thoughts", burnedInCaptions:true, episodeHref:"https://www.youtube.com/@HazieThoughts", episodeLinkLabel:"More from Hazie Thoughts" },
+          { src:"/design-preview/fixtures/podcast-playlist-second.webm", durationSec:4, title:"Hazie Thoughts × High Codes · NFL", show:"High Codes", creatorName:"Hazie Thoughts", burnedInCaptions:true, episodeHref:"https://www.youtube.com/@HazieThoughts", episodeLinkLabel:"More from Hazie Thoughts" },
+        ] : undefined}
         clip={
-          clipOn
+          clipOn && clipOn !== "playlist"
             ? {
                 src: clipOn === "replacement" ? "/design-preview/fixtures/podcast-replacement.webm" : "/design-preview/fixtures/podcast-synthetic.webm",
                 captionsSrc: "/design-preview/fixtures/podcast-synthetic.vtt",
                 durationSec: 8,
-                title: "Synthetic test clip · not a real episode",
-                show: "Synthetic Show",
-                episodeHref: "#synthetic-episode",
+                title: clipOn === "cobrand" ? "Hazie Thoughts × High Codes · NBA" : "Synthetic test clip · not a real episode",
+                show: clipOn === "cobrand" ? "High Codes" : "Synthetic Show",
+                ...(clipOn === "cobrand" ? { creatorName:"Hazie Thoughts", burnedInCaptions:true, episodeLinkLabel:"More from Hazie Thoughts" } : {}),
+                episodeHref: clipOn === "cobrand" ? "https://www.youtube.com/@HazieThoughts" : "#synthetic-episode",
               }
             : null
         }

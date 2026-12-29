@@ -92,10 +92,19 @@ try {
       // Owner's live iPhone regression: the actual portal must be below the shell header,
       // before Line of the Day, and leave the visible brand, bell and account independently usable.
       const header = page.locator(".topbar");
-      const brand = header.locator(width < 600 ? ".mobile-brand" : ".breadcrumb");
+      // The burgundy glass header renders the mobile-brand link at every width.
+      const brand = header.locator(".mobile-brand:visible");
       const bell = header.locator(".update-bell");
       const account = header.locator(".top-profile");
       await Promise.all([brand.waitFor(), bell.waitFor(), account.waitFor()]);
+      assert.equal(await brand.count(), 1, `${who}: visible header wordmark`);
+      assert.equal(await brand.getAttribute("href"), "/", `${who}: brand links Home`);
+      assert.match(await brand.innerText(), /VEGAS QUANT/i);
+      assert.ok(await brand.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return r.width > 0 && r.height > 0 && el.contains(hit);
+      }), `${who}: brand has unobstructed hit target`);
       const [headBox, brandBox, bellBox, acctBox, buttonBox, betBox] = await Promise.all(
         [header, brand, bell, account, trigger, bet].map(el => el.boundingBox()));
       assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: separate Daily Cards row`);

@@ -1,15 +1,18 @@
 import type { PodcastClip } from "@/components/home3/podcast-hero";
 
 /** Release-only, non-public environment. Called by the server Home route, never by a client.
- * Only the approved public location is pinned; no credentials, receipts or assets are committed. A single explicitly activated clip
- * is selected; expiry is a display guard, not a storage revocation mechanism. */
+ * Only the approved public location is pinned; no credentials, receipts or assets are committed.
+ * The owner may enable the exact two-clip playlist; expiry is a display guard, not storage revocation. */
 type Env = Readonly<Record<string, string | undefined>>;
 const clips = {
-  nba: { durationSec: 26.8, title: "Hazie Thoughts · NBA", burnedInCaptions: true },
-  nfl: { durationSec: 18, title: "Hazie Thoughts · NFL", burnedInCaptions: false },
+  nba: { durationSec: 26.8, title: "Hazie Thoughts × High Codes · NBA", burnedInCaptions: true },
+  nfl: { durationSec: 18, title: "Hazie Thoughts × High Codes · NFL", burnedInCaptions: false },
 } as const;
 const ASSET_BASE = "https://uowearboulykfcwnuirn.supabase.co/storage/v1/object/public/vq-podcast/";
-const filenames = { nba: "hazie-nba-f4e4cc96", nfl: "hazie-nfl-b583cc41" } as const;
+const filenames = {
+  nba: ["hazie-nba-f4e4cc96", "hazie-nba-6e63b5a6"],
+  nfl: ["hazie-nfl-b583cc41", "hazie-nfl-fe5ddaaa"],
+} as const;
 const channel = "https://www.youtube.com/@HazieThoughts";
 function exactTimestamp(value: string | undefined) {
   if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) return NaN;
@@ -40,12 +43,14 @@ export function currentHomePodcast(env: Env, now = Date.now()): PodcastClip | nu
   const start = exactTimestamp(env.VQ_HOME_PODCAST_APPROVED_AT);
   const expiry = exactTimestamp(env.VQ_HOME_PODCAST_EXPIRES_AT);
   if (!Number.isFinite(now) || !Number.isFinite(start) || !Number.isFinite(expiry) ||
-      start > now || expiry <= now || expiry <= start) return null;
+      start > now || expiry <= now || expiry <= start || expiry - start > 7 * 24 * 60 * 60 * 1000) return null;
   const prefix = key === "nba" ? "NBA" : "NFL";
   const base = env.VQ_HOME_PODCAST_ASSET_BASE;
   if (base !== ASSET_BASE) return null;
-  const expected = ASSET_BASE + filenames[key];
   const src = approvedAsset(base, env[`VQ_HOME_PODCAST_${prefix}_MEDIA`], "mp4");
+  const basename = filenames[key].find(name => src === ASSET_BASE + name + ".mp4");
+  if (!basename || !src) return null;
+  const expected = ASSET_BASE + basename;
   const captionsRaw = env[`VQ_HOME_PODCAST_${prefix}_CAPTIONS`];
   const captions = approvedAsset(base, captionsRaw, "vtt");
   const posterRaw = env[`VQ_HOME_PODCAST_${prefix}_POSTER`];
@@ -55,6 +60,16 @@ export function currentHomePodcast(env: Env, now = Date.now()): PodcastClip | nu
   // Captions may be omitted only for an independently verified burned-in asset.
   if (src !== expected + ".mp4" || (posterRaw && poster !== expected + ".jpg") || (captionsRaw && captions !== expected + ".vtt") || (!meta.burnedInCaptions && !captions)) return null;
   return { ...meta, src, ...(captions ? { captionsSrc: captions } : {}), ...(poster ? { poster } : {}),
-    show: "Hazie Thoughts", creatorName: "Hazie Thoughts", episodeHref: channel,
+    show: "High Codes", creatorName: "Hazie Thoughts", episodeHref: channel,
     episodeLinkLabel: "More from Hazie Thoughts" };
+}
+
+/** The same bounded receipt window applies to both clips. No automatic cycling,
+ * no arbitrary list and no fall-through if the selected first clip is unavailable. */
+export function currentHomePodcastList(env: Env, now = Date.now()): PodcastClip[] {
+  const first = currentHomePodcast(env, now);
+  if (!first) return [];
+  if (env.VQ_HOME_PODCAST_PLAYLIST !== "1" || env.VQ_HOME_PODCAST_ACTIVE !== "nba") return [first];
+  const second = currentHomePodcast({ ...env, VQ_HOME_PODCAST_ACTIVE: "nfl" }, now);
+  return second ? [first, second] : [first];
 }
