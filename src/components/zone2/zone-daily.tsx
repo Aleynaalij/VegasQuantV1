@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
-import type { ResearchPin } from "@/lib/zone-sheet-pins";
+import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
 import "./zone-daily.css";
 import { dailyDeskGroups } from "@/lib/zone-daily-desks";
 
@@ -88,10 +88,11 @@ const initials = (name: string) =>
 
 /* ---------- Header + Daily Cards sheet ---------- */
 
-export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
+export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; cards: ResearchPinsState }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const groups = dailyDeskGroups(pins || []);
+  const { pins, status } = cards;
+  const groups = dailyDeskGroups(canNavigate ? pins : []);
   const close = () => {
     dialog.current?.close();
     trigger.current?.focus();
@@ -102,7 +103,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
       <div className="zd-eyebrow">
         <h1>The Zone</h1> <span aria-hidden="true">·</span> Daily sports conversation &amp; picks
       </div>
-      {pins !== null && (
+      {canNavigate && (
         <>
         <button
           ref={trigger}
@@ -133,7 +134,13 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           </button>
         </div>
         <div className="zd-sheet-body">
-          {pins.length === 0 && (
+          {status === "loading" ? (
+            <p className="zd-quiet" role="status">Loading daily cards… Sports desks are available.</p>
+          ) : status === "unavailable" ? (
+            <p className="zd-quiet" role="status">{pins.length
+              ? "Some daily cards could not load. Showing available cards."
+              : "Daily cards could not load. Sports desks are available."}</p>
+          ) : pins.length === 0 && (
             <p className="zd-quiet">No daily cards have been published yet today.</p>
           )}
           {groups.map(({ label, href, pins: list }) => (

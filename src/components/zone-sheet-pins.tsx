@@ -4,22 +4,27 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { PublicationPost } from "@/lib/zone-publication-card";
-import { todaysResearchPins, type ResearchPin, type ZonePinSport } from "@/lib/zone-sheet-pins";
+import { researchPinsReadState, type ResearchPinsState, type ResearchPin, type ZonePinSport } from "@/lib/zone-sheet-pins";
 import "./zone-sheet-pins.css";
 
-/** Today's verified research cards for this member and sport; null until read (or signed out). */
-export function useResearchPins(uid: string | null, sport: ZonePinSport): ResearchPin[] | null {
-  const [snapshot, setSnapshot] = useState<{ uid: string; sport: ZonePinSport; pins: ResearchPin[] } | null>(null);
+const pending: ResearchPinsState = { status: "loading", pins: [] };
+
+/** Today's verified cards, with a distinct failure state and account-scoped snapshot. */
+export function useResearchPinsState(uid: string | null, sport: ZonePinSport): ResearchPinsState {
+  const [snapshot, setSnapshot] = useState<{ uid: string; sport: ZonePinSport; value: ResearchPinsState } | null>(null);
   useEffect(() => {
-    if (!uid) return;
+    if (!uid) {
+      setSnapshot(null);
+      return;
+    }
     let live = true;
     let request = 0;
-    const read = async (p_sport: "nba" | "nhl") => {
+    const read = async (p_sport: "nba" | "nhl"): Promise<PublicationPost[] | null> => {
       try {
         const { data, error } = await supabase.rpc("community_dealer_feed", { p_sport, p_limit: 60 });
-        return error ? [] : ((data || []) as PublicationPost[]);
+        return error || !Array.isArray(data) ? null : data as PublicationPost[];
       } catch {
-        return [];
+        return null;
       }
     };
     const load = async () => {
@@ -29,7 +34,7 @@ export function useResearchPins(uid: string | null, sport: ZonePinSport): Resear
         sport === "nba" ? [] : read("nhl"),
       ]);
       if (live && current === request) {
-        setSnapshot({ uid, sport, pins: todaysResearchPins(nba, nhl, sport) });
+        setSnapshot({ uid, sport, value: researchPinsReadState(nba, nhl, sport) });
       }
     };
     void load();
@@ -42,7 +47,13 @@ export function useResearchPins(uid: string | null, sport: ZonePinSport): Resear
     };
   }, [uid, sport]);
 
-  return uid && snapshot?.uid === uid && snapshot.sport === sport ? snapshot.pins : null;
+  return uid && snapshot?.uid === uid && snapshot.sport === sport ? snapshot.value : pending;
+}
+
+/** Legacy pinned strip still receives only available pins (no second read). */
+export function useResearchPins(uid: string | null, sport: ZonePinSport): ResearchPin[] | null {
+  const state = useResearchPinsState(uid, sport);
+  return state.status === "loading" ? null : state.pins;
 }
 
 export default function ZoneSheetPins({ uid, sport }: { uid: string | null; sport: ZonePinSport }) {

@@ -54,7 +54,7 @@ import { weeklyCardRef } from "@/lib/nfl-weekly-cards";
 import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
-import { useResearchPins } from "./zone-sheet-pins";
+import { useResearchPinsState } from "./zone-sheet-pins";
 import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader } from "./zone2/zone-daily";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
@@ -1624,7 +1624,8 @@ zoneSports.length > 1 ? (
     <Avatar name={name} avatar={avatar} />
   );
   // The Zone's Daily Cards sheet lists every research card published today, whatever the filter.
-  const dailyPins = useResearchPins(zone2 ? uid : null, "all");
+  const dailyUid = zone2 && authReady && socialReady ? uid : null;
+  const dailyCards = useResearchPinsState(dailyUid, "all");
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
@@ -1632,7 +1633,7 @@ zoneSports.length > 1 ? (
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
         {zone2 ? (
           // Daily Cards appear for signed-in members only: the research feed is member-gated.
-          <ZoneDailyHeader pins={uid ? dailyPins : null} />
+          <ZoneDailyHeader key={dailyUid ?? "guest"} canNavigate={!!dailyUid} cards={dailyCards} />
         ) : (
           <header className="zone-head">
             <h1>The Zone</h1>

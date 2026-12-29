@@ -24,7 +24,7 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, member) {
+async function open(width, path, member, configure) {
   const phone = width < 600;
   const ctx = await browser.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
@@ -37,6 +37,7 @@ async function open(width, path, member) {
     const url = new URL(route.request().url());
     return url.origin === new URL(base).origin || url.hostname === "127.0.0.1" ? route.continue() : route.abort();
   });
+  if (configure) await configure(ctx);
   const page = await ctx.newPage();
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
@@ -92,6 +93,7 @@ try {
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
       assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus stays in the sheet`);
+      await sheet.getByRole("link", { name: /NHL Cheat Sheet/ }).waitFor({ timeout: 60000 });
       assert.match(await sheet.innerText(), /NHL Cheat Sheet/);
       await assertDeskLinks(sheet, who);
       const box = await sheet.boundingBox();
@@ -121,6 +123,56 @@ try {
       assert.equal(await page.locator(".zd-card").count(), 0, `${who}: no daily cards`);
       console.log(`ok ${who}: join panel only`);
       await ctx.close();
+    }
+    // 1c. Actual member Zone, delayed then failed Dealer requests. Desks are not cards.
+    {
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      let started = 0;
+      let recover = false;
+      const { ctx, page } = await open(width, "/community", true, async ctx => {
+        await ctx.route("**/rest/v1/rpc/community_dealer_feed*", async route => {
+          if (route.request().method() !== "POST") return route.fallback();
+          const body = route.request().postDataJSON();
+          if (body?.p_limit !== 60 || !["nba", "nhl"].includes(body?.p_sport)) {
+            return route.fallback();
+          }
+          started++;
+          await pending;
+          if (recover) return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, json: [] });
+          return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, json: { code: "fixture", message: "fixture unavailable" } });
+        });
+      });
+      const who = `/community pending/error @${width}`;
+      try {
+        const trigger = page.getByRole("button", { name: /Daily Cards/ });
+        await trigger.waitFor({ timeout: 60000 });
+        await trigger.click();
+        const sheet = page.getByRole("dialog", { name: "Daily Cards" });
+        await sheet.getByRole("status").filter({ hasText: "Loading daily cards" }).waitFor();
+        await assertDeskLinks(sheet, who);
+        assert.equal(await sheet.locator("li").count(), 0, `${who}: no pending cards`);
+        assert.equal(await trigger.locator("small").count(), 0, `${who}: no pending count`);
+        for (let i = 0; i < 100 && !started; i++) await new Promise(resolve => setTimeout(resolve, 100));
+        assert.ok(started > 0, `${who}: actual Dealer request intercepted`);
+        release();
+        await sheet.getByRole("status").filter({ hasText: "Daily cards could not load" }).waitFor({ timeout: 60000 });
+        await assertDeskLinks(sheet, who);
+        assert.doesNotMatch(await sheet.innerText(), /No daily cards have been published/);
+        assert.equal(await sheet.locator("li").count(), 0, `${who}: no error cards`);
+        assert.equal(await trigger.locator("small").count(), 0, `${who}: no error count`);
+        recover = true;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await sheet.getByRole("link", { name: /NHL Cheat Sheet/ }).waitFor({ timeout: 60000 });
+        assert.equal(await sheet.getByRole("status").count(), 0, `${who}: recover clears error`);
+        await assertDeskLinks(sheet, who);
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "hidden" });
+        console.log(`ok ${who}: real delayed, failed and recovered requests preserve seven links`);
+      } finally {
+        release();
+        await ctx.close();
+      }
     }
     // 2. Fixture states.
     {
