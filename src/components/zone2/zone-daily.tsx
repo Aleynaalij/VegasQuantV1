@@ -7,6 +7,7 @@ import TeamBadge from "@/components/team-badge";
 import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
 import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
+import "./zone-trivia-feedback.css";
 import { dailyDeskGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
 
 /*
@@ -273,27 +274,46 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
 
 /* ---------- Trivia ---------- */
 
-export function TriviaCard({
+// A different question is a different mounted card: no previous reveal, pending request, or animation.
+export function TriviaCard(props: { trivia: Trivia | null; onAnswer?: (id: string, choice: number) => Promise<Trivia>; now?: number }) {
+  return props.trivia ? <TriviaCardSession key={props.trivia.id} {...props} trivia={props.trivia} /> : null;
+}
+
+function TriviaCardSession({
   trivia,
   onAnswer,
+  now = Date.now(),
 }: {
-  trivia: Trivia | null;
+  trivia: Trivia;
   onAnswer?: (id: string, choice: number) => Promise<Trivia>;
+  now?: number;
 }) {
   const [state, setState] = useState(trivia);
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState(false);
+  // Animate only an answer given just now; a card that loads already answered shows the colours still.
+  const [fresh, setFresh] = useState(false);
   useEffect(() => setState(trivia), [trivia]);
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(false), 2600);
+    return () => clearTimeout(timer);
+  }, [fresh]);
   // Two (true/false) to four choices.
   if (!state || state.choices.length < 2 || state.choices.length > 4) return null;
   const done = state.answered;
+  const right = !!done && done.choice === done.correct;
+  const closed = !!state.closesAt && !(Date.parse(state.closesAt) > now);
   const closes = state.closesAt ? etTime(state.closesAt) : null;
   const answer = async (choice: number) => {
-    if (!onAnswer || done || pending !== null) return;
+    if (!onAnswer || done || pending !== null || (state.closesAt && !(Date.parse(state.closesAt) > Date.now()))) return;
     setPending(choice);
     setError(false);
     try {
-      setState(await onAnswer(state.id, choice));
+      const next = await onAnswer(state.id, choice);
+      if (next.id !== state.id || !next.answered) throw new Error("Answer state does not match question");
+      setState(next);
+      setFresh(true);
     } catch {
       setError(true);
     } finally {
@@ -301,7 +321,12 @@ export function TriviaCard({
     }
   };
   return (
-    <section className="zd-card zd-trivia" aria-labelledby="zd-trivia-title">
+    <section
+      className="zd-card zd-trivia"
+      aria-labelledby="zd-trivia-title"
+      data-result={done ? (right ? "right" : "wrong") : undefined}
+      data-fresh={done && fresh ? true : undefined}
+    >
       <div className="zd-card-top">
         <h2 id="zd-trivia-title">
           <Brain size={14} aria-hidden="true" className="zd-ico-trivia" /> Sports Trivia{" "}
@@ -314,23 +339,26 @@ export function TriviaCard({
           <button
             key={i}
             type="button"
-            disabled={!!done || pending !== null || !onAnswer}
+            disabled={!!done || closed || pending !== null || !onAnswer}
             aria-pressed={done ? done.choice === i : pending === i}
             data-answer={done && done.correct === i ? true : undefined}
+            data-miss={done && done.choice === i && !right ? true : undefined}
             onClick={() => void answer(i)}
           >
+            {done && done.correct === i && <Check size={15} strokeWidth={3} aria-hidden="true" />}
+            {done && done.choice === i && !right && <X size={15} strokeWidth={3} aria-hidden="true" />}
             {c}
           </button>
         ))}
       </div>
       {error && (
         <p className="zd-error" role="alert">
-          Your answer didn&rsquo;t save. Nothing was recorded; try again.
+          Couldn&rsquo;t confirm your answer. Refresh or try again.
         </p>
       )}
       {!done && !error && (
         <p className="zd-meta zd-foot">
-          <span>Vote to reveal{closes ? ` · Closes ${closes}` : ""}</span>
+          <span>{closed ? "Answering is closed" : `Vote to reveal${closes ? ` · Closes ${closes}` : ""}`}</span>
           {state.credit && (
             <a className="zd-credit" href={state.credit.href} target="_blank" rel="noopener noreferrer nofollow">
               {state.credit.label}
@@ -338,8 +366,21 @@ export function TriviaCard({
           )}
         </p>
       )}
+      {done && right && fresh && (
+        // Gold and green sparks for a right answer; decoration only.
+        <span className="zd-burst" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}
+        </span>
+      )}
       {done && (
         <div className="zd-reveal" role="status">
+          <p className="zd-verdict">
+            {right ? (
+              <><b>You got it!</b> Come back tomorrow to keep it going.</>
+            ) : (
+              <><b>Not quite.</b> The marked answer was right. New question tomorrow.</>
+            )}
+          </p>
           <p>
             Your answer: <b>{state.choices[done.choice]}</b>
             {" · "}Answer: <b>{state.choices[done.correct]}</b>
@@ -358,12 +399,16 @@ export function TriviaCard({
 
 /* ---------- This or That ---------- */
 
-export function ThisOrThatCard({
+export function ThisOrThatCard(props: { poll: ThisOrThat | null; onVote?: (id: string, option: string) => Promise<ThisOrThat>; now?: number }) {
+  return props.poll ? <ThisOrThatCardSession key={props.poll.id} {...props} poll={props.poll} /> : null;
+}
+
+function ThisOrThatCardSession({
   poll,
   onVote,
   now = Date.now(),
 }: {
-  poll: ThisOrThat | null;
+  poll: ThisOrThat;
   onVote?: (id: string, option: string) => Promise<ThisOrThat>;
   now?: number;
 }) {
@@ -383,11 +428,13 @@ export function ThisOrThatCard({
   const reveal = !!counts && (!!state.mine || closed);
   const closes = etTime(state.closesAt);
   const vote = async (option: string) => {
-    if (!canVote || pending) return;
+    if (!canVote || pending || !(Date.parse(state.closesAt) > Date.now())) return;
     setPending(option);
     setError(false);
     try {
-      setState(await onVote!(state.id, option));
+      const next = await onVote!(state.id, option);
+      if (next.id !== state.id) throw new Error("Vote state does not match poll");
+      setState(next);
     } catch {
       setError(true);
     } finally {
@@ -460,7 +507,7 @@ export function ThisOrThatCard({
       </div>
       {error && (
         <p className="zd-error" role="alert">
-          Your vote didn&rsquo;t save. Nothing was counted; try again.
+          Couldn&rsquo;t confirm your vote. Refresh or try again.
         </p>
       )}
       {/* The vs marker sits between the two choices on wider phones. */}
