@@ -140,28 +140,12 @@ export default function PublicOverview({
             Unlock matchup analysis, fair lines, market updates, official picks,
             and the permanent decision history.
           </p>
-          <div className="pass-grid">
-            <div>
-              <strong>$20</strong>
-              <h3>Full 2026 season</h3>
-              <p>Remaining regular season, playoffs, and Super Bowl.</p>
-            </div>
-            <div>
-              <strong>$5 / month</strong>
-              <h3>Monthly access</h3>
-              <p>
-                Full research access. Renews monthly until canceled. Cancel in
-                Account.
-              </p>
-            </div>
-          </div>
-          <Link href="/membership" className="primary">
-            View membership options →
+          <Link href="/membership?signup=1" className="primary">
+            Create a free account →
           </Link>
           <p className="muted">
-            Season pass: one payment, no automatic renewal. Monthly: $5 per
-            month until canceled. Membership pays for sports analysis and
-            tracking.
+            No card required to sign up.{" "}
+            <Link href="/membership">See current plans and pricing →</Link>
           </p>
         </section>
       </details>

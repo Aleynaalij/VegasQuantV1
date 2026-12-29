@@ -1,25 +1,35 @@
-import Stripe from "stripe";
-import { serviceDb } from "./billing-server";
+import type Stripe from "stripe";
+import type { serviceDb } from "./billing-server";
+
+export type SubscriptionSyncDb = Pick<ReturnType<typeof serviceDb>, "rpc">;
 const idOf = (v: string | { id: string } | null | undefined) =>
   typeof v === "string" ? v : v?.id;
 export async function syncSubscription(
   stripe: Stripe,
   id: string,
   event: Stripe.Event,
+  db: SubscriptionSyncDb,
   invoiceId?: string,
 ) {
   const sub = await stripe.subscriptions.retrieve(id);
   if (!sub.metadata.order_id) return; // Other products on the owner's Stripe account.
-  const present = await serviceDb().rpc("billing_order_present", {
+  const order = await db.rpc("billing_monthly_order_amount", {
     p_order: sub.metadata.order_id,
   });
-  if (present.error) throw present.error;
-  if (!present.data) return; // A completed erasure must never recreate access from a late webhook.
+  if (order.error) throw order.error;
+  if (order.data === null) return; // A completed erasure must never recreate access from a late webhook.
+  const amount: unknown = order.data;
+  if (
+    typeof amount !== "number" ||
+    !Number.isSafeInteger(amount) ||
+    amount <= 0
+  )
+    throw Error("Invalid original order price");
   const item = sub.items.data[0];
   if (
     sub.items.data.length !== 1 ||
     item.quantity !== 1 ||
-    item.price.unit_amount !== 500 ||
+    item.price.unit_amount !== amount ||
     item.price.currency !== "usd" ||
     item.price.recurring?.interval !== "month" ||
     item.price.recurring.interval_count !== 1
@@ -46,7 +56,7 @@ export async function syncSubscription(
       throw Error("Invoice owner mismatch");
     if (
       inv.status === "paid" &&
-      inv.amount_paid === 500 &&
+      inv.amount_paid === amount &&
       inv.currency === "usd"
     ) {
       const line = inv.lines.data.find(
@@ -70,11 +80,11 @@ export async function syncSubscription(
         charge.disputed
       ) {
         // Insert no entitlement for an already refunded payment.
-        const result = await serviceDb().rpc("billing_subscription_sync", {
+        const result = await db.rpc("billing_subscription_sync", {
           p: payload,
         });
         if (result.error) throw result.error;
-        const revoked = await serviceDb().rpc("billing_subscription_block", {
+        const revoked = await db.rpc("billing_subscription_block", {
           p_id: sub.id,
           p_event: event.id,
           p_type: event.type,
@@ -90,7 +100,7 @@ export async function syncSubscription(
       });
     }
   }
-  const result = await serviceDb().rpc("billing_subscription_sync", {
+  const result = await db.rpc("billing_subscription_sync", {
     p: payload,
   });
   if (result.error) throw result.error;
