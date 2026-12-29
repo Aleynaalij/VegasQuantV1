@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -36,9 +37,9 @@ import {
   Copy,
   Gem,
   ImagePlus,
-  Layers,
   Heart,
   MessageCircle,
+  MessageSquare,
   MoreHorizontal,
   RefreshCw,
   Share2,
@@ -55,10 +56,11 @@ import { isPublicationCard } from "@/lib/zone-publication-card";
 import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import { useResearchPins } from "./zone-sheet-pins";
-import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader } from "./zone2/zone-daily";
+import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader, type BetOfDay, type ThisOrThat, type Trivia } from "./zone2/zone-daily";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
-import { dealerCard } from "@/lib/dealer-post";
+import { dealerCard, type DealerPost } from "@/lib/dealer-post";
+import { betOfTheDay } from "@/lib/zone-bet-of-day";
 import { useLaySlip } from "./lay-slip";
 import ZonePublicationCard from "./zone-publication-card";
 import ReactionPicker, {
@@ -836,7 +838,16 @@ function AuthorTag({
   );
 }
 
-export default function CommunityFeed({ experience = "legacy", basePath = "/community" }: { experience?: "legacy" | "zone2"; basePath?: string } = {}) {
+export default function CommunityFeed({
+  experience = "legacy",
+  basePath = "/community",
+  fixtureDaily,
+}: {
+  experience?: "legacy" | "zone2";
+  basePath?: string;
+  /** Local design review only (/design-preview/zone-live): fictional daily cards. */
+  fixtureDaily?: { pick: BetOfDay; trivia: Trivia; poll: ThisOrThat };
+} = {}) {
   const viewer = useViewerIdentity();
   const socialReady = !combinedViewer || viewer.capabilities.social;
   const zone2 = experience === "zone2";
@@ -854,14 +865,16 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   );
   // Historical post/comment and contributor-card links retain their exact destination.
   const routeDealer =
+    !zone2 &&
     !hasTargetPost &&
     !targetLay &&
     (routeView === "dealer" || routeView === "vip");
   // Follow left The Zone (Mike, Dec 28): an old ?view=following link opens the full feed.
   const routeFollowing = false;
   // Zone2 only: everyone's posts except the Dealer's publications.
-  const routeMembers =
-    zone2 && !hasTargetPost && !targetLay && routeView === "members";
+  // Zone2 (Mike, Dec 28): the feed is ONLY community discussion; TheDealer's cards live in the
+  // Daily Cards sheet. Exact post links still open that post.
+  const routeMembers = zone2 && !hasTargetPost && !targetLay;
   const targetComment = /^[0-9a-f-]{36}$/i.test(
     searchParams.get("comment") || "",
   )
@@ -965,6 +978,37 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   }, [uid, routePost, targetComment]);
   const [publisher, setPublisher] = useState<string>();
   const dealerPicks = useDealerPicks(rows, publisher);
+  const [dealerToday, setDealerToday] = useState<DealerPost[]>([]);
+  const botdPicks = useDealerPicks(zone2 ? dealerToday : [], publisher);
+  const botd = useMemo(
+    () => (zone2 ? betOfTheDay(dealerToday, publisher, botdPicks) : null),
+    [zone2, dealerToday, publisher, botdPicks],
+  );
+  // Today's trivia and This or That from the server (zone_daily_cards); null hides a card.
+  const [daily, setDaily] = useState<{ trivia: Trivia | null; poll: ThisOrThat | null }>({
+    trivia: null,
+    poll: null,
+  });
+  useEffect(() => {
+    if (!zone2 || !uid || fixtureDaily) return;
+    let live = true;
+    void supabase.rpc("zone_daily_cards").then(({ data, error }) => {
+      if (live && !error && data) setDaily(data as { trivia: Trivia | null; poll: ThisOrThat | null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [zone2, uid, fixtureDaily]);
+  const answerTrivia = useCallback(async (id: string, choice: number) => {
+    const { data, error } = await supabase.rpc("zone_trivia_answer", { p_day: id, p_choice: choice });
+    if (error || !data) throw error || new Error("No answer state");
+    return data as Trivia;
+  }, []);
+  const votePoll = useCallback(async (id: string, option: string) => {
+    const { data, error } = await supabase.rpc("zone_poll_vote", { p_poll: id, p_option: option });
+    if (error || !data) throw error || new Error("No poll state");
+    return data as ThisOrThat;
+  }, []);
   const slip = useLaySlip();
   const epoch = useRef(0);
   const sessionUid = useRef<string | null | undefined>(undefined);
@@ -1013,7 +1057,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
-    const [r, a, target, dealer] = await Promise.all([
+    const [r, a, target, identity, tonight] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
             p_sport: sport,
@@ -1028,9 +1072,13 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       targetPost && !dealerOnly
         ? supabase.rpc("community_post", { p_id: targetPost })
         : Promise.resolve({ data: null, error: null }),
-      // Use the server's Dealer identity in every view; a handle is not provenance.
+      // The server-configured Dealer identity (registry), independent of any posts or cards.
       !dealerOnly
-        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: 1 })
+        ? supabase.rpc("zone_dealer_identity")
+        : Promise.resolve({ data: null, error: null }),
+      // Tonight's NBA plays, the Bet of the Day pool; separate from the identity lookup above.
+      zone2
+        ? supabase.rpc("community_dealer_feed", { p_sport: "nba", p_limit: 30 })
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (n !== epoch.current) return;
@@ -1044,18 +1092,19 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
       );
       return;
     }
-    if (membersOnly && dealer.error) {
+    const dealerIdentity =
+      !identity.error && typeof identity.data === "string" && identity.data ? (identity.data as string) : undefined;
+    // Members view fails closed when the Dealer cannot be identified: it never shows unfiltered rows.
+    if (membersOnly && !dealerIdentity) {
       setFeedError("Member posts could not refresh. Please retry.");
       return;
     }
     setFeedError("");
     setFetched(((r.data || []) as Post[]).length);
-    setPublisher((dealerOnly ? r.data : dealer.data)?.[0]?.user_id);
-    const dealerId: string | undefined = membersOnly
-      ? (dealer.data as { user_id?: string }[] | null)?.[0]?.user_id
-      : undefined;
+    setPublisher(dealerOnly ? (r.data as { user_id?: string }[] | null)?.[0]?.user_id : dealerIdentity);
+    if (zone2) setDealerToday(tonight.error ? [] : ((tonight.data || []) as DealerPost[]));
     const posts: Post[] = ((r.data || []) as Post[]).filter(
-      (p) => !dealerId || p.user_id !== dealerId,
+      (p) => !membersOnly || p.user_id !== dealerIdentity,
     );
     if (targetPost && target.error) {
       setNotice("That post could not load. Please refresh to try again.");
@@ -1068,7 +1117,7 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
     setRows(posts);
     // Historical contributor cards still appear in the main feed.
     const [cards, faces, mine] = await Promise.all([
-      followingOnly || dealerOnly || (sport !== "all" && !isSport(sport))
+      zone2 || followingOnly || dealerOnly || (sport !== "all" && !isSport(sport))
         ? Promise.resolve({ data: [] as RubySlip[], error: null })
         : (sport === "all"
             ? supabase.from("ruby_cards").select("*")
@@ -1529,16 +1578,12 @@ export default function CommunityFeed({ experience = "legacy", basePath = "/comm
   // every filter remains keyboard reachable. Zone2 leads with them (Mike, Dec 9: no search box).
   const feedTabs = (
     <div className="zone-tabs" role={zone2 ? "group" : "tablist"} aria-label="Feed">
-      {(zone2
-        ? ([
-            ["All", !followingOnly && !dealerOnly && !membersOnly, "all"],
-            ["Dealer", dealerOnly, "dealer"],
-            ["Members", membersOnly, "members"],
-          ] as const)
-        : ([
-            ["For you", !followingOnly && !dealerOnly, "all"],
-            ["Dealer only", dealerOnly, "dealer"],
-          ] as const)
+      {/* Legacy Zone only: Zone2 has one community feed with no categories (Mike, Dec 28). */}
+      {(
+        [
+          ["For you", !followingOnly && !dealerOnly, "all"],
+          ["Dealer only", dealerOnly, "dealer"],
+        ] as const
       ).map(([label, on, view]) => (
         <button
           key={label}
@@ -1701,16 +1746,22 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
-            {/* Zone order (Mike/Elo, Dec 28): Bet of the Day, Trivia, This or That, the composer,
-                then the discussion with its filters. Daily Cards moved into the header sheet, so
+            {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, Trivia, This or That, the
+                composer, then the community discussion (no categories or filters). Daily Cards moved into the header sheet, so
                 the inline pinned-research strip is not repeated here. Each daily card renders
                 server state only; until it is bound, Bet of the Day reads PASS and the others
                 are absent. */}
             {zone2 && (
               <div className="zd-daily">
-                <BetOfDayCard pick={null} />
-                <TriviaCard trivia={null} />
-                <ThisOrThatCard poll={null} />
+                <BetOfDayCard pick={fixtureDaily?.pick ?? botd} />
+                <TriviaCard
+                  trivia={fixtureDaily?.trivia ?? daily.trivia}
+                  onAnswer={fixtureDaily ? undefined : answerTrivia}
+                />
+                <ThisOrThatCard
+                  poll={fixtureDaily?.poll ?? daily.poll}
+                  onVote={fixtureDaily ? undefined : votePoll}
+                />
               </div>
             )}
             <form className="zone-composer" onSubmit={post}>
@@ -1725,7 +1776,7 @@ zoneSports.length > 1 ? (
                     maxLength={2000}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder={zone2 ? "What’s your read?" : "Share a take, a lay or a photo…"}
+                    placeholder={zone2 ? "What’s your take?" : "Share a take, a lay or a photo…"}
                     rows={body ? 3 : 1}
                   />
                 </div>
@@ -1793,7 +1844,8 @@ zoneSports.length > 1 ? (
                       <span>Poll</span>
                     </button>
                   )}
-                  {zoneSports.length > 1 ? (
+                  {/* The Zone is one feed with no categories (owner's mockup), so no sport picker. */}
+                  {!zone2 && zoneSports.length > 1 ? (
                     <label className="zone-sport-pick">
                       <span className="sr-only">Post sport</span>
                       <select
@@ -1811,12 +1863,7 @@ zoneSports.length > 1 ? (
                       </select>
                     </label>
                   ) : null}
-                  {zone2 ? (
-                    <Link className="zone-icon-button" href="/parlays" title="My lays">
-                      <Layers size={20} aria-hidden="true" />
-                      <span>My lays</span>
-                    </Link>
-                  ) : (
+                  {!zone2 && (
                     <Link className="zone-profile-link" href="/membership">
                       Profile
                     </Link>
@@ -1835,7 +1882,7 @@ zoneSports.length > 1 ? (
                 )}
               </fieldset>
             </form>
-            {uid && <DealerBookmarks key={uid} uid={uid} />}
+            {uid && !zone2 && <DealerBookmarks key={uid} uid={uid} />}
             {/* The member's saved lays and lay in progress live on /parlays. */}
             {zone2 ? null : (
               <p style={{ margin: "4px 0 8px" }}>
@@ -1845,10 +1892,9 @@ zoneSports.length > 1 ? (
               </p>
             )}
             {zone2 ? (
-              <div className="zx-top">
-                {feedTabs}
-                {sportChips}
-              </div>
+              <h2 className="zd-feed-label">
+                <MessageSquare size={15} aria-hidden="true" /> The Feed · Community discussion
+              </h2>
             ) : (
               <>
                 {feedTabs}

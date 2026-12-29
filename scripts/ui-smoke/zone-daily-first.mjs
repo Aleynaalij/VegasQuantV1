@@ -66,9 +66,12 @@ try {
       assert.equal(await page.locator("a.zone-author").count(), 0, `${who}: no links to other members' profiles`);
       const order = await page.evaluate(() => {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
-        return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zx-top")];
+        return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zd-feed-label"), y(".zone-post")];
       });
-      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, filters (${order})`);
+      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
+      // Mike, Dec 28: ONLY community discussion, no categories or filters.
+      assert.equal(await page.locator(".zone-tabs, .zone-sports, .zx-top").count(), 0, `${who}: no feed categories or sport filters`);
+      assert.match(await page.locator(".zd-feed-label").innerText(), /The Feed · Community discussion/i);
       // Daily Cards sheet: open, focus inside, Escape closes, focus returns; the close button too.
       await trigger.click();
       const sheet = page.getByRole("dialog", { name: "Daily Cards" });
@@ -107,7 +110,7 @@ try {
       const who = `fixture @${width}`;
       const bet = page.locator(".zd-bet");
       await bet.waitFor({ timeout: 60000 });
-      assert.match(await bet.innerText(), /points[\s\S]*Fixture Guard over 24\.5[\s\S]*-112[\s\S]*Sample Book[\s\S]*Price seen/);
+      assert.match(await bet.innerText(), /Fixture Guard over 24\.5[\s\S]*-112[\s\S]*Sample Book[\s\S]*Seen [\s\S]*Pass when nothing qualifies/);
       assert.equal(await bet.locator(".zd-verified").count(), 0, `${who}: no Verified badge unless verified`);
       assert.match(await bet.getByRole("link", { name: /View Research/ }).getAttribute("href"), /#research$/);
       assert.doesNotMatch(await bet.innerText(), /tail|wager now|bet now/i);
@@ -130,14 +133,14 @@ try {
       await poll.locator(".zd-tot-option").nth(1).click();
       await poll.locator(".zd-tot-pct").first().waitFor();
       assert.deepEqual(await poll.locator(".zd-tot-pct").allInnerTexts(), ["58%", "42%"], `${who}: server split`);
-      assert.match(await poll.locator(".zd-tot-foot").innerText(), /12 votes · your pick is marked/);
+      assert.match(await poll.locator(".zd-tot-foot").innerText(), /12 votes cast/);
       assert.equal(await poll.locator('[data-mine]').innerText().then((t) => /Longname/.test(t)), true);
       // Poll states.
       const states = {
         closed: /Voting is closed|2,100 votes[\s\S]*Result: Fixture Guard/,
         canceled: /canceled, so the poll is closed/,
         unavailable: /reported unavailable, so voting is closed/,
-        tie: /100 votes · tied · your pick is marked/,
+        tie: /100 votes cast · tied/,
         zero: /No votes yet/,
       };
       for (const [state, text] of Object.entries(states)) {

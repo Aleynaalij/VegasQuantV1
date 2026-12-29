@@ -1,0 +1,31 @@
+name: Zone daily cards check
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261229002150_zone_daily_trivia_polls.sql'
+      - 'src/components/zone2/zone-daily.tsx'
+      - 'src/components/community-feed.tsx'
+      - 'tests/zone2.test.ts'
+      - 'tests/sql/zone-daily-cards.mjs'
+      - 'supabase/migrations/20261229002605_zone_trivia_import_rpc.sql'
+      - 'supabase/migrations/20261229004357_zone_daily_cards_hardening.sql'
+      - 'supabase/migrations/20261229005904_zone_daily_cards_closure.sql'
+      - 'supabase/migrations/20261229011732_zone_daily_cards_uncertain_schedule.sql'
+      - 'src/lib/zone-trivia-import.ts'
+      - 'tests/zone-trivia-import.test.ts'
+      - '.github/workflows/zone-daily-cards-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --import tsx --test tests/zone2.test.ts tests/zone-trivia-import.test.ts
+      - run: node tests/sql/zone-daily-cards.mjs

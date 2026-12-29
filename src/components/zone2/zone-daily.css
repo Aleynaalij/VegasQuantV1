@@ -553,3 +553,161 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
 html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions :is(button, summary) span {
   font-size: 12.5px !important;
 }
+
+/* "The Feed · Community discussion" label above the member posts (owner's mockup). */
+html[data-theme] body .zone-feed .zd-feed-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 10px;
+  color: var(--muted, #b9a9b0);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---- Owner's final mockup (Dec 28): compact cards, mono pick line, mockup footers. ---- */
+html[data-theme] body .zone-feed.zone2-experience {
+  .zd-daily { gap: 12px; }
+  .zd-card { gap: 7px; padding: 12px 14px 13px; }
+  .zd-bet-matchup { font-size: 14.5px !important; font-weight: 600; }
+  .zd-bet-line { gap: 2px 10px; align-items: baseline; }
+  .zd-bet-line b,
+  .zd-price {
+    font: 800 24px / 1.1 ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace !important;
+    letter-spacing: -0.01em;
+  }
+  .zd-bet-why { font-size: 13px !important; line-height: 1.4; }
+  .zd-caveat { font-size: 11.5px; }
+  .zd-bet-foot { flex-wrap: wrap; gap: 8px; align-items: center; }
+  .zd-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border: 1px solid rgb(212 162 76 / 45%);
+    border-radius: 999px;
+    background: rgb(212 162 76 / 12%);
+    color: var(--zd-gold) !important;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .zd-pass-rule { flex: 1 1 auto; color: var(--zd-muted) !important; font-size: 12px; font-style: italic; }
+  .zd-gold-link { min-height: 32px; margin-left: auto; padding: 0 12px; font-size: 13px; }
+  .zd-prompt { font-size: 15px !important; }
+  .zd-choices { gap: 8px; }
+  .zd-choices button { min-height: 34px; padding: 4px 10px; font-size: 13px !important; }
+  .zd-tot-option { min-height: 0; padding: 9px 10px 10px; gap: 7px; }
+  .zd-tot-name b { font-size: 15px; }
+  .zd-tot-name small { font-size: 11.5px; }
+  .zd-tot-face { flex: none; }
+}
+html[data-theme] body .zone-feed.zone2-experience {
+  .zd-tot-name { flex: 1 1 auto; min-width: 0; }
+  .zd-tot-title { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .zd-tot-title .zd-tot-pct { font-size: 15px; }
+  .zd-tot-name small { overflow: visible; white-space: normal; line-height: 1.25; }
+  .zd-bet-foot { flex-wrap: nowrap; gap: 6px; }
+  .zd-chip { min-height: 24px; padding: 0 8px; font-size: 11px; }
+  .zd-pass-rule { min-width: 0; font-size: 11px; }
+  .zd-gold-link { flex: none; min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+}
+@media (max-width: 359px) {
+  html[data-theme] body .zone-feed.zone2-experience .zd-bet-foot { flex-wrap: wrap; }
+}
+/* Measured from the owner's final mockup at its 430px phone width (Dec 28). */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience {
+  .zd-daily { gap: 11px; }
+  .zd-card { gap: 6px; padding: 11px 13px 12px; border-radius: 14px; }
+  .zd-card h2,
+  .zd-card h2 span { font-size: 10.5px !important; letter-spacing: 0.04em; }
+  .zd-verified { padding: 2px 7px; font-size: 10px; }
+  .zd-bet-matchup { font-size: 13px !important; }
+  .zd-bet-line b,
+  .zd-price { font-size: 21px !important; }
+  .zd-bet-line small { font-size: 10px; }
+  .zd-dot { font-size: 12px; }
+  .zd-bet-why { font-size: 11.5px !important; line-height: 1.4; }
+  .zd-caveat { font-size: 10px; }
+  .zd-chip { min-height: 24px; padding: 0 8px; font-size: 10.5px; }
+  .zd-pass-rule { font-size: 10.5px; }
+  .zd-gold-link { min-height: 26px; padding: 0 9px; border-radius: 7px; font-size: 11.5px; }
+  .zd-prompt { font-size: 13px !important; line-height: 1.3; }
+  .zd-choices { gap: 7px; }
+  .zd-choices button { min-height: 26px; padding: 2px 8px; font-size: 11.5px !important; }
+  .zd-meta { font-size: 10.5px; }
+  .zd-tot-options { gap: 10px; }
+  .zd-tot-option { gap: 5px; padding: 7px 9px 8px; border-radius: 9px; }
+  .zd-tot-name b { font-size: 13px; }
+  .zd-tot-name small { font-size: 10px; }
+  .zd-tot-title .zd-tot-pct { font-size: 13px; }
+  .zd-pass p { font-size: 11.5px; }
+}
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer {
+  padding: 10px 12px 9px !important;
+  textarea { min-height: 34px !important; padding: 7px 11px !important; font-size: 13px !important; }
+  .zone-composer-bar { justify-content: flex-start; }
+  .zone-composer-bar svg { width: 17px; height: 17px; }
+  .zone-post-button { min-height: 28px !important; margin-left: auto; padding: 0 12px !important; font-size: 12.5px !important; }
+}
+html[data-theme] body .zone-feed.zone2-experience .zd-feed-label { font-size: 11px; }
+/* Daily Cards sits in the top bar (mockup); the eyebrow below stays on one line. */
+html[data-theme] body .zone-topbar-slot:empty { display: none; }
+html[data-theme] body .zone-topbar-slot { display: inline-flex; align-items: center; }
+html[data-theme] body .zone-topbar-slot .zd-cards-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px !important;
+  padding: 0 10px;
+  border: 1px solid rgb(212 162 76 / 60%);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vq-gold, #e3b25c) !important;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  small { min-width: 16px; padding: 0 4px; border-radius: 999px; background: var(--vq-gold, #e3b25c); color: #1a0a10; font-size: 10px; }
+}
+@media (max-width: 520px) {
+  html[data-theme] body .shell.screen-community:has(.zone-topbar-slot .zd-cards-trigger) .install-trigger { display: none; }
+}
+html[data-theme] body .zone-feed.zone2-experience .zd-eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+/* Feed posts at the mockup's density. */
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post {
+  padding: 11px 13px !important;
+  .zone-post-head b, .zone-post-head strong { font-size: 13px !important; }
+  :is(h3, .zone-post-title) { font-size: 13px !important; line-height: 1.35; }
+  :is(p, .zone-post-body) { font-size: 12.5px !important; line-height: 1.4; }
+  :is(time, small) { font-size: 11px !important; }
+}
+html[data-theme] body .shell.screen-community .zone-topbar-slot { margin-left: 6px; }
+/* Narrow phones (≤ 400px): keep every line on one line, as on the mockup's phone. */
+@media (max-width: 400px) {
+  html[data-theme] body .shell.screen-community:has(.zone-topbar-slot .zd-cards-trigger) .mobile-brand-name { letter-spacing: 0.06em; font-size: 15px; }
+  html[data-theme] body .zone-topbar-slot .zd-cards-trigger { gap: 4px; padding: 0 8px; font-size: 11.5px; }
+  html[data-theme] body .zone-topbar-slot .zd-cards-trigger svg { display: none; }
+  html[data-theme] body .zone-feed.zone2-experience .zd-eyebrow { font-size: 10.5px; letter-spacing: 0.02em; }
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience {
+    .zd-prompt { font-size: 12.5px !important; }
+    .zd-pass-rule { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+}
+/* Slim composer (owner's mockup): one-line field, icon row tight beneath, no divider. */
+html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer {
+  padding: 9px 11px 8px !important;
+  .zone-composer-row { align-items: center; gap: 9px; }
+  .zone-avatar { width: 30px; height: 30px; padding: 0; }
+  textarea { min-height: 32px !important; padding: 6px 11px !important; line-height: 1.35; resize: none; }
+  textarea:placeholder-shown { height: 32px; }
+  .zone-composer-bar { min-height: 0; margin-top: 4px; padding: 0 0 0 39px !important; border-top: 0 !important; align-items: center; }
+  .zone-composer-bar input[type="file"] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+  .zone-composer-bar .zone-icon-button { min-height: 28px !important; padding: 0 6px !important; }
+  .zone-composer-bar svg { width: 16px; height: 16px; }
+  .zone-post-button { min-height: 26px !important; height: 26px; padding: 0 12px !important; border-radius: 7px !important; font-size: 12px !important; }
+}
+/* Trivia footer: rule left, source credit (CC BY-SA) right, one line. */
+.zd-foot:has(.zd-credit) { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.zd-foot .zd-credit { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 10.5px; color: #d8b45a; text-decoration: none; }
