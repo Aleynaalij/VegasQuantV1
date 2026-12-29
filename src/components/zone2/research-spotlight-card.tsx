@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import type { ResearchSpotlight } from "@/lib/zone-research-spotlight";
 
 const published = (iso: string) => new Intl.DateTimeFormat("en-US", {
   month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York",
 }).format(new Date(iso)) + " ET";
 
-/** Neutral, authorized research navigation. No sportsbook price, selection, Add, copy or wager. */
+/** Neutral, authorized research summary. No link into the Dealer feed: it filled The Zone with
+ *  Dealer posts (Mike, Dec 29); cards open from Daily Cards. No sportsbook price, selection, Add, copy or wager. */
 export default function ResearchSpotlightCard({ spotlight }: { spotlight: ResearchSpotlight | null }) {
   const entry = spotlight?.publication;
   const ready = spotlight?.status === "ready";
@@ -21,9 +21,6 @@ export default function ResearchSpotlightCard({ spotlight }: { spotlight: Resear
           <p className="zd-bet-matchup">{entry.today ? "Today’s publication" : "Recent publication · archive"}</p>
           <p className="zd-bet-why"><b>{entry.label}</b></p>
           <p className="zd-meta">Published {published(entry.publishedAt)}</p>
-          <Link className="zd-gold-link" href={entry.href} prefetch={false}>
-            Open original research <ArrowRight size={14} aria-hidden="true" />
-          </Link>
         </>
       ) : (
         <p className="zd-bet-why" role="status">

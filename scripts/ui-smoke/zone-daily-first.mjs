@@ -244,16 +244,29 @@ try {
       assert.equal(await overflow(page), false, `${who}: header does not cause overflow`);
       await page.screenshot({ path: `artifacts/ui-smoke/zone-daily-header-${width}.png` });
       // Daily Cards sheet: open, focus inside, Escape closes, focus returns; the close button too.
+      // Mike, Dec 29: opening Daily Cards must not change the page's layout underneath.
+      const layout = () => page.evaluate(() => JSON.stringify([scrollY, document.documentElement.scrollHeight,
+        ...[".zd-head", ".zd-bet", ".zone-composer", ".zd-feed-label"].map((s) => {
+          const r = document.querySelector(s)?.getBoundingClientRect();
+          return r ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)] : null;
+        })]));
+      await trigger.scrollIntoViewIfNeeded();
+      const before = await layout();
       await trigger.click();
       const sheet = page.getByRole("dialog", { name: "Daily Cards" });
       await sheet.waitFor();
+      assert.equal(await layout(), before, `${who}: opening Daily Cards leaves the page layout unchanged`);
       assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus moves into the sheet`);
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus stays in the sheet`);
+      // A native modal cycles its controls and the browser's own UI (document.body here), never the page.
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.press("Tab");
+        assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement) || document.activeElement === document.body), `${who}: focus stays in the sheet (Tab ${i + 1})`);
+      }
+      assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus wraps back into the sheet`);
       await sheet.getByRole("link", { name: /NHL Cheat Sheet/ }).waitFor({ timeout: 60000 });
       assert.match(await sheet.innerText(), /NHL Cheat Sheet/);
+      // The NBA builder sits beside NHL's (Mike, Dec 29).
+      assert.equal(await sheet.getByRole("link", { name: /NBA Cheat Sheet/ }).getAttribute("href"), "/nba?tab=cheat-sheet", `${who}: NBA cheat sheet builder`);
       await assertDeskLinks(sheet, who);
       const count = await sheet.locator("li").count();
       assert.equal(await trigger.locator("small").count(), count ? 1 : 0, `${who}: badge only for real cards`);
@@ -265,6 +278,7 @@ try {
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "hidden" });
       assert.equal(await trigger.evaluate((b) => b === document.activeElement), true, `${who}: focus returns to Daily Cards`);
+      assert.equal(await layout(), before, `${who}: closing Daily Cards leaves the page where it was`);
       await trigger.click();
       await sheet.getByRole("button", { name: "Close Daily Cards" }).click();
       await sheet.waitFor({ state: "hidden" });
@@ -348,7 +362,7 @@ try {
         assert.equal(await trigger.locator("small").innerText(), "1", `${who}: one real publication`);
         assert.equal(await sheet.locator("li").count(), 1);
         assert.doesNotMatch(await sheet.innerText(), /No daily cards have been published/);
-        assert.equal(await sheet.locator(".zd-desk-shortcut").count(), 1);
+        assert.equal(await sheet.locator(".zd-desk-shortcut").count(), 2, `${who}: NBA and NHL builders`);
         await assertDeskLinks(sheet, who);
         await page.keyboard.press("Escape");
         await sheet.waitFor({ state: "hidden" });
@@ -399,7 +413,9 @@ try {
         assert.ok(reads>0,"actual all-sport Dealer feed intercepted");
         await spotlight.getByText("NHL matchup charts",{exact:true}).waitFor({timeout:60000});
         assert.match(await spotlight.locator("[data-spotlight-counts]").innerText(),/Reviewed 2 published cards today[\s\S]*0 certified[\s\S]*0 ranked/);
-        assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).getAttribute("href"),`/community?sport=nhl&post=${id}#post-${id}`);
+        // Mike, Dec 29: no button from the spotlight into the Dealer-filtered feed.
+        assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).count(),0);
+        assert.equal(await spotlight.locator('a[href*="/community"]').count(),0);
         assert.doesNotMatch(await spotlight.innerText(),/Sample Guard|20\.5|-110|99%|Spoofed card/);
         assert.equal(await spotlight.locator(".zd-price,.zd-verified").count(),0);
         unavailable=true;

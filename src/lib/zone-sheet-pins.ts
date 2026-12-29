@@ -60,6 +60,8 @@ export function todaysSheetPins(
     .map(({ id, matchup, tip }) => ({ id, matchup, tip }));
 }
 
+const NBA_BUILDER: ResearchPin = { label: "NBA Cheat Sheet", detail: "Build your own", href: "/nba?tab=cheat-sheet" };
+
 export type ZonePinSport = "all" | "nba" | "nhl";
 /**
  * `pdf`: the card as a PDF (Daily Cards open these, Mike Dec 29); `members`: that PDF needs the
@@ -109,6 +111,8 @@ export function todaysResearchPins(
   return [
     ...(volume ? [{ label: "3PT Volume", detail: "NBA · TheDealer", href: postHref("nba", volume.id),
       pdf: `/api/zone/card-pdf/threes/${today}` }] : []),
+    // Both builders sit side by side in The Zone's Daily Cards (Mike, Dec 29).
+    ...(sport === "all" ? [NBA_BUILDER] : []),
     ...(sport !== "nba" ? [{ label: "NHL Cheat Sheet", detail: "Build your own", href: "/nhl?tab=cheat-sheet" }] : []),
     ...sheets.flatMap((p, i) => charts[i] ? [p, charts[i]] : [p]),
     ...charts.slice(sheets.length),
@@ -132,7 +136,8 @@ export function researchPinsReadState(
   const nbaAvailable = sport !== "nhl" && !nbaFailed;
   const nhlAvailable = sport !== "nba" && !nhlFailed;
   const pins = nbaAvailable && nhlAvailable ? todaysResearchPins(nba!, nhl!, "all", now) :
-    nbaAvailable ? todaysResearchPins(nba!, [], "nba", now) :
+    // The Zone (all sports) keeps the NBA builder when only the NHL read failed, as it keeps NHL's.
+    nbaAvailable ? [...todaysResearchPins(nba!, [], "nba", now), ...(sport === "all" ? [NBA_BUILDER] : [])] :
     nhlAvailable ? todaysResearchPins([], nhl!, "nhl", now) : [];
   return { status: nbaFailed || nhlFailed ? "unavailable" : "ready", pins };
 }
