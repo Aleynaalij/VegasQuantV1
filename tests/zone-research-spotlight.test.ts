@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { DealerPost } from "../src/lib/dealer-post";
-import { researchSpotlight, type SpotlightRead } from "../src/lib/zone-research-spotlight";
+import { researchSpotlight, spotlightMatchup, type SpotlightRead } from "../src/lib/zone-research-spotlight";
 
 const NOW=Date.parse("2026-12-29T04:30:00Z"); // Dec 28 Eastern
 const U=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -54,4 +54,16 @@ test("bounded counts are unique publication IDs, not sportsbook line counts",()=
   assert.equal(x.observed,2); assert.equal(x.bounded,true); assert.equal(x.fresh,null);
   assert.equal(review(Array.from({length:101},(_,i)=>post(i+1))).status,"unavailable");
   assert.equal(review([post(1,"nhl",123 as never)]).publication,null);
+});
+
+test("matchup spotlight uses only current eligible schedule and exact destinations",()=>{
+ const now=Date.parse("2026-12-29T17:00:00Z");
+ const game={sport:"nba" as const,id:"fixture",away:"Away",home:"Home",start:"2026-12-29T18:00:00Z",tbd:false,status:"STATUS_SCHEDULED",href:"/nba/games/away-home"};
+ assert.deepEqual(spotlightMatchup([game],now),{away:"Away",home:"Home",href:"/nba/games/away-home",label:"NBA · 1:00 PM ET"});
+ for(const change of [{start:"2026-12-30T05:30:00Z"},{start:"2026-12-29T16:00:00Z"},{status:"STATUS_POSTPONED"},{status:"UNKNOWN"},{tbd:true},{href:"https://elsewhere.test/game"},{away:""}]){
+  assert.equal(spotlightMatchup([{...game,...change}],now),null);
+ }
+ const final={...game,start:"2026-12-29T12:00:00Z",status:"STATUS_FINAL",href:"/nba/games/final"};
+ assert.equal(spotlightMatchup([final,game],now)?.href,game.href);
+ assert.match(spotlightMatchup([final],now)?.label??"",/Final/);
 });

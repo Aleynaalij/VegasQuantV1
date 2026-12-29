@@ -14,7 +14,7 @@ html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience {
   max-width: 620px !important;
   margin-inline: auto !important;
   gap: 0 !important;
-  padding-bottom: 96px !important;
+  padding-bottom: 0 !important; /* main alone reserves the fixed navigation */
 }
 
 /* ---------- Sticky top: feed filters, then sport chips ---------- */
@@ -273,7 +273,7 @@ html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .
   display: block !important;
 }
 html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-end {
-  margin: 28px 0 0 !important;
+  margin: 12px 0 0 !important;
   text-align: center !important;
   color: var(--zx-muted) !important;
   font-size: 0.85rem !important;

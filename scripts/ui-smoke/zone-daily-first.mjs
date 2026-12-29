@@ -47,6 +47,16 @@ async function open(width, path, member, configure, fixedTime) {
   return { ctx, page };
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+async function assertZoneFooter(page,who){
+  const footer=page.locator("main > footer.vq-footer");await footer.waitFor();
+  assert.equal(await footer.getByRole("navigation",{name:"Help and legal"}).getByRole("link").count(),7);
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  const b=await page.evaluate(()=>{const feed=document.querySelector(".zone2-experience"),footer=document.querySelector("main > footer.vq-footer"),main=document.querySelector("main"),small=footer.querySelector("small"),nav=document.querySelector(".mobile-nav");const f=feed.getBoundingClientRect(),r=footer.getBoundingClientRect(),c=small.getBoundingClientRect(),n=nav.getBoundingClientRect();return {top:r.top-f.bottom,bottomPad:parseFloat(getComputedStyle(footer).paddingBottom),mainPad:parseFloat(getComputedStyle(main).paddingBottom),navVisible:getComputedStyle(nav).display!=="none",clearance:n.top-c.bottom,scrolls:document.documentElement.scrollHeight>innerHeight+5}});
+  assert.ok(b.top>=-1&&b.top<=24&&b.bottomPad<=12,`${who}: compact footer above/below (${JSON.stringify(b)})`);
+  if(b.navVisible&&b.scrolls)assert.ok(b.clearance>=-1&&b.clearance<=32,`${who}: copyright clears fixed nav once (${JSON.stringify(b)})`);
+  if(!b.navVisible)assert.ok(b.mainPad<=16,`${who}: no desktop bottom reserve`);
+  assert.equal(await overflow(page),false,`${who}: footer no overflow`);
+}
 const deskLinks = [["NFL", "/nfl"], ["NBA", "/nba"], ["NHL", "/nhl"], ["NCAAB", "/ncaab"],
   ["Soccer", "/soccer"], ["UFC", "/ufc"], ["Boxing", "/boxing"]];
 // Daily Cards holds only today's cards (Mike, Dec 29): no desk links, and every
@@ -192,7 +202,9 @@ try {
       await page.locator(".zone-composer").waitFor();
       const bet = page.locator(".zd-bet");
       assert.equal(await bet.count(), 1, `${who}: research spotlight`);
-      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*No current favorite is certified/i);
+      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*(Today’s matchup|Today’s research|Explore)/i);
+      assert.doesNotMatch(await bet.innerText(),/No current favorite|Reviewed .*certified|Current quotes not independently/i);
+      assert.ok(await bet.getByRole("link").count()>0);
       assert.equal(await bet.locator(".zd-price,.zd-verified").count(), 0, `${who}: no current pick or price`);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0, `${who}: no trivia or poll without data`);
       assert.equal(await page.locator(".zone-sheet-pins").count(), 0, `${who}: no pinned strip repeating Daily Cards`);
@@ -205,7 +217,17 @@ try {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
         return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zd-feed-label"), y(".zone-post")];
       });
-      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
+      if (width < 1100) {
+        assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
+      } else {
+        // Desktop (Mike's mockup, Dec 29): the feed on the left, the daily cards beside it.
+        const side = await page.evaluate(() => {
+          const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+          return { bet: r(".zd-bet")?.left ?? -1, feedRight: r(".zone-composer")?.right ?? -1 };
+        });
+        assert.ok(order[1] > order[0] && Math.abs(order[1] - order[2]) < 2 && order[3] > order[2] && order[4] > order[3], `${who}: header, then composer beside the bet, feed label, posts (${order})`);
+        assert.ok(side.bet > side.feedRight, `${who}: daily cards right of the feed ${JSON.stringify(side)}`);
+      }
       // Mike, Dec 28: ONLY community discussion, no categories or filters.
       assert.equal(await page.locator(".zone-tabs, .zone-sports, .zx-top").count(), 0, `${who}: no feed categories or sport filters`);
       assert.match(await page.locator(".zd-feed-label").innerText(), /The Feed · Community discussion/i);
@@ -227,7 +249,9 @@ try {
       }), `${who}: brand has unobstructed hit target`);
       const [headBox, brandBox, bellBox, acctBox, buttonBox, betBox] = await Promise.all(
         [header, brand, bell, account, trigger, bet].map(el => el.boundingBox()));
-      assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: separate Daily Cards row`);
+      assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: Daily Cards below shell header`);
+      const titleBox=await page.locator(".zd-head .zd-eyebrow").boundingBox();
+      assert.ok(titleBox&&Math.min(titleBox.y+titleBox.height,buttonBox.y+buttonBox.height)>Math.max(titleBox.y,buttonBox.y)&&titleBox.x+titleBox.width<=buttonBox.x+1, `${who}: Daily Cards inline with Zone title`);
       assert.ok(buttonBox.y + buttonBox.height <= betBox.y + 1 && buttonBox.height >= 44, `${who}: reachable Daily Cards above Line of the Day`);
       for (const [name, box] of [["brand", brandBox], ["bell", bellBox], ["account", acctBox], ["Daily Cards", buttonBox]]) {
         assert.ok(box.x >= -1 && box.x + box.width <= width + 1, `${who}: ${name} not clipped`);
@@ -285,6 +309,7 @@ try {
       assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
       await assertSportsDesk(page, who, width === 390);
       await assertPostActions(page, who);
+      await assertZoneFooter(page,who);
       console.log(`ok ${who}: header, neutral spotlight, no empty cards, order, Daily Cards sheet, desk navigation and post action geometry`);
       await ctx.close();
     }
@@ -295,8 +320,20 @@ try {
       await page.locator(".zone-join").waitFor({ timeout: 60000 });
       assert.equal(await page.getByRole("button", { name: /Daily Cards/ }).count(), 0, `${who}: no Daily Cards`);
       assert.equal(await page.locator(".zd-card").count(), 0, `${who}: no daily cards`);
+      await assertZoneFooter(page,who);
       console.log(`ok ${who}: join panel only`);
       await ctx.close();
+    }
+    // Actual empty member feed shares the same compact footer, not only a design fixture.
+    {
+      const {ctx,page}=await open(width,"/community",true,async ctx=>{
+        await ctx.route("**/rest/v1/rpc/community_feed*",r=>r.request().method()==="POST"?r.fulfill({headers:{"access-control-allow-origin":"*"},json:[]}):r.fallback());
+        await ctx.route("**/rest/v1/ruby_cards*",r=>r.request().method()==="GET"?r.fulfill({headers:{"access-control-allow-origin":"*"},json:[]}):r.fallback());
+      });
+      try {
+        await page.getByRole("heading",{name:"Be the first to start the conversation."}).waitFor({timeout:60000});
+        await assertZoneFooter(page,`/community member empty @${width}`);
+      } finally {await ctx.close();}
     }
     // 1c. Actual member Zone, delayed then failed Dealer requests. Desks are not cards.
     {
@@ -392,8 +429,11 @@ try {
           author_name:"TheDealer",kind:"talk",sport:"nba",title:"Spoofed card",body:"not the configured publisher",
           legs:[],card:"vq-publication:v1",created_at:before(30000) }
       ];
-      let unavailable=false, reads=0, registryReads=0;
+      let unavailable=false,archiveOnly=false, reads=0, registryReads=0;
       const {ctx,page}=await open(width,"/community",true,async ctx=>{
+        await ctx.route("**/rest/v1/rpc/desk_data*",r=>r.request().method()==="POST"?r.fulfill({headers:{"access-control-allow-origin":"*"},json:{games:[]}}):r.fallback());
+        await ctx.route("**/rest/v1/rpc/sports_home*",r=>r.request().method()==="POST"?r.fulfill({headers:{"access-control-allow-origin":"*"},json:{version:1,sport:r.request().postDataJSON()?.p_sport,games:[]}}):r.fallback());
+        await ctx.route("**/rest/v1/nba_games*",route=>route.request().method()==="GET"?route.fulfill({headers:{"access-control-allow-origin":"*"},json:[{id:"fixture-current-game",slug:"fixture-away-home",away_team:"Fixture Away",home_team:"Fixture Home",tipoff:new Date(Date.parse(fixed)+3600000).toISOString(),status:"STATUS_SCHEDULED",tipoff_tbd:false}]}):route.fallback());
         // The normal stub is already configured with this exact Dealer UUID; let its
         // real RPC/CORS path respond rather than mock an OPTIONS response as JSON.
         ctx.on("request",req=>{if(req.method()==="POST"&&new URL(req.url()).pathname.endsWith("/rpc/zone_dealer_identity"))registryReads++;});
@@ -402,7 +442,7 @@ try {
           const b=route.request().postDataJSON();
           if(b?.p_sport!=="all" || b?.p_limit!==100)return route.fallback();
           reads++;
-          return unavailable ? route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{message:"fixture unavailable"}}) : route.fulfill({headers:{"access-control-allow-origin":"*"},json:posts});
+          return unavailable ? route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{message:"fixture unavailable"}}) : route.fulfill({headers:{"access-control-allow-origin":"*"},json:archiveOnly?[{...posts[0],created_at:before(25*3600000)}]:posts});
         });
       },fixed);
       try {
@@ -412,16 +452,25 @@ try {
         assert.ok(registryReads>0,"actual configured Dealer identity request made");
         assert.ok(reads>0,"actual all-sport Dealer feed intercepted");
         await spotlight.getByText("NHL matchup charts",{exact:true}).waitFor({timeout:60000});
-        assert.match(await spotlight.locator("[data-spotlight-counts]").innerText(),/Reviewed 2 published cards today[\s\S]*0 certified[\s\S]*0 ranked/);
-        // Mike, Dec 29: no button from the spotlight into the Dealer-filtered feed.
+        assert.equal(await spotlight.locator("[data-spotlight-counts]").count(),0);
+        assert.doesNotMatch(await spotlight.innerText(),/No current favorite|Reviewed .*certified/);
+        // Mike, Dec 29: no link from the spotlight into the Dealer-filtered feed.
         assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).count(),0);
         assert.equal(await spotlight.locator('a[href*="/community"]').count(),0);
         assert.doesNotMatch(await spotlight.innerText(),/Sample Guard|20\.5|-110|99%|Spoofed card/);
         assert.equal(await spotlight.locator(".zd-price,.zd-verified").count(),0);
+        archiveOnly=true;
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await spotlight.getByRole("link",{name:"Open matchup"}).waitFor({timeout:60000});
+        assert.equal(await spotlight.getByRole("link",{name:/Recent research/}).count(),0);
+        assert.equal(await spotlight.locator('a[href*="/community"]').count(),0);
         unavailable=true;
         await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-        await spotlight.getByText(/Published research could not be verified/).waitFor({timeout:60000});
-        assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).count(),0);
+        await spotlight.getByRole("link",{name:"Open matchup"}).waitFor({timeout:60000});
+        assert.equal(await spotlight.getByRole("link",{name:"Open matchup"}).getAttribute("href"),"/nba/games/fixture-away-home");
+        await spotlight.getByText("Fixture Away vs Fixture Home",{exact:true}).waitFor();
+        await spotlight.getByRole("link",{name:/Open original research|Recent research:/}).waitFor({state:"detached"});
+        assert.equal(await spotlight.getByRole("link",{name:/Open original research|Recent research:/}).count(),0);
         assert.equal(await spotlight.locator("[data-spotlight-counts]").count(),0);
         console.log("ok member neutral research spotlight: exact configured publisher/current publication, zero certified endorsements, failed read clears");
       } finally {await ctx.close();}
@@ -491,7 +540,9 @@ try {
       assert.equal(await poll.locator(".zd-tot-pct").count(), 0, `${who}: failed vote shows no split`);
       // Empty data: neutral Spotlight, no trivia, no poll, an honest empty sheet.
       await page.getByRole("button", { name: "empty data" }).click();
-      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*No current favorite is certified/i);
+      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*(Today’s matchup|Today’s research|Explore)/i);
+      assert.doesNotMatch(await bet.innerText(),/No current favorite|Reviewed .*certified|Current quotes not independently/i);
+      assert.ok(await bet.getByRole("link").count()>0);
       assert.equal(await bet.locator(".zd-price,.zd-verified").count(),0);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0);
       await page.getByRole("button", { name: /Daily Cards/ }).click();
