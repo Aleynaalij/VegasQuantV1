@@ -1,0 +1,86 @@
+/* Desk identity stays distinct from navigation and game cards. No new sticky layer. */
+html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 46px;
+  margin-block: 6px 10px !important;
+  padding-block: 7px !important;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title] h1 {
+  color: #fdf4eb !important;
+  font-size: clamp(23px, 2.2vw, 30px) !important;
+  font-weight: 760 !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.015em !important;
+  margin: 0 !important;
+  overflow-wrap: anywhere;
+  text-transform: none !important;
+}
+html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title] :is(p,span:not(.desk-hero-mark)) {
+  color: #d6c8cf !important;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title].desk-hero-id {
+  padding-block: 2px !important;
+  margin-block: 2px 5px !important;
+}
+html[data-theme][data-theme] body .shell[data-vq-sport-desk] .topbar .mobile-brand-sub {
+  color: #fbd47f !important;
+  font-weight: 650;
+}
+/* The formerly negative desktop offset could put wide title/date text under tabs. */
+@media (min-width:1051px) {
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk] .desk-tabs-bar { margin-top:0 !important; }
+}
+@media (max-width:1050px) {
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title] {
+    padding-block: 8px !important;
+    margin-block: 8px 10px !important;
+  }
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title].desk-hero-id {
+    margin-block: 4px 6px !important;
+  }
+}
+/* Browser mode: no accidental double-tap zoom, native pinch remains available.
+   Installed touch app mode only: request stable pan axes; device accessibility zoom is untouched
+   and browser/OS may override this CSS. Keep device-width initial scale; no user-scalable=no
+   or maximum-scale constraint, and never intercept touch/keyboard zoom events. */
+@media (pointer:coarse) {
+  html, body, .shell { touch-action:manipulation; }
+  html[data-theme][data-theme] body .shell :is(input:not([type]), input[type="text"],input[type="search"],input[type="email"],input[type="password"],input[type="tel"],input[type="url"],input[type="number"],input[type="date"],input[type="time"],textarea,select) {
+    font-size:max(16px,1em) !important;
+  }
+}
+@media (pointer:coarse) and (display-mode:standalone) {
+  @supports (touch-action:pan-x pan-y) {
+    html,body,.shell { touch-action:pan-x pan-y; }
+  }
+}
+
+/* Soccer retains a distinct competition heading for league selection and accessibility. */
+html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title] .vq-desk-competition { color:#f0ddd5; font-size:15px; line-height:1.3; font-weight:650; margin:0; }
+
+/* Align sticky sport rail and dependent tab offsets with the actual compact app chrome.
+   The compact 48px phone header and 80px desktop header otherwise left the rail
+   stuck 16px down on mobile or under the desktop bar, obscuring the title row. */
+@media (max-width:599px) {
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk] { --nv-bar:48px; --desk-header:48px; }
+}
+@media (min-width:1100px) {
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk] { --nv-bar:80px; --desk-header:80px; }
+}
+/* Desktop soccer previously clipped its title to one pixel and omitted its grid row.
+   Restore that real heading above the existing competition/count/tab ribbon. */
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk="soccer"] .soccer-desk.sd2 {
+    grid-template-areas:"head head head" "leagues counts tabs" "panel panel panel";
+  }
+  html[data-theme][data-theme] body .shell[data-vq-sport-desk="soccer"] .sd2 .sd-head {
+    position:relative; width:auto; height:auto; overflow:visible; clip:auto; white-space:normal; margin-inline:0;
+  }
+}

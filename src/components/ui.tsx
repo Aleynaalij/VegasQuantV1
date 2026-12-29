@@ -120,6 +120,8 @@ export function Shell({
   const pageSport =
     requested && SPORTS[requested]?.live ? requested : undefined;
   const sport = pageSport ?? "nfl";
+  const deskKey=active==="home"?(pageSport??(soccer?"soccer":ufc?"ufc":boxing?"boxing":undefined)):undefined;
+  const deskName=deskKey?(deskKey==="soccer"?"Soccer Desk":deskKey==="boxing"?"Boxing Desk":deskKey==="ufc"?"UFC Desk":`${SPORTS[deskKey].label} Desk`):null;
   const SportIcon =
     boxing || ufc || (active === "home" && sport === "ncaab")
       ? ColorSportIcon
@@ -173,7 +175,7 @@ export function Shell({
             ? `${SPORTS[key].home}/records`
             : SPORTS[key].home;
   return (
-    <div className={`shell screen-${active}`}>
+    <div className={`shell screen-${active}`} data-vq-sport-desk={deskKey}>
       <SwipeTabs />
       <FrankAnniversaryGate />
       <a className="skip-link" href="#main-content">
@@ -208,7 +210,7 @@ export function Shell({
             <span className="mobile-brand-name">
               VEGAS QUANT
               {/* The owner's mockups put a place line under the wordmark (burgundy only). */}
-              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : null}
+              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : deskName ? <small className="mobile-brand-sub">{deskName}</small> : null}
             </span>
           </Link>
           <div className="breadcrumb">

@@ -215,8 +215,8 @@ function SoccerHero({ title, id, counts, choose, filter, span }: {
   span: number;
 }) {
   return (
-    <DeskHero sport="soccer" title={title} headingId={id} stats={[]}
-      cue={`Next ${span} days · Eastern time`}>
+    <DeskHero sport="soccer" title={title} deskName="Soccer Desk" headingId={id} stats={[]}
+      cue={`Next ${span} days · Eastern time`} competitionHeading>
       <div className="soccer-counts" role="group" aria-label="Filter fixtures">
         {(["Today","Live","Upcoming"] as const).map(key => (
           <button type="button" key={key} onClick={() => choose(key)}
@@ -242,8 +242,9 @@ function SoccerRibbon({ title, id, counts, choose, filter, picker }: {
   const n = (v: number | null) => (v === null ? "—" : v);
   return (
     <>
-      <header className="sd-head">
-        <h1 id={id}><span>Soccer desk</span> · {title}</h1>
+      <header className="sd-head vq-desk-title-row" data-vq-desk-title="soccer">
+        <h1 id={id}>Soccer Desk</h1>
+        <h2 className="vq-desk-competition">{title}</h2>
         <p>Today: {n(counts.Today)} {counts.Today === 1 ? "match" : "matches"} · {n(counts.Upcoming)} upcoming</p>
       </header>
       {picker}

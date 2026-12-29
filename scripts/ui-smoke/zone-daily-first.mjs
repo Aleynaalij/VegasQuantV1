@@ -47,6 +47,22 @@ async function open(width, path, member, configure, fixedTime) {
   return { ctx, page };
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+async function checkLineFooter(card,measuredWidth,disabled){
+  const bounds=await card.evaluate(el=>{
+    const rect=node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+    const foot=el.querySelector(".zd-bet-foot"),meta=foot.querySelector(".zd-meta"),wrap=foot.querySelector(".ticket-destinations"),button=wrap.querySelector("button");
+    const range=document.createRange();range.selectNodeContents(meta);
+    return {card:rect(el),foot:rect(foot),meta:rect(meta),wrap:rect(wrap),button:rect(button),viewport:innerWidth,textRects:[...range.getClientRects()].map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom})),lineHeight:parseFloat(getComputedStyle(meta).lineHeight)};
+  });
+  const within=(inner,outer)=>inner.left>=outer.left-1&&inner.right<=outer.right+1&&inner.top>=outer.top-1&&inner.bottom<=outer.bottom+1;
+  assert.ok(within(bounds.foot,bounds.card)&&within(bounds.meta,bounds.foot)&&within(bounds.wrap,bounds.foot)&&within(bounds.button,bounds.wrap),`Line of Day @${measuredWidth}: all footer children inside card ${JSON.stringify(bounds)}`);
+  assert.ok(bounds.button.right<=bounds.viewport+1&&bounds.button.left>=0&&bounds.button.height>=34);
+  assert.ok(bounds.textRects.every(r=>within(r,bounds.meta)),`Line of Day @${measuredWidth}: entire reviewed timestamp inside metadata column`);
+  if(measuredWidth<=600){assert.ok(bounds.meta.width>=bounds.foot.width-2&&bounds.button.top>=bounds.meta.bottom+3,`Line of Day @${measuredWidth}: review timestamp gets full row above CTA`);assert.ok(bounds.meta.height<=bounds.lineHeight*3+1,`Line of Day @${measuredWidth}: timestamp not squeezed into narrow column`)}
+  assert.equal(await card.getByRole("button",{name:/Open with Gambly|Gambly unavailable for this line/}).isDisabled(),disabled);
+  assert.equal(await card.getByRole("link").count(),0);
+}
+
 async function assertZoneFooter(page,who){
   const footer=page.locator("main > footer.vq-footer");await footer.waitFor();
   assert.equal(await footer.getByRole("navigation",{name:"Help and legal"}).getByRole("link").count(),7);
@@ -530,6 +546,12 @@ try {
         const button=card.getByRole("button",{name:/Open with Gambly/});await button.waitFor();
         assert.equal(await card.getByRole("button",{name:/Kalshi/}).count(),0);
         assert.equal(await overflow(page),false);
+        await checkLineFooter(card,width,false);
+        if(width===390){
+          await page.setViewportSize({width:320,height:844});
+          await checkLineFooter(card,320,false);
+          await page.setViewportSize({width,height:844});
+        }
         const before=requests;
         await button.click();const modal=page.getByRole("dialog",{name:"Copy here. Paste in Gambly."});await modal.waitFor({timeout:60000});
         assert.ok(requests>before,"exact server line rechecked before opening");
@@ -571,7 +593,7 @@ try {
         assert.equal(await card.locator(".zd-price").innerText(),"-108");
         assert.match(await card.innerText(),/Recorded quote[\s\S]*Reviewed quote · as of/);
         assert.match(await card.innerText(),/Availability reviewed; lineup unconfirmed/);
-        assert.equal(await card.getByRole("button",{name:"Open with Gambly — waiting for current quote"}).isDisabled(),true);
+        assert.equal(await card.getByRole("button",{name:"Gambly unavailable for this line"}).isDisabled(),true);
         assert.equal(await card.getByRole("link").count(),0);assert.equal(await modal.count(),0);
         assert.equal(await overflow(page),false);
         const order=await card.evaluate(el=>[".zd-card-top",".zd-bet-line",".zd-bet-foot",".zd-bet-why"].map(s=>el.querySelector(s).getBoundingClientRect().top));assert.ok(order.every((v,i)=>i===0||v>order[i-1]));
@@ -579,9 +601,17 @@ try {
         response={...original,quoteStatus:"review-required"};
         await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
         await card.getByText("Review required",{exact:true}).waitFor();
-        assert.match(await card.innerText(),/Market changed · Recheck quote/);
+        assert.match(await card.innerText(),/Recheck quote/);
         assert.equal(await card.locator(".zd-price").innerText(),"-108");
-        assert.equal(await card.getByRole("button",{name:"Open with Gambly — waiting for current quote"}).isDisabled(),true);
+        assert.equal(await card.getByRole("button",{name:"Gambly unavailable for this line"}).isDisabled(),true);
+        // Physical-phone bug regression: document overflow can be hidden while a child
+        // visibly exits the card. Measure its actual rect, text and CTA, even at 320.
+        await checkLineFooter(card,width,true);
+        if(width===390){
+          await page.setViewportSize({width:320,height:844});
+          await checkLineFooter(card,320,true);
+          await page.setViewportSize({width,height:844});
+        }
         // Hypothetical future qualifying exact quote: only then enable existing age/copy dialog.
         response={...original,quotedAt:iso(-60000),quoteExpiresAt:iso(60000),quoteStatus:"reviewed-last-seen",transferEligible:true,gamblyText:copy};
         await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
@@ -597,7 +627,7 @@ try {
         response={...original,quoteStatus:"review-required"};
         await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
         await modal.waitFor({state:"detached"});await card.getByText("Review required",{exact:true}).waitFor();
-        assert.equal(await card.getByRole("button",{name:"Open with Gambly — waiting for current quote"}).isDisabled(),true);
+        assert.equal(await card.getByRole("button",{name:"Gambly unavailable for this line"}).isDisabled(),true);
         assert.equal(await card.locator(".zd-price").innerText(),"-108");
         assert.equal(ownerChecks,0);assert.equal(outbound,0);
         // Noncanonical prop copy is rejected instead of passing the wrong selection.

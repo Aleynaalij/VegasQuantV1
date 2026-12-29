@@ -124,6 +124,8 @@ export function DeskHero({
   sport,
   stats,
   title,
+  deskName,
+  competitionHeading = false,
   headingId,
 }: {
   children?: ReactNode;
@@ -132,24 +134,30 @@ export function DeskHero({
   stats: DeskStat[];
   /** Overrides the sport name, e.g. a season label. */
   title?: string;
+  /** Stable desk identity; event or competition stays in secondary context. */
+  deskName?: string;
+  competitionHeading?: boolean;
   /** id for the h1, when a surrounding section is labelled by it. */
   headingId?: string;
 }) {
   const id = IDENTITY[sport];
+  const heading=deskName??title??id.name;
+  const context=deskName&&title&&title!==deskName&&!competitionHeading?[title,cue??id.cue].filter(Boolean).join(" · "):cue??id.cue;
   return (
     <section
       className="desk-hero"
       data-sport={sport}
-      aria-label={`${title ?? id.name} desk`}
+      aria-label={deskName??`${title ?? id.name} desk`}
     >
       <SurfaceArt sport={sport} />
-      <div className="desk-hero-id">
+      <div className={`desk-hero-id${deskName?" vq-desk-title-row":""}`} data-vq-desk-title={deskName?sport:undefined}>
         <span className="desk-hero-mark" aria-hidden="true">
           <SportIcon sport={sport} />
         </span>
         <div>
-          <h1 id={headingId}>{title ?? id.name}</h1>
-          <p>{cue ?? id.cue}</p>
+          <h1 id={headingId}>{heading}</h1>
+          {competitionHeading&&title&&<h2 className="vq-desk-competition">{title}</h2>}
+          <p>{context}</p>
         </div>
       </div>
       {children}

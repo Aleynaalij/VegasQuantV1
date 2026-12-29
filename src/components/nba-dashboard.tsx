@@ -553,7 +553,7 @@ export function NbaDashboard(p: Props) {
         </button>
       )}
       {dateHost && createPortal(context, dateHost)}
-      <div className={shared.title}>
+      <div className={`${shared.title} vq-desk-title-row`} data-vq-desk-title="nba">
         <h1>NBA Desk</h1>
         <span>{context}</span>
       </div>
