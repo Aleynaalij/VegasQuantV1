@@ -254,3 +254,19 @@ test("Home quote side must match the exact scheduled canonical team names", ()=>
  assert.equal(Object.keys(homeMoneylines([away,{...home,selection:"Other team"}],now,teams).faces).length,0);
  assert.equal(Object.keys(homeMoneylines([away,home],now,new Map()).faces).length,0);
 });
+
+test("desk prices hold until the game starts, then read as stale (Mike, Dec 29)", async () => {
+  const { holdUntilStart } = await import("../src/lib/sport-page");
+  const start = "2026-12-29T19:00:00Z";
+  const page = holdUntilStart({
+    games: [{ id: "g1", start_time: start }] as never,
+    markets: [
+      m({ game_id: "g1", observed_at: "2026-12-29T14:00:00Z", expires_at: "2026-12-29T14:30:00Z" }),
+      m({ id: "orphan", game_id: "missing", expires_at: "2026-12-29T14:30:00Z" }),
+    ],
+  });
+  assert.equal(page.markets[0].expires_at, start);
+  assert.equal(page.markets[1].expires_at, "2026-12-29T14:30:00Z");
+  assert.equal(isStale(page.markets[0], Date.parse("2026-12-29T18:59:00Z")), false);
+  assert.equal(isStale(page.markets[0], Date.parse(start)), true);
+});

@@ -419,7 +419,8 @@ for (const width of [390, 1280])
       assert.deepEqual(errors, [], label);
       await ctx.close();
     }
-// An aging quote stays visibly labelled as an older snapshot, including during a feed outage.
+// A pre-game quote holds until tip-off (Mike, Dec 29), including during a feed outage: still the
+// observed price with its own time, never relabelled as an older snapshot by a 30-minute expiry.
 for (const width of [390, 1280])
   for (const sport of ["nhl", "ncaab"]) {
     const ctx = await browser.newContext({
@@ -447,7 +448,8 @@ for (const width of [390, 1280])
     await p.locator(".vq-ml-face").waitFor();
     unavailable = true;
     await p.clock.fastForward(120001);
-    await p.getByText(/Older quote; price may have moved/).waitFor();
+    await p.getByText(/Observed price/).first().waitFor();
+    assert.equal(await p.getByText(/Older quote; price may have moved/).count(), 0);
     assert.equal(await p.locator(".vq-ml-face").count(), 1);
     await p
       .getByText(

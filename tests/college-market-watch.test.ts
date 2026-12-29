@@ -102,15 +102,15 @@ test("college watch rejects incomplete newest snapshots, other sportsbooks and n
   );
 });
 
-test("college watch rejects future quotes, old quotes, unknown/closed games and malformed slugs", () => {
+test("college watch rejects future quotes, unknown/closed games and malformed slugs", () => {
   const pair = [row(), row({ side: "away" })];
-  assert.deepEqual(
-    watch(
-      [game()],
-      pair.map((r) => ({ ...r, observed_at: time(-181) })),
-    ),
-    [],
+  // An hours-old quote held until tip-off (holdUntilStart) still shows, as current (Mike, Dec 29).
+  const held = watch(
+    [game()],
+    pair.map((r) => ({ ...r, observed_at: time(-300), expires_at: time(60) })),
   );
+  assert.equal(held.length, 1);
+  assert.equal(held[0].moneyline?.current, true);
   assert.deepEqual(
     watch(
       [game()],

@@ -251,6 +251,22 @@ export function sportInjuries(facts: SportPage["facts"], gameId: string) {
   return { lines, notes: [...notes] };
 }
 
-/** A quote past its 30-minute freshness window: shown with its time, never as a current price. */
+/**
+ * Desk display: a FanDuel quote stands until the line changes or the game starts (Mike, Dec 29).
+ * The database keeps its 30-minute expiry, which still guards saving and publishing a pick; only
+ * the desk's reading of the page changes, so every price shows with its "as of" time until tip-off.
+ */
+export function holdUntilStart<P extends Pick<SportPage, "games" | "markets">>(page: P): P {
+  const starts = new Map(page.games.map((g) => [g.id, g.start_time]));
+  return {
+    ...page,
+    markets: page.markets.map((m) => {
+      const start = starts.get(m.game_id);
+      return start && Number.isFinite(Date.parse(start)) ? { ...m, expires_at: start } : m;
+    }),
+  };
+}
+
+/** A quote past its freshness window: shown with its time, never as a current price. */
 export const isStale = (m: Pick<SportMarket, "expires_at">, now = Date.now()) =>
   !Number.isFinite(Date.parse(m.expires_at)) || Date.parse(m.expires_at) <= now;
