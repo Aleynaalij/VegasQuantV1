@@ -261,6 +261,9 @@
     html[data-theme][data-theme] body .shell .topbar .desk-search-slot > * {
       display: none !important;
     }
+  }
+}
+
 /* Production Home: an older rule caps .screen-lobby main at 1120px; the mockup runs edge to edge
    with 36px margins (Mike, Dec 29). Only the podcast-first Home on desktop. */
 @media (min-width: 1100px) {
