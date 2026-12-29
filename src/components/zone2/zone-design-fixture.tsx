@@ -152,6 +152,7 @@ export default function ZoneDesignFixture() {
     <main className="community-feed zone-feed zone2-experience zone2-design-fixture">
       <p>Local design fixture · fictional publications · no data requests</p>
       <DailyFixture />
+      <div className="zd-main">
       <div className="zone-tabs" role="group" aria-label="Feed">
         {(
           [
@@ -189,6 +190,7 @@ export default function ZoneDesignFixture() {
         );
       })}
       <p><Link href="/design-preview/game-room">Preview the Game Room scoreboard</Link></p>
+      </div>
     </main>
   );
 }

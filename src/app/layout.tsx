@@ -35,6 +35,7 @@ import "./burgundy-preview.css";
 import "./desk-polish.css";
 import "@/components/team-badge.css";
 import "./a11y.css";
+import "./desktop.css";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 import NotificationBootstrap from "@/components/notification-bootstrap";
 import ProfileSetupGate from "@/components/profile-setup-gate";

@@ -1749,6 +1749,8 @@ zoneSports.length > 1 ? (
                 />
               </div>
             )}
+            {/* The feed column. display: contents on phones; beside the daily cards from 1100px. */}
+            <div className="zd-main">
             <form className="zone-composer" onSubmit={post}>
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
@@ -2367,6 +2369,7 @@ zoneSports.length > 1 ? (
                 ))}
               </details>
             ) : null}
+            </div>
           </>
         )}
       </div>
