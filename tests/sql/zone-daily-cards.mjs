@@ -36,7 +36,9 @@ create table public.games(id uuid primary key default gen_random_uuid(), sport t
  kickoff timestamptz, kickoff_tbd boolean not null default false, away_abbreviation text, home_abbreviation text,
  provider_id text, away_team text, home_team text);
 create table public.source_observations(id uuid primary key default gen_random_uuid(), game_id uuid, provider text, kind text,
- source text, observed_at timestamptz, recorded_at timestamptz not null default now(), fingerprint text, payload jsonb);`);
+ source text, observed_at timestamptz, recorded_at timestamptz not null default now(), fingerprint text, payload jsonb);
+create table public.feed_runs(id uuid primary key default gen_random_uuid(), provider text not null, status text not null,
+ details jsonb not null default '{}', created_at timestamptz not null default now());`);
 // Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
 await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);

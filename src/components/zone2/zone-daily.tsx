@@ -445,6 +445,12 @@ export function ThisOrThatCard({
         {state.result ? ` · Result: ${state.result}` : ""}
         {!closed && closesIn(state.closesAt, now) ? ` · Closes in ${closesIn(state.closesAt, now)}` : ""}
       </p>
+      {/* NFL options come from season history; nothing confirms who is active today (Elo, #602). */}
+      {state.sport === "nfl" && !state.result && state.status !== "canceled" && (
+        <p className="zd-meta zd-tot-basis">
+          Each team&rsquo;s season leader so far, not a confirmed starter. If either doesn&rsquo;t play, the poll is void.
+        </p>
+      )}
     </section>
   );
 }

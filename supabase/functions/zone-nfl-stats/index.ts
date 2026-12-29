@@ -3,8 +3,9 @@
  * player stats for the current NFL season (stats_player_week_<season>.csv, CC-BY 4.0, the file the
  * NFL desk already reads), keeps skill players and the four This or That stats, and upserts them
  * into a private table in batches of 1,000. One request per run. Every fetch is recorded first as a
- * receipt (source URL, final URL, HTTP status, byte count, SHA-256 of the file, fetch time), and each
- * stored row points at the receipt it came from; a failed fetch leaves a receipt and imports nothing.
+ * receipt (source URL, final URL, HTTP status, byte count, SHA-256 of the file, fetch start time),
+ * each stored row points at the receipt it came from, and the run closes the receipt with the stored
+ * row count, which the database verifies. A failed fetch leaves a receipt and imports nothing.
  */
 import { createClient } from "@supabase/supabase-js";
 import { nflWeekRows } from "../../../src/lib/zone-nfl-stats.ts";
@@ -37,10 +38,11 @@ Deno.serve(async (req: Request) => {
   const out = { season: season(), rows: 0, stored: 0, weeks: 0, stopped: "" };
   try {
     const url = `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${out.season}.csv`;
+    const requested_at = new Date().toISOString();
     const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
     const text = r.ok ? await r.text() : "";
     const receipt = Number(await rpc("zone_nfl_stats_receipt", { p_receipt: {
-      season: out.season, source_url: url, final_url: r.url || url, http_status: r.status,
+      season: out.season, requested_at, source_url: url, final_url: r.url || url, http_status: r.status,
       bytes: new TextEncoder().encode(text).length, sha256: r.ok ? await sha256(text) : null,
     } }));
     if (!r.ok) throw Error(`nflverse ${r.status}`);
@@ -50,6 +52,8 @@ Deno.serve(async (req: Request) => {
     if (!rows.length) throw Error("nflverse file had no usable rows");
     for (let i = 0; i < rows.length; i += BATCH)
       out.stored += Number(await rpc("zone_nfl_stats_import", { p_rows: rows.slice(i, i + BATCH), p_receipt: receipt })) || 0;
+    // Close the batch: the database checks the stored count; until then nothing from this fetch counts.
+    await rpc("zone_nfl_stats_complete", { p_receipt: receipt, p_rows: out.stored });
   } catch (e) {
     out.stopped = e instanceof Error ? e.message : "failed";
   }

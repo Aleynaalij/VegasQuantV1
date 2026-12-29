@@ -1,18 +1,26 @@
 -- NFL This or That evidence integrity (Elo on #602). Grading and voting now rest on exact evidence:
---  * Schedule: a poll is drawn, and voting is open, only while ESPN's latest schedule record for the
+--  * Schedule: a poll is drawn, and voting is open, only while ESPN's current schedule record for the
 --    exact game (bound to its ESPN game URL) says STATUS_SCHEDULED with a valid, non-flex kickoff that
---    equals ours, and our kickoff is not TBD. Anything else, or no record, closes voting.
+--    equals ours, and our kickoff is not TBD. "Current" means the record named by the desk collector's
+--    latest successful run in the last three hours that saw the game (source-sync lists each game's
+--    record fingerprint in its run details). Anything else, a stale feed, or no record closes voting.
 --  * Final: a poll settles only on ESPN's verified final for the exact game, the same rule the NFL
 --    desk uses (score records bound to the ESPN game URL, recorded after kickoff, both team names
 --    matching, STATUS_FINAL*, state post, completed). Conflicting finals or none wait, then void five
 --    days after kickoff. A cancelled, postponed, suspended or abandoned game voids.
 --  * Stats: unknown stays unknown. Blank, NA or malformed values are NULL, never 0; a NULL stat
---    never grades (wait two days, then void). A real 0 grades as 0.
+--    never grades (wait two days, then void). A real 0 grades as 0. No line for a player (did not
+--    play, or not loaded) waits two days, then voids by name.
 --  * Rows are checked against the exact game: game key, season, week, season type, and each
---    option's team and opponent side. Only rows from a recorded fetch made after ESPN's final count.
+--    option's team and opponent side.
 --  * Provenance: every nflverse fetch leaves a receipt (source and final URL, HTTP status, bytes,
---    SHA-256, time), and each row points at the receipt it came from. Rows loaded before this change
---    (stats coerced to 0) carry no receipt and are never used; the next daily import replaces them.
+--    SHA-256, fetch start checked against the database clock), each row points at its receipt, and a
+--    fetch counts only after its batch is closed with an exact stored-row count. Grading uses only
+--    rows from a completed fetch that STARTED after ESPN's final, so a slow fetch begun before the
+--    final never grades. Rows loaded before this change (stats coerced to 0) carry no receipt and are
+--    never used; the next daily import replaces them.
+--  * The card labels NFL options as each team's season leader so far, not as today's starters
+--    (nothing here knows who is active); a player with no line for the game voids the poll.
 -- No new feed and no paid source: ESPN records are the ones the desk already stores. NBA polls and
 -- the NBA branch of zone_poll_closes are unchanged (restated verbatim).
 
@@ -24,19 +32,33 @@ create table private.zone_nfl_stat_receipts(
  http_status integer not null check (http_status between 100 and 599),
  bytes bigint not null check (bytes >= 0),
  sha256 text check (sha256 ~ '^[0-9a-f]{64}$'),
+ -- When the fetch started (the file is at least this new), checked against the database clock.
+ requested_at timestamptz not null,
  fetched_at timestamptz not null default now(),
- check (http_status <> 200 or sha256 is not null)
+ -- Set once by zone_nfl_stats_complete after the stored rows are counted against the batch.
+ row_count integer check (row_count > 0),
+ completed_at timestamptz,
+ check (http_status <> 200 or sha256 is not null),
+ check (requested_at <= fetched_at),
+ check ((row_count is null) = (completed_at is null))
 );
 alter table private.zone_nfl_stat_receipts enable row level security;
 revoke all on private.zone_nfl_stat_receipts from public, anon, authenticated, service_role;
 
 create function private.zone_nfl_stats_receipt(p_receipt jsonb) returns bigint
 language plpgsql security definer set search_path='' as $$
-declare v bigint;
+declare v bigint; req timestamptz;
 begin
- insert into private.zone_nfl_stat_receipts(season, source_url, final_url, http_status, bytes, sha256)
+ -- The fetch start must be a real, recent time: not in the future (a minute of clock skew allowed,
+ -- then clamped to now) and not more than five minutes ago.
+ req := case when p_receipt->>'requested_at' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$'
+  then (p_receipt->>'requested_at')::timestamptz end;
+ if req is null or req > now() + interval '1 minute' or req < now() - interval '5 minutes' then
+  raise exception 'Invalid fetch time';
+ end if;
+ insert into private.zone_nfl_stat_receipts(season, source_url, final_url, http_status, bytes, sha256, requested_at)
  values ((p_receipt->>'season')::int, p_receipt->>'source_url', coalesce(p_receipt->>'final_url', p_receipt->>'source_url'),
-  (p_receipt->>'http_status')::int, (p_receipt->>'bytes')::bigint, p_receipt->>'sha256')
+  (p_receipt->>'http_status')::int, (p_receipt->>'bytes')::bigint, p_receipt->>'sha256', least(req, now()))
  returning id into v;
  return v;
 end $$;
@@ -72,7 +94,8 @@ declare n integer; rs integer;
 begin
  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 2000 then raise exception 'Bad batch'; end if;
  select season into rs from private.zone_nfl_stat_receipts r
-  where r.id = p_receipt and r.http_status = 200 and r.sha256 is not null and r.fetched_at > now() - interval '1 hour';
+  where r.id = p_receipt and r.http_status = 200 and r.sha256 is not null and r.fetched_at > now() - interval '1 hour'
+   and r.completed_at is null;
  if rs is null then raise exception 'Unknown receipt'; end if;
  insert into private.zone_nfl_player_weeks(season, season_type, week, player_id, name, position, team, opponent,
   game_key, passing_yards, rushing_yards, receiving_yards, receptions, receipt_id)
@@ -108,7 +131,36 @@ language sql security invoker set search_path='' as $$ select private.zone_nfl_s
 revoke all on function public.zone_nfl_stats_import(jsonb, bigint) from public, anon, authenticated, service_role;
 grant execute on function public.zone_nfl_stats_import(jsonb, bigint) to service_role;
 
--- Leaders count only receipted rows with a known value; "played the latest week" needs a known value too.
+-- Closes a fetch's batch: the rows stored under the receipt must number exactly what the importer
+-- sent. Until then (and if it never happens) nothing from that fetch counts.
+create function private.zone_nfl_stats_complete(p_receipt bigint, p_rows integer) returns boolean
+language plpgsql security definer set search_path='' as $$
+declare n integer;
+begin
+ perform 1 from private.zone_nfl_stat_receipts r where r.id = p_receipt and r.http_status = 200
+  and r.sha256 is not null and r.completed_at is null and r.fetched_at > now() - interval '1 hour' for update;
+ if not found then raise exception 'Unknown receipt'; end if;
+ select count(*) into n from private.zone_nfl_player_weeks where receipt_id = p_receipt;
+ if p_rows is null or p_rows < 1 or n <> p_rows then raise exception 'Row count mismatch'; end if;
+ update private.zone_nfl_stat_receipts set row_count = n, completed_at = now() where id = p_receipt;
+ return true;
+end $$;
+revoke all on function private.zone_nfl_stats_complete(bigint, integer) from public, anon, authenticated;
+grant execute on function private.zone_nfl_stats_complete(bigint, integer) to service_role;
+create function public.zone_nfl_stats_complete(p_receipt bigint, p_rows integer) returns boolean
+language sql security invoker set search_path='' as $$ select private.zone_nfl_stats_complete(p_receipt, p_rows) $$;
+revoke all on function public.zone_nfl_stats_complete(bigint, integer) from public, anon, authenticated, service_role;
+grant execute on function public.zone_nfl_stats_complete(bigint, integer) to service_role;
+
+-- A row's fetch counts only once its batch is complete; with p_after, only if the fetch started at or
+-- after that time (a fetch that began before ESPN's final can hold pre-final stats).
+create function private.zone_nfl_receipt_ok(p_receipt bigint, p_after timestamptz default '-infinity')
+returns boolean language sql stable security definer set search_path='' as
+ $$ select exists (select 1 from private.zone_nfl_stat_receipts r where r.id = p_receipt and r.completed_at is not null
+   and r.requested_at >= p_after and r.requested_at <= now()) $$;
+revoke all on function private.zone_nfl_receipt_ok(bigint, timestamptz) from public, anon, authenticated;
+
+-- Leaders count only rows from completed fetches with a known value; "played the latest week" needs a known value too.
 create or replace function private.zone_nfl_leader(p_team text, p_season integer, p_before_week integer, p_stat text)
 returns table(player_id text, name text, avg numeric, games bigint)
 language sql stable security definer set search_path='' as $$
@@ -116,7 +168,7 @@ language sql stable security definer set search_path='' as $$
   select w.player_id, w.name, w.week,
    private.zone_nfl_stat(w.passing_yards, w.rushing_yards, w.receiving_yards, w.receptions, p_stat) v
   from private.zone_nfl_player_weeks w
-  where w.season = p_season and w.team = p_team and w.week < p_before_week and w.receipt_id is not null),
+  where w.season = p_season and w.team = p_team and w.week < p_before_week and private.zone_nfl_receipt_ok(w.receipt_id)),
  last as (select max(week) wk from rows),
  agg as (select r.player_id, max(r.name) name, count(r.v) games, avg(r.v)::numeric avg from rows r group by r.player_id)
  select a.player_id, a.name, round(a.avg, 1), a.games from agg a
@@ -127,35 +179,41 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function private.zone_nfl_leader(text, integer, integer, text) from public, anon, authenticated;
 
--- ESPN's latest schedule status for the exact game (NULL when none, or when the latest records disagree).
-create function private.zone_nfl_espn_status(p_game uuid) returns text
+-- ESPN's schedule record for the exact game as of the desk's latest collector run (source-sync, every
+-- few minutes): the run lists each game it saw with the fingerprint of the record it read, so this is
+-- the current record even when it repeats an older one (records are stored once per fingerprint).
+-- NULL when no successful run in the last three hours saw the game.
+create function private.zone_nfl_espn_schedule_now(p_game uuid) returns jsonb
 language sql stable security definer set search_path='' as $$
  with g as (select * from public.games where id = p_game and provider_id ~ '^\d+$'),
- obs as (select o.recorded_at, o.payload from public.source_observations o, g
-  where o.game_id = g.id and o.kind = 'schedule' and o.provider = 'ESPN'
-   and o.source = 'https://www.espn.com/nfl/game/_/gameId/' || g.provider_id),
- latest as (select * from obs where recorded_at = (select max(recorded_at) from obs))
- select case when count(distinct payload->'status'->'type'->>'name') = 1 then max(payload->'status'->'type'->>'name') end
- from latest
+ run as (select r.details->'schedule'->>g.provider_id fp from public.feed_runs r, g
+  where r.provider = 'ESPN' and r.status = 'ok' and r.created_at > now() - interval '3 hours' and r.created_at <= now()
+   and jsonb_typeof(r.details->'schedule') = 'object' and r.details->'schedule' ? g.provider_id
+  order by r.created_at desc limit 1)
+ select o.payload from public.source_observations o, g, run
+ where o.fingerprint = run.fp and o.game_id = g.id and o.kind = 'schedule' and o.provider = 'ESPN'
+  and o.source = 'https://www.espn.com/nfl/game/_/gameId/' || g.provider_id
 $$;
+revoke all on function private.zone_nfl_espn_schedule_now(uuid) from public, anon, authenticated;
+
+-- ESPN's current schedule status for the exact game (NULL when not current).
+create function private.zone_nfl_espn_status(p_game uuid) returns text
+language sql stable security definer set search_path='' as
+ $$ select private.zone_nfl_espn_schedule_now(p_game)->'status'->'type'->>'name' $$;
 revoke all on function private.zone_nfl_espn_status(uuid) from public, anon, authenticated;
 
--- True only when ESPN's latest schedule record for the exact game is scheduled at our kickoff, not
+-- True only when ESPN's current schedule record for the exact game is scheduled at our kickoff, not
 -- flex-TBD, with a valid time, and our kickoff is not TBD.
 create function private.zone_nfl_espn_scheduled(p_game uuid) returns boolean
 language sql stable security definer set search_path='' as $$
- with g as (select * from public.games where id = p_game and provider_id ~ '^\d+$' and kickoff_tbd is false),
- obs as (select o.recorded_at, o.payload from public.source_observations o, g
-  where o.game_id = g.id and o.kind = 'schedule' and o.provider = 'ESPN'
-   and o.source = 'https://www.espn.com/nfl/game/_/gameId/' || g.provider_id),
- latest as (select * from obs where recorded_at = (select max(recorded_at) from obs))
- select coalesce((select count(*) = 1 and bool_and(
-   l.payload->'status'->'type'->>'name' = 'STATUS_SCHEDULED'
-   and l.payload->>'time_valid' = 'true'
-   and l.payload->'status'->>'isTBDFlex' = 'false'
-   and case when l.payload->>'kickoff' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$'
-    then (l.payload->>'kickoff')::timestamptz = g.kickoff else false end)
-  from latest l, g), false)
+ select coalesce((select
+   l->'status'->'type'->>'name' = 'STATUS_SCHEDULED'
+   and l->>'time_valid' = 'true'
+   and l->'status'->>'isTBDFlex' = 'false'
+   and case when l->>'kickoff' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$'
+    then (l->>'kickoff')::timestamptz = g.kickoff else false end
+  from public.games g, private.zone_nfl_espn_schedule_now(p_game) l
+  where g.id = p_game and g.kickoff_tbd is false), false)
 $$;
 revoke all on function private.zone_nfl_espn_scheduled(uuid) from public, anon, authenticated;
 
@@ -267,9 +325,9 @@ begin
  away := private.zone_nfl_abbr(g.away_abbreviation);
  home := private.zone_nfl_abbr(g.home_abbreviation);
  k := g.season || '_' || lpad(wk::text, 2, '0') || '_' || away || '_' || home;
- -- Stats for this exact game from a receipted fetch made after ESPN's final.
+ -- Stats for this exact game from a completed fetch that started after ESPN's final.
  if not exists (select 1 from private.zone_nfl_player_weeks w where w.game_key = k and w.season = g.season
-   and w.week = wk and w.receipt_id is not null and w.loaded_at >= f.final_at) then
+   and w.week = wk and private.zone_nfl_receipt_ok(w.receipt_id, f.final_at)) then
   if now() > g.kickoff + interval '5 days' then
    update public.zone_polls set status = 'canceled', result_note = 'No final stats, so the poll is void.'
     where id = p.id;
@@ -278,10 +336,10 @@ begin
  end if;
  select * into ra from private.zone_nfl_player_weeks w where w.game_key = k and w.season = g.season and w.week = wk
   and w.season_type = case when wk > 18 then 'POST' else 'REG' end and w.team = away and w.opponent = home
-  and w.receipt_id is not null and w.loaded_at >= f.final_at and w.player_id = p.options->0->>'athleteId';
+  and private.zone_nfl_receipt_ok(w.receipt_id, f.final_at) and w.player_id = p.options->0->>'athleteId';
  select * into rb from private.zone_nfl_player_weeks w where w.game_key = k and w.season = g.season and w.week = wk
   and w.season_type = case when wk > 18 then 'POST' else 'REG' end and w.team = home and w.opponent = away
-  and w.receipt_id is not null and w.loaded_at >= f.final_at and w.player_id = p.options->1->>'athleteId';
+  and private.zone_nfl_receipt_ok(w.receipt_id, f.final_at) and w.player_id = p.options->1->>'athleteId';
  va := private.zone_nfl_stat(ra.passing_yards, ra.rushing_yards, ra.receiving_yards, ra.receptions, p.stat);
  vb := private.zone_nfl_stat(rb.passing_yards, rb.rushing_yards, rb.receiving_yards, rb.receptions, p.stat);
  -- No line (did not play, or a late load), or the stat unknown: wait two days, then void with the name.
