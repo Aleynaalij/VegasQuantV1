@@ -460,7 +460,8 @@ html[data-theme] body .shell.screen-lobby main .home3.hp {
     .hr-board .h3-chips > button::after { inset: -6px 0; }
     .hr-board .h3-chips > button svg { width: 14px; height: 14px; }
     .hr-board .h3-search { min-height: 36px !important; height: 36px; }
-    .hr-board .h3-search input { min-height: 34px !important; height: 34px; font-size: 14px !important; }
+    /* 16px text: smaller makes iPhone Safari zoom the page when the search is tapped. */
+    .hr-board .h3-search input { min-height: 34px !important; height: 34px; font-size: 16px !important; }
     .hp-game { min-height: 46px; padding-block: 6px; gap: 10px; }
     .hp-matchup { font-size: 13.5px !important; }
     .hp-game-main small { font-size: 11px !important; line-height: 1.3; }

@@ -227,9 +227,16 @@ html[data-theme] body .sdm-panel nav a:hover {
     min-height: 38px !important;
   }
   html[data-theme] body .topbar :is(.sdm-toggle, .update-bell, .top-profile) { position: relative; }
+  /* The avatar link clips to a circle (premium.css); round the photo instead, so the link's
+     44px tap area below is not clipped to 38px. */
+  html[data-theme] body .topbar .top-actions .top-profile { overflow: visible; }
+  html[data-theme] body .topbar .top-actions .top-profile img { border-radius: 50%; }
   html[data-theme] body .topbar :is(.sdm-toggle, .update-bell, .top-profile)::after {
     content: "";
     position: absolute;
     inset: -3px;
   }
+  /* ::after is placed inside the border, so bordered controls reach out by their border too. */
+  html[data-theme] body .topbar .sdm-toggle::after { inset: -4px; }
+  html[data-theme] body .topbar .top-actions .top-profile::after { inset: -5px; }
 }
