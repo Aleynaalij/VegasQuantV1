@@ -85,7 +85,7 @@
   object-fit: cover;
   object-position: center 15%;
 }
-.sr-avatar[data-kind="crest"] img {
+.sr-avatar[data-kind="emblem"] svg {
   width: 24px;
   height: 24px;
   object-fit: contain;
@@ -122,7 +122,7 @@
   color: rgb(255 255 255 / 9%);
   pointer-events: none;
 }
-.sr-kit img {
+.sr-kit svg.vq-team-badge {
   width: 60px;
   height: 60px;
   object-fit: contain;
@@ -160,7 +160,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sr-kit img {
+  .sr-kit svg.vq-team-badge {
     animation: none;
   }
 }

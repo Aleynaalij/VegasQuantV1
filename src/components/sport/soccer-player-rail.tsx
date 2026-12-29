@@ -6,6 +6,7 @@ import { faceInitials } from "@/lib/zone-faces";
 import { shirtName, type SoccerCard } from "@/lib/soccer-player-cards";
 import type { CSSProperties } from "react";
 import { LineupTag } from "./soccer-lineups";
+import TeamBadge from "../team-badge";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
 import { lineupStatus } from "@/lib/soccer-lineups";
 import "./nhl-player-rail.css";
@@ -104,7 +105,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
       </div>
       <p className="nr-foot">
         Sportsbook prices, not picks. Quotes can be up to a day old; the time
-        each was taken is shown. Player photos and club crests: ESPN.
+        each was taken is shown. Player photos: ESPN. Club emblems: Vegas Quant.
       </p>
     </section>
   );
@@ -113,8 +114,7 @@ export default function SoccerPlayerRail({ cards }: { cards: SoccerCard[] }) {
 function Face({ card }: { card: SoccerCard }) {
   const [failed, setFailed] = useState<string[]>([]);
   const ok = (s: string | null) => (s && !failed.includes(s) ? s : null);
-  const photo = ok(card.photo),
-    crest = ok(card.crest);
+  const photo = ok(card.photo);
   const drop = (s: string) => () => setFailed((f) => [...f, s]);
   if (photo)
     return (
@@ -131,8 +131,8 @@ function Face({ card }: { card: SoccerCard }) {
       </span>
     );
   // No headshot (ESPN has one for few Premier League players): dress the card like the back of
-  // a shirt in club colours, with the crest, surname and squad number. Unknown club: initials.
-  if (!crest)
+  // a shirt in club colours, with the original VQ emblem and squad number. Unknown club: initials.
+  if (!card.club)
     return (
       <span className="sr-crest" aria-hidden="true">
         <span>{faceInitials(card.player)}</span>
@@ -142,15 +142,7 @@ function Face({ card }: { card: SoccerCard }) {
   return (
     <span className="sr-kit" aria-hidden="true">
       {number ? <b className="sr-kit-num">{number}</b> : null}
-      <img
-        src={crest}
-        alt=""
-        width={64}
-        height={64}
-        loading="lazy"
-        decoding="async"
-        onError={drop(crest)}
-      />
+      <TeamBadge name={card.game[card.club.side].name} abbr={card.club.abbr} sport="soccer" espnId={card.club.id} size={64} />
       <span className="sr-kit-name">
         {shirtName(card.player)}
         {number ? <i>#{number}</i> : null}
@@ -159,22 +151,22 @@ function Face({ card }: { card: SoccerCard }) {
   );
 }
 
-/** A small round face for list rows: the ESPN headshot, else the club crest, else initials. */
+/** A small round face for list rows: ESPN headshot, else original VQ emblem, else initials. */
 export function PlayerAvatar({
   player,
   photo,
-  crest,
+  club,
 }: {
   player: string;
   photo: string | null;
-  crest: string | null;
+  club: SoccerCard["club"];
 }) {
   const [failed, setFailed] = useState<string[]>([]);
-  const src = [photo, crest].find((s) => s && !failed.includes(s)) ?? null;
+  const src = photo && !failed.includes(photo) ? photo : null;
   return (
     <span
       className="sr-avatar"
-      data-kind={src === null ? "initials" : src === photo ? "photo" : "crest"}
+      data-kind={src ? "photo" : club ? "emblem" : "initials"}
       aria-hidden="true"
     >
       {src ? (
@@ -187,6 +179,8 @@ export function PlayerAvatar({
           decoding="async"
           onError={() => setFailed((f) => [...f, src])}
         />
+      ) : club ? (
+        <TeamBadge name={club.abbr} abbr={club.abbr} sport="soccer" espnId={club.id} size={24} />
       ) : (
         faceInitials(player)
       )}

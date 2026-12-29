@@ -33,6 +33,7 @@ import {
 import {
   clubColor,
   soccerCards,
+  verifiedSoccerClubId,
   type SoccerCard,
 } from "@/lib/soccer-player-cards";
 import { useSoccerLineups } from "@/lib/use-soccer-lineups";
@@ -76,7 +77,7 @@ function Crest({
   size?: number;
 }) {
   // The club's original Vegas Quant emblem by ESPN team ID; never the club's own crest.
-  const espnId = team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null;
+  const espnId = verifiedSoccerClubId(team);
   return (
     <span
       className="sd-crest"
@@ -886,7 +887,7 @@ function PropCard({
     : `${abbr(game.home)} v ${abbr(game.away)}`;
   return (
     <li className="sd-prop">
-      <PlayerAvatar player={c.player} photo={c.photo} crest={c.crest} />
+      <PlayerAvatar player={c.player} photo={c.photo} club={c.club} />
       <div className="sd-prop-body">
         <div className="sd-prop-head">
           <p className="sd-prop-name">

@@ -49,6 +49,7 @@ import {
   type Board,
 } from "@/lib/research-desk";
 import { faceFor, faceInitials } from "@/lib/zone-faces";
+import TeamBadge from "../team-badge";
 import { combinedViewer } from "@/lib/viewer-auth";
 import BrandMark from "../brand-mark";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
@@ -799,6 +800,8 @@ function Face({ row, sport }: { row: Row; sport: PropSport }) {
     <span className="rd-face" aria-hidden="true">
       {src && !combinedViewer && !failed ? (
         <img loading="lazy" alt="" src={src} onError={() => set(true)} />
+      ) : sport === "soccer" && row.soccerClub && !combinedViewer ? (
+        <TeamBadge name={row.soccerClub.abbr} abbr={row.soccerClub.abbr} sport="soccer" espnId={row.soccerClub.id} size={36} />
       ) : (
         faceInitials(row.player)
       )}

@@ -39,6 +39,8 @@ export type Row = {
   venue?: string;
   position?: string | null;
   photo?: string | null;
+  /** Canonical ESPN club identity, only supplied by verified soccer player-card matching. */
+  soccerClub?: { id: string; abbr: string } | null;
   pace?: number;
   projection?: number | null;
   gap?: number | null;
