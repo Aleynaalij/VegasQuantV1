@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { useIsAdmin } from "@/lib/use-admin";
 import { Shell } from "./ui";
 import "./headline-queue.css";
+import "./trivia-queue.css";
 
 type Status = "pending" | "approved" | "rejected";
 type Row = {
@@ -61,7 +62,7 @@ export default function TriviaQueue() {
   };
   return (
     <Shell active="admin">
-      <section className="hq">
+      <section className="hq tq">
         <span className="eyebrow">ADMIN · NOTHING SHOWS WITHOUT APPROVAL</span>
         <h1>Zone trivia</h1>
         {admin === null ? (
@@ -76,14 +77,14 @@ export default function TriviaQueue() {
               random and does not repeat it within a year. Members see the answer and the source credit only
               after they answer.
             </p>
-            <div role="tablist" aria-label="Status" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div className="tq-tabs" role="tablist" aria-label="Status">
               {TABS.map((t) => (
                 <button
                   key={t.key}
                   type="button"
                   role="tab"
                   aria-selected={tab === t.key}
-                  className={tab === t.key ? "vq-btn" : "vq-btn ghost"}
+                  className="tq-tab"
                   onClick={() => {
                     setRows(null);
                     setTab(t.key);
@@ -92,7 +93,7 @@ export default function TriviaQueue() {
                   {t.label}
                 </button>
               ))}
-              <button type="button" className="vq-btn ghost" onClick={() => void load(tab)}>
+              <button type="button" className="tq-tab refresh" onClick={() => void load(tab)}>
                 Refresh
               </button>
             </div>
@@ -105,45 +106,38 @@ export default function TriviaQueue() {
               </p>
             ) : (
               rows.map((r) => (
-                <article key={r.id} className="hq-row" data-status={r.status === "pending" ? "draft" : r.status}>
-                  <p className="hq-note">
-                    {r.sport.toUpperCase()} · {r.origin === "opentdb" ? "Open Trivia DB" : r.origin} ·{" "}
-                    {r.source_url ? (
-                      <a href={r.source_url} {...ext}>
-                        {r.source_label}
-                      </a>
-                    ) : (
-                      r.source_label
-                    )}{" "}
-                    · {r.license}
-                  </p>
-                  <h3>{r.prompt}</h3>
-                  <ol type="A">
+                <article key={r.id} className="tq-card" data-status={r.status}>
+                  <header className="tq-meta">
+                    <span className="tq-sport">{r.sport.toUpperCase()}</span>
+                    <span>
+                      {r.source_url ? (
+                        <a href={r.source_url} {...ext}>
+                          {r.source_label}
+                        </a>
+                      ) : (
+                        r.source_label
+                      )}{" "}
+                      · {r.license}
+                    </span>
+                  </header>
+                  <h3 className="tq-prompt">{r.prompt}</h3>
+                  <ul className="tq-choices" aria-label="Choices">
                     {r.choices.map((c, i) => (
-                      <li key={i}>
-                        {i === r.correct_index ? <b>{c} ✓ marked correct</b> : c}
+                      <li key={i} className={i === r.correct_index ? "tq-right" : undefined}>
+                        {c}
+                        {i === r.correct_index && <span className="tq-mark"> ✓ marked correct</span>}
                       </li>
                     ))}
-                  </ol>
-                  {r.explanation ? <p className="hq-note">{r.explanation}</p> : null}
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  </ul>
+                  {r.explanation ? <p className="tq-why">{r.explanation}</p> : null}
+                  <div className="tq-actions">
                     {r.status !== "approved" && (
-                      <button
-                        type="button"
-                        className="vq-btn"
-                        disabled={busy === r.id}
-                        onClick={() => void review(r.id, true)}
-                      >
+                      <button type="button" className="tq-btn gold" disabled={busy === r.id} onClick={() => void review(r.id, true)}>
                         Approve
                       </button>
                     )}
                     {r.status !== "rejected" && (
-                      <button
-                        type="button"
-                        className="vq-btn ghost"
-                        disabled={busy === r.id}
-                        onClick={() => void review(r.id, false)}
-                      >
+                      <button type="button" className="tq-btn" disabled={busy === r.id} onClick={() => void review(r.id, false)}>
                         {r.status === "approved" ? "Take down" : "Reject"}
                       </button>
                     )}

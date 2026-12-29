@@ -1,0 +1,38 @@
+/* Zone trivia approval queue: compact cards in the Zone's style, answer highlighted. */
+.tq h1 { font-size: 26px; margin: 4px 0 6px; }
+.tq .hq-note { font-size: 13px; line-height: 1.45; }
+.tq-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 12px; }
+.tq-tab {
+  min-height: 28px; padding: 0 10px; border-radius: 999px; font: 600 12px/1 inherit;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: transparent; color: inherit; cursor: pointer;
+}
+.tq-tab[aria-selected="true"] { background: #d8b45a; border-color: #d8b45a; color: #1b1216; }
+.tq-tab.refresh { opacity: 0.8; }
+.tq-card {
+  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; padding: 11px 13px 12px;
+  margin: 0 0 10px; background: rgba(255, 255, 255, 0.025);
+}
+.tq-meta { display: flex; gap: 8px; align-items: center; font-size: 11px; letter-spacing: 0.04em; opacity: 0.8; }
+.tq-meta a { color: #d8b45a; text-decoration: none; }
+.tq-sport {
+  font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(216, 180, 90, 0.5);
+  color: #d8b45a; font-size: 10.5px;
+}
+.tq-prompt { max-width: none; font-size: 14px; line-height: 1.35; font-weight: 600; margin: 7px 0 8px; letter-spacing: 0; }
+.tq-choices { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tq-choices li {
+  min-height: 28px; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); font-size: 12px;
+}
+.tq-choices li.tq-right { border-color: #4fb37a; background: rgba(79, 179, 122, 0.14); font-weight: 600; }
+.tq-mark { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tq-choices li.tq-right::after { content: " ✓"; color: #4fb37a; }
+.tq-why { font-size: 12px; opacity: 0.8; margin: 8px 0 0; }
+.tq-actions { display: flex; gap: 8px; margin-top: 10px; }
+.tq-btn {
+  min-height: 30px; padding: 0 16px; border-radius: 999px; font: 700 12.5px/1 inherit; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.2); background: transparent; color: inherit;
+}
+.tq-btn.gold { background: #d8b45a; border-color: #d8b45a; color: #1b1216; }
+.tq-btn:disabled { opacity: 0.5; cursor: default; }
+.tq .tq-card .tq-prompt { max-width: none; width: 100%; text-wrap: wrap; }
