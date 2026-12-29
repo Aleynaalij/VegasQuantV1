@@ -101,3 +101,11 @@ test("stored schedule score requires exact numeric event id and validated pair w
  assert.equal(parse({...row,home_score:null}).scheduleScore,undefined);
  assert.equal(parse({...row,source:{}}).scheduleScore,undefined);
 });
+
+
+test("NFL adapter preserves raw optional provider identity without adding an incompatible Game property", ()=>{
+ const row={id:"nfl-game",slug:"nfl-a-b",away_team:"Away",home_team:"Home",kickoff:"2026-12-29T00:00:00Z",sport:"nfl",provider_id:"401234567"};
+ assert.equal(fromDeskGames([row])[0].providerId,"401234567");
+ assert.equal(fromDeskGames([{...row,provider_id:null}])[0].providerId,undefined);
+ assert.equal(fromDeskGames([{...row,provider_id:"bad"}])[0].providerIdInvalid,true);
+});

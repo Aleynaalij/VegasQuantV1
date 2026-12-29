@@ -107,7 +107,7 @@ export function sportFace(
 }
 
 /** Sort the slate's markets once, then derive each game's face from its own small group. */
-export function homeMoneylines(markets: SportMarket[], now = Date.now()) {
+export function homeMoneylines(markets: SportMarket[], now = Date.now(), expected?: ReadonlyMap<string, { away: string; home: string }>) {
   const groups = new Map<string, SportMarket[]>();
   for (const m of markets)
     if (m.market === "h2h") {
@@ -122,6 +122,14 @@ export function homeMoneylines(markets: SportMarket[], now = Date.now()) {
     const pair = rows.filter((m) => Date.parse(m.observed_at) === latest);
     // An ambiguous same-snapshot pair is not a current price account can use.
     if (pair.length !== 2 || pair.filter(m => m.side === "home").length !== 1 || pair.filter(m => m.side === "away").length !== 1) continue;
+    // sports-sync emits canonical scheduled team names for every directional quote.
+    // Unknown or contradictory labels are not the same current game-side contract.
+    if (expected) {
+      const teams = expected.get(id);
+      const name = (v: string) => v.normalize("NFKC").trim().toLowerCase();
+      if (!teams?.away || !teams.home || name(teams.away) === name(teams.home) || pair.some(m =>
+        typeof m.selection !== "string" || name(m.selection) !== name(m.side === "away" ? teams.away : teams.home))) continue;
+    }
     const q = sportFaceSnapshot(pair, now);
     if (q) {
       faces[id] = q.read;

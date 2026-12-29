@@ -427,3 +427,20 @@ test("current board price rejects stale, future, wrong status, malformed identit
   const [badIdentity] = board([{...future,providerId:undefined,providerIdInvalid:true}],{nhl:[{...live("A","B",1,"in"),id:"456"}]},{now:NOW,retrievedAt:{nhl:NOW}});
   assert.equal(badIdentity.live,null);
 });
+
+test("same provider event cannot reverse the known away/home score; abbreviation alias is accepted", ()=>{
+ const original = {...game("nhl","Capitals","Oilers",-1,"STATUS_IN_PROGRESS"),providerId:"123",
+  awayName:"Washington Capitals",homeName:"Edmonton Oilers",awayAbbr:"WSH",homeAbbr:"EDM",
+  scheduleScore:{away:2,home:1,observedAt:NOW-1000}};
+ const fixture={...live("Washington Capitals","Edmonton Oilers",-1,"in"),id:"123",
+  away:{name:"Washington Capitals",abbreviation:"WSH",score:2},home:{name:"Edmonton Oilers",abbreviation:"EDM",score:1}};
+ const clock={now:NOW,retrievedAt:{nhl:NOW}};
+ const [corrupt]=board([original],{nhl:[{...fixture,away:fixture.home,home:fixture.away}]},clock);
+ assert.equal(corrupt.live,null); assert.equal(boardScore(corrupt,"away"),2); assert.equal(boardScore(corrupt,"home"),1);
+ const [alias]=board([original],{nhl:[{...fixture,away:{...fixture.away,name:"Caps"}}]},clock);
+ assert.equal(alias.live?.id,"123");
+ const [abbrAlias]=board([original],{nhl:[{...fixture,away:{...fixture.away,abbreviation:"WAS"}}]},clock);
+ assert.equal(abbrAlias.live?.id,"123");
+ const [contradictory]=board([original],{nhl:[{...fixture,away:{...fixture.away,abbreviation:"EDM"}}]},clock);
+ assert.equal(contradictory.live,null);
+});

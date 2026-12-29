@@ -8,6 +8,9 @@ export type TonightGame = {
   id: string;
   away: string;
   awayAbbr?: string;
+  homeAbbr?: string;
+  awayName?: string;
+  homeName?: string;
   awayId?: string;
   providerIdInvalid?: boolean;
   providerId?: string; // exact ESPN event identity, not the internal game UUID
@@ -115,6 +118,9 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
     return [{
       sport, id: str(g.id), ...providerIdentity(g.provider_id), scheduleScore: scheduleScore(g), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
       ...(str(away.abbreviation) && { awayAbbr: str(away.abbreviation) }),
+      ...(str(home.abbreviation) && { homeAbbr: str(home.abbreviation) }),
+      ...(str(away.name) && { awayName: str(away.name) }),
+      ...(str(home.name) && { homeName: str(home.name) }),
       ...(str(away.provider_id) && { awayId: str(away.provider_id) }),
       start: str(g.start_time), tbd: g.start_time_tbd === true, status: g.completed === true ? "STATUS_FINAL" : str(g.status) || null, href: gameHubPath(sport, g.slug),
     }];
@@ -127,6 +133,7 @@ export function fromNbaGames(rows: unknown): TonightGame[] {
     slugOk(g.slug) && str(g.id) && str(g.tipoff)
       ? [{ sport: "nba" as const, id: str(g.id), ...providerIdentity(g.provider_id), away: str(g.away_team), home: str(g.home_team), start: str(g.tipoff),
           ...(str(g.away_abbreviation) && { awayAbbr: str(g.away_abbreviation) }),
+          ...(str(g.home_abbreviation) && { homeAbbr: str(g.home_abbreviation) }),
           tbd: g.tipoff_tbd === true, status: str(g.status) || null, href: `/nba/games/${g.slug}` }]
       : []);
 }

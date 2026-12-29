@@ -240,3 +240,13 @@ test("Home paired price expires at the earlier side and rejects conflicting exac
  assert.equal(Object.keys(homeMoneylines([rows[0],{...rows[1],game_id:"other"}],now).faces).length,0);
  assert.equal(Object.keys(homeMoneylines([...rows,{...rows[0],id:"duplicate",odds:115}],now).faces).length,0);
 });
+
+test("Home quote side must match the exact scheduled canonical team names", ()=>{
+ const away=m({side:"away",selection:"Washington Capitals",odds:105,observed_at:"2026-11-01T11:59:00Z"});
+ const home=m({id:"home",side:"home",selection:"Edmonton Oilers",odds:-120,observed_at:away.observed_at});
+ const teams=new Map([[away.game_id,{away:"Washington Capitals",home:"Edmonton Oilers"}]]);
+ assert.equal(homeMoneylines([away,home],now,teams).faces[away.game_id].away.price,105);
+ assert.equal(Object.keys(homeMoneylines([{...away,selection:home.selection},{...home,selection:away.selection}],now,teams).faces).length,0);
+ assert.equal(Object.keys(homeMoneylines([away,{...home,selection:"Other team"}],now,teams).faces).length,0);
+ assert.equal(Object.keys(homeMoneylines([away,home],now,new Map()).faces).length,0);
+});

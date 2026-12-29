@@ -1930,6 +1930,7 @@ export default function Home3({
       const { faces, quoteTimes } = homeMoneylines(
         load.moneylines,
         Math.max(edges.now, Date.now()),
+        new Map(load.games.map(g => [g.id, { away: g.awayName || g.away, home: g.homeName || g.home }])),
       );
       for (const [id, face] of Object.entries(faces)) {
         if (quoteTimes[id]?.stale === false)

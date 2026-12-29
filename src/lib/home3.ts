@@ -114,6 +114,29 @@ const sameTeam = (full: string, ours: string) => {
   return !!b && (a === b || a.endsWith(b) || b.endsWith(a));
 };
 
+/** The same provider event can still carry contradictory directional team metadata.
+ * Prefer exact full-name or abbreviation identity; a short-name alias is allowed if
+ * there is no known contradictory side. Missing labels alone never invent a conflict.
+ */
+function directionMatches(g: TonightGame, l: LiveGame, side: "away" | "home") {
+  const other = side === "away" ? "home" : "away";
+  const full = side === "away" ? g.awayName : g.homeName;
+  const otherFull = other === "away" ? g.awayName : g.homeName;
+  const abbr = side === "away" ? g.awayAbbr : g.homeAbbr;
+  const otherAbbr = other === "away" ? g.awayAbbr : g.homeAbbr;
+  const name = nameKey(l[side].name || ""), code = nameKey(l[side].abbreviation || "");
+  const ownName = nameKey(full || g[side] || ""), oppositeName = nameKey(otherFull || g[other] || "");
+  const ownCode = nameKey(abbr || ""), oppositeCode = nameKey(otherAbbr || "");
+  if ((name && oppositeName && name === oppositeName && name !== ownName) ||
+      (code && oppositeCode && code === oppositeCode && code !== ownCode)) return false;
+  if (name && ownName && name === ownName) return true;
+  if (code && ownCode && code === ownCode) return true;
+  // When both full labels are available from ESPN, do not guess by shared nicknames.
+  if (full && name && ownName) return false;
+  if (name && ownName) return sameTeam(l[side].name, g[side]);
+  return !(code && ownCode && code !== ownCode);
+}
+
 /**
  * A live game for one of ours, always within six hours of our start: the same provider id, else
  * the exact team pair, else team names where one is the end of the other.
@@ -123,7 +146,7 @@ export function liveMatch(g: TonightGame, live: LiveGame[]) {
     (l) => Math.abs(Date.parse(l.start) - Date.parse(g.start)) <= 6 * 3600000,
   );
   if (g.providerIdInvalid) return null;
-  if (g.providerId) return near.find(l => l.id === g.providerId) ?? null;
+  if (g.providerId) return near.find(l => l.id === g.providerId && directionMatches(g,l,"away") && directionMatches(g,l,"home")) ?? null;
   return (
     near.find((l) => l.id === g.id) ||
     near.find((l) => sameGame(l, g)) ||

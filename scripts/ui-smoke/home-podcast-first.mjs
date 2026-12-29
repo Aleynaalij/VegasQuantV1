@@ -45,7 +45,8 @@ const nhlLive={id:"00000000-0000-4000-8000-000401893015",provider_id:"401893015"
 const nhlFuture={...nhlLive,id:"00000000-0000-4000-8000-000401893016",provider_id:"401893016",slug:"tb-car-401893016",start_time:iso(0.5),status:"STATUS_SCHEDULED",away:{name:"Tampa Bay Lightning",short_name:"Lightning",abbreviation:"TB",provider_id:"20"},home:{name:"Carolina Hurricanes",short_name:"Hurricanes",abbreviation:"CAR",provider_id:"7"},away_score:null,home_score:null};
 const nhlFinal={...nhlLive,id:"00000000-0000-4000-8000-000401893017",provider_id:"401893017",slug:"nyr-bos-401893017",status:"STATUS_FINAL",away:{name:"New York Rangers",short_name:"Rangers",abbreviation:"NYR"},home:{name:"Boston Bruins",short_name:"Bruins",abbreviation:"BOS"},away_score:3,home_score:1};
 const nhlTbd={...nhlFuture,id:"00000000-0000-4000-8000-000401893018",provider_id:"401893018",slug:"tor-mtl-401893018",start_time_tbd:true,away:{name:"Maple Leafs",short_name:"Maple Leafs",abbreviation:"TOR"},home:{name:"Canadiens",short_name:"Canadiens",abbreviation:"MTL"}};
-const nhlMarkets=[nhlFuture,nhlTbd,nhlFinal,nhlLive].flatMap(g=>["away","home"].map((side,i)=>({id:g.id+"-"+side,game_id:g.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:g[side].name,odds:i?-120:105,observed_at:iso(-0.01),expires_at:iso(0.02),line:null,player:null,athlete_id:null,direction:null})));
+const nhlBadQuote={...nhlFuture,id:"00000000-0000-4000-8000-000401893019",provider_id:"401893019",slug:"van-sea-401893019",away:{name:"Vancouver Canucks",short_name:"Canucks",abbreviation:"VAN"},home:{name:"Seattle Kraken",short_name:"Kraken",abbreviation:"SEA"}};
+const nhlMarkets=[nhlFuture,nhlTbd,nhlFinal,nhlLive,nhlBadQuote].flatMap(g=>["away","home"].map((side,i)=>({id:g.id+"-"+side,game_id:g.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:g.id===nhlBadQuote.id?g[side==="away"?"home":"away"].name:g[side].name,odds:i?-120:105,observed_at:iso(-0.01),expires_at:iso(0.02),line:null,player:null,athlete_id:null,direction:null})));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
   headless: true,
@@ -123,9 +124,9 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
     if (url.pathname.endsWith("podcast-synthetic.vtt"))
       return route.fulfill({ body: vtt, contentType: "text/vtt" });
     if (path === "/" && url.pathname === "/api/live" && url.searchParams.get("sport") === "nhl")
-      return route.fulfill({json:{games:[{id:"401893999",start:nhlLive.start_time,state:"in",detail:"Wrong fixture",away:{name:"Oilers",abbreviation:"EDM",score:9},home:{name:"Capitals",abbreviation:"WSH",score:0}}],retrievedAt:iso(0)}});
+      return route.fulfill({json:{games:[{id:"401893999",start:nhlLive.start_time,state:"in",detail:"Wrong fixture",away:{name:"Oilers",abbreviation:"EDM",score:9},home:{name:"Capitals",abbreviation:"WSH",score:0}},{id:"401893015",start:nhlLive.start_time,state:"in",detail:"Reversed same fixture",away:{name:"Washington Capitals",abbreviation:"WSH",score:8},home:{name:"Edmonton Oilers",abbreviation:"EDM",score:1}}],retrievedAt:iso(0)}});
     if (path === "/" && url.pathname === "/rest/v1/rpc/sports_home" && route.request().postDataJSON()?.p_sport === "nhl")
-      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture,nhlFinal,nhlTbd],markets:nhlMarkets}});
+      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture,nhlFinal,nhlTbd,nhlBadQuote],markets:nhlMarkets}});
     if (path === "/" && url.pathname === "/rest/v1/rpc/membership_status")
       return route.fulfill({json:{allowed:role!=="guest"}});
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
@@ -257,6 +258,10 @@ try {
       const upcoming=page.locator(".hp-game",{hasText:"Lightning"});
       await upcoming.locator(".hp-price").waitFor({timeout:20000});
       assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/);
+      await boardSearch.fill("Canucks");
+      const wrongQuote=page.locator(".hp-game",{hasText:"Canucks"});await wrongQuote.waitFor();
+      assert.equal(await wrongQuote.locator(".hp-price").count(),0,"same game ID but reversed quote team is not current price");
+      assert.match(await wrongQuote.innerText(),/No price yet/i);
       await boardSearch.fill("Rangers");
       const final=page.locator(".hp-game",{hasText:"Rangers"});await final.waitFor();
       assert.match(await final.innerText(),/Rangers 3 – 1 Bruins/);
