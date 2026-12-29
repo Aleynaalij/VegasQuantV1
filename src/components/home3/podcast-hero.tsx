@@ -13,6 +13,10 @@ export type PodcastClip = {
   poster?: string;
   /** WebVTT captions. */
   captionsSrc?: string;
+  /** Captions already visible in the media: do not overlay the same cue again. */
+  burnedInCaptions?: boolean;
+  creatorName?: string;
+  episodeLinkLabel?: string;
   /** The clip's measured length in seconds, from approved metadata; fractional is fine. */
   durationSec: number;
   title: string;
@@ -38,9 +42,19 @@ function mayAutoplay() {
 }
 
 export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
+  if (!clip || !Number.isFinite(clip.durationSec) || clip.durationSec <= 0 || clip.durationSec > 600) return null;
+  // New media must mount a new video even after the prior clip entered its error fallback.
+  return <PodcastPlayer key={clip.src} clip={clip} />;
+}
+
+function PodcastPlayer({ clip }: { clip: PodcastClip }) {
   const video = useRef<HTMLVideoElement>(null);
   // An explicit pause wins: nothing restarts the clip behind the member's back.
   const userPaused = useRef(false);
+  const eligible = useRef(false);
+  const active = useRef(false);
+  const pending = useRef(false);
+  const [starting, setStarting] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState(0);
@@ -57,46 +71,69 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
     setFailed(false);
     setBlocked(false);
     setPlaying(false);
+    pending.current = false;
+    setStarting(false);
     setMuted(true);
     setTime(0);
     userPaused.current = false;
+    eligible.current = false;
+    active.current = true;
+    let live = true;
     setCue("");
     const v = video.current;
     const track = v?.textTracks[0];
     const onCue = () => {
       const active = track?.activeCues;
-      setCue(active ? Array.from(active, (c) => (c as VTTCue).text).join("\n") : "");
+      setCue(!clip?.burnedInCaptions && active ? Array.from(active, (c) => (c as VTTCue).text).join("\n") : "");
     };
     if (track) {
       track.mode = "hidden";
       track.addEventListener("cuechange", onCue);
     }
-    const cleanup = () => track?.removeEventListener("cuechange", onCue);
-    if (v && mayAutoplay()) {
-      v.muted = true;
-      // Muted inline autoplay; a refusal just leaves the play button showing.
-      v.play().catch(() => {});
-    }
-    return cleanup;
-  }, [clip?.src]);
+    const onHidden = () => { if (document.visibilityState !== "visible") { userPaused.current = true; v?.pause(); setStarting(false); } };
+    document.addEventListener("visibilitychange", onHidden);
+    const check = () => {
+      if (!v || eligible.current || !live) return;
+      const ratio = v.videoWidth / v.videoHeight;
+      if (!Number.isFinite(ratio) || Math.abs(ratio - 16 / 9) > .055 ||
+        !Number.isFinite(v.duration) || Math.abs(v.duration - length) > .5) {
+        v.pause(); setFailed(true); return;
+      }
+      eligible.current = true;
+      if (!userPaused.current && mayAutoplay() && document.visibilityState === "visible") {
+        v.muted = true;
+        pending.current = true; setStarting(true);
+        void v.play().then(() => { if (!live || userPaused.current || document.visibilityState !== "visible") v.pause(); })
+          .catch(() => { if (live && !userPaused.current) setBlocked(true); })
+          .finally(() => { if (live) { pending.current = false; setStarting(false); } });
+      }
+    };
+    v?.addEventListener("loadedmetadata", check);
+    if (v && v.readyState >= 1) check();
+    return () => { live = false; active.current = false; v?.pause(); v?.removeEventListener("loadedmetadata", check);
+      track?.removeEventListener("cuechange", onCue); document.removeEventListener("visibilitychange", onHidden); };
+  }, [clip?.src, clip?.burnedInCaptions, length]);
   // No clip or no real length: no hero, never a placeholder.
   if (!clip || !length) return null;
   const toggle = async () => {
     const v = video.current;
-    if (!v) return;
-    if (!v.paused) {
+    if (!v || !eligible.current) return;
+    if (pending.current || !v.paused) {
       userPaused.current = true;
       v.pause();
+      setStarting(false);
       return;
     }
     try {
       setBlocked(false);
       userPaused.current = false;
+      pending.current = true; setStarting(true);
       await v.play();
+      if (!active.current || video.current !== v || userPaused.current || document.visibilityState !== "visible") v.pause();
     } catch {
       // The browser refused playback (data saver, policy): say so and keep the page usable.
-      setBlocked(true);
-    }
+      if (active.current && video.current === v && !userPaused.current) setBlocked(true);
+    } finally { if (active.current && video.current === v) { pending.current = false; setStarting(false); } }
   };
   const toggleMute = () => {
     const v = video.current;
@@ -127,18 +164,20 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
         ) : (
           <>
             <video
+              key={clip.src}
               ref={video}
               src={clip.src}
+              crossOrigin={clip.captionsSrc && /^https:\/\//.test(clip.captionsSrc) ? "anonymous" : undefined}
               poster={clip.poster}
               muted
               playsInline
               preload="metadata"
-              onPlay={() => setPlaying(true)}
+              onPlay={(e) => { if (userPaused.current || document.visibilityState !== "visible") e.currentTarget.pause(); else setPlaying(true); }}
               onPause={() => setPlaying(false)}
               onEnded={() => setPlaying(false)}
               onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
               onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-              onError={() => setFailed(true)}
+              onError={() => { video.current?.pause(); setFailed(true); }}
               onClick={toggle}
             >
               {clip.captionsSrc && (
@@ -157,7 +196,7 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
                 {cue}
               </p>
             )}
-            {!playing && (
+            {!playing && !starting && (
               <button
                 type="button"
                 className="hp-play"
@@ -172,10 +211,10 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
               <button
                 type="button"
                 className="hp-ctl"
-                aria-label={playing ? "Pause clip" : "Play clip"}
+                aria-label={playing || starting ? "Pause clip" : "Play clip"}
                 onClick={toggle}
               >
-                {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+                {playing || starting ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
               </button>
               <button
                 type="button"
@@ -211,19 +250,19 @@ export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
       </div>
       {blocked && (
         <p className="hp-note" role="status">
-          This browser blocked playback. Tap play again, or watch the full
-          episode.
+          This browser blocked playback. Tap play again, or use the link below.
         </p>
       )}
       <div className="hp-meta">
         <h2 id="hp-hero-title">{clip.title}</h2>
         <div className="hp-meta-row">
           <small>
+            {clip.creatorName && clip.creatorName !== clip.show ? `${clip.creatorName} · ` : ""}
             {clip.episodeLabel ? `${clip.episodeLabel} · ` : ""}
             {clock(length)} clip
           </small>
           <a className="hp-full" href={clip.episodeHref}>
-            Watch Full Episode <span aria-hidden="true">→</span>
+            {clip.episodeLinkLabel ?? "Watch Full Episode"} <span aria-hidden="true">→</span>
           </a>
         </div>
       </div>

@@ -138,7 +138,7 @@ export default function DesignHome({
   const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
   // Podcast hero states: no clip (the default until a real one is bound) or a synthetic test clip.
   // The synthetic media is served only by the UI smoke; elsewhere it fails to load and hides.
-  const [clipOn, setClipOn] = useState(false);
+  const [clipOn, setClipOn] = useState<boolean | "replacement">(false);
   const rows: BoardRow[] = useMemo(() => {
     if (!burgundyPreview || phase === "live")
       return board(SCHEDULE, LIVE as never);
@@ -178,14 +178,14 @@ export default function DesignHome({
             ))}
           </div>
           <div role="group" aria-label="Podcast clip">
-            {([false, true] as const).map((value) => (
+            {([false, true, "replacement"] as const).map((value) => (
               <button
                 key={String(value)}
                 type="button"
                 aria-pressed={clipOn === value}
                 onClick={() => setClipOn(value)}
               >
-                {value ? "synthetic clip" : "no clip"}
+                {value === "replacement" ? "replacement fixture" : value ? "synthetic clip" : "no clip"}
               </button>
             ))}
           </div>
@@ -199,7 +199,7 @@ export default function DesignHome({
         clip={
           clipOn
             ? {
-                src: "/design-preview/fixtures/podcast-synthetic.webm",
+                src: clipOn === "replacement" ? "/design-preview/fixtures/podcast-replacement.webm" : "/design-preview/fixtures/podcast-synthetic.webm",
                 captionsSrc: "/design-preview/fixtures/podcast-synthetic.vtt",
                 durationSec: 8,
                 title: "Synthetic test clip · not a real episode",
