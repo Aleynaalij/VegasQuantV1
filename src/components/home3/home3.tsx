@@ -1819,8 +1819,9 @@ export function Home3View({
   if (burgundyPreview)
     // Podcast-first Home (Mike/Elo, Dec 28): the shell header, today's approved clip, then
     // Tonight's Board. No greeting, sport/Fear pill row or headline carousel above the board; those
-    // components stay in the code and return by putting them back here. Player lines, streaks and
-    // The Dealer follow the board unchanged.
+    // components stay in the code and return by putting them back here. Mike, Dec 28: Home is only
+    // the clip and Tonight's Board; player lines, streaks, The Dealer and goal prices live on the
+    // sport desks.
     return (
       <div className="h3-layout hp-layout">
         <div className="home3 hr hp">
@@ -1834,25 +1835,7 @@ export function Home3View({
               podcastFirst={{ dayLabel, member: edges.member }}
             />
           </div>
-          <div className="hp-more">
-            <div className="hr-lines">
-              <PlayerLines edges={edges} now={clock} burgundyPreview />
-            </div>
-            <div className="hr-streaks">
-              <StreakList edges={edges} now={clock} burgundyPreview />
-            </div>
-            <div className="hr-dealer">{dealerSection}</div>
-          </div>
-          <BelowFold>
-            <NhlChipHold>
-              <NhlScorerSection />
-            </NhlChipHold>
-            <SoccerSection />
-          </BelowFold>
-          <footer className="h3-foot">
-            Research, not guarantees. Projections come from each player&rsquo;s
-            game log on fresh lines only; they are not win chances or edges.
-          </footer>
+          <footer className="h3-foot">Research, not guarantees. Prices can change · 21+</footer>
         </div>
       </div>
     );

@@ -366,21 +366,12 @@ try {
           .first()
           .screenshot({ path: `${shots}/soccer-match-${width}.png` });
       }
-      // Home (the production Home needs VQ_GLASS_HOME=1 outside production): a Premier League
-      // section under the NHL one, members only.
+      // Home carries no soccer section for anyone (the cards are on the soccer desk).
       if (process.env.UI_SMOKE_HOME === "1") {
         await p.goto(base + "/", { waitUntil: "networkidle" });
-        const home = p.locator('section[aria-labelledby="h3-soccer-title"]');
-        if (access) {
-          await home.locator(".sr-card").first().waitFor();
-          assert.equal(await home.locator(".sr-card").count(), 3);
-          assert.equal(await home.locator('a[href="/soccer"]').count() > 0, true);
-          if (shots)
-            await home.screenshot({ path: `${shots}/soccer-home-${width}.png` });
-        } else {
-          await p.locator(".h3-section").first().waitFor();
-          assert.equal(await home.count(), 0);
-        }
+        // Mike, Dec 28: soccer goal prices live on the soccer desk only, never on Home.
+        await p.locator(".hr-board, .h3-section").first().waitFor();
+        assert.equal(await p.locator('section[aria-labelledby="h3-soccer-title"]').count(), 0);
         assert.equal(await overflow(p), false);
         assert.deepEqual(errors, []);
       }
