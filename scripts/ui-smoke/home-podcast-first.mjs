@@ -173,9 +173,21 @@ async function common(page, width, who) {
   for (const want of ["Home", "The Zone", "Account"])
     assert.ok(labels.some((t) => t.includes(want)), `${who}: ${want} tab`);
   assert.equal(await nav.locator('a[aria-current="page"]').innerText().then((t) => t.trim()), "Home");
-  // Equal columns for the visible tabs.
   const widths = await nav.locator(":scope > a").evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().width)));
-  assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, `${who}: equal tab columns ${widths}`);
+  if (width < 1100) {
+    // Equal columns for the visible tabs.
+    assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, `${who}: equal tab columns ${widths}`);
+  } else {
+    // Desktop (Mike's mockup, Dec 29): text links in the 80px header, video left, board right.
+    const lay = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+      const bar = r(".topbar"), hero = r(".hp-hero"), board = r(".hr-board");
+      return { bar: bar && Math.round(bar.height), hero: hero && [hero.left, hero.right, hero.top], board: board && [board.left, board.top] };
+    });
+    assert.equal(lay.bar, 80, `${who}: 80px desktop header`);
+    assert.ok(widths.every((w) => w > 0), `${who}: text tabs visible ${widths}`);
+    if (lay.hero) assert.ok(lay.board[0] > lay.hero[1] && Math.abs(lay.board[1] - lay.hero[2]) < 2, `${who}: board beside the clip ${JSON.stringify(lay)}`);
+  }
   assert.ok(
     (await page.evaluate(() => document.documentElement.scrollWidth)) <= width,
     `${who}: no horizontal page overflow`,
@@ -333,8 +345,11 @@ try {
       assert.equal(await boardTop(), top0, `${who}: board does not shift once media loads`);
       // The hero sits directly above the board, inside the column.
       const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hp-board-head").boundingBox()]);
-      assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
-      assert.ok(h.width <= 431, `${who}: one mobile column (${h.width})`);
+      // Desktop (Mike's mockup, Dec 29): the board panel sits beside the hero instead.
+      if (width >= 1100) assert.ok(b.x > h.x + h.width && b.y >= h.y && b.y - h.y <= 40, `${who}: board beside the hero`);
+      else assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
+      if (width < 1100) assert.ok(h.width <= 431, `${who}: one mobile column (${h.width})`);
+      else assert.ok(h.width >= 640, `${who}: large desktop player (${h.width})`);
       // Long names truncate; a member without a current price is told so.
       const long = page.locator(".hp-game", { hasText: "Western Illinois" });
       assert.equal(await long.locator(".hp-matchup").evaluate((e) => getComputedStyle(e).textOverflow), "ellipsis");

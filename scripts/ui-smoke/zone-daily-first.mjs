@@ -217,7 +217,17 @@ try {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
         return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zd-feed-label"), y(".zone-post")];
       });
-      assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
+      if (width < 1100) {
+        assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
+      } else {
+        // Desktop (Mike's mockup, Dec 29): the feed on the left, the daily cards beside it.
+        const side = await page.evaluate(() => {
+          const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+          return { bet: r(".zd-bet")?.left ?? -1, feedRight: r(".zone-composer")?.right ?? -1 };
+        });
+        assert.ok(order[1] > order[0] && Math.abs(order[1] - order[2]) < 2 && order[3] > order[2] && order[4] > order[3], `${who}: header, then composer beside the bet, feed label, posts (${order})`);
+        assert.ok(side.bet > side.feedRight, `${who}: daily cards right of the feed ${JSON.stringify(side)}`);
+      }
       // Mike, Dec 28: ONLY community discussion, no categories or filters.
       assert.equal(await page.locator(".zone-tabs, .zone-sports, .zx-top").count(), 0, `${who}: no feed categories or sport filters`);
       assert.match(await page.locator(".zd-feed-label").innerText(), /The Feed · Community discussion/i);
