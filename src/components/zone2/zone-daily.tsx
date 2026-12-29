@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
 import TeamBadge from "@/components/team-badge";
-import type { ResearchPin } from "@/lib/zone-sheet-pins";
+import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
 import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
+import { dailyDeskGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
 
 /*
  * The Zone's daily layer (Mike/Elo design contract, Dec 28): header with Daily Cards, then Bet of
@@ -101,21 +102,14 @@ const initials = (name: string) =>
 
 /* ---------- Header + Daily Cards sheet ---------- */
 
-function pinGroup(pin: ResearchPin) {
-  if (/nba/i.test(pin.href) || /^NBA\b/.test(pin.detail)) return "NBA";
-  if (/nhl/i.test(pin.href) || /^NHL\b/.test(pin.detail)) return "NHL";
-  return "Research";
-}
-
-export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
+export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; cards: ResearchPinsState }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const groups = new Map<string, ResearchPin[]>();
-  for (const pin of pins || []) {
-    const key = pinGroup(pin);
-    groups.set(key, [...(groups.get(key) || []), pin]);
-  }
-  // The trigger lives in the shell's top bar when that slot exists; inline otherwise.
+  const { pins, status } = cards;
+  const publicationPins = dailyPublicationPins(pins);
+  const shortcut = pins.find(isDailyDeskShortcut);
+  const groups = dailyDeskGroups(canNavigate ? publicationPins : []);
+  // Keep the shell portal, now in its dedicated row below the top bar.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setSlot(document.getElementById("vq-zone-topbar-slot")), []);
   const portal = (node: React.ReactNode) => (slot ? createPortal(node, slot) : node);
@@ -129,7 +123,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
       <div className="zd-eyebrow">
         <h1>The Zone</h1> <span aria-hidden="true">·</span> Daily sports conversation &amp; picks
       </div>
-      {pins !== null && (
+      {canNavigate && (
         <>
         {portal(<button
           ref={trigger}
@@ -139,7 +133,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           onClick={() => dialog.current?.showModal()}
         >
           Daily Cards
-          {pins.length > 0 && <small>{pins.length}</small>}
+          {publicationPins.length > 0 && <small>{publicationPins.length}</small>}
           <Menu size={15} aria-hidden="true" />
         </button>)}
       {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
@@ -160,12 +154,33 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           </button>
         </div>
         <div className="zd-sheet-body">
-          {groups.size === 0 ? (
+          {status === "loading" ? (
+            <p className="zd-quiet" role="status">Loading daily cards… Sports desks are available.</p>
+          ) : status === "unavailable" ? (
+            <p className="zd-quiet" role="status">{publicationPins.length
+              ? "Some daily cards could not load. Showing available cards."
+              : "Daily cards could not load. Sports desks are available."}</p>
+          ) : publicationPins.length === 0 && (
             <p className="zd-quiet">No daily cards have been published yet today.</p>
-          ) : (
-            [...groups].map(([group, list]) => (
-              <section key={group} aria-label={group}>
-                <h3>{group}</h3>
+          )}
+          {groups.map(({ label, href, pins: list }) => (
+            <section key={label} aria-label={label}>
+              <h3>
+                {href ? (
+                  <Link className="zd-desk-link" prefetch={false} href={href}
+                    onClick={() => dialog.current?.close()}>
+                    {label}<span aria-hidden="true">→</span>
+                  </Link>
+                ) : label}
+              </h3>
+              {label === "NHL" && shortcut && (
+                <Link className="zd-desk-shortcut" prefetch={false} href={shortcut.href}
+                  onClick={() => dialog.current?.close()}>
+                  <b>{shortcut.label}</b>
+                  <small>Build your own · desk tool</small>
+                </Link>
+              )}
+              {list.length > 0 && (
                 <ul>
                   {list.map((pin) => (
                     <li key={pin.href}>
@@ -196,9 +211,9 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
                     </li>
                   ))}
                 </ul>
-              </section>
-            ))
-          )}
+              )}
+            </section>
+          ))}
         </div>
       </dialog>
         </>
