@@ -13,7 +13,7 @@ function readDemo(body:unknown):Demo|null {
   return d as Demo;
 }
 
-/** Mounted exclusively for the opt-in query on a signed-in Zone. The payload is only on the
+/** Mounted only after an explicit verified no-line response on a signed-in Zone. The payload is only on the
  * owner-gated server; neither query parameters nor browser identity/metadata authorize it. */
 export default function OwnerLineDemo({uid,children}:{uid:string;children:ReactNode}) {
   const [result,setResult]=useState<{uid:string;demo:Demo}|null>(null);
@@ -21,22 +21,37 @@ export default function OwnerLineDemo({uid,children}:{uid:string;children:ReactN
   const trigger=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     let active=true, generation=0, controller:AbortController|undefined;
-    const clear=()=>{generation++;controller?.abort();if(active)setResult(null)};
+    let expiry:ReturnType<typeof setTimeout>|undefined,validUntil=0;
+    const live=(n:number)=>active&&n===generation;
+    const clear=()=>{generation++;controller?.abort();clearTimeout(expiry);validUntil=0;if(active)setResult(null)};
+    const publish=(demo:Demo|null)=>{
+      clearTimeout(expiry);validUntil=0;
+      if(!demo){setResult(null);return}
+      // An identical authorized receipt must not unmount or close the local simulation dialog.
+      setResult(previous=>previous?.uid===uid&&JSON.stringify(previous.demo)===JSON.stringify(demo)?previous:{uid,demo});
+      validUntil=Date.now()+72000;expiry=setTimeout(()=>{if(active){validUntil=0;setResult(null)}},72000);
+    };
     const check=async()=>{
-      clear();const own=generation;controller=new AbortController();
+      if(validUntil&&Date.now()>=validUntil)clear();
+      controller?.abort();const own=++generation;controller=new AbortController();
       const current=controller;
       const signal=current.signal;
-      const deadline=setTimeout(()=>current.abort(),12000);
+      const deadline=setTimeout(()=>{if(live(own)){current.abort();clear()}},12000);
       try{
         const {data,error}=await supabase.auth.getSession();
-        if(error||data.session?.user.id!==uid||!data.session.access_token||!active||own!==generation)return;
+        if(!live(own))return;
+        if(error||data.session?.user.id!==uid||!data.session.access_token){publish(null);return}
+        const token=data.session.access_token;
         const r=await fetch("/api/consumer/owner-line-demo",{
-          method:"POST",headers:{Authorization:"Bearer "+data.session.access_token},credentials:"omit",cache:"no-store",redirect:"error",
+          method:"POST",headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error",
           signal
         });
-        const demo=r.ok?readDemo(await r.json()):null;
-        if(active&&own===generation&&demo)setResult({uid,demo});
-      }catch{/* fail closed to normal spotlight */}finally{clearTimeout(deadline)}
+        const demo=r.status===200?readDemo(await r.json()):null;
+        if(!live(own))return;
+        const verified=await supabase.auth.getSession();
+        if(!live(own))return;
+        publish(verified.error||verified.data.session?.user.id!==uid||verified.data.session.access_token!==token?null:demo);
+      }catch{if(live(own))publish(null)}finally{clearTimeout(deadline)}
     };
     // Invalidate any outstanding token response on auth events, even a same-user token refresh.
     const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{clear();setTimeout(()=>{if(active)void check()},0)});
