@@ -247,10 +247,13 @@ export function TriviaCard({
   const [state, setState] = useState(trivia);
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState(false);
+  // Animate only an answer given just now; a card that loads already answered shows the colours still.
+  const [fresh, setFresh] = useState(false);
   useEffect(() => setState(trivia), [trivia]);
   // Two (true/false) to four choices.
   if (!state || state.choices.length < 2 || state.choices.length > 4) return null;
   const done = state.answered;
+  const right = !!done && done.choice === done.correct;
   const closes = state.closesAt ? etTime(state.closesAt) : null;
   const answer = async (choice: number) => {
     if (!onAnswer || done || pending !== null) return;
@@ -258,6 +261,7 @@ export function TriviaCard({
     setError(false);
     try {
       setState(await onAnswer(state.id, choice));
+      setFresh(true);
     } catch {
       setError(true);
     } finally {
@@ -265,7 +269,12 @@ export function TriviaCard({
     }
   };
   return (
-    <section className="zd-card zd-trivia" aria-labelledby="zd-trivia-title">
+    <section
+      className="zd-card zd-trivia"
+      aria-labelledby="zd-trivia-title"
+      data-result={done ? (right ? "right" : "wrong") : undefined}
+      data-fresh={done && fresh ? true : undefined}
+    >
       <div className="zd-card-top">
         <h2 id="zd-trivia-title">
           <Brain size={14} aria-hidden="true" className="zd-ico-trivia" /> Sports Trivia{" "}
@@ -281,8 +290,11 @@ export function TriviaCard({
             disabled={!!done || pending !== null || !onAnswer}
             aria-pressed={done ? done.choice === i : pending === i}
             data-answer={done && done.correct === i ? true : undefined}
+            data-miss={done && done.choice === i && !right ? true : undefined}
             onClick={() => void answer(i)}
           >
+            {done && done.correct === i && <Check size={15} strokeWidth={3} aria-hidden="true" />}
+            {done && done.choice === i && !right && <X size={15} strokeWidth={3} aria-hidden="true" />}
             {c}
           </button>
         ))}
@@ -302,8 +314,21 @@ export function TriviaCard({
           )}
         </p>
       )}
+      {done && right && fresh && (
+        // Gold and green sparks for a right answer; decoration only.
+        <span className="zd-burst" aria-hidden="true">
+          {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ "--i": i } as React.CSSProperties} />)}
+        </span>
+      )}
       {done && (
         <div className="zd-reveal" role="status">
+          <p className="zd-verdict">
+            {right ? (
+              <><b>You got it!</b> Come back tomorrow to keep it going.</>
+            ) : (
+              <><b>Not quite.</b> The green one was right. New question tomorrow.</>
+            )}
+          </p>
           <p>
             Your answer: <b>{state.choices[done.choice]}</b>
             {" · "}Answer: <b>{state.choices[done.correct]}</b>

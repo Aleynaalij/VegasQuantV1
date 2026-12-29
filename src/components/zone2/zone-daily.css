@@ -711,3 +711,107 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
 /* Trivia footer: rule left, source credit (CC BY-SA) right, one line. */
 .zd-foot:has(.zd-credit) { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .zd-foot .zd-credit { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 10.5px; color: #d8b45a; text-decoration: none; }
+
+/* Trivia result (Mike, Dec 29: "it looks too plain"). Right: the answer turns green, pops, and gold
+   and green sparks burst from the card. Wrong: your pick turns red and shakes, and the right answer
+   pulses green so the green is what you remember. The colours stay on reload; the motion plays only
+   for an answer given just now, and not at all with reduced motion. */
+html[data-theme] .zone2-experience .zd-trivia[data-result] { position: relative; overflow: hidden; }
+html[data-theme] .zone2-experience .zd-trivia[data-result] .zd-choices button {
+  gap: 6px;
+  &[data-answer] {
+    border-color: #34d399 !important;
+    background: linear-gradient(180deg, rgb(16 185 129 / 28%), rgb(6 95 70 / 30%)) !important;
+    color: #ecfdf5 !important;
+    box-shadow: 0 0 0 1px rgb(52 211 153 / 35%), 0 0 18px rgb(52 211 153 / 35%);
+  }
+  &[data-miss] {
+    border-color: #f87171 !important;
+    background: linear-gradient(180deg, rgb(239 68 68 / 26%), rgb(127 29 29 / 30%)) !important;
+    color: #fef2f2 !important;
+    box-shadow: 0 0 14px rgb(248 113 113 / 30%);
+  }
+  svg { flex: none; }
+}
+html[data-theme] .zone2-experience .zd-trivia[data-result="right"] {
+  border-color: rgb(52 211 153 / 45%) !important;
+  box-shadow: 0 0 26px rgb(52 211 153 / 16%), inset 0 0 30px rgb(52 211 153 / 6%);
+}
+html[data-theme] .zone2-experience .zd-trivia[data-result="wrong"] {
+  border-color: rgb(248 113 113 / 35%) !important;
+}
+html[data-theme] .zone2-experience .zd-trivia .zd-verdict { font-size: 13.5px !important; }
+html[data-theme] .zone2-experience .zd-trivia[data-result="right"] .zd-verdict b { color: #6ee7b7 !important; }
+html[data-theme] .zone2-experience .zd-trivia[data-result="wrong"] .zd-verdict b { color: #fca5a5 !important; }
+
+.zone2-experience .zd-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.zone2-experience .zd-burst i {
+  position: absolute;
+  top: 55%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #34d399;
+  box-shadow: 0 0 10px rgb(52 211 153 / 90%);
+  opacity: 0;
+}
+.zone2-experience .zd-burst i:nth-child(3n) { background: #f5c96a; box-shadow: 0 0 10px rgb(245 201 106 / 90%); }
+.zone2-experience .zd-burst i:nth-child(4n) { width: 6px; height: 14px; background: #a7f3d0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme] .zone2-experience .zd-trivia[data-fresh][data-result="right"] {
+    animation: zd-win-glow 1.4s ease-out;
+  }
+  html[data-theme] .zone2-experience .zd-trivia[data-fresh][data-result="right"] .zd-choices button[data-answer] {
+    animation: zd-win-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  html[data-theme] .zone2-experience .zd-trivia[data-fresh][data-result="wrong"] .zd-choices button[data-miss] {
+    animation: zd-miss-shake 0.5s ease-in-out;
+  }
+  html[data-theme] .zone2-experience .zd-trivia[data-fresh][data-result="wrong"] .zd-choices button[data-answer] {
+    animation: zd-answer-pulse 1s ease-out 0.45s 2;
+  }
+  html[data-theme] .zone2-experience .zd-trivia[data-fresh] .zd-reveal {
+    animation: zd-reveal-in 0.4s ease-out both;
+  }
+  .zone2-experience .zd-burst i {
+    animation: zd-spark 1.1s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+    animation-delay: calc(var(--i) * 14ms);
+    --a: calc(var(--i) * 20deg);
+  }
+}
+@keyframes zd-win-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes zd-win-glow {
+  0% { box-shadow: 0 0 0 rgb(52 211 153 / 0%); }
+  30% { box-shadow: 0 0 44px rgb(52 211 153 / 45%), inset 0 0 40px rgb(52 211 153 / 14%); }
+  100% { box-shadow: 0 0 26px rgb(52 211 153 / 16%), inset 0 0 30px rgb(52 211 153 / 6%); }
+}
+@keyframes zd-miss-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes zd-answer-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(52 211 153 / 55%); }
+  100% { box-shadow: 0 0 0 12px rgb(52 211 153 / 0%); }
+}
+@keyframes zd-reveal-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes zd-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-160px) scale(0.5); }
+}
