@@ -25,6 +25,7 @@ import SportLogo from "@/components/sport/sport-logo";
 import { useBoardPrices, type Price } from "./board-prices";
 import { homeMoneylines } from "@/lib/sport-page";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
+import { divisionOneMatchup } from "@/lib/ncaab-division-one";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
 import { isLiveSport, type LiveGame, type LiveSport } from "@/lib/live-scores";
 import { loadSlate, type Slate } from "@/lib/nba-tonight";
@@ -1909,9 +1910,15 @@ export default function Home3({
   const {
     now,
     day,
-    rows: tonight,
+    rows: allTonight,
     loads,
   } = useTonightSchedules(nfl.games, nfl.failed, true, burgundyPreview);
+  // Mike, Dec 29: a college game against a non-Division I school (sportsbooks don't list them)
+  // stays on the NCAAB desk but is left off Tonight's Board.
+  const tonight = useMemo(
+    () => allTonight.filter((g) => g.sport !== "ncaab" || divisionOneMatchup(g.awayId, g.homeId)),
+    [allTonight],
+  );
   const { live, retrievedAt } = useLiveScores();
   const edges = useEdges();
   const name = useName();
@@ -1919,25 +1926,26 @@ export default function Home3({
     tonight,
     !!burgundyPreview && edges.member,
   );
-  // Only paired, current sportsbook prices qualify.
-  // An implied probability alone cannot establish a model edge.
+  // Only a paired FanDuel snapshot qualifies. Mike, Dec 29: the latest price holds until tip-off and
+  // changes when the line moves; it never blanks out because a refresh is late.
   const prices = useMemo(() => {
     if (!edges.member) return new Map<string, Price>();
     const result = new Map(facesByGame);
     for (const sport of ["nhl", "ncaab"] as const) {
       const load = loads[sport];
-      if (load.state !== "ok" || load.stale || !load.moneylines) continue;
+      if (load.state !== "ok" || !load.moneylines) continue;
       const { faces, quoteTimes } = homeMoneylines(
         load.moneylines,
         Math.max(edges.now, Date.now()),
         new Map(load.games.map(g => [g.id, { away: g.awayName || g.away, home: g.homeName || g.home }])),
       );
+      const starts = new Map(load.games.map((g) => [g.id, Date.parse(g.start)]));
       for (const [id, face] of Object.entries(faces)) {
-        if (quoteTimes[id]?.stale === false)
+        if (quoteTimes[id] && Number.isFinite(starts.get(id)))
           result.set(`${sport}:${id}`, {
             ...face.away,
             observed: Date.parse(quoteTimes[id].observedAt),
-            expiresAt: Date.parse(quoteTimes[id].expiresAt),
+            expiresAt: starts.get(id)!,
           });
       }
     }
