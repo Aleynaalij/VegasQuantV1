@@ -9,6 +9,13 @@ const db = new pg.Client({
 });
 const source = name => readFileSync(new URL("../../supabase/migrations/" + name, import.meta.url), "utf8");
 const digest = body => createHash("sha256").update(body).digest("hex");
+// Stripe invoice line.period.end is Unix seconds; pg returns Date objects.
+// Date.parse(Date) stringifies without milliseconds, so use exact Date#getTime.
+const stripeEnd = date => new Date(Math.floor(date.getTime()/1000)*1000).toISOString();
+const pgInstant = date => {
+  assert.ok(date instanceof Date && Number.isFinite(date.getTime()),"invalid PG timestamptz");
+  return date.getTime();
+};
 const U = n => "00000000-0000-4000-8000-" + String(n).padStart(12,"0");
 const season = "2027-02-16T12:00:00Z";
 const q = async (sql, params = []) => (await db.query(sql, params)).rows;
@@ -108,10 +115,14 @@ try {
     await q("insert into auth.users(id,email_confirmed_at,created_at) values($1,case when $2 then null else now() end,case when $3 then now()-interval '1 day' else now()-interval '60 days' end)",[user,user===unconfirmed,user===trial]);
   await q("insert into private.account_erasure_jobs(user_id) values($1)",[erasing]);
   const clock=await one("select now() as now,now()+interval '30 days' as plus30,now()+interval '60 days' as plus60,now()+interval '90 days' as plus90,now()+interval '120 days' as plus120,now()<$1::timestamptz season_open",[season]);
-  const expiry=clock.plus30.toISOString(), date60=clock.plus60.toISOString(), date90=clock.plus90.toISOString(), date120=clock.plus120.toISOString();
+  const expiry=clock.plus30.toISOString(), firstPeriod=stripeEnd(clock.plus30),
+    date60=stripeEnd(clock.plus60), date90=stripeEnd(clock.plus90), date120=stripeEnd(clock.plus120);
+  const currentSecond=stripeEnd(clock.now);
+  const nextSecond=new Date(Date.parse(currentSecond)+1000).toISOString();
+  assert.ok(Date.parse(currentSecond)<=pgInstant(clock.now) && Date.parse(nextSecond)>pgInstant(clock.now));
   const O5=U(101), O20=U(102), Opend=U(103), O9=U(104), Oseason=U(105), O10=U(109), O7=U(110), Opv=U(111);
   assert.equal((await orderOld(O5,legacy,"monthly",expiry)).amount,500);
-  await sync(invoice(O5,"in_old",500,expiry,"evt_old"));
+  await sync(invoice(O5,"in_old",500,firstPeriod,"evt_old"));
   assert.equal((await orderOld(Opend,oldPending,"monthly",expiry)).amount,500);
   if(clock.season_open) {
     assert.equal((await orderOld(Oseason,oldFullPending,"full",season)).amount,2000);
@@ -191,12 +202,21 @@ try {
 
   // Existing pending $5 and $20 orders may fulfill at original terms after activation.
   await service("select public.billing_link($1,$2)",[Opend,"cs_pending_monthly"]);
-  await sync(invoice(Opend,"in_pending",500,expiry,"evt_pending"));
+  await sync(invoice(Opend,"in_pending",500,firstPeriod,"evt_pending"));
   if(clock.season_open) {
     await service("select public.billing_fulfill($1,$2,$3,$4,$5,$6)",[Oseason,"cs_pending_season","pi_season",2000,"evt_season","checkout.session.completed"]);
-    assert.equal(Date.parse((await one("select expires_at from private.memberships where order_id=$1",[Oseason])).expires_at),Date.parse(season));
+    assert.equal(pgInstant((await one("select expires_at from private.memberships where order_id=$1",[Oseason])).expires_at),Date.parse(season));
   }
 
+  // The actual entitlement predicate is strict paid_until > now(), not >=. The same
+  // original $9.99 order may record a historical invoice without granting access.
+  await sync(invoice(O9,"in_new_expired_boundary",999,currentSecond,"evt_new_expired_boundary"));
+  assert.equal(pgInstant((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O9])).paid_until),Date.parse(currentSecond));
+  assert.equal(await has(newMember),false,"a period at/before the current second is expired");
+  await sync(invoice(O9,"in_new_future_boundary",999,nextSecond,"evt_new_future_boundary"));
+  assert.equal(pgInstant((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O9])).paid_until),Date.parse(nextSecond));
+  assert.equal(await has(newMember),true,"the next Stripe epoch second qualifies");
+  
   // Renewal prices are bound to original order, not the current offer; invoice replay is idempotent.
   const oldRenew=invoice(O5,"in_old_renew",500,date60,"evt_old_renew");
   const newPay=invoice(O9,"in_new",999,date60,"evt_new");
@@ -206,8 +226,8 @@ try {
   await denies("service_role","select public.billing_subscription_sync($1::jsonb)",[JSON.stringify(invoice(O5,"in_bad_old",999,date90,"evt_bad_old"))],/Invoice mismatch/);
   await denies("service_role","select public.billing_subscription_sync($1::jsonb)",[JSON.stringify(invoice(O9,"in_bad_new",500,date90,"evt_bad_new"))],/Invoice mismatch/);
   assert.equal((await one("select count(*)::int n from private.billing_invoices where id like 'in_bad_%'")).n,0);
-  assert.equal(Date.parse((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O5])).paid_until),Date.parse(date60));
-  assert.equal(Date.parse((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O9])).paid_until),Date.parse(date60));
+  assert.equal(pgInstant((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O5])).paid_until),Date.parse(date60));
+  assert.equal(pgInstant((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O9])).paid_until),Date.parse(date60));
   assert.equal(await has(newMember),true);
   await sync(invoice(O9,null,999,date60,"evt_cancel",{status:"canceled",cancel_at_period_end:true,event_type:"customer.subscription.deleted"}));
   assert.deepEqual(await one("select status,cancel_at_period_end,paid_until from private.billing_subscriptions where order_id=$1",[O9]),{status:"canceled",cancel_at_period_end:true,paid_until:new Date(date60)});
@@ -226,7 +246,7 @@ try {
   await denies("service_role","select public.billing_order($1,$2,$3,$4)",[U(920),postDeclined,"monthly",expiry],/Pricing changed/);
   await denies("service_role",pricingSql,[U(921),postDeclined,"monthly",expiry,999],/Pricing changed/);
   await sync(invoice(O5,"in_paused_renewal",500,date120,"evt_paused_renewal"));
-  assert.equal(Date.parse((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O5])).paid_until),Date.parse(date120));
+  assert.equal(pgInstant((await one("select paid_until from private.billing_subscriptions where order_id=$1",[O5])).paid_until),Date.parse(date120));
   assert.equal(await has(legacy),true);
   assert.equal((await one("select count(*)::int n from private.billing_orders where amount=999")).n,1);
   assert.ok((await one("select count(*)::int n from private.billing_orders where id in ($1,$2) and amount in (700,1000)",[O7,O10])).n===2);

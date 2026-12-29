@@ -135,6 +135,16 @@ html[data-theme] .zd-sheet h2 {
   }
   a:focus-visible { outline: 3px solid #e5b85c; outline-offset: 1px; }
   small { color: #a998a0; font-size: 12px; }
+  /* Cards open as PDFs in a new tab; the tag says so before the tap. */
+  .zd-pdf-tag {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border: 1px solid rgb(229 184 92 / 45%);
+    border-radius: 999px;
+    color: #e5b85c;
+    font: 700 10px / 1.4 var(--font-body);
+    letter-spacing: 0.06em;
+  }
 }
 html[data-theme] .zd-sheet h3 {
   margin: 8px 0 6px;
