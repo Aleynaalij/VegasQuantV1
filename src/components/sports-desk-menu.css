@@ -189,3 +189,22 @@ html[data-theme] body .sdm-panel nav a:hover {
     white-space: nowrap;
   }
 }
+
+/* The Zone on phones (Mike, Dec 29): Sports Desk, the wordmark, Daily Cards, the bell and the
+   avatar share one row. Measured at 390 the row was ~40px too wide and pushed the avatar off the
+   screen; the Sports Desk button now stands where the VQ mark was, so the mark steps aside (the
+   wordmark stays), and on the narrowest phones the row tightens a little more. */
+@media (max-width: 440px) {
+  html[data-theme] body .shell.screen-community .topbar:has(> .sdm-toggle):has(.zd-cards-trigger) {
+    > .sdm-toggle { margin-right: 6px; }
+    .mobile-brand > :not(.mobile-brand-name) { display: none; }
+    .mobile-brand { gap: 0; }
+  }
+}
+@media (max-width: 374px) {
+  html[data-theme] body .shell.screen-community .topbar:has(> .sdm-toggle):has(.zd-cards-trigger) {
+    > .sdm-toggle { min-width: 46px; margin-right: 4px; padding: 4px; }
+    .mobile-brand-name { font-size: 12px !important; letter-spacing: 0.02em !important; }
+    .top-actions { gap: 2px !important; }
+  }
+}

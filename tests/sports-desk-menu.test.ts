@@ -35,3 +35,7 @@ test("seven sport links, with the NHL hold kept", () => {
   assert.match(ui, /<SportsDeskMenu>/);
   assert.match(ui, /NhlChipHold/);
 });
+
+test("on the Zone's phone header the Sports Desk button takes the VQ mark's place so the row fits", () => {
+  assert.match(css, /@media \(max-width: 440px\) \{\s*html\[data-theme\] body \.shell\.screen-community \.topbar:has\(> \.sdm-toggle\):has\(\.zd-cards-trigger\) \{[\s\S]*\.mobile-brand > :not\(\.mobile-brand-name\) \{ display: none; \}/);
+});
