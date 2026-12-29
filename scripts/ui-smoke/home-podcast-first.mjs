@@ -40,6 +40,13 @@ const nextDayGame = {
 assert.equal(etDay.format(new Date(boardClock)), etDay.format(new Date(nbaGame.tipoff)));
 assert.notEqual(etDay.format(new Date(boardClock)), etDay.format(new Date(nextDayGame.tipoff)));
 
+// Synthetic stored sports_home fixture, no provider calls.
+const nhlLive={id:"00000000-0000-4000-8000-000401893015",provider_id:"401893015",slug:"edm-wsh-401893015",sport:"nhl",start_time:iso(-0.1),status:"STATUS_IN_PROGRESS",away:{name:"Edmonton Oilers",short_name:"Oilers",abbreviation:"EDM",provider_id:"6"},home:{name:"Washington Capitals",short_name:"Capitals",abbreviation:"WSH",provider_id:"23"},away_score:2,home_score:2,source:{retrieved_at:iso(-0.01)}};
+const nhlFuture={...nhlLive,id:"00000000-0000-4000-8000-000401893016",provider_id:"401893016",slug:"tb-car-401893016",start_time:iso(0.5),status:"STATUS_SCHEDULED",away:{name:"Tampa Bay Lightning",short_name:"Lightning",abbreviation:"TB",provider_id:"20"},home:{name:"Carolina Hurricanes",short_name:"Hurricanes",abbreviation:"CAR",provider_id:"7"},away_score:null,home_score:null};
+const nhlFinal={...nhlLive,id:"00000000-0000-4000-8000-000401893017",provider_id:"401893017",slug:"nyr-bos-401893017",status:"STATUS_FINAL",away:{name:"New York Rangers",short_name:"Rangers",abbreviation:"NYR"},home:{name:"Boston Bruins",short_name:"Bruins",abbreviation:"BOS"},away_score:3,home_score:1};
+const nhlTbd={...nhlFuture,id:"00000000-0000-4000-8000-000401893018",provider_id:"401893018",slug:"tor-mtl-401893018",start_time_tbd:true,away:{name:"Maple Leafs",short_name:"Maple Leafs",abbreviation:"TOR"},home:{name:"Canadiens",short_name:"Canadiens",abbreviation:"MTL"}};
+const nhlBadQuote={...nhlFuture,id:"00000000-0000-4000-8000-000401893019",provider_id:"401893019",slug:"van-sea-401893019",away:{name:"Vancouver Canucks",short_name:"Canucks",abbreviation:"VAN"},home:{name:"Seattle Kraken",short_name:"Kraken",abbreviation:"SEA"}};
+const nhlMarkets=[nhlFuture,nhlTbd,nhlFinal,nhlLive,nhlBadQuote].flatMap(g=>["away","home"].map((side,i)=>({id:g.id+"-"+side,game_id:g.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:g.id===nhlBadQuote.id?g[side==="away"?"home":"away"].name:g[side].name,odds:i?-120:105,observed_at:iso(-0.01),expires_at:iso(0.02),line:null,player:null,athlete_id:null,direction:null})));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
   headless: true,
@@ -116,6 +123,12 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
         : route.fulfill({ status: 404, body: "" });
     if (url.pathname.endsWith("podcast-synthetic.vtt"))
       return route.fulfill({ body: vtt, contentType: "text/vtt" });
+    if (path === "/" && url.pathname === "/api/live" && url.searchParams.get("sport") === "nhl")
+      return route.fulfill({json:{games:[{id:"401893999",start:nhlLive.start_time,state:"in",detail:"Wrong fixture",away:{name:"Oilers",abbreviation:"EDM",score:9},home:{name:"Capitals",abbreviation:"WSH",score:0}},{id:"401893015",start:nhlLive.start_time,state:"in",detail:"Reversed same fixture",away:{name:"Washington Capitals",abbreviation:"WSH",score:8},home:{name:"Edmonton Oilers",abbreviation:"EDM",score:1}}],retrievedAt:iso(0)}});
+    if (path === "/" && url.pathname === "/rest/v1/rpc/sports_home" && route.request().postDataJSON()?.p_sport === "nhl")
+      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture,nhlFinal,nhlTbd,nhlBadQuote],markets:nhlMarkets}});
+    if (path === "/" && url.pathname === "/rest/v1/rpc/membership_status")
+      return route.fulfill({json:{allowed:role!=="guest"}});
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
     if (url.pathname === "/rest/v1/nba_games" && url.searchParams.has("tipoff") && !url.searchParams.has("slug"))
       return route.fulfill({ json: [nbaGame, nextDayGame] });
@@ -210,6 +223,16 @@ try {
       const first = await page.locator(".home3.hp > *").first().getAttribute("class");
       assert.match(first || "", /hr-board/, `${who}: Tonight's Board leads when there is no clip`);
       assert.equal(await page.getByRole("link", { name: /Records/ }).count(), 0, `${who}: no Records for a guest`);
+      const boardSearch=page.getByRole("searchbox",{name:"Find a team"});
+      await boardSearch.fill("Oilers");
+      const live=page.locator(".hp-game",{hasText:"Oilers"}); await live.waitFor();
+      assert.match(await live.innerText(),/Oilers 2 – 2 Capitals/);
+      assert.match(await live.innerText(),/Last reported/i);
+      assert.equal(await live.locator(".hp-side").innerText(),"");
+      await boardSearch.fill("Lightning");
+      const upcoming=page.locator(".hp-game",{hasText:"Lightning"});await upcoming.waitFor();
+      assert.equal(await upcoming.locator(".hp-price").count(),0,"guest rejects even leaked protected fixture");
+      await boardSearch.fill("");
       assert.deepEqual(external, [], `${who}: no third-party images requested`);
       console.log(`ok ${who}: board leads, no greeting/pills/carousel, no Lays tab`);
       await ctx.close();
@@ -230,7 +253,29 @@ try {
         await page.waitForTimeout(1500);
         assert.equal(await nav.getByRole("link", { name: /Records/ }).count(), 0, `${who}: no Records`);
       }
-      console.log(`ok ${who}: role-correct tabs, no Lays`);
+      const boardSearch=page.getByRole("searchbox",{name:"Find a team"});
+      await boardSearch.fill("Lightning");
+      const upcoming=page.locator(".hp-game",{hasText:"Lightning"});
+      await upcoming.locator(".hp-price").waitFor({timeout:20000});
+      assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/);
+      await boardSearch.fill("Canucks");
+      const wrongQuote=page.locator(".hp-game",{hasText:"Canucks"});await wrongQuote.waitFor();
+      assert.equal(await wrongQuote.locator(".hp-price").count(),0,"same game ID but reversed quote team is not current price");
+      assert.match(await wrongQuote.innerText(),/No price yet/i);
+      await boardSearch.fill("Rangers");
+      const final=page.locator(".hp-game",{hasText:"Rangers"});await final.waitFor();
+      assert.match(await final.innerText(),/Rangers 3 – 1 Bruins/);
+      assert.equal(await final.locator(".hp-price").count(),0);
+      await boardSearch.fill("Maple Leafs");
+      const tbd=page.locator(".hp-game",{hasText:"Maple Leafs"});await tbd.waitFor();
+      assert.equal(await tbd.locator(".hp-price").count(),0);
+      assert.match(await tbd.innerText(),/Time not confirmed/i);
+      await boardSearch.fill("Lightning");
+      await page.clock.setFixedTime(new Date(boardClock+120000));
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      await upcoming.locator(".hp-price").waitFor({state:"hidden",timeout:20000});
+      await boardSearch.fill("");
+      console.log(`ok ${who}: role-correct tabs, no Lays and exact current market/score guards`);
       await ctx.close();
     }
     // 2. Fixtures: the clip and its edge cases.
