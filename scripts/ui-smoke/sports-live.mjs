@@ -485,15 +485,19 @@ for (const width of [390, 1280]) {
   const p = await ctx.newPage();
   await p.goto(base + "/ncaab", { waitUntil: "networkidle" });
   await readyForSports(p, needsUpdate);
-  assert.equal(await p.locator(".vq-game-row").count(), 32);
+  // Five games first, so a member can reach the rest of the page (Mike, Dec 29).
+  assert.equal(await p.locator(".vq-game-row").count(), 5);
+  await p.getByRole("button", { name: "Show more games (375 remaining)" }).waitFor();
   assert.equal(await p.locator(".sport-market-group").count(), 0);
   assert.equal(calls, 1, "no duplicate INITIAL_SESSION load");
   await p.locator(".vq-game-row summary").first().click();
   await p.locator(".sport-market-group").first().waitFor();
   await p.locator(".vq-game-row summary").first().click();
   await p.waitForFunction(() => !document.querySelector(".sport-market-group"));
-  for (let i = 0; i < 11; i++)
+  // Ten more per tap: 5 + 38 × 10 reaches all 380, then the button is gone.
+  for (let i = 0; i < 38; i++)
     await p.getByRole("button", { name: /Show more games/ }).click();
+  assert.equal(await p.getByRole("button", { name: /Show more games/ }).count(), 0);
   assert.equal(await p.locator(".vq-game-row").count(), 380);
   await p.getByText("Home 379", { exact: true }).waitFor();
   assert.equal(await p.locator("dialog[open]").count(), 0,
