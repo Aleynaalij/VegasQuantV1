@@ -5,7 +5,7 @@ import { onUserChange } from "@/lib/auth-user";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
 import { BEST_MAX_AGE_MS, type QuoteRow } from "@/lib/best-price";
-import { slateGame, sportInjuries } from "@/lib/sport-page";
+import { holdUntilStart, slateGame, sportInjuries } from "@/lib/sport-page";
 import { easternTime } from "@/lib/sport-slate";
 import { SPORTS } from "@/lib/sports";
 import { Shell } from "../ui";
@@ -61,7 +61,7 @@ export default function SportGame({
         setState("error");
         return;
       }
-      setPage(r.data as SportPage);
+      setPage(holdUntilStart(r.data as SportPage));
       setState("ready");
       // Other books' last-hour quotes name a better price (members only, by RLS). A failed read
       // only hides "Best"; FanDuel's markets still show.

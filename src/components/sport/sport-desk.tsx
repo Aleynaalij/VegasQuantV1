@@ -6,7 +6,7 @@ import { useClassicTab } from "@/lib/use-classic-tab";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { NewSport, SportPage } from "@/lib/sport-contract";
-import { homeMoneylines, slateGame } from "@/lib/sport-page";
+import { holdUntilStart, homeMoneylines, slateGame } from "@/lib/sport-page";
 import { onUserChange } from "@/lib/auth-user";
 import { SPORTS } from "@/lib/sports";
 import NhlDashboard from "./nhl-dashboard";
@@ -72,7 +72,7 @@ export default function SportDesk({
       // otherwise the desk would sit on "Loading the slate." forever.
       const ok = !r.error && r.data?.version === 1 && r.data.sport === sport;
       setError(!ok);
-      if (ok) setPage(r.data as SportPage);
+      if (ok) setPage(holdUntilStart(r.data as SportPage));
     }
     void load();
     const timer = setInterval(load, 60000);

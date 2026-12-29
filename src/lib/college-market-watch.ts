@@ -20,8 +20,6 @@ type WatchGame = {
   total: Total | null;
 };
 
-const MAX_AGE = 3 * 60 * 60_000;
-
 /** Never backfill an incomplete latest snapshot with an older side. */
 function latestPair(
   rows: SportMarket[],
@@ -33,7 +31,8 @@ function latestPair(
   const observed = Math.max(
     ...marketRows.map((row) => Date.parse(row.observed_at)),
   );
-  if (!Number.isFinite(observed) || observed > now || now - observed > MAX_AGE)
+  // The latest snapshot stands until tip-off (eligible games have not started); no age cutoff.
+  if (!Number.isFinite(observed) || observed > now)
     return null;
   const currentRows = marketRows.filter(
     (row) => Date.parse(row.observed_at) === observed,
@@ -74,7 +73,8 @@ function latestTotal(rows: SportMarket[], now: number): Total | null {
   const observed = Math.max(
     ...marketRows.map((row) => Date.parse(row.observed_at)),
   );
-  if (!Number.isFinite(observed) || observed > now || now - observed > MAX_AGE)
+  // The latest snapshot stands until tip-off (eligible games have not started); no age cutoff.
+  if (!Number.isFinite(observed) || observed > now)
     return null;
   const current = marketRows.filter(
     (row) => Date.parse(row.observed_at) === observed,
