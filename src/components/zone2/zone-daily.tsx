@@ -9,7 +9,7 @@ import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
 import ResearchSpotlightCard from "./research-spotlight-card";
 import "./zone-trivia-feedback.css";
-import { dailyDeskGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
+import { dailyCardGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
 
 /*
  * The Zone's daily layer (Mike/Elo design contract, Dec 28): header with Daily Cards, then Bet of
@@ -110,7 +110,7 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
   const { pins, status } = cards;
   const publicationPins = dailyPublicationPins(pins);
   const shortcut = pins.find(isDailyDeskShortcut);
-  const groups = dailyDeskGroups(canNavigate ? publicationPins : []);
+  const groups = dailyCardGroups(canNavigate ? publicationPins : [], Boolean(shortcut));
   // Keep the shell portal, now in its dedicated row below the top bar.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setSlot(document.getElementById("vq-zone-topbar-slot")), []);
@@ -157,24 +157,18 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
         </div>
         <div className="zd-sheet-body">
           {status === "loading" ? (
-            <p className="zd-quiet" role="status">Loading daily cards… Sports desks are available.</p>
+            <p className="zd-quiet" role="status">Loading daily cards…</p>
           ) : status === "unavailable" ? (
             <p className="zd-quiet" role="status">{publicationPins.length
               ? "Some daily cards could not load. Showing available cards."
-              : "Daily cards could not load. Sports desks are available."}</p>
+              : "Daily cards could not load. Use Sports Desk to open a desk."}</p>
           ) : publicationPins.length === 0 && (
-            <p className="zd-quiet">No daily cards have been published yet today.</p>
+            <p className="zd-quiet">No daily cards have been published yet today. Use Sports Desk to open a desk.</p>
           )}
-          {groups.map(({ label, href, pins: list }) => (
+          {groups.map(({ label, pins: list }) => (
             <section key={label} aria-label={label}>
-              <h3>
-                {href ? (
-                  <Link className="zd-desk-link" prefetch={false} href={href}
-                    onClick={() => dialog.current?.close()}>
-                    {label}<span aria-hidden="true">→</span>
-                  </Link>
-                ) : label}
-              </h3>
+              {/* A plain label: desks are reached from the Sports Desk menu. */}
+              <h3>{label}</h3>
               {label === "NHL" && shortcut && (
                 <Link className="zd-desk-shortcut" prefetch={false} href={shortcut.href}
                   onClick={() => dialog.current?.close()}>
