@@ -1,6 +1,6 @@
 // The Zone's daily layer (Mike/Elo design contract, Dec 28), on the burgundy presentation.
 // Needs a dev server with VQ_BURGUNDY_PREVIEW=1 and VQ_DESIGN_FIXTURES=1, and the synthetic stub.
-//  1. /community as a member: header with Daily Cards; Bet of the Day reads PASS (nothing bound);
+//  1. /community as a member: header with Daily Cards and neutral Research Spotlight (no certified line);
 //     no Trivia or This or That without data; composer before the feed filters; no pinned strip
 //     repeating the Daily Cards; the sheet opens, traps focus, closes with Escape and the close
 //     button and returns focus to its trigger. As a guest: no Daily Cards, no daily cards.
@@ -26,7 +26,7 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, member, configure) {
+async function open(width, path, member, configure, fixedTime) {
   const phone = width < 600;
   const ctx = await browser.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
@@ -41,6 +41,7 @@ async function open(width, path, member, configure) {
   });
   if (configure) await configure(ctx);
   const page = await ctx.newPage();
+  if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
   return { ctx, page };
@@ -189,9 +190,9 @@ try {
       await trigger.waitFor({ timeout: 60000 });
       await page.locator(".zone-composer").waitFor();
       const bet = page.locator(".zd-bet");
-      assert.equal(await bet.count(), 1, `${who}: Bet of the Day`);
-      assert.match(await bet.innerText(), /Pass[\s\S]*No research card is approved/i);
-      assert.equal(await bet.getByRole("link").count(), 0, `${who}: a pass suggests nothing`);
+      assert.equal(await bet.count(), 1, `${who}: research spotlight`);
+      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*No current favorite is certified/i);
+      assert.equal(await bet.locator(".zd-price,.zd-verified").count(), 0, `${who}: no current pick or price`);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0, `${who}: no trivia or poll without data`);
       assert.equal(await page.locator(".zone-sheet-pins").count(), 0, `${who}: no pinned strip repeating Daily Cards`);
       // Follow and other members' profile links left The Zone (Mike, Dec 28).
@@ -278,7 +279,7 @@ try {
       }
       await assertSportsDesk(page, who, width === 390);
       await assertPostActions(page, who);
-      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet, desk navigation and post action geometry`);
+      console.log(`ok ${who}: header, neutral spotlight, no empty cards, order, Daily Cards sheet, desk navigation and post action geometry`);
       await ctx.close();
     }
     // 1b. Guest: the join panel, no Daily Cards or daily cards.
@@ -365,6 +366,58 @@ try {
         await ctx.close();
       }
     }
+
+    // 1d. Actual signed-in all-sport research index. A real NHL publication (synthetic fixture)
+    // remains useful even with an NBA historical single-play and no affirmative availability.
+    if (width === 390) {
+      // Keep the synthetic session within its actual 24-hour expiry even if init-script
+      // ordering uses the host clock. 17:00 UTC is midday ET in either DST season.
+      const fixed = new Date(new Date().toISOString().slice(0,10)+"T17:00:00Z").toISOString();
+      const before = ms => new Date(Date.parse(fixed)-ms).toISOString();
+      const dealer = "00000000-0000-4000-8000-0000000000de";
+      const id = "00000000-0000-4000-8000-0000000000ab";
+      const posts = [
+        { id, user_id:dealer,author_name:"Fixture Dealer",kind:"talk",sport:"nhl", title:"NHL Charts · Fixture Away @ Fixture Home",
+          body:"Fixture research only",legs:[],card:"nhl-charts:00000000-0000-4000-8000-0000000000cd",created_at:before(60000) },
+        { id:"00000000-0000-4000-8000-0000000000ac",user_id:dealer,author_name:"Fixture Dealer",kind:"talk",sport:"nba",
+          title:"Sample Guard Over 20.5 points",body:"99% historical",legs:["Sample Guard Over 20.5 (-110 at FanDuel)"],
+          card:"vq-publication:v1",created_at:before(120000) },
+        { id:"00000000-0000-4000-8000-0000000000ad",user_id:"00000000-0000-4000-8000-0000000000ee",
+          author_name:"TheDealer",kind:"talk",sport:"nba",title:"Spoofed card",body:"not the configured publisher",
+          legs:[],card:"vq-publication:v1",created_at:before(30000) }
+      ];
+      let unavailable=false, reads=0, registryReads=0;
+      const {ctx,page}=await open(width,"/community",true,async ctx=>{
+        // The normal stub is already configured with this exact Dealer UUID; let its
+        // real RPC/CORS path respond rather than mock an OPTIONS response as JSON.
+        ctx.on("request",req=>{if(req.method()==="POST"&&new URL(req.url()).pathname.endsWith("/rpc/zone_dealer_identity"))registryReads++;});
+        await ctx.route("**/rest/v1/rpc/community_dealer_feed*",route=>{
+          if(route.request().method()!=="POST")return route.fallback();
+          const b=route.request().postDataJSON();
+          if(b?.p_sport!=="all" || b?.p_limit!==100)return route.fallback();
+          reads++;
+          return unavailable ? route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{message:"fixture unavailable"}}) : route.fulfill({headers:{"access-control-allow-origin":"*"},json:posts});
+        });
+      },fixed);
+      try {
+        const spotlight=page.locator(".zd-research-spotlight");
+        await spotlight.waitFor({timeout:60000});
+        for(let i=0;i<100&&(!reads||!registryReads);i++) await new Promise(r=>setTimeout(r,100));
+        assert.ok(registryReads>0,"actual configured Dealer identity request made");
+        assert.ok(reads>0,"actual all-sport Dealer feed intercepted");
+        await spotlight.getByText("NHL matchup charts",{exact:true}).waitFor({timeout:60000});
+        assert.match(await spotlight.locator("[data-spotlight-counts]").innerText(),/Reviewed 2 published cards today[\s\S]*0 certified[\s\S]*0 ranked/);
+        assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).getAttribute("href"),`/community?sport=nhl&post=${id}#post-${id}`);
+        assert.doesNotMatch(await spotlight.innerText(),/Sample Guard|20\.5|-110|99%|Spoofed card/);
+        assert.equal(await spotlight.locator(".zd-price,.zd-verified").count(),0);
+        unavailable=true;
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await spotlight.getByText(/Published research could not be verified/).waitFor({timeout:60000});
+        assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).count(),0);
+        assert.equal(await spotlight.locator("[data-spotlight-counts]").count(),0);
+        console.log("ok member neutral research spotlight: exact configured publisher/current publication, zero certified endorsements, failed read clears");
+      } finally {await ctx.close();}
+    }
     // 2. Fixture states.
     {
       const { ctx, page } = await open(width, "/design-preview/zone", false);
@@ -428,9 +481,10 @@ try {
       await poll.locator(".zd-tot-option").first().click();
       await poll.getByRole("alert").waitFor();
       assert.equal(await poll.locator(".zd-tot-pct").count(), 0, `${who}: failed vote shows no split`);
-      // Empty data: PASS, no trivia, no poll, an honest empty sheet.
+      // Empty data: neutral Spotlight, no trivia, no poll, an honest empty sheet.
       await page.getByRole("button", { name: "empty data" }).click();
-      assert.match(await bet.innerText(), /Pass/i);
+      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*No current favorite is certified/i);
+      assert.equal(await bet.locator(".zd-price,.zd-verified").count(),0);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0);
       await page.getByRole("button", { name: /Daily Cards/ }).click();
       const emptySheet = page.getByRole("dialog", { name: "Daily Cards" });

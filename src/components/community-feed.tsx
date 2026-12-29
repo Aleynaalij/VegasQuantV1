@@ -61,7 +61,8 @@ import { useZoneDailyCards } from "./zone2/use-zone-daily-cards";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard, type DealerPost } from "@/lib/dealer-post";
-import { betOfTheDay } from "@/lib/zone-bet-of-day";
+import { researchSpotlight, SPOTLIGHT_LIMIT, type SpotlightRead } from "@/lib/zone-research-spotlight";
+import ResearchSpotlightCard from "./zone2/research-spotlight-card";
 import { useLaySlip } from "./lay-slip";
 import ZonePublicationCard from "./zone-publication-card";
 import ReactionPicker, {
@@ -979,12 +980,7 @@ export default function CommunityFeed({
   }, [uid, routePost, targetComment]);
   const [publisher, setPublisher] = useState<string>();
   const dealerPicks = useDealerPicks(rows, publisher);
-  const [dealerToday, setDealerToday] = useState<DealerPost[]>([]);
-  const botdPicks = useDealerPicks(zone2 ? dealerToday : [], publisher);
-  const botd = useMemo(
-    () => (zone2 ? betOfTheDay(dealerToday, publisher, botdPicks) : null),
-    [zone2, dealerToday, publisher, botdPicks],
-  );
+  const [spotlightRead, setSpotlightRead] = useState<SpotlightRead | null>(null);
   // Auth and ET day scope is part of every read, write and mounted card identity.
   const [dailyAuthEpoch, advanceDailyAuthEpoch] = useState(0);
   const daily = useZoneDailyCards(zone2 && authReady && socialReady && !fixtureDaily ? uid : null, dailyAuthEpoch);
@@ -1005,6 +1001,7 @@ export default function CommunityFeed({
       setBusy(false);
       setUid(id);
       setPublisher(undefined);
+      setSpotlightRead(null);
       setRows([]);
       // Nothing from the previous account survives a switch: its lays (an admin also sees hidden
       // ones), author photos and profile.
@@ -1037,7 +1034,7 @@ export default function CommunityFeed({
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
-    const [r, a, target, identity, tonight] = await Promise.all([
+    const [r, a, target, identity, researchFeed] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
             p_sport: sport,
@@ -1056,15 +1053,16 @@ export default function CommunityFeed({
       !dealerOnly
         ? supabase.rpc("zone_dealer_identity")
         : Promise.resolve({ data: null, error: null }),
-      // Tonight's NBA plays, the Bet of the Day pool; separate from the identity lookup above.
+      // All-sport authorized published research; no market/availability qualification is inferred.
       zone2
-        ? supabase.rpc("community_dealer_feed", { p_sport: "nba", p_limit: 30 })
+        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: SPOTLIGHT_LIMIT })
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (n !== epoch.current) return;
     setLoading(false);
     setAdmin(a.data === true);
     if (r.error) {
+      if (zone2) setSpotlightRead({ uid, publisher: "", checkedAt: Date.now(), posts: null });
       setFeedError(
         dealerOnly
           ? "Dealer posts could not refresh. Please retry."
@@ -1074,6 +1072,8 @@ export default function CommunityFeed({
     }
     const dealerIdentity =
       !identity.error && typeof identity.data === "string" && identity.data ? (identity.data as string) : undefined;
+    if (zone2) setSpotlightRead({ uid, publisher: dealerIdentity ?? "", checkedAt: Date.now(),
+      posts: researchFeed.error || !Array.isArray(researchFeed.data) ? null : researchFeed.data as DealerPost[] });
     // Members view fails closed when the Dealer cannot be identified: it never shows unfiltered rows.
     if (membersOnly && !dealerIdentity) {
       setFeedError("Member posts could not refresh. Please retry.");
@@ -1082,7 +1082,6 @@ export default function CommunityFeed({
     setFeedError("");
     setFetched(((r.data || []) as Post[]).length);
     setPublisher(dealerOnly ? (r.data as { user_id?: string }[] | null)?.[0]?.user_id : dealerIdentity);
-    if (zone2) setDealerToday(tonight.error ? [] : ((tonight.data || []) as DealerPost[]));
     const posts: Post[] = ((r.data || []) as Post[]).filter(
       (p) => !membersOnly || p.user_id !== dealerIdentity,
     );
@@ -1651,6 +1650,7 @@ zoneSports.length > 1 ? (
   // The Zone's Daily Cards sheet lists every research card published today, whatever the filter.
   const dailyUid = zone2 && authReady && socialReady ? uid : null;
   const dailyCards = useResearchPinsState(dailyUid, "all");
+  const spotlight = researchSpotlight(dailyUid, publisher, spotlightRead);
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
@@ -1730,11 +1730,11 @@ zoneSports.length > 1 ? (
             {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, Trivia, This or That, the
                 composer, then the community discussion (no categories or filters). Daily Cards moved into the header sheet, so
                 the inline pinned-research strip is not repeated here. Each daily card renders
-                server state only; until it is bound, Bet of the Day reads PASS and the others
-                are absent. */}
+                server state only. Live Spotlight is neutral published research until positive exact-game
+                availability and current quote evidence can certify a line. */}
             {zone2 && (
               <div className="zd-daily">
-                <BetOfDayCard pick={fixtureDaily?.pick ?? botd} />
+                {fixtureDaily ? <BetOfDayCard pick={fixtureDaily.pick} /> : <ResearchSpotlightCard spotlight={spotlight} />}
                 <TriviaCard
                   key={`trivia:${daily.scope ?? "fixture-or-guest"}`}
                   trivia={fixtureDaily ? fixtureDaily.trivia : daily.value.trivia}
