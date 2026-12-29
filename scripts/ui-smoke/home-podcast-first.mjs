@@ -15,6 +15,7 @@ const base = process.env.UI_SMOKE_URL || "http://127.0.0.1:3100";
 const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
 const webm = fixture("podcast-synthetic.webm");
 const vtt = fixture("podcast-synthetic.vtt");
+const secondWebm = fixture("podcast-playlist-second.webm");
 
 // One synthetic upcoming NBA game with long names, so the real Home has a board row to check.
 // Home reads tonight's NBA list in the browser, so the list request is answered here.
@@ -64,6 +65,8 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
   const external = [];
   await ctx.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith("podcast-playlist-second.webm"))
+      return route.fulfill({ body: secondWebm, contentType:"video/webm" });
     if (url.pathname.endsWith("podcast-replacement.webm"))
       return route.fulfill({ body: webm, contentType: "video/webm" });
     if (url.pathname.endsWith("podcast-synthetic.webm"))
@@ -177,7 +180,16 @@ try {
       assert.ok(cueBox.y + cueBox.height <= barBox.y, `${who}: captions clear the controls`);
       const frame = await hero.locator(".hp-frame").boundingBox();
       assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.02, `${who}: 16:9 frame (${frame.width}x${frame.height})`);
-      assert.match(await hero.locator(".hp-tag").innerText(), /Synthetic Show · Featured by VQ/i);
+      assert.equal(await hero.locator(".hp-tag").count(),0,`${who}: no duplicate brand overlay`);
+      assert.match(await hero.locator(".hp-meta").innerText(), /Synthetic Show/i);
+      assert.doesNotMatch(await hero.locator(".hp-meta").innerText(), /\d+:\d\d clip/);
+      const strip=await hero.locator(".hp-controls").boundingBox();
+      assert.ok(strip.y >= frame.y + frame.height - 1 && strip.height >= 44 && strip.height <= 56,`${who}: reserved compact strip below frame`);
+      assert.equal(await hero.locator(".hp-frame button, .hp-frame input, .hp-frame .hp-time").count(),0,`${who}: no controls overlay the media`);
+      for(const control of await hero.locator(".hp-controls button, .hp-controls input").all()) {
+        const box=await control.boundingBox(); assert.ok(box.width>=44 && box.height>=44 && box.x>=strip.x-1 && box.x+box.width<=strip.x+strip.width+1,`${who}: accessible control inside strip`);
+      }
+      assert.equal(await hero.locator(".hp-time").count(),1,`${who}: one time display`);
       assert.match(await hero.locator(".hp-time").innerText(), /\/ 0:08$/);
       assert.equal(await hero.getByRole("link", { name: /Watch Full Episode/ }).getAttribute("href"), "#synthetic-episode");
       // Pause sticks: no restart behind the member's back.
@@ -193,6 +205,12 @@ try {
       await hero.getByRole("button", { name: "Mute clip" }).click();
       assert.equal(await video.evaluate((v) => v.muted), true);
       assert.equal(await video.locator("track[kind=captions]").count(), 1, `${who}: captions track`);
+      await hero.getByRole("button", { name: "Pause clip" }).click();
+      const seek=hero.getByRole("slider", {name:"Clip position"});
+      await seek.focus(); await seek.press("Home");
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.currentTime < .15);
+      assert.equal(await video.evaluate(v=>v.paused),true,`${who}: seeking while paused stays paused`);
+
       assert.equal(await boardTop(), top0, `${who}: board does not shift once media loads`);
       // The hero sits directly above the board, inside the column.
       const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hp-board-head").boundingBox()]);
@@ -214,6 +232,61 @@ try {
         assert.ok(rowBottom <= navTop, `${who}: last row ${rowBottom} clears nav ${navTop}`);
       }
       console.log(`ok ${who}: muted autoplay, captions, 16:9, attribution, pause sticks, unmute, stable board, long names, no-price, nav clearance`);
+      await ctx.close();
+    }
+    // Co-brand production-style metadata, using only synthetic video bytes.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home");
+      await page.getByRole("button",{name:"co-brand fixture"}).click();
+      const hero=page.locator(".hp-hero");
+      await hero.getByRole("heading",{name:"Hazie Thoughts × High Codes · NBA"}).waitFor();
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.readyState>=1);
+      const title=await hero.locator("h2").evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth,text:e.textContent}));
+      assert.ok(title.scroll<=title.width && title.text.includes("High Codes"));
+      assert.equal(await hero.locator(".hp-cue, .hp-tag, .hp-meta small").count(),0);
+      assert.equal(await hero.getByRole("button",{name:/Next clip/}).count(),0,`${width}: one available clip has no Next`);
+      assert.equal(await hero.getByRole("link",{name:/More from Hazie Thoughts/}).getAttribute("href"),"https://www.youtube.com/@HazieThoughts");
+      await ctx.close();
+    }
+    // Two approved synthetic sources: one mounted video, manual switch, exact source and clock, stable board.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home",{motion:"no-preference"});
+      await page.getByRole("button",{name:"playlist fixture"}).click();
+      const hero=page.locator(".hp-hero");
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && !v.paused && v.currentTime>.2});
+      const top=await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
+      assert.equal(await hero.locator("video").count(),1);
+      assert.equal(await hero.locator("video").evaluate(v=>v.currentSrc.endsWith("podcast-synthetic.webm")),true);
+      await hero.getByRole("button",{name:"Unmute clip"}).click();
+      await hero.locator("video").evaluate(v=>{v.currentTime=v.duration-.15});
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.ended);
+      assert.equal(await hero.locator("video").evaluate(v=>v.currentSrc.endsWith("podcast-synthetic.webm")),true,`${width}: ended clip never auto-cycles`);
+      const next=hero.getByRole("button",{name:"Next clip, 1 of 2"});
+      await next.focus(); await next.press("Enter");
+      await hero.getByRole("heading",{name:"Hazie Thoughts × High Codes · NFL"}).waitFor();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && !v.paused && v.currentSrc.endsWith("podcast-playlist-second.webm") && v.currentTime>.1});
+      assert.equal(await hero.locator("video").count(),1);
+      assert.equal(await hero.locator("video").evaluate(v=>v.muted && v.playsInline && v.duration<4.1),true);
+      assert.match(await hero.locator(".hp-time").innerText(),/\/ 0:04$/);
+      const prev=hero.getByRole("button",{name:"Previous clip, 2 of 2"});
+      assert.equal(await prev.evaluate(e=>e===document.activeElement),true,`${width}: keyboard focus restored`);
+      assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await hero.getByRole("button",{name:"Pause clip"}).click();
+      await prev.click();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && v.readyState>=1 && v.currentSrc.endsWith("podcast-synthetic.webm")});
+      assert.equal(await hero.locator("video").evaluate(v=>v.paused && v.muted && v.currentTime<.15),true,`${width}: explicit pause carries across clip switch`);
+      assert.match(await hero.locator(".hp-time").innerText(),/0:00 \/ 0:08$/);
+      assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await ctx.close();
+    }
+    // User switch under reduced motion does not force playback.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home");
+      await page.getByRole("button",{name:"playlist fixture"}).click();
+      const hero=page.locator(".hp-hero");
+      await hero.getByRole("button",{name:"Next clip, 1 of 2"}).click();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && v.readyState>=1 && v.currentSrc.endsWith("podcast-playlist-second.webm")});
+      assert.equal(await hero.locator("video").evaluate(v=>v.paused && v.muted),true,`${width}: reduced motion carries to next clip`);
       await ctx.close();
     }
     // Reduced motion: no autoplay; the member starts it.

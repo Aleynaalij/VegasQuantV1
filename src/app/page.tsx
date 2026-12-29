@@ -6,7 +6,7 @@ import { consumerExperienceEnabled } from "@/lib/consumer-experience";
 import VqLobby from "@/components/vq-lobby";
 import { productionOwnerPreviewConfigured } from "@/lib/production-owner-server";
 import Home3Experience from "@/components/consumer/home3-experience";
-import { currentHomePodcast } from "@/lib/home-podcast-release";
+import { currentHomePodcastList } from "@/lib/home-podcast-release";
 import { burgundyPresentationEnabled } from "@/lib/burgundy-preview-policy";
 export const dynamic = "force-dynamic";
 /**
@@ -49,14 +49,14 @@ export default async function Home({
     games: desk.games,
     unavailable: Boolean(desk.unavailable),
   }));
-  const clip = currentHomePodcast(process.env);
+  const clips = currentHomePodcastList(process.env);
   if (burgundyPresentationEnabled())
-    return <Home3Experience burgundyPreview schedule={schedule} clip={clip} />;
+    return <Home3Experience burgundyPreview schedule={schedule} clips={clips} />;
   // Production: the new Home for everyone, rendered by the server, so the classic lobby never
   // flashes first (Mike, 2026-11-28: "remove the old one entirely"). Signed-out visitors get it too;
   // member-only sections lock themselves. Unsetting HOME2_PRODUCTION restores the classic lobby.
   if (productionOwnerPreviewConfigured())
-    return <Home3Experience schedule={schedule} burgundyPreview clip={clip} />;
+    return <Home3Experience schedule={schedule} burgundyPreview clips={clips} />;
   // The glass redesign's own preview deployment (and VQ_GLASS_HOME=1 locally) shows the same Home as
   // production so it can be reviewed on a link. Staging, CI and every other preview keep the lobby.
   if (
@@ -64,7 +64,7 @@ export default async function Home({
       process.env.VERCEL_GIT_COMMIT_REF === "claude/glass-redesign") ||
     process.env.VQ_GLASS_HOME === "1"
   )
-    return <Home3Experience burgundyPreview schedule={schedule} clip={clip} />;
+    return <Home3Experience burgundyPreview schedule={schedule} clips={clips} />;
   const desk = await schedule;
   return (
     <VqLobby nflGames={desk.games} nflUnavailable={Boolean(desk.unavailable)} />

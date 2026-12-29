@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Star, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 
 /**
  * One approved daily featured clip (Elo/Mike, Dec 28): a 16:9 landscape clip that starts muted
@@ -41,16 +41,41 @@ function mayAutoplay() {
   return !conn?.saveData;
 }
 
-export default function PodcastHero({ clip }: { clip: PodcastClip | null }) {
-  if (!clip || !Number.isFinite(clip.durationSec) || clip.durationSec <= 0 || clip.durationSec > 600) return null;
-  // New media must mount a new video even after the prior clip entered its error fallback.
-  return <PodcastPlayer key={clip.src} clip={clip} />;
+export default function PodcastHero({ clip, clips }: { clip?: PodcastClip | null; clips?: readonly PodcastClip[] }) {
+  const list = clips ?? (clip ? [clip] : []);
+  if (!list.length || list.length > 2 || list.some(c => !Number.isFinite(c.durationSec) || c.durationSec <= 0 || c.durationSec > 600) ||
+      new Set(list.map(c => c.src)).size !== list.length) return null;
+  // A newly approved set resets the playlist. Only one video is mounted at any time.
+  return <PodcastPlaylist key={JSON.stringify(list.map(c => c.src))} clips={list} />;
 }
-
-function PodcastPlayer({ clip }: { clip: PodcastClip }) {
+function PodcastPlaylist({ clips }: { clips: readonly PodcastClip[] }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const focusRequested = useRef(false);
+  useEffect(() => {
+    if (focusRequested.current) {
+      focusRequested.current = false;
+      button.current?.focus({ preventScroll: true });
+    }
+  }, [index]);
+  const switchClip = () => {
+    focusRequested.current = true;
+    setIndex(i => i === 0 ? 1 : 0);
+  };
+  const current = clips[index];
+  return <PodcastPlayer key={current.src} clip={current}
+    allowAutoplay={!paused} onPlaybackIntent={setPaused}
+    switcher={clips.length === 2 ? { index, onSwitch:switchClip, button } : undefined} />;
+}
+type Switcher = { index: number; onSwitch: () => void; button: RefObject<HTMLButtonElement | null> };
+function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
+  clip: PodcastClip; allowAutoplay: boolean; onPlaybackIntent: (paused: boolean) => void; switcher?: Switcher;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   // An explicit pause wins: nothing restarts the clip behind the member's back.
-  const userPaused = useRef(false);
+  const initialAutoplay = useRef(allowAutoplay).current;
+  const userPaused = useRef(!initialAutoplay);
   const eligible = useRef(false);
   const active = useRef(false);
   const pending = useRef(false);
@@ -60,8 +85,7 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
-  // Captions are drawn above the control bar from the clip's own caption track, so the browser's
-  // bottom-pinned cues never sit under the controls.
+  // Only separately provided captions overlay the video; all controls sit in their own strip.
   const [cue, setCue] = useState("");
   const length =
     clip && Number.isFinite(clip.durationSec) && clip.durationSec > 0 && clip.durationSec <= 600
@@ -75,7 +99,7 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
     setStarting(false);
     setMuted(true);
     setTime(0);
-    userPaused.current = false;
+    userPaused.current = !initialAutoplay;
     eligible.current = false;
     active.current = true;
     let live = true;
@@ -90,7 +114,7 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
       track.mode = "hidden";
       track.addEventListener("cuechange", onCue);
     }
-    const onHidden = () => { if (document.visibilityState !== "visible") { userPaused.current = true; v?.pause(); setStarting(false); } };
+    const onHidden = () => { if (document.visibilityState !== "visible") { userPaused.current = true; onPlaybackIntent(true); v?.pause(); setStarting(false); } };
     document.addEventListener("visibilitychange", onHidden);
     const check = () => {
       if (!v || eligible.current || !live) return;
@@ -112,7 +136,7 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
     if (v && v.readyState >= 1) check();
     return () => { live = false; active.current = false; v?.pause(); v?.removeEventListener("loadedmetadata", check);
       track?.removeEventListener("cuechange", onCue); document.removeEventListener("visibilitychange", onHidden); };
-  }, [clip?.src, clip?.burnedInCaptions, length]);
+  }, [clip?.src, clip?.burnedInCaptions, length, initialAutoplay, onPlaybackIntent]);
   // No clip or no real length: no hero, never a placeholder.
   if (!clip || !length) return null;
   const toggle = async () => {
@@ -120,6 +144,7 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
     if (!v || !eligible.current) return;
     if (pending.current || !v.paused) {
       userPaused.current = true;
+      onPlaybackIntent(true);
       v.pause();
       setStarting(false);
       return;
@@ -127,6 +152,7 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
     try {
       setBlocked(false);
       userPaused.current = false;
+      onPlaybackIntent(false);
       pending.current = true; setStarting(true);
       await v.play();
       if (!active.current || video.current !== v || userPaused.current || document.visibilityState !== "visible") v.pause();
@@ -147,18 +173,16 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
     v.currentTime = value;
     setTime(value);
   };
-  const tag = (
-    <span className="hp-tag">
-      <Star size={11} aria-hidden="true" /> {clip.show} · Featured by VQ
-    </span>
-  );
+  // The released co-branded clip already contains its identity; no app badge overlays the frame.
+  const credit = [clip.title.toLowerCase().includes(clip.show.toLowerCase()) ? null : clip.show,
+    clip.creatorName && clip.creatorName !== clip.show && !clip.title.toLowerCase().includes(clip.creatorName.toLowerCase()) ? clip.creatorName : null,
+    clip.episodeLabel].filter(Boolean).join(" · ");
   return (
     <section className="hp-hero" aria-labelledby="hp-hero-title" data-failed={failed || undefined}>
       <div className="hp-frame">
         {failed ? (
           // An approved clip that will not load keeps its card, so the board never jumps.
           <div className="hp-fallback" role="status">
-            {tag}
             <p>This clip can&rsquo;t play right now.</p>
           </div>
         ) : (
@@ -190,63 +214,49 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
                 />
               )}
             </video>
-            {tag}
             {cue && (
               <p className="hp-cue" aria-hidden="true">
                 {cue}
               </p>
             )}
-            {!playing && !starting && (
-              <button
-                type="button"
-                className="hp-play"
-                aria-label={muted ? "Play clip, muted" : "Play clip"}
-                onClick={toggle}
-              >
-                <Play size={24} aria-hidden="true" />
-              </button>
-            )}
-            {/* Pause and sound stay visible, top right, clear of the captions. */}
-            <div className="hp-ctls">
-              <button
-                type="button"
-                className="hp-ctl"
-                aria-label={playing || starting ? "Pause clip" : "Play clip"}
-                onClick={toggle}
-              >
-                {playing || starting ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
-              </button>
-              <button
-                type="button"
-                className="hp-ctl"
-                aria-label={muted ? "Unmute clip" : "Mute clip"}
-                aria-pressed={!muted}
-                onClick={toggleMute}
-              >
-                {muted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
-              </button>
-            </div>
-            {/* As in the owner's mockup: the time at the right above a thin full-width bar. */}
-            <div className="hp-scrub">
-              <div className="hp-scrub-row">
-                <span className="hp-time">
-                  {clock(time)} / {clock(length)}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={length}
-                step={0.1}
-                value={Math.min(time, length)}
-                aria-label="Clip position"
-                aria-valuetext={`${clock(time)} of ${clock(length)}`}
-                style={{ ["--hp-pos" as string]: `${(Math.min(time, length) / length) * 100}%` }}
-                onChange={(e) => seek(Number(e.target.value))}
-              />
-            </div>
           </>
         )}
+      </div>
+      <div className="hp-controls" role="group" aria-label="Clip playback controls">
+          <button
+            type="button"
+            className="hp-ctl"
+            aria-label={playing || starting ? "Pause clip" : muted ? "Play clip, muted" : "Play clip"}
+            disabled={failed}
+            onClick={toggle}
+          >
+            {playing || starting ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className="hp-ctl"
+            aria-label={muted ? "Unmute clip" : "Mute clip"}
+            aria-pressed={!muted}
+            disabled={failed}
+            onClick={toggleMute}
+          >
+            {muted ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
+          </button>
+          <div className="hp-scrub">
+            <input
+              type="range"
+              disabled={failed}
+              min={0}
+              max={length}
+              step={0.1}
+              value={Math.min(time, length)}
+              aria-label="Clip position"
+              aria-valuetext={`${clock(time)} of ${clock(length)}`}
+              style={{ ["--hp-pos" as string]: `${(Math.min(time, length) / length) * 100}%` }}
+              onChange={(e) => seek(Number(e.target.value))}
+            />
+          </div>
+          <span className="hp-time">{clock(time)} / {clock(length)}</span>
       </div>
       {blocked && (
         <p className="hp-note" role="status">
@@ -256,11 +266,12 @@ function PodcastPlayer({ clip }: { clip: PodcastClip }) {
       <div className="hp-meta">
         <h2 id="hp-hero-title">{clip.title}</h2>
         <div className="hp-meta-row">
-          <small>
-            {clip.creatorName && clip.creatorName !== clip.show ? `${clip.creatorName} · ` : ""}
-            {clip.episodeLabel ? `${clip.episodeLabel} · ` : ""}
-            {clock(length)} clip
-          </small>
+          {credit && <small>{credit}</small>}
+          {switcher && <button type="button" className="hp-next" ref={switcher.button}
+            aria-label={(switcher.index === 0 ? "Next clip" : "Previous clip") + `, ${switcher.index + 1} of 2`}
+            onClick={switcher.onSwitch}>
+            <span>{switcher.index === 0 ? "Next clip" : "Previous clip"}</span><small>{switcher.index + 1} of 2</small>
+          </button>}
           <a className="hp-full" href={clip.episodeHref}>
             {clip.episodeLinkLabel ?? "Watch Full Episode"} <span aria-hidden="true">→</span>
           </a>
