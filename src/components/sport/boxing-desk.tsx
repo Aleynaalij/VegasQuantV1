@@ -264,9 +264,6 @@ export default function BoxingDesk() {
           },
         ]}
       />
-      <CombatUpdates sport="boxing">
-        {(q) => <FighterList now={now} rows={profiled} q={q} />}
-      </CombatUpdates>
       <h2 className="ufc-kicker">Sportsbook board</h2>
       {body}
       {cards.length ? (
@@ -280,6 +277,11 @@ export default function BoxingDesk() {
           </p>
         </>
       ) : null}
+      {/* Mike, Dec 29: the sportsbook board comes first; news, calendar, results and fighter
+          search follow, so the fights sit above the fold on a phone. */}
+      <CombatUpdates sport="boxing">
+        {(q) => <FighterList now={now} rows={profiled} q={q} />}
+      </CombatUpdates>
       <Credits fighters={fighters} />
     </section>
   );

@@ -256,7 +256,9 @@ export default function SportDesk({
       count: page ? stats.today : null,
       panel: (
         <>
-          <LiveNow sport={sport} onScores={setScores} />
+          {/* Mike, Dec 29: on NCAAB the live and final scores follow tonight's games, so the
+              matchups sit above the fold on a phone. */}
+          {sport !== "ncaab" ? <LiveNow sport={sport} onScores={setScores} /> : null}
           {brief}
           {sport === "nhl" ? (
             <Link
@@ -279,6 +281,7 @@ export default function SportDesk({
             <h2 className="slate-label">Upcoming slate</h2>
           )}
           {slate}
+          {sport === "ncaab" ? <LiveNow sport={sport} onScores={setScores} /> : null}
           <p className="desk-fine desk-coverage" role="status" data-coverage={load}>
             {coverageLine}
             {page?.access ? " Market lean, not a model edge." : ""}
@@ -449,7 +452,7 @@ export default function SportDesk({
   return (
     <div className="sport-home" data-sport={sport}>
       {sport === "nhl" && page && !error ? <FrankAnniversaryFireworks /> : null}
-      <LiveNow sport={sport} onScores={setScores} />
+      {sport !== "ncaab" ? <LiveNow sport={sport} onScores={setScores} /> : null}
       <SportBrief
         sport={sport}
         games={games}
@@ -532,6 +535,7 @@ export default function SportDesk({
           </>
         )}
       </SportSlate>
+      {sport === "ncaab" ? <LiveNow sport={sport} onScores={setScores} /> : null}
       {sport === "nhl" && page ? (
         page.access ? <DeskResearchSection sport="nhl" /> : <ResearchMembersNote sport="nhl" />
       ) : null}

@@ -116,57 +116,6 @@ export default function UfcDesk() {
           </p>
         )}
       </DeskHero>
-      <CombatUpdates sport="ufc">
-        {(q) => {
-          const fighters = (card?.bouts ?? [])
-            .flatMap((b) => b.fighters)
-            .filter((f) =>
-              foldName(f.name + " " + (f.nickname ?? "")).includes(foldName(q)),
-            );
-          return (
-            <>
-              <a
-                href="https://www.ufc.com/athletes/all"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Full UFC roster ↗
-              </a>
-              {fighters.length ? (
-                <ul className="box-fighters">
-                  {fighters.map((f) => (
-                    <li className="box-fighter" key={f.id}>
-                      <Face f={f} />
-                      <div>
-                        <a
-                          href={"https://www.espn.com/mma/fighter/_/id/" + f.id}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <b>{f.name} ↗</b>
-                        </a>
-                        <small>
-                          {[f.record, f.nickname, f.weight, f.stance]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        <small>
-                          {[f.height, f.reach && "Reach " + f.reach, f.team]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        <Form f={f} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <small>No matching fighter on this card.</small>
-              )}
-            </>
-          );
-        }}
-      </CombatUpdates>
       {cardState === "loading" ? (
         <p role="status" className="ufc-note desk-loading desk-loading-fight">
           Loading the card…
@@ -226,6 +175,59 @@ export default function UfcDesk() {
           </p>
         </>
       )}
+      {/* Mike, Dec 29: the bouts come first; news, calendar, results and fighter search follow,
+          so the card's matchups sit above the fold on a phone. */}
+      <CombatUpdates sport="ufc">
+        {(q) => {
+          const fighters = (card?.bouts ?? [])
+            .flatMap((b) => b.fighters)
+            .filter((f) =>
+              foldName(f.name + " " + (f.nickname ?? "")).includes(foldName(q)),
+            );
+          return (
+            <>
+              <a
+                href="https://www.ufc.com/athletes/all"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Full UFC roster ↗
+              </a>
+              {fighters.length ? (
+                <ul className="box-fighters">
+                  {fighters.map((f) => (
+                    <li className="box-fighter" key={f.id}>
+                      <Face f={f} />
+                      <div>
+                        <a
+                          href={"https://www.espn.com/mma/fighter/_/id/" + f.id}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <b>{f.name} ↗</b>
+                        </a>
+                        <small>
+                          {[f.record, f.nickname, f.weight, f.stance]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                        <small>
+                          {[f.height, f.reach && "Reach " + f.reach, f.team]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                        <Form f={f} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <small>No matching fighter on this card.</small>
+              )}
+            </>
+          );
+        }}
+      </CombatUpdates>
     </section>
   );
 }
