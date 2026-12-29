@@ -43,6 +43,20 @@ async function open(width, path, member) {
   return { ctx, page };
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+const deskLinks = [["NFL", "/nfl"], ["NBA", "/nba"], ["NHL", "/nhl"], ["NCAAB", "/ncaab"],
+  ["Soccer", "/soccer"], ["UFC", "/ufc"], ["Boxing", "/boxing"]];
+async function assertDeskLinks(sheet, who) {
+  const links = sheet.locator("h3 a.zd-desk-link");
+  assert.equal(await links.count(), deskLinks.length, `${who}: every desk is listed`);
+  for (const [label, href] of deskLinks) {
+    const link = links.getByText(label, { exact: true });
+    assert.equal(await link.getAttribute("href"), href, `${who}: ${label} desk destination`);
+    assert.ok((await link.boundingBox()).height >= 44, `${who}: touch target`);
+  }
+  assert.equal(await sheet.locator(".zd-sheet-body").evaluate(el => el.scrollWidth > el.clientWidth + 1), false,
+    `${who}: no drawer horizontal overflow`);
+}
+
 
 try {
   for (const width of [390, 430, 1440]) {
@@ -79,6 +93,7 @@ try {
       await page.keyboard.press("Tab");
       assert.ok(await sheet.evaluate((d) => d.contains(document.activeElement)), `${who}: focus stays in the sheet`);
       assert.match(await sheet.innerText(), /NHL Cheat Sheet/);
+      await assertDeskLinks(sheet, who);
       const box = await sheet.boundingBox();
       assert.ok(box.y >= 0 && box.y + box.height <= (width < 600 ? 860 : 1000) + 1, `${who}: sheet within the viewport`);
       await page.keyboard.press("Escape");
@@ -88,7 +103,13 @@ try {
       await sheet.getByRole("button", { name: "Close Daily Cards" }).click();
       await sheet.waitFor({ state: "hidden" });
       assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
-      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet`);
+      await trigger.click();
+      await sheet.getByRole("link", { name: "Boxing", exact: true }).click();
+      await page.waitForURL(url => url.pathname === "/boxing");
+      await page.goBack();
+      await trigger.waitFor({ timeout: 60000 });
+      await sheet.waitFor({ state: "hidden" });
+      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet and desk navigation`);
       await ctx.close();
     }
     // 1b. Guest: the join panel, no Daily Cards or daily cards.
@@ -161,7 +182,11 @@ try {
       assert.match(await bet.innerText(), /Pass/i);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0);
       await page.getByRole("button", { name: /Daily Cards/ }).click();
-      assert.match(await page.getByRole("dialog", { name: "Daily Cards" }).innerText(), /No daily cards have been published yet today/);
+      const emptySheet = page.getByRole("dialog", { name: "Daily Cards" });
+      assert.match(await emptySheet.innerText(), /No daily cards have been published yet today/);
+      await assertDeskLinks(emptySheet, who);
+      assert.equal(await emptySheet.locator("li").count(), 0, `${who}: no synthetic cards`);
+      assert.equal(await page.locator(".zd-cards-trigger small").count(), 0, `${who}: links don't inflate count`);
       await page.keyboard.press("Escape");
       assert.equal(await overflow(page), false, `${who}: no horizontal overflow`);
       console.log(`ok ${who}: pick, trivia reveal, poll split and states, failed saves, empty data`);

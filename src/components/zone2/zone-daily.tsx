@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
 import type { ResearchPin } from "@/lib/zone-sheet-pins";
 import "./zone-daily.css";
+import { dailyDeskGroups } from "@/lib/zone-daily-desks";
 
 /*
  * The Zone's daily layer (Mike/Elo design contract, Dec 28): header with Daily Cards, then Bet of
@@ -87,20 +88,10 @@ const initials = (name: string) =>
 
 /* ---------- Header + Daily Cards sheet ---------- */
 
-function pinGroup(pin: ResearchPin) {
-  if (/nba/i.test(pin.href) || /^NBA\b/.test(pin.detail)) return "NBA";
-  if (/nhl/i.test(pin.href) || /^NHL\b/.test(pin.detail)) return "NHL";
-  return "Research";
-}
-
 export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const groups = new Map<string, ResearchPin[]>();
-  for (const pin of pins || []) {
-    const key = pinGroup(pin);
-    groups.set(key, [...(groups.get(key) || []), pin]);
-  }
+  const groups = dailyDeskGroups(pins || []);
   const close = () => {
     dialog.current?.close();
     trigger.current?.focus();
@@ -142,12 +133,20 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           </button>
         </div>
         <div className="zd-sheet-body">
-          {groups.size === 0 ? (
+          {pins.length === 0 && (
             <p className="zd-quiet">No daily cards have been published yet today.</p>
-          ) : (
-            [...groups].map(([group, list]) => (
-              <section key={group} aria-label={group}>
-                <h3>{group}</h3>
+          )}
+          {groups.map(({ label, href, pins: list }) => (
+            <section key={label} aria-label={label}>
+              <h3>
+                {href ? (
+                  <Link className="zd-desk-link" prefetch={false} href={href}
+                    onClick={() => dialog.current?.close()}>
+                    {label}<span aria-hidden="true">→</span>
+                  </Link>
+                ) : label}
+              </h3>
+              {list.length > 0 && (
                 <ul>
                   {list.map((pin) => (
                     <li key={pin.href}>
@@ -158,9 +157,9 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
                     </li>
                   ))}
                 </ul>
-              </section>
-            ))
-          )}
+              )}
+            </section>
+          ))}
         </div>
       </dialog>
         </>
