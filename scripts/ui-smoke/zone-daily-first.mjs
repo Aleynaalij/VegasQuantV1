@@ -370,22 +370,27 @@ try {
     // 1d. Actual signed-in all-sport research index. A real NHL publication (synthetic fixture)
     // remains useful even with an NBA historical single-play and no affirmative availability.
     if (width === 390) {
-      const fixed = "2027-01-03T03:30:00Z"; // Jan 2, 10:30pm ET, not a UTC day-rollover trap.
+      // Keep the synthetic session within its actual 24-hour expiry even if init-script
+      // ordering uses the host clock. 17:00 UTC is midday ET in either DST season.
+      const fixed = new Date(new Date().toISOString().slice(0,10)+"T17:00:00Z").toISOString();
+      const before = ms => new Date(Date.parse(fixed)-ms).toISOString();
       const dealer = "00000000-0000-4000-8000-0000000000de";
       const id = "00000000-0000-4000-8000-0000000000ab";
       const posts = [
         { id, user_id:dealer,author_name:"Fixture Dealer",kind:"talk",sport:"nhl", title:"NHL Charts · Fixture Away @ Fixture Home",
-          body:"Fixture research only",legs:[],card:"nhl-charts:00000000-0000-4000-8000-0000000000cd",created_at:"2027-01-03T03:29:00Z" },
+          body:"Fixture research only",legs:[],card:"nhl-charts:00000000-0000-4000-8000-0000000000cd",created_at:before(60000) },
         { id:"00000000-0000-4000-8000-0000000000ac",user_id:dealer,author_name:"Fixture Dealer",kind:"talk",sport:"nba",
           title:"Sample Guard Over 20.5 points",body:"99% historical",legs:["Sample Guard Over 20.5 (-110 at FanDuel)"],
-          card:"vq-publication:v1",created_at:"2027-01-03T03:28:00Z" },
+          card:"vq-publication:v1",created_at:before(120000) },
         { id:"00000000-0000-4000-8000-0000000000ad",user_id:"00000000-0000-4000-8000-0000000000ee",
           author_name:"TheDealer",kind:"talk",sport:"nba",title:"Spoofed card",body:"not the configured publisher",
-          legs:[],card:"vq-publication:v1",created_at:"2027-01-03T03:29:30Z" }
+          legs:[],card:"vq-publication:v1",created_at:before(30000) }
       ];
-      let unavailable=false, reads=0;
+      let unavailable=false, reads=0, registryReads=0;
       const {ctx,page}=await open(width,"/community",true,async ctx=>{
-        await ctx.route("**/rest/v1/rpc/zone_dealer_identity*",route=>route.fulfill({headers:{"access-control-allow-origin":"*"},json:dealer}));
+        // The normal stub is already configured with this exact Dealer UUID; let its
+        // real RPC/CORS path respond rather than mock an OPTIONS response as JSON.
+        ctx.on("request",req=>{if(req.method()==="POST"&&new URL(req.url()).pathname.endsWith("/rpc/zone_dealer_identity"))registryReads++;});
         await ctx.route("**/rest/v1/rpc/community_dealer_feed*",route=>{
           if(route.request().method()!=="POST")return route.fallback();
           const b=route.request().postDataJSON();
@@ -396,8 +401,11 @@ try {
       },fixed);
       try {
         const spotlight=page.locator(".zd-research-spotlight");
-        await spotlight.getByText("NHL matchup charts",{exact:true}).waitFor({timeout:60000});
+        await spotlight.waitFor({timeout:60000});
+        for(let i=0;i<100&&(!reads||!registryReads);i++) await new Promise(r=>setTimeout(r,100));
+        assert.ok(registryReads>0,"actual configured Dealer identity request made");
         assert.ok(reads>0,"actual all-sport Dealer feed intercepted");
+        await spotlight.getByText("NHL matchup charts",{exact:true}).waitFor({timeout:60000});
         assert.match(await spotlight.locator("[data-spotlight-counts]").innerText(),/Reviewed 2 published cards today[\s\S]*0 certified[\s\S]*0 ranked/);
         assert.equal(await spotlight.getByRole("link",{name:/Open original research/}).getAttribute("href"),`/community?sport=nhl&post=${id}#post-${id}`);
         assert.doesNotMatch(await spotlight.innerText(),/Sample Guard|20\.5|-110|99%|Spoofed card/);
