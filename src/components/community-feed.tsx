@@ -984,6 +984,31 @@ export default function CommunityFeed({
     () => (zone2 ? betOfTheDay(dealerToday, publisher, botdPicks) : null),
     [zone2, dealerToday, publisher, botdPicks],
   );
+  // Today's trivia and This or That from the server (zone_daily_cards); null hides a card.
+  const [daily, setDaily] = useState<{ trivia: Trivia | null; poll: ThisOrThat | null }>({
+    trivia: null,
+    poll: null,
+  });
+  useEffect(() => {
+    if (!zone2 || !uid || fixtureDaily) return;
+    let live = true;
+    void supabase.rpc("zone_daily_cards").then(({ data, error }) => {
+      if (live && !error && data) setDaily(data as { trivia: Trivia | null; poll: ThisOrThat | null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [zone2, uid, fixtureDaily]);
+  const answerTrivia = useCallback(async (id: string, choice: number) => {
+    const { data, error } = await supabase.rpc("zone_trivia_answer", { p_day: id, p_choice: choice });
+    if (error || !data) throw error || new Error("No answer state");
+    return data as Trivia;
+  }, []);
+  const votePoll = useCallback(async (id: string, option: string) => {
+    const { data, error } = await supabase.rpc("zone_poll_vote", { p_poll: id, p_option: option });
+    if (error || !data) throw error || new Error("No poll state");
+    return data as ThisOrThat;
+  }, []);
   const slip = useLaySlip();
   const epoch = useRef(0);
   const sessionUid = useRef<string | null | undefined>(undefined);
@@ -1729,8 +1754,14 @@ zoneSports.length > 1 ? (
             {zone2 && (
               <div className="zd-daily">
                 <BetOfDayCard pick={fixtureDaily?.pick ?? botd} />
-                <TriviaCard trivia={fixtureDaily?.trivia ?? null} />
-                <ThisOrThatCard poll={fixtureDaily?.poll ?? null} />
+                <TriviaCard
+                  trivia={fixtureDaily?.trivia ?? daily.trivia}
+                  onAnswer={fixtureDaily ? undefined : answerTrivia}
+                />
+                <ThisOrThatCard
+                  poll={fixtureDaily?.poll ?? daily.poll}
+                  onVote={fixtureDaily ? undefined : votePoll}
+                />
               </div>
             )}
             <form className="zone-composer" onSubmit={post}>

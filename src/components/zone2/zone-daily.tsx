@@ -246,7 +246,8 @@ export function TriviaCard({
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => setState(trivia), [trivia]);
-  if (!state || state.choices.length !== 4) return null;
+  // Two (true/false) to four choices.
+  if (!state || state.choices.length < 2 || state.choices.length > 4) return null;
   const done = state.answered;
   const closes = state.closesAt ? etTime(state.closesAt) : null;
   const answer = async (choice: number) => {
