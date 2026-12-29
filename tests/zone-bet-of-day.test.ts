@@ -111,3 +111,13 @@ test("the Zone renders the selected pick, never an invented one", () => {
   const lib = readFileSync("src/lib/zone-bet-of-day.ts", "utf8");
   assert.doesNotMatch(lib, /\.rpc\(|fetch\(|insert|upsert/);
 });
+
+test("a stale quote is never Bet of the Day, even while its slip leg is open", () => {
+  // 8.5h before tip the lay window is 7h; a quote observed 7.5h ago is stale.
+  const fresh = play("f", "Alex Rowan", 7.5, -114, [8, 9, 3, 10, 8, 2, 9, 8, 1, 9]); // 7 of 10
+  const stale = play("s", "Blake Ostrom", 6.5, 120, [7, 8, 9, 7, 2, 8, 9, 7, 8, 1]); // 8 of 10
+  stale.pick.quote_observed_at = new Date(now - 7.5 * 3600000).toISOString();
+  const best = betOfTheDay([fresh.post, stale.post], "dealer", [fresh.pick, stale.pick], now);
+  assert.equal(best?.side, "Alex Rowan Over");
+  assert.equal(betOfTheDay([stale.post], "dealer", [stale.pick], now), null);
+});

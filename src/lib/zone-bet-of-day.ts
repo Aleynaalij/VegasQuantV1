@@ -1,3 +1,4 @@
+import { layLineCurrent } from "./lay-slip";
 import { dealerCard, type DealerPost, type Editorial } from "./dealer-post";
 import type { BetOfDay } from "@/components/zone2/zone-daily";
 
@@ -30,7 +31,9 @@ export function betOfTheDay(
     const leg = card.slipLeg;
     const tip = Date.parse(leg.tipoff);
     const price = leg.side === "over" ? leg.over : leg.under;
+    // A slip leg can be open while its quote is stale: use the same freshness window as lays.
     if (!Number.isFinite(tip) || tip <= now || price == null || !leg.observedAt) return [];
+    if (!layLineCurrent(leg.observedAt, leg.tipoff, now)) return [];
     return [{ post, card, leg, tip, price, hits: card.form.filter((x) => x > 0).length }];
   });
   ranked.sort(

@@ -132,7 +132,7 @@ test("Zone2 is one community discussion feed: no categories, filters, search box
   assert.match(source, /zone2 \|\| followingOnly \|\| dealerOnly \|\|/);
   // The feed leaves out the verified Dealer publisher, named by the Dealer feed itself; the same
   // read supplies today's Dealer plays for Bet of the Day.
-  assert.match(source, /p_sport: zone2 \? "nba" : "all",\s*p_limit: zone2 \? 30 : 1,/);
+  assert.match(source, /community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}[\s\S]*community_dealer_feed", \{ p_sport: "nba", p_limit: 30 \}/);
   assert.match(source, /p\.user_id !== dealerId/);
   // Paging counts what the server returned, so hiding Dealer posts never removes "Load more".
   assert.match(source, /setFetched\(\(\(r\.data \|\| \[\]\) as Post\[\]\)\.length\)/);

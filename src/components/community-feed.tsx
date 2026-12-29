@@ -1032,7 +1032,7 @@ export default function CommunityFeed({
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
-    const [r, a, target, dealer] = await Promise.all([
+    const [r, a, target, dealer, tonight] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
             p_sport: sport,
@@ -1049,10 +1049,11 @@ export default function CommunityFeed({
         : Promise.resolve({ data: null, error: null }),
       // Use the server's Dealer identity in every view; a handle is not provenance.
       !dealerOnly
-        ? supabase.rpc("community_dealer_feed", {
-            p_sport: zone2 ? "nba" : "all",
-            p_limit: zone2 ? 30 : 1,
-          })
+        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: 1 })
+        : Promise.resolve({ data: null, error: null }),
+      // Tonight's NBA plays, the Bet of the Day pool; separate from the identity lookup above.
+      zone2
+        ? supabase.rpc("community_dealer_feed", { p_sport: "nba", p_limit: 30 })
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (n !== epoch.current) return;
@@ -1073,7 +1074,7 @@ export default function CommunityFeed({
     setFeedError("");
     setFetched(((r.data || []) as Post[]).length);
     setPublisher((dealerOnly ? r.data : dealer.data)?.[0]?.user_id);
-    if (zone2) setDealerToday(dealer.error ? [] : ((dealer.data || []) as DealerPost[]));
+    if (zone2) setDealerToday(tonight.error ? [] : ((tonight.data || []) as DealerPost[]));
     const dealerId: string | undefined = membersOnly
       ? (dealer.data as { user_id?: string }[] | null)?.[0]?.user_id
       : undefined;
