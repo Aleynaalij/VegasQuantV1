@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PublicationPost } from "../src/lib/zone-publication-card";
-import { easternDay, todaysResearchPins, todaysSheetPins } from "../src/lib/zone-sheet-pins";
+import { easternDay, researchPinsReadState, todaysResearchPins, todaysSheetPins } from "../src/lib/zone-sheet-pins";
 
 function sheet(
   id: string,
@@ -81,7 +81,15 @@ test("the pinned strip refreshes with the feed, so sheets posted while the Zone 
   assert.match(source, /setInterval\(load, 60000\)/);
   assert.match(source, /clearInterval\(timer\)/);
   // Each refresh re-runs the Eastern-day filter against the current clock.
-  assert.match(source, /todaysResearchPins\(nba, nhl, sport\)/);
+  assert.match(source, /researchPinsReadState\(nba, nhl, sport\)/);
+  assert.match(source, /if \(live && current === request\)/);
+  assert.match(source, /window\.removeEventListener\("focus", load\)/);
+  assert.match(source, /snapshot\?\.uid === uid && snapshot\.sport === sport/);
+  const volume = sheet("new", "AAA", "BBB", "7:00 PM ET", "2026-12-18T20:30:00Z", { card: "nba-threes:2026-12-18" });
+  assert.deepEqual(researchPinsReadState([volume], [], "nba", now).pins, []);
+  assert.deepEqual(researchPinsReadState([volume], [], "nba", new Date("2026-12-18T21:00:00Z")).pins.map(p => p.label), ["3PT Volume"]);
+  assert.deepEqual(researchPinsReadState([volume], [], "nba", new Date("2026-12-19T05:00:00Z")).pins, []);
+  assert.equal(researchPinsReadState([volume], null, "all", new Date("2026-12-18T21:00:00Z")).status, "unavailable");
 });
 
 test("pins today's original NBA volume and NHL chart without mistaking the builder for a post", () => {
