@@ -26,3 +26,8 @@ test("only sports with a card today get a section, in desk order, cards intact",
   assert.equal(groups.flatMap(g => g.pins).length, pins.length);
   assert.deepEqual(dailyCardGroups(pins, true).map(g => g.label), ["NFL", "NBA", "NHL", "Soccer", "Research"]);
 });
+
+test("NBA and NHL builders each keep their own section (Mike, Dec 29)", () => {
+  assert.deepEqual(dailyCardGroups([], ["nba", "nhl"]), [{ label: "NBA", pins: [] }, { label: "NHL", pins: [] }]);
+  assert.deepEqual(dailyCardGroups([], ["nba"]).map(g => g.label), ["NBA"]);
+});

@@ -49,10 +49,9 @@ export default function ResearchSpotlightCard({ spotlight }: { spotlight: Resear
       {entry?.today ? (
         <>
           <p className="zd-bet-matchup"><b>{entry.label}</b></p>
-          <div className="zd-bet-foot">
-            <p className="zd-meta">{published(entry.publishedAt)}</p>
-            <Link className="zd-gold-link" href={entry.href} prefetch={false}>Open original research <ArrowRight size={14} aria-hidden="true" /></Link>
-          </div>
+          {/* No link into the Dealer feed: it filled The Zone with Dealer posts (Mike, Dec 29).
+              Today's cards open from Daily Cards. */}
+          <p className="zd-meta">{published(entry.publishedAt)} · in Daily Cards</p>
         </>
       ) : game ? (
         <>
@@ -72,7 +71,6 @@ export default function ResearchSpotlightCard({ spotlight }: { spotlight: Resear
           </div>
         </>
       )}
-      {!entry?.today&&entry&&<Link className="zd-spotlight-archive" href={entry.href} prefetch={false}>Recent research: {entry.label} · {published(entry.publishedAt)}</Link>}
     </section>
   );
 }
