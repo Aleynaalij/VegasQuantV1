@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import GamblyLink from "@/components/gambly-link";
 import OwnerLineDemo from "./owner-line-demo";
 import { type ResearchSpotlight } from "@/lib/zone-research-spotlight";
-import { parseQualifiedLine,sameQualifiedLine,type QualifiedLine } from "@/lib/zone-line-of-day-contract";
+import { parseQualifiedLine,sameQualifiedLine,lineSelectionLabel,canTransferQualifiedLine,type QualifiedLine } from "@/lib/zone-line-of-day-contract";
 import { supabase } from "@/lib/supabase";
 
 const readPath="/api/zone/line-of-day";
+const fmtRecorded=(v:string)=>new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}).format(new Date(v))+" ET";
 const fmtTime=(v:string)=>new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}).format(new Date(v))+" ET";
 
 type Scope={uid:string;generation:number;line:QualifiedLine|null;controller?:AbortController;active:boolean;pending:boolean};
@@ -60,17 +61,23 @@ export default function ResearchSpotlightCard({uid}:{spotlight:ResearchSpotlight
     return()=>{own.active=false;own.generation++;own.controller?.abort();clearTimeout(nullExpiry);own.line=null;subscription.unsubscribe();clearInterval(timer);window.removeEventListener("focus",wake);document.removeEventListener("visibilitychange",wake);if(scope.current===own){scope.current=null;read.current=null}};
   },[uid]);
   const candidate=line&&line.uid===uid?parseQualifiedLine(line.line):null;
+  const canTransfer=!!candidate&&canTransferQualifiedLine(candidate);
+  const propQuoteExpiry=candidate?.sport==="nba"?candidate.quoteExpiresAt:null;
+  const candidateKey=candidate?JSON.stringify(candidate):null;
   useEffect(()=>{
     if(!candidate)return;
     const expiry=setTimeout(()=>{
       const own=scope.current;
       if(own?.line&&sameQualifiedLine(own.line,candidate)){own.line=null;setLine(null)}
     },Math.max(1,Date.parse(candidate.expiresAt)-Date.now()+5));
-    return()=>clearTimeout(expiry);
-  },[candidate?.id,candidate?.expiresAt,candidate?.quotedAt,uid]);
+    // Quote expiry disables transfer while the separately authorized editorial remains visible.
+    let quoteTimer:ReturnType<typeof setTimeout>|undefined;
+    if(propQuoteExpiry&&Date.parse(propQuoteExpiry)>Date.now())quoteTimer=setTimeout(()=>setLine(previous=>previous?{...previous}:previous),Math.max(1,Date.parse(propQuoteExpiry)-Date.now()+5));
+    return()=>{clearTimeout(expiry);clearTimeout(quoteTimer)};
+  },[candidateKey,uid]);
   const current=()=>{
     const own=scope.current;
-    return !!candidate&&!!own?.active&&!own.pending&&own.uid===uid&&!!own.line&&!!parseQualifiedLine(own.line)&&sameQualifiedLine(candidate,own.line);
+    return !!candidate&&!!own?.active&&!own.pending&&own.uid===uid&&!!own.line&&canTransferQualifiedLine(own.line)&&sameQualifiedLine(candidate,own.line);
   };
   const recheck=async()=>{
     if(!current()||!read.current||!candidate)return false;
@@ -78,14 +85,14 @@ export default function ResearchSpotlightCard({uid}:{spotlight:ResearchSpotlight
     return !!next&&sameQualifiedLine(candidate,next)&&current();
   };
   const rendered=<section className="zd-card zd-bet zd-research-spotlight zd-line-of-day" aria-labelledby="zd-bet-title">
-    <div className="zd-card-top"><h2 id="zd-bet-title">Line of the Day</h2>{candidate&&<span className="zd-verified">Current line</span>}</div>
+    <div className="zd-card-top"><h2 id="zd-bet-title">Line of the Day</h2>{candidate&&<span className={candidate.sport==="nba"&&!canTransfer?"zd-chip":"zd-verified"}>{candidate.sport==="nba"?(canTransfer?"Current quote":candidate.quoteStatus==="review-required"?"Review required":"Recorded quote"):"Current line"}</span>}</div>
     {candidate?<>
       <p className="zd-bet-matchup">{candidate.matchup}</p>
-      <p className="zd-bet-line"><b>{candidate.selectionLabel} {candidate.market}</b><span className="zd-dot" aria-hidden="true">•</span><span className="zd-price">{candidate.americanPrice>0?"+":""}{candidate.americanPrice}</span><small>({candidate.book})</small></p>
-      <div className="zd-bet-foot"><span className="zd-meta">Seen {fmtTime(candidate.quotedAt)}</span>
-        <GamblyLink key={JSON.stringify(candidate)} url="https://gambly.com/" selection={candidate.gamblyText} label="Open with Gambly ↗" showKalshi={false} portalDialog beforeOpen={recheck} allowTransfer={current}/>
+      <p className="zd-bet-line"><b>{lineSelectionLabel(candidate)}</b><span className="zd-dot" aria-hidden="true">•</span><span className="zd-price">{candidate.americanPrice>0?"+":""}{candidate.americanPrice}</span><small>({candidate.book})</small></p>
+      <div className="zd-bet-foot"><span className="zd-meta">{candidate.sport==="nba"?(canTransfer?`Seen ${fmtRecorded(candidate.quotedAt)}`:`Reviewed quote · as of ${fmtRecorded(candidate.quotedAt)}${candidate.quoteStatus==="review-required"?" · Market changed · Recheck quote":""}`):`Seen ${fmtTime(candidate.quotedAt)}`}</span>
+        {canTransfer&&candidate.gamblyText?<GamblyLink key={JSON.stringify(candidate)} url="https://gambly.com/" selection={candidate.gamblyText} label="Open with Gambly ↗" showKalshi={false} portalDialog beforeOpen={recheck} allowTransfer={current}/>:<div className="ticket-destinations"><button type="button" className="btn" disabled aria-label="Open with Gambly — waiting for current quote">Open with Gambly ↗</button></div>}
       </div>
-      <p className="zd-bet-why">{candidate.reasoning}</p>
+      <p className="zd-bet-why">{candidate.reasoning}{candidate.sport==="nba"&&<small className="zd-meta"> · {candidate.availabilityLabel}</small>}</p>
     </>:<>
       <p className="zd-bet-matchup"><b>Today’s line is being reviewed.</b></p>
       <p className="zd-bet-why">Check Daily Cards for available research.</p>

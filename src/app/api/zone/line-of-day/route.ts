@@ -1,6 +1,8 @@
 import { requestUser } from "@/lib/billing-server";
 import { bestReviewedLine, lineOfDayFromReviewedSelection, parseLineReviewPackets } from "@/lib/zone-line-of-day-publication.mjs";
 
+import { nbaEditorialLine, parseNBAPropPacket } from "@/lib/zone-line-of-day-nba-prop.mjs";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const reply = (line: unknown, status = 200) =>
@@ -18,6 +20,28 @@ export async function GET(req: Request) {
         typeof age.data?.required !== "boolean" || typeof age.data?.verified !== "boolean")
       return reply(null, 503);
     if (!access.data.allowed || (age.data.required && !age.data.verified)) return reply(null, 403);
+    // Explicit, separate single NBA editorial opt-in. An invalid or expired NBA
+    // packet cannot silently fall back to a team-moneyline selection.
+    const nbaConfigured = process.env.VQ_LINE_OF_DAY_NBA_PROP_REVIEW;
+    if (nbaConfigured !== undefined) {
+      const packet = parseNBAPropPacket(nbaConfigured);
+      if (!packet) return reply(null);
+      const columns = "id,game_id,provider,kind,source,observed_at,recorded_at,fingerprint,payload";
+      const [pub, superseded, game, original, reviewed, latest, injury, history] = await Promise.all([
+        auth.db.from("nba_editorial_picks").select("id,publication_key,game_id,quote_observation_id,player,market,direction,line,odds,book,analysis_kind,rationale,risk,unknowns,evidence,supersedes_id,published_at,expires_at,quote_observed_at,quote_recorded_at,quote_source_url").eq("game_id", packet.game.id).eq("player", packet.player).eq("market", packet.market).order("published_at", { ascending: false }).limit(2),
+        auth.db.from("nba_editorial_picks").select("id").eq("supersedes_id", packet.selectionId).limit(1),
+        auth.db.from("nba_games").select("id,provider_id,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,status,away_score,home_score,source").eq("id", packet.game.id).maybeSingle(),
+        auth.db.from("nba_observations").select(columns).eq("id", packet.originalQuote.id).maybeSingle(),
+        auth.db.from("nba_observations").select(columns).eq("id", packet.reviewedQuote.id).maybeSingle(),
+        auth.db.from("nba_observations").select(columns).eq("game_id", packet.game.id).eq("kind", "prop").eq("provider", "The Odds API NBA props").filter("payload->>market", "eq", packet.market).filter("payload->>book", "eq", "FanDuel").order("observed_at", { ascending: false, nullsFirst: false }).order("recorded_at", { ascending: false }).limit(2),
+        auth.db.from("nba_observations").select("id,payload").eq("game_id", packet.game.id).eq("kind", "injury").filter("payload->>player", "eq", packet.player).gt("recorded_at", packet.availability.checkedAt).limit(20),
+        auth.db.from("nba_player_results").select("game_id,athlete_id,player,team,played").eq("game_id", packet.historyGameId).eq("athlete_id", packet.athleteId).maybeSingle(),
+      ]);
+      if ([pub, superseded, game, original, reviewed, latest, injury, history].some(r=>r.error)) return reply(null, 503);
+      if (superseded.data?.length || !pub.data?.length || pub.data[0].id !== packet.selectionId ||
+          (pub.data.length === 2 && Date.parse(pub.data[0].published_at) <= Date.parse(pub.data[1].published_at))) return reply(null);
+      return reply(nbaEditorialLine(packet, pub.data[0], game.data, original.data, reviewed.data, latest.data, injury.data, history.data, Date.now()));
+    }
     // Server-only opt-in; no packet is configured by this change.
     const packets: { game: { id: string; sport: "nhl" | "ncaab" }; expectedQuoteIds?: string[] }[] = parseLineReviewPackets(process.env.VQ_LINE_OF_DAY_REVIEW_PACKETS);
     if (!packets.length) return reply(null);

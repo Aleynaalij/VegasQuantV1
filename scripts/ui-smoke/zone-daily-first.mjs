@@ -552,6 +552,62 @@ try {
         console.log(`ok single current line @${width}: exact verified shape, yellow Gambly handoff/age copy, changed quote invalidates, expired fallback`);
       }finally{await ctx.close()}
     }
+    // NBA editorial prop: a recorded observation remains a real card, but not a transferable quote.
+    // Current quote fixture is hypothetical and synthetic; no external navigation or actual wager.
+    {
+      const fixed="2026-12-29T15:00:00.000Z",now=Date.parse(fixed),iso=n=>new Date(now+n).toISOString();
+      const original={id:"fixture-approved-prop",sport:"nba",eventId:"fixture-event",matchup:"Fixture Away @ Fixture Home",market:"Rebounds",selectionLabel:"Fixture Guard",athleteId:"1234567",team:"ORL",side:"under",threshold:3.5,americanPrice:-108,book:"FanDuel",quotedAt:iso(-3600000),quoteExpiresAt:iso(-1800000),expiresAt:iso(3600000),startAt:iso(3600000),reasoning:"Synthetic supported editorial context.",availabilityLabel:"Availability reviewed; lineup unconfirmed",quoteStatus:"reviewed-last-seen",transferEligible:false,gamblyText:null};
+      const copy="NBA: Fixture Guard Under 3.5 rebounds (Fixture Away @ Fixture Home, Dec 29, 2026 ET)";
+      let response=original,requests=0,ownerChecks=0,outbound=0;
+      const {ctx,page}=await open(width,"/community",true,async ctx=>{
+        ctx.on("request",req=>{if(/(^|\.)gambly\.com$/.test(new URL(req.url()).hostname))outbound++});
+        await ctx.addInitScript(()=>{window.__propCopied=null;Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.__propCopied=text}}})});
+        await ctx.route("**/api/zone/line-of-day",route=>{requests++;assert.equal(route.request().headers().authorization,"Bearer smoke");return route.fulfill({json:{line:response}})});
+        await ctx.route("**/api/consumer/owner-line-demo",route=>{ownerChecks++;return route.fulfill({status:404,json:{enabled:false}})});
+      },fixed);
+      try{
+        const card=page.locator(".zd-line-of-day"),modal=page.getByRole("dialog",{name:"Copy here. Paste in Gambly."});
+        await card.getByText("Fixture Guard Under 3.5 Rebounds",{exact:true}).waitFor({timeout:60000});
+        assert.equal(await card.locator(".zd-price").innerText(),"-108");
+        assert.match(await card.innerText(),/Recorded quote[\s\S]*Reviewed quote · as of/);
+        assert.match(await card.innerText(),/Availability reviewed; lineup unconfirmed/);
+        assert.equal(await card.getByRole("button",{name:"Open with Gambly — waiting for current quote"}).isDisabled(),true);
+        assert.equal(await card.getByRole("link").count(),0);assert.equal(await modal.count(),0);
+        assert.equal(await overflow(page),false);
+        const order=await card.evaluate(el=>[".zd-card-top",".zd-bet-line",".zd-bet-foot",".zd-bet-why"].map(s=>el.querySelector(s).getBoundingClientRect().top));assert.ok(order.every((v,i)=>i===0||v>order[i-1]));
+        // Independent reviewed quote moved: preserve exact earlier observation, never label it latest.
+        response={...original,quoteStatus:"review-required"};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByText("Review required",{exact:true}).waitFor();
+        assert.match(await card.innerText(),/Market changed · Recheck quote/);
+        assert.equal(await card.locator(".zd-price").innerText(),"-108");
+        assert.equal(await card.getByRole("button",{name:"Open with Gambly — waiting for current quote"}).isDisabled(),true);
+        // Hypothetical future qualifying exact quote: only then enable existing age/copy dialog.
+        response={...original,quotedAt:iso(-60000),quoteExpiresAt:iso(60000),quoteStatus:"reviewed-last-seen",transferEligible:true,gamblyText:copy};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByText("Current quote",{exact:true}).waitFor();
+        const before=requests;await card.getByRole("button",{name:/Open with Gambly/}).click();await modal.waitFor({timeout:60000});assert.ok(requests>before);
+        assert.equal(await modal.getByRole("link").count(),0);
+        await modal.getByRole("checkbox",{name:/21 or older/}).check();
+        await modal.getByRole("button",{name:"Copy pick to clipboard"}).click();
+        const destination=modal.getByRole("link",{name:/Open Gambly/});await destination.waitFor();
+        assert.equal(await destination.getAttribute("href"),"https://gambly.com/");
+        assert.equal(await page.evaluate(()=>window.__propCopied),copy);
+        // A source change invalidates the open transfer; previously reviewed price stays visible.
+        response={...original,quoteStatus:"review-required"};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await modal.waitFor({state:"detached"});await card.getByText("Review required",{exact:true}).waitFor();
+        assert.equal(await card.getByRole("button",{name:"Open with Gambly — waiting for current quote"}).isDisabled(),true);
+        assert.equal(await card.locator(".zd-price").innerText(),"-108");
+        assert.equal(ownerChecks,0);assert.equal(outbound,0);
+        // Noncanonical prop copy is rejected instead of passing the wrong selection.
+        response={...original,quotedAt:iso(-60000),quoteExpiresAt:iso(60000),transferEligible:true,gamblyText:copy.replace("Under","Over")};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByText("Today’s line is being reviewed.",{exact:true}).waitFor();
+        assert.equal(await card.getByRole("button",{name:/Open with Gambly/}).count(),0);assert.equal(ownerChecks,0);
+        console.log(`ok NBA prop @${width}: recorded/moved exact side, disabled transfer, synthetic eligible copy/recheck, wrong copy fails closed`);
+      }finally{await ctx.close()}
+    }
     // 1d. Actual signed-in all-sport research index. A real NHL publication (synthetic fixture)
     // remains useful even with an NBA historical single-play and no affirmative availability.
     if (width === 390) {
