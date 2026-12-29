@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "elo/line-of-day-same-price-receipt-refresh-20261229": false,
       "elo/home-price-observation-20261229": false,
       "elo/ncaab-exact-book-aliases-20261229": false,
       "elo/home-board-price-status-20261229": false,
