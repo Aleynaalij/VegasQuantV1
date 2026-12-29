@@ -216,6 +216,14 @@ export function boardPregame(g: BoardRow, now: number) {
     (g.status === "STATUS_SCHEDULED" || (g.sport === "nfl" && g.status === null));
 }
 
+
+/** Compact Eastern source timestamp: a retained observation is not a new offer. */
+export function boardPriceLastSeen(observed: number, now: number) {
+  const day = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",month:"numeric",day:"numeric",year:"numeric"});
+  const clock = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
+  const date = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",month:"numeric",day:"numeric"});
+  return `FD · Last seen ${day.format(observed)===day.format(now) ? "" : date.format(observed)+" "}${clock.format(observed)} ET`;
+}
 export function boardPriceCurrent(g: BoardRow, price: { observed: number; expiresAt: number }, now: number) {
   return boardPregame(g, now) && Number.isFinite(price.observed) && Number.isFinite(price.expiresAt) &&
     price.observed <= now && price.expiresAt > now && price.expiresAt > price.observed;

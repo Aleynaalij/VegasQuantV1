@@ -44,7 +44,7 @@ import {
   tickerItems,
   topGaps,
   boardPreview,
-  boardScore, boardStatus, boardPregame, boardPriceCurrent,
+  boardScore, boardStatus, boardPregame, boardPriceCurrent, boardPriceLastSeen,
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
@@ -1042,7 +1042,7 @@ function ToolRail() {
 
 /**
  * One game on the podcast-first board: original badges, the matchup, its time and league, and on
- * the right a real current price for members, else an honest blank (live and final read on the left).
+ * the right a retained source-observed price for members, else neutral unverified state (live and final read on the left).
  * No EV or win chance is shown: none is verified for a whole game yet.
  */
 function PodcastFirstRow({
@@ -1094,15 +1094,16 @@ function PodcastFirstRow({
         {priced ? (
           <span
             className="hp-price"
-            title={`FanDuel · ${g.away} moneyline · ${etClock(price.observed)} ET · Implied probability without vig`}
+            title={`FanDuel · ${g.away} moneyline · Last seen ${lineSeen(price.observed)} · ${Math.round(price.probability * 100)}% implied probability without vig · not a live offer`}
           >
             <b>
               {g.awayAbbr || badgeTextFor(g.away)} {odds(price.price)}
             </b>
-            <small>FD · {Math.round(price.probability * 100)}% implied</small>
+            <small>{boardPriceLastSeen(price.observed, Date.now())}</small>
+            <small>{Math.round(price.probability * 100)}% implied</small>
           </span>
         ) : member && pregame ? (
-          <span className="hp-state muted">No price yet</span>
+          <span className="hp-state muted">Price unverified</span>
         ) : null}
       </span>
     </Link>
@@ -1299,17 +1300,20 @@ function Board({
                   )}
                   <small>{SPORTS[g.sport].label}</small>
                 </span>
-                {member && price != null && boardPriceCurrent(g, price, Date.now()) && (
+                {member && price != null && boardPriceCurrent(g, price, Date.now()) ? (
                     <span
                       className="hr-price"
-                      title={`FanDuel · ${g.away} moneyline · ${etClock(price.observed)} ET · Implied probability without vig`}
+                      title={`FanDuel · ${g.away} moneyline · Last seen ${lineSeen(price.observed)} · ${Math.round(price.probability * 100)}% implied probability without vig · not a live offer`}
                     >
                       {g.awayAbbr || "Away"} {odds(price.price)}
                       <small>
-                        FD implied {Math.round(price.probability * 100)}%
+                        {boardPriceLastSeen(price.observed, Date.now())}
                       </small>
+                      <small>{Math.round(price.probability * 100)}% implied</small>
                     </span>
-                  )}
+                  ) : member && boardPregame(g, Date.now()) ? (
+                    <span className="hr-price-unverified">Price unverified</span>
+                  ) : null}
               </Link>
             </li>
           );
