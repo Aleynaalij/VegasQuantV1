@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   board,
-  boardPreview,
+  boardPreview, boardScore, boardStatus, boardPregame, boardPriceCurrent,
   leanSide,
   greeting,
   headline,
@@ -380,4 +380,50 @@ test("College games stay on the board but never fill the Home Headliner", () => 
     kind: "game",
     matchup: pro,
   });
+});
+
+test("Home board: exact event identity, stored live/final score fallback and no post-start prices", () => {
+  const clock = { now: NOW, retrievedAt: { nhl: NOW - 10*60_000 } };
+  const nhl = { ...game("nhl","Oilers","Capitals",-1,"STATUS_IN_PROGRESS"), providerId:"401893015", scheduleScore:{away:2,home:2,observedAt:NOW-4*60_000} };
+  const wrong = {...live("Oilers","Capitals",-1,"in"),id:"401893999"};
+  const old = {...live("Oilers","Capitals",-1,"in"),id:"401893015"};
+  const [g] = board([nhl], {nhl:[wrong,old]}, clock);
+  assert.equal(g.phase,"live");
+  assert.equal(g.live,null);
+  assert.equal(boardScore(g,"away"),2);
+  assert.equal(boardScore(g,"home"),2);
+  assert.match(boardStatus(g,NOW),/In progress · Last reported/);
+  assert.equal(boardPregame(g,NOW),false);
+  const [final] = board([{...nhl,status:"STATUS_FINAL"}],{nhl:[old]},{now:NOW,retrievedAt:{nhl:NOW}});
+  assert.equal(final.phase,"final"); assert.equal(boardScore(final,"away"),2);
+  const [current] = board([nhl], {nhl:[wrong,old]}, {now:NOW,retrievedAt:{nhl:NOW}});
+  assert.equal(current.live?.id,old.id);
+  assert.equal(boardScore(current,"away"),50);
+  const [unknown] = board([game("ncaab","A","B",-1,"STATUS_SCHEDULED")],{},clock);
+  assert.equal(boardStatus(unknown,NOW),"Status update pending");
+  assert.equal(boardPregame(unknown,NOW),false);
+  const [future] = board([game("nhl","A","B",1,"STATUS_SCHEDULED")],{},clock);
+  assert.equal(boardPregame(future,NOW),true);
+  assert.equal(boardPregame({...future,tbd:true},NOW),false);
+  assert.equal(boardPregame({...future,status:"STATUS_DELAYED"},NOW),false);
+  const [bad] = board([{...nhl,scheduleScore:{away:0,home:0,observedAt:NOW+1000}}],{},clock);
+  assert.equal(boardScore(bad,"away"),null);
+  assert.equal(boardStatus(bad,NOW),"Score update pending");
+});
+
+test("current board price rejects stale, future, wrong status, malformed identity, and final/TBD rows", () => {
+  const future = { ...game("nhl","A","B",1,"STATUS_SCHEDULED"), providerId:"123" };
+  const [g] = board([future], {});
+  const quote = { observed: NOW-1000, expiresAt: NOW+1000 };
+  assert.equal(boardPriceCurrent(g,quote,NOW),true);
+  assert.equal(boardPriceCurrent(g,quote,NOW+1000),false);
+  assert.equal(boardPriceCurrent(g,{...quote,observed:NOW+1},NOW),false);
+  assert.equal(boardPriceCurrent(g,{...quote,expiresAt:NaN},NOW),false);
+  for (const row of [{...g,tbd:true},{...g,status:"STATUS_UNKNOWN"},{...g,phase:"final" as const},{...g,phase:"live" as const},{...g,providerIdInvalid:true}]) {
+    assert.equal(boardPriceCurrent(row,quote,NOW),false);
+  }
+  const [wrong] = board([{...future,start:new Date(NOW-3600000).toISOString()}],{nhl:[{...live("A","B",-1,"in"),id:"456"}]},{now:NOW,retrievedAt:{nhl:NOW}});
+  assert.equal(wrong.live,null);
+  const [badIdentity] = board([{...future,providerId:undefined,providerIdInvalid:true}],{nhl:[{...live("A","B",1,"in"),id:"456"}]},{now:NOW,retrievedAt:{nhl:NOW}});
+  assert.equal(badIdentity.live,null);
 });

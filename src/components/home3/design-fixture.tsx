@@ -88,7 +88,7 @@ const game = (
   home,
   start: tip(h),
   tbd: false,
-  status: null,
+  status: "STATUS_SCHEDULED",
   href: `/${sport}`,
 });
 const SCHEDULE: TonightGame[] = [

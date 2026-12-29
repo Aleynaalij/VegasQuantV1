@@ -1,6 +1,7 @@
 export type Game = {
   sport?: "nfl" | "nba";
   id: string;
+  provider_id?: string | null;
   slug: string;
   away_team: string;
   home_team: string;

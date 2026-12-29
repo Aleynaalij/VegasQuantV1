@@ -63,7 +63,7 @@ export function latestMarkets(markets: SportMarket[]) {
 export function sportFaceSnapshot(
   markets: SportMarket[],
   now = Date.now(),
-): { read: MoneylineRead; observedAt: string; stale: boolean } | null {
+): { read: MoneylineRead; observedAt: string; stale: boolean; expiresAt: string } | null {
   const h2h = markets.filter((m) => m.market === "h2h");
   const home = h2h.find((m) => m.side === "home"),
     away = h2h.find((m) => m.side === "away");
@@ -92,6 +92,7 @@ export function sportFaceSnapshot(
       Date.parse(home.observed_at) < Date.parse(away.observed_at)
         ? home.observed_at
         : away.observed_at,
+    expiresAt: Date.parse(home.expires_at) <= Date.parse(away.expires_at) ? home.expires_at : away.expires_at,
     stale: [home, away].some((m) => isStale(m, now)),
   };
 }
@@ -108,23 +109,23 @@ export function sportFace(
 /** Sort the slate's markets once, then derive each game's face from its own small group. */
 export function homeMoneylines(markets: SportMarket[], now = Date.now()) {
   const groups = new Map<string, SportMarket[]>();
-  for (const m of latestMarkets(markets))
+  for (const m of markets)
     if (m.market === "h2h") {
       const group = groups.get(m.game_id) || [];
       group.push(m);
       groups.set(m.game_id, group);
     }
   const faces: Record<string, MoneylineRead> = {},
-    quoteTimes: Record<string, { observedAt: string; stale: boolean }> = {};
+    quoteTimes: Record<string, { observedAt: string; stale: boolean; expiresAt: string }> = {};
   for (const [id, rows] of groups) {
     const latest = Math.max(...rows.map((m) => Date.parse(m.observed_at)));
-    const q = sportFaceSnapshot(
-      rows.filter((m) => Date.parse(m.observed_at) === latest),
-      now,
-    );
+    const pair = rows.filter((m) => Date.parse(m.observed_at) === latest);
+    // An ambiguous same-snapshot pair is not a current price account can use.
+    if (pair.length !== 2 || pair.filter(m => m.side === "home").length !== 1 || pair.filter(m => m.side === "away").length !== 1) continue;
+    const q = sportFaceSnapshot(pair, now);
     if (q) {
       faces[id] = q.read;
-      quoteTimes[id] = { observedAt: q.observedAt, stale: q.stale };
+      quoteTimes[id] = { observedAt: q.observedAt, stale: q.stale, expiresAt: q.expiresAt };
     }
   }
   return { faces, quoteTimes };

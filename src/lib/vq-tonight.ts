@@ -9,6 +9,9 @@ export type TonightGame = {
   away: string;
   awayAbbr?: string;
   awayId?: string;
+  providerIdInvalid?: boolean;
+  providerId?: string; // exact ESPN event identity, not the internal game UUID
+  scheduleScore?: { away: number; home: number; observedAt: number };
   home: string;
   start: string; // scheduled start, ISO
   tbd: boolean;
@@ -56,6 +59,7 @@ export function statusLabel(status: string | null | undefined): string | null {
   if (/POSTPON/.test(s)) return "Postponed";
   if (/CANCEL/.test(s)) return "Cancelled";
   if (/SUSPEND/.test(s)) return "Suspended";
+  if (/DELAY/.test(s)) return "Delayed";
   if (/FINAL/.test(s)) return "Final";
   if (/IN_PROGRESS|HALFTIME|END_PERIOD|LIVE/.test(s)) return "In progress";
   return null;
@@ -86,6 +90,15 @@ export function startLabel(g: TonightGame) {
 
 const slugOk = (s: unknown): s is string => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,119}$/.test(s);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const providerIdentity = (v: unknown): Pick<TonightGame, "providerId" | "providerIdInvalid"> =>
+  v == null || v === "" ? {} : typeof v === "string" && /^[1-9]\d*$/.test(v) ? { providerId: v } : { providerIdInvalid: true };
+const validScore = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+function scheduleScore(g: Record<string, unknown>) {
+  const source = g.source as Record<string, unknown> | undefined;
+  const observedAt = Date.parse(str(source?.retrieved_at));
+  return validScore(g.away_score) && validScore(g.home_score) && Number.isFinite(observedAt)
+    ? { away: g.away_score, home: g.home_score, observedAt } : undefined;
+}
 
 /**
  * NHL / college games from `sports_home`. Only a version-1 response for the requested sport is
@@ -100,10 +113,10 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
     const away = g.away as Record<string, unknown> | undefined, home = g.home as Record<string, unknown> | undefined;
     if (!slugOk(g.slug) || !str(g.id) || !str(g.start_time) || !away || !home) return [];
     return [{
-      sport, id: str(g.id), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
+      sport, id: str(g.id), ...providerIdentity(g.provider_id), scheduleScore: scheduleScore(g), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
       ...(str(away.abbreviation) && { awayAbbr: str(away.abbreviation) }),
       ...(str(away.provider_id) && { awayId: str(away.provider_id) }),
-      start: str(g.start_time), tbd: g.start_time_tbd === true, status: str(g.status) || null, href: gameHubPath(sport, g.slug),
+      start: str(g.start_time), tbd: g.start_time_tbd === true, status: g.completed === true ? "STATUS_FINAL" : str(g.status) || null, href: gameHubPath(sport, g.slug),
     }];
   });
 }
@@ -112,17 +125,17 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
 export function fromNbaGames(rows: unknown): TonightGame[] {
   return (Array.isArray(rows) ? rows : []).flatMap((g: Record<string, unknown>) =>
     slugOk(g.slug) && str(g.id) && str(g.tipoff)
-      ? [{ sport: "nba" as const, id: str(g.id), away: str(g.away_team), home: str(g.home_team), start: str(g.tipoff),
+      ? [{ sport: "nba" as const, id: str(g.id), ...providerIdentity(g.provider_id), away: str(g.away_team), home: str(g.home_team), start: str(g.tipoff),
           ...(str(g.away_abbreviation) && { awayAbbr: str(g.away_abbreviation) }),
           tbd: g.tipoff_tbd === true, status: str(g.status) || null, href: `/nba/games/${g.slug}` }]
       : []);
 }
 
 /** NFL games from the desk Home already has. */
-export function fromDeskGames(rows: { id: string; slug: string; away_team: string; home_team: string; kickoff: string; sport?: string | null; kickoff_tbd?: boolean | null }[]): TonightGame[] {
+export function fromDeskGames(rows: { id: string; slug: string; away_team: string; home_team: string; kickoff: string; sport?: string | null; kickoff_tbd?: boolean | null; provider_id?: string | null }[]): TonightGame[] {
   return rows.flatMap((g) =>
     (!g.sport || g.sport === "nfl") && slugOk(g.slug)
       // desk_data returns whole games rows, including the stored kickoff_tbd flag.
-      ? [{ sport: "nfl" as const, id: g.id, away: g.away_team, home: g.home_team, start: g.kickoff, tbd: g.kickoff_tbd === true, status: null, href: `/matchups/${g.slug}` }]
+      ? [{ sport: "nfl" as const, id: g.id, ...providerIdentity(g.provider_id), away: g.away_team, home: g.home_team, start: g.kickoff, tbd: g.kickoff_tbd === true, status: null, href: `/matchups/${g.slug}` }]
       : []);
 }

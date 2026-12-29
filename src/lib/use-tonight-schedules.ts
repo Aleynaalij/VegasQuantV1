@@ -59,8 +59,8 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
           .from("nba_games")
           .select(
             showPrices
-              ? "id,slug,away_team,home_team,away_abbreviation,tipoff,tipoff_tbd,status"
-              : "id,slug,away_team,home_team,tipoff,tipoff_tbd,status",
+              ? "id,provider_id,slug,away_team,home_team,away_abbreviation,tipoff,tipoff_tbd,status"
+              : "id,provider_id,slug,away_team,home_team,tipoff,tipoff_tbd,status",
           )
           .gte("tipoff", new Date(w.start).toISOString())
           .lt("tipoff", new Date(w.end).toISOString())
