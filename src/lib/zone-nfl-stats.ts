@@ -13,10 +13,11 @@ export type NflWeekRow = {
   team: string;
   opponent: string;
   game_key: string;
-  passing_yards: number;
-  rushing_yards: number;
-  receiving_yards: number;
-  receptions: number;
+  /** null = the file did not give a usable number (blank, NA or malformed): unknown, never 0. */
+  passing_yards: number | null;
+  rushing_yards: number | null;
+  receiving_yards: number | null;
+  receptions: number | null;
 };
 
 const POSITIONS = new Set(["QB", "RB", "FB", "WR", "TE"]);
@@ -57,8 +58,11 @@ export function parseCsv(text: string): string[][] {
 
 const int = (v: string | undefined) => {
   const n = Number(v);
-  return v !== undefined && v !== "" && v !== "NA" && Number.isFinite(n) ? Math.round(n) : 0;
+  return v !== undefined && /^\d+$/.test(v) && Number.isFinite(n) ? n : 0;
 };
+/** A stat value: a whole number (yards can be negative), or null when blank, NA or malformed. */
+const stat = (v: string | undefined) =>
+  v !== undefined && /^-?\d{1,4}(\.0+)?$/.test(v) ? Math.trunc(Number(v)) : null;
 
 /** Rows for the poll stats, or [] when the header is not the expected nflverse layout. */
 export function nflWeekRows(text: string): NflWeekRow[] {
@@ -79,9 +83,15 @@ export function nflWeekRows(text: string): NflWeekRow[] {
     const name = get("player_display_name");
     const team = get("team");
     const game = get("game_id");
+    const opponent = get("opponent_team");
     if (!POSITIONS.has(position) || (type !== "REG" && type !== "POST")) continue;
-    if (!id || !name || name.length > 80 || !/^[A-Z]{2,3}$/.test(team) || !/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/.test(game)) continue;
-    if (season < 2000 || week < 1 || week > 23) continue;
+    if (!id || !name || name.length > 80 || !/^[A-Z]{2,3}$/.test(team) || !/^[A-Z]{2,3}$/.test(opponent)) continue;
+    if (season < 2000 || week < 1 || week > 23 || (type === "POST") !== week > 18) continue;
+    // The game key must name this row's own season, week and both teams.
+    const key = /^(\d{4})_(\d{2})_([A-Z]{2,3})_([A-Z]{2,3})$/.exec(game);
+    if (!key || Number(key[1]) !== season || Number(key[2]) !== week) continue;
+    const sides = [key[3], key[4]];
+    if (team === opponent || !sides.includes(team) || !sides.includes(opponent)) continue;
     out.push({
       season,
       week,
@@ -90,12 +100,12 @@ export function nflWeekRows(text: string): NflWeekRow[] {
       name,
       position,
       team,
-      opponent: get("opponent_team"),
+      opponent,
       game_key: game,
-      passing_yards: int(get("passing_yards")),
-      rushing_yards: int(get("rushing_yards")),
-      receiving_yards: int(get("receiving_yards")),
-      receptions: int(get("receptions")),
+      passing_yards: stat(get("passing_yards")),
+      rushing_yards: stat(get("rushing_yards")),
+      receiving_yards: stat(get("receiving_yards")),
+      receptions: stat(get("receptions")),
     });
   }
   return out;

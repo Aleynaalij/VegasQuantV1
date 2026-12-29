@@ -2,7 +2,9 @@
  * Zone NFL stats (Mike, Dec 29), daily by cron with the feed token. Downloads nflverse's weekly
  * player stats for the current NFL season (stats_player_week_<season>.csv, CC-BY 4.0, the file the
  * NFL desk already reads), keeps skill players and the four This or That stats, and upserts them
- * into a private table in batches of 1,000. One request per run.
+ * into a private table in batches of 1,000. One request per run. Every fetch is recorded first as a
+ * receipt (source URL, final URL, HTTP status, byte count, SHA-256 of the file, fetch time), and each
+ * stored row points at the receipt it came from; a failed fetch leaves a receipt and imports nothing.
  */
 import { createClient } from "@supabase/supabase-js";
 import { nflWeekRows } from "../../../src/lib/zone-nfl-stats.ts";
@@ -36,13 +38,18 @@ Deno.serve(async (req: Request) => {
   try {
     const url = `https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_${out.season}.csv`;
     const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    const text = r.ok ? await r.text() : "";
+    const receipt = Number(await rpc("zone_nfl_stats_receipt", { p_receipt: {
+      season: out.season, source_url: url, final_url: r.url || url, http_status: r.status,
+      bytes: new TextEncoder().encode(text).length, sha256: r.ok ? await sha256(text) : null,
+    } }));
     if (!r.ok) throw Error(`nflverse ${r.status}`);
-    const rows = nflWeekRows(await r.text()).filter((x) => x.season === out.season);
+    const rows = nflWeekRows(text).filter((x) => x.season === out.season);
     out.rows = rows.length;
     out.weeks = new Set(rows.map((x) => `${x.season_type}${x.week}`)).size;
     if (!rows.length) throw Error("nflverse file had no usable rows");
     for (let i = 0; i < rows.length; i += BATCH)
-      out.stored += Number(await rpc("zone_nfl_stats_import", { p_rows: rows.slice(i, i + BATCH) })) || 0;
+      out.stored += Number(await rpc("zone_nfl_stats_import", { p_rows: rows.slice(i, i + BATCH), p_receipt: receipt })) || 0;
   } catch (e) {
     out.stopped = e instanceof Error ? e.message : "failed";
   }
