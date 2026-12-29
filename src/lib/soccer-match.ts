@@ -8,6 +8,8 @@ export type MatchSide = {
   name: string;
   abbreviation: string | null;
   logo: string | null;
+  /** ESPN's team ID: the emblem identity. */
+  teamId?: string | null;
   score: number | null;
 };
 export type MatchEvent = {
@@ -220,6 +222,7 @@ export function parseSoccerMatch(
         : "upcoming";
   const side = (
     t?: {
+      id?: string;
       displayName?: string;
       abbreviation?: string;
       logos?: { href?: string }[];
@@ -230,6 +233,7 @@ export function parseSoccerMatch(
     name: t?.displayName ?? "",
     abbreviation: t?.abbreviation ?? null,
     logo: t?.logos?.[0]?.href ?? t?.logo ?? null,
+    teamId: /^\d{1,9}$/.test(String(t?.id ?? "")) ? String(t!.id) : null,
     score:
       state !== "upcoming" && score != null && /^\d+$/.test(score)
         ? Number(score)
