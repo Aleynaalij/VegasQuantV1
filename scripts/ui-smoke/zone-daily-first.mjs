@@ -202,9 +202,9 @@ try {
       await page.locator(".zone-composer").waitFor();
       const bet = page.locator(".zd-bet");
       assert.equal(await bet.count(), 1, `${who}: research spotlight`);
-      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*(Today’s matchup|Today’s research|Explore)/i);
+      assert.match(await bet.innerText(), /Line of the Day[\s\S]*Today’s line is being reviewed/i);
       assert.doesNotMatch(await bet.innerText(),/No current favorite|Reviewed .*certified|Current quotes not independently/i);
-      assert.ok(await bet.getByRole("link").count()>0);
+      assert.equal(await bet.getByRole("link").count(),0);assert.equal(await bet.getByRole("button",{name:/Open with Gambly/}).count(),0);
       assert.equal(await bet.locator(".zd-price,.zd-verified").count(), 0, `${who}: no current pick or price`);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0, `${who}: no trivia or poll without data`);
       assert.equal(await page.locator(".zone-sheet-pins").count(), 0, `${who}: no pinned strip repeating Daily Cards`);
@@ -410,6 +410,105 @@ try {
       }
     }
 
+    // Owner-only synthetic proof: API contract is independently unit-tested; mounted browser
+    // exercises actual /community opt-in, explicit denied member/guest and revocation fallback.
+    for(const width of [390,430,1440]){
+      let allowed=true, requests=0, denies=0, outbound=0, lineDone=0, lineStatus=200, lineBody={line:null};
+      const payload={enabled:true,demo:{matchup:"Sample City vs Example Bay",line:"Sample City Moneyline",price:"−110",book:"Mock sportsbook",reasoning:"Illustrative matchup context only; no real team, quote or recommendation.",research:"Fictional fixture; no live odds."}};
+      const configure=async(ctx)=>{ctx.on("response",res=>{if(res.url().endsWith("/api/zone/line-of-day"))lineDone++});ctx.on("request",req=>{if(/(^|\.)gambly\.com$/.test(new URL(req.url()).hostname))outbound++});await ctx.addInitScript(()=>{window.__demoCopyCount=0;Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{window.__demoCopyCount++},write:async()=>{window.__demoCopyCount++}}})});await ctx.route("**/api/zone/line-of-day",route=>route.fulfill({status:lineStatus,json:lineBody}));await ctx.route("**/api/consumer/owner-line-demo",route=>{
+        requests++;if(!allowed)denies++;assert.equal(route.request().method(),"POST");assert.equal(route.request().headers()["authorization"],"Bearer smoke");
+        return route.fulfill({status:allowed?200:404,json:allowed?payload:{enabled:false}});
+      })};
+      const {ctx,page}=await open(width,"/community",true,configure);
+      try{
+        const card=page.locator(".zd-owner-line-demo");await card.waitFor({timeout:60000});
+        await card.getByText("Demo Pick",{exact:true}).waitFor();
+        assert.match(await card.innerText(),/Mock sportsbook/);
+        assert.match(await card.innerText(),/Owner preview · fictional/);
+        assert.doesNotMatch(await card.innerText(),/Verified pick|PASS/);
+        assert.equal(await page.locator(".zd-research-spotlight").count(),0);
+        assert.equal(await overflow(page),false);
+        await card.getByText("Sample City Moneyline",{exact:true}).waitFor();
+        assert.equal(await card.locator(".zd-price").innerText(),"−110");
+        assert.equal(await card.getByRole("button",{name:/View Research|Open matchup/}).count(),0);
+        const order=await card.evaluate(el=>[".zd-card-top",".zd-bet-line",".zd-bet-foot",".zd-bet-why"].map(s=>el.querySelector(s).getBoundingClientRect().top));
+        assert.ok(order.every((v,i)=>i===0||v>order[i-1]),"title, line, CTA then reason in visual order");
+        const button=card.getByRole("button",{name:"Open with Gambly — simulated demo"});
+        await button.click();
+        const modal=page.getByRole("dialog",{name:"Simulated Gambly handoff"});await modal.waitFor();
+        await modal.getByText("Fictional fixture; no live odds.").waitFor();
+        await modal.getByText("Nothing is copied, transferred, sent or opened on Gambly.",{exact:false}).waitFor();
+        assert.equal(await modal.getByRole("link").count(),0);
+        assert.equal(await modal.getByRole("button").count(),1);
+        assert.equal(await modal.getByRole("button",{name:"Close simulated handoff"}).count(),1);
+        assert.equal(await page.evaluate(()=>window.__demoCopyCount),0);
+        assert.equal(outbound,0);
+        await page.keyboard.press("Escape");await modal.waitFor({state:"hidden"});
+        allowed=false;const deniedResponse=page.waitForResponse(r=>r.url().endsWith("/api/consumer/owner-line-demo")&&r.status()===404);await page.evaluate(()=>window.dispatchEvent(new Event("focus")));await deniedResponse;
+        await page.locator(".zd-research-spotlight").waitFor({timeout:60000});await card.waitFor({state:"detached"});
+        assert.ok(requests>=2&&denies>=1);
+      }finally{await ctx.close()}
+      const beforeDenied=denies;const denied=await open(width,"/community?lineDemo=1",true,configure);
+      try{
+        await denied.page.locator(".zd-research-spotlight").waitFor();
+        // A fresh navigation's request could have settled before open returns.
+        if(denies===beforeDenied)await denied.page.waitForResponse(r=>r.url().endsWith("/api/consumer/owner-line-demo")&&r.status()===404);
+        assert.ok(denies>beforeDenied);assert.equal(await denied.page.locator(".zd-owner-line-demo").count(),0)
+      }finally{await denied.ctx.close()}
+      const prior=requests;const guest=await open(width,"/community",false,configure);
+      try{await guest.page.getByRole("heading",{name:"Join the conversation"}).waitFor();assert.equal(await guest.page.locator(".zd-owner-line-demo").count(),0);assert.equal(requests,prior)}finally{await guest.ctx.close()}
+      // A failed/malformed source cannot trigger the owner endpoint, even if owner auth would pass.
+      allowed=true;lineStatus=503;const beforeFailed=lineDone;
+      const failed=await open(width,"/community?lineDemo=1",true,configure);
+      try{if(lineDone===beforeFailed)await failed.page.waitForResponse(r=>r.url().endsWith("/api/zone/line-of-day"));await failed.page.locator(".zd-research-spotlight").waitFor();assert.equal(requests,prior)}finally{await failed.ctx.close()}
+      lineStatus=200;lineBody={line:null,unexpected:true};const beforeMalformed=lineDone;
+      const malformed=await open(width,"/community",true,configure);
+      try{if(lineDone===beforeMalformed)await malformed.page.waitForResponse(r=>r.url().endsWith("/api/zone/line-of-day"));await malformed.page.locator(".zd-research-spotlight").waitFor();assert.equal(requests,prior)}finally{await malformed.ctx.close()}
+      // A real qualified line always wins, even on the old explicit owner demo URL.
+      const fixed="2026-12-29T15:00:00Z",now=Date.parse(fixed),iso=n=>new Date(now+n).toISOString();
+      lineBody={line:{id:"fixture-real-priority",sport:"nhl",eventId:"fixture-event",matchup:"Fixture Away @ Fixture Home",market:"Moneyline",selectionLabel:"Fixture Home",side:"home",threshold:null,americanPrice:-115,book:"FanDuel",quotedAt:iso(-60000),expiresAt:iso(60000),startAt:iso(3600000),reasoning:"Synthetic qualified route result.",gamblyText:"NHL: Fixture Home moneyline (Fixture Away @ Fixture Home, Dec 29, 2026 ET)"}};
+      const priority=await open(width,"/community?lineDemo=1",true,configure,fixed);
+      try{await priority.page.locator(".zd-line-of-day").getByText("Fixture Home Moneyline",{exact:true}).waitFor();assert.equal(await priority.page.locator(".zd-owner-line-demo").count(),0);assert.equal(requests,prior)}finally{await priority.ctx.close()}
+      console.log(`ok owner demo @${width}: ordinary owner fallback, real priority, failed source/guest/member deny, revocation fallback, simulated local Gambly handoff, no outbound/copy, no overflow`);
+    }
+    // Single current line from server: exact side, current price, and a real existing Gambly
+    // 21+ copy dialog. No external navigation, actual account, real event or wager in the fixture.
+    {
+      const fixed="2026-12-29T15:00:00.000Z",now=Date.parse(fixed),iso=n=>new Date(now+n).toISOString();
+      const original={id:"fixture-authorized-choice",sport:"nhl",eventId:"fixture-event",matchup:"Fixture Away @ Fixture Home",market:"Moneyline",selectionLabel:"Fixture Home",side:"home",threshold:null,americanPrice:-115,book:"FanDuel",quotedAt:iso(-60000),expiresAt:iso(60000),startAt:iso(3600000),reasoning:"Synthetic matchup explanation, not real research.",gamblyText:"NHL: Fixture Home moneyline (Fixture Away @ Fixture Home, Dec 29, 2026 ET)"};
+      let response=original,requests=0;
+      const {ctx,page}=await open(width,"/community",true,async ctx=>{
+        await ctx.route("**/api/zone/line-of-day",route=>{requests++;assert.equal(route.request().method(),"GET");assert.equal(route.request().headers().authorization,"Bearer smoke");return route.fulfill({json:{line:response}})});
+      },fixed);
+      try{
+        const card=page.locator(".zd-line-of-day");await card.getByText("Fixture Home Moneyline",{exact:true}).waitFor({timeout:60000});
+        assert.equal(await card.locator(".zd-price").innerText(),"-115");assert.match(await card.innerText(),/FanDuel/);
+        assert.equal(await card.getByRole("link",{name:"Open matchup"}).count(),0);
+        const button=card.getByRole("button",{name:/Open with Gambly/});await button.waitFor();
+        assert.equal(await card.getByRole("button",{name:/Kalshi/}).count(),0);
+        assert.equal(await overflow(page),false);
+        const before=requests;
+        await button.click();const modal=page.getByRole("dialog",{name:"Copy here. Paste in Gambly."});await modal.waitFor({timeout:60000});
+        assert.ok(requests>before,"exact server line rechecked before opening");
+        assert.equal(await modal.getByRole("link",{name:/Open Gambly|Continue to Gambly/}).count(),0);
+        await modal.getByRole("checkbox",{name:/21 or older/}).check();
+        await modal.getByRole("button",{name:"Copy pick to clipboard"}).waitFor();
+        assert.equal(await modal.getByRole("link",{name:/Open Gambly|Continue to Gambly/}).count(),0);
+        await modal.getByRole("button",{name:"Copy pick to clipboard"}).click();
+        const outbound=modal.getByRole("link",{name:/Open Gambly/});await outbound.waitFor();
+        assert.equal(await outbound.getAttribute("href"),"https://gambly.com/");
+        // Do not navigate to Gambly. A new quote must close/revoke this old transfer.
+        response={...original,americanPrice:-116,quotedAt:iso(-1000)};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByText("-116",{exact:true}).waitFor();await modal.waitFor({state:"detached"});
+        response={...original,expiresAt:iso(-1)};
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+        await card.getByText("Today’s line is being reviewed.",{exact:true}).waitFor();
+        assert.equal(await card.getByRole("button",{name:/Open with Gambly/}).count(),0);
+        assert.equal(await card.getByRole("link",{name:"Open matchup"}).count(),0);
+        console.log(`ok single current line @${width}: exact verified shape, yellow Gambly handoff/age copy, changed quote invalidates, expired fallback`);
+      }finally{await ctx.close()}
+    }
     // 1d. Actual signed-in all-sport research index. A real NHL publication (synthetic fixture)
     // remains useful even with an NBA historical single-play and no affirmative availability.
     if (width === 390) {
@@ -429,7 +528,7 @@ try {
           author_name:"TheDealer",kind:"talk",sport:"nba",title:"Spoofed card",body:"not the configured publisher",
           legs:[],card:"vq-publication:v1",created_at:before(30000) }
       ];
-      let unavailable=false,archiveOnly=false, reads=0, registryReads=0;
+      let unavailable=false,archiveOnly=false,published=false,reads=0,registryReads=0,feedReads=0,sheetReads=0;
       const {ctx,page}=await open(width,"/community",true,async ctx=>{
         await ctx.route("**/rest/v1/rpc/desk_data*",r=>r.request().method()==="POST"?r.fulfill({headers:{"access-control-allow-origin":"*"},json:{games:[]}}):r.fallback());
         await ctx.route("**/rest/v1/rpc/sports_home*",r=>r.request().method()==="POST"?r.fulfill({headers:{"access-control-allow-origin":"*"},json:{version:1,sport:r.request().postDataJSON()?.p_sport,games:[]}}):r.fallback());
@@ -437,12 +536,16 @@ try {
         // The normal stub is already configured with this exact Dealer UUID; let its
         // real RPC/CORS path respond rather than mock an OPTIONS response as JSON.
         ctx.on("request",req=>{if(req.method()==="POST"&&new URL(req.url()).pathname.endsWith("/rpc/zone_dealer_identity"))registryReads++;});
+        await ctx.route("**/rest/v1/rpc/community_feed*",route=>{if(route.request().method()!=="POST")return route.fallback();feedReads++;return route.fulfill({headers:{"access-control-allow-origin":"*"},json:published?[posts[0]]:[]})});
+        await ctx.route("**/api/zone/line-of-day",route=>route.fulfill({json:{line:null}}));
+        await ctx.route("**/api/consumer/owner-line-demo",route=>route.fulfill({status:404,json:{enabled:false}}));
         await ctx.route("**/rest/v1/rpc/community_dealer_feed*",route=>{
           if(route.request().method()!=="POST")return route.fallback();
           const b=route.request().postDataJSON();
+          if(b?.p_limit===60&&["nba","nhl"].includes(b?.p_sport)){sheetReads++;return route.fulfill({headers:{"access-control-allow-origin":"*"},json:published&&b.p_sport==="nhl"?[posts[0]]:[]})}
           if(b?.p_sport!=="all" || b?.p_limit!==100)return route.fallback();
           reads++;
-          return unavailable ? route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{message:"fixture unavailable"}}) : route.fulfill({headers:{"access-control-allow-origin":"*"},json:archiveOnly?[{...posts[0],created_at:before(25*3600000)}]:posts});
+          return unavailable ? route.fulfill({status:503,headers:{"access-control-allow-origin":"*"},json:{message:"fixture unavailable"}}) : route.fulfill({headers:{"access-control-allow-origin":"*"},json:archiveOnly?[{...posts[0],created_at:before(25*3600000)}]:published?posts:[]});
         });
       },fixed);
       try {
@@ -451,7 +554,20 @@ try {
         for(let i=0;i<100&&(!reads||!registryReads);i++) await new Promise(r=>setTimeout(r,100));
         assert.ok(registryReads>0,"actual configured Dealer identity request made");
         assert.ok(reads>0,"actual all-sport Dealer feed intercepted");
-        await spotlight.getByText("NHL matchup charts",{exact:true}).waitFor({timeout:60000});
+        await spotlight.getByText("Check Daily Cards for available research.",{exact:true}).waitFor({timeout:60000});
+        assert.doesNotMatch(await spotlight.innerText(),/NHL matchup charts|Fixture Away|Fixture Home/);
+        await page.getByRole("heading",{name:"Be the first to start the conversation."}).waitFor();
+        const beforePublication={reads,feedReads,sheetReads};published=true;
+        const feedArrived=page.waitForResponse(r=>r.url().endsWith("/rpc/community_feed")&&r.request().method()==="POST");
+        await page.evaluate(()=>window.dispatchEvent(new Event("focus")));await feedArrived;
+        await page.getByRole("button",{name:/Daily Cards/}).click();
+        const dailySheet=page.getByRole("dialog",{name:"Daily Cards"});await dailySheet.waitFor();
+        const chart=dailySheet.getByRole("link",{name:/Fixture Away @ Fixture Home/});await chart.waitFor({timeout:60000});
+        assert.equal(await chart.getAttribute("href"),"/api/zone/card-pdf/nhl/00000000-0000-4000-8000-0000000000cd");
+        await page.keyboard.press("Escape");await dailySheet.waitFor({state:"hidden"});
+        assert.ok(reads>beforePublication.reads&&feedReads>beforePublication.feedReads&&sheetReads>beforePublication.sheetReads,"new Dealer publication read in both surfaces");
+        assert.doesNotMatch(await spotlight.innerText(),/NHL matchup charts|Fixture Away|Fixture Home/);
+        assert.equal(await page.locator(".zone-post").count(),0,"Dealer publication never in ordinary feed");
         assert.equal(await spotlight.locator("[data-spotlight-counts]").count(),0);
         assert.doesNotMatch(await spotlight.innerText(),/No current favorite|Reviewed .*certified/);
         // Mike, Dec 29: no link from the spotlight into the Dealer-filtered feed.
@@ -461,18 +577,17 @@ try {
         assert.equal(await spotlight.locator(".zd-price,.zd-verified").count(),0);
         archiveOnly=true;
         await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-        await spotlight.getByRole("link",{name:"Open matchup"}).waitFor({timeout:60000});
+        await spotlight.getByText("Check Daily Cards for available research.",{exact:true}).waitFor({timeout:60000});assert.equal(await spotlight.getByRole("link",{name:"Open matchup"}).count(),0);
         assert.equal(await spotlight.getByRole("link",{name:/Recent research/}).count(),0);
         assert.equal(await spotlight.locator('a[href*="/community"]').count(),0);
         unavailable=true;
         await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-        await spotlight.getByRole("link",{name:"Open matchup"}).waitFor({timeout:60000});
-        assert.equal(await spotlight.getByRole("link",{name:"Open matchup"}).getAttribute("href"),"/nba/games/fixture-away-home");
-        await spotlight.getByText("Fixture Away vs Fixture Home",{exact:true}).waitFor();
+        await spotlight.getByText("Check Daily Cards for available research.",{exact:true}).waitFor({timeout:60000});assert.equal(await spotlight.getByRole("link",{name:"Open matchup"}).count(),0);
+        assert.equal(await spotlight.getByText("Fixture Away vs Fixture Home",{exact:true}).count(),0);assert.equal(await spotlight.getByRole("button",{name:/Open with Gambly/}).count(),0);
         await spotlight.getByRole("link",{name:/Open original research|Recent research:/}).waitFor({state:"detached"});
         assert.equal(await spotlight.getByRole("link",{name:/Open original research|Recent research:/}).count(),0);
         assert.equal(await spotlight.locator("[data-spotlight-counts]").count(),0);
-        console.log("ok member neutral research spotlight: exact configured publisher/current publication, zero certified endorsements, failed read clears");
+        console.log("ok new Dealer Daily Card stays inside Daily Cards, never hero or ordinary feed; no false side or link");
       } finally {await ctx.close();}
     }
     // 2. Fixture states.
@@ -540,9 +655,9 @@ try {
       assert.equal(await poll.locator(".zd-tot-pct").count(), 0, `${who}: failed vote shows no split`);
       // Empty data: neutral Spotlight, no trivia, no poll, an honest empty sheet.
       await page.getByRole("button", { name: "empty data" }).click();
-      assert.match(await bet.innerText(), /Research Spotlight[\s\S]*(Today’s matchup|Today’s research|Explore)/i);
+      assert.match(await bet.innerText(), /Line of the Day[\s\S]*Today’s line is being reviewed/i);
       assert.doesNotMatch(await bet.innerText(),/No current favorite|Reviewed .*certified|Current quotes not independently/i);
-      assert.ok(await bet.getByRole("link").count()>0);
+      assert.equal(await bet.getByRole("link").count(),0);assert.equal(await bet.getByRole("button",{name:/Open with Gambly/}).count(),0);
       assert.equal(await bet.locator(".zd-price,.zd-verified").count(),0);
       assert.equal(await page.locator(".zd-trivia, .zd-tot").count(), 0);
       await page.getByRole("button", { name: /Daily Cards/ }).click();
