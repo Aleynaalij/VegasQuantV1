@@ -46,7 +46,7 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, { media = "ok", denyPlay = false, role = "guest", motion = "reduce" } = {}) {
+async function open(width, path, { media = "ok", denyPlay = false, holdPlay = false, role = "guest", motion = "reduce" } = {}) {
   const phone = width < 600;
   const ctx = await browser.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
@@ -60,9 +60,17 @@ async function open(width, path, { media = "ok", denyPlay = false, role = "guest
     await ctx.addInitScript(() => {
       HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
     });
+  if (holdPlay) await ctx.addInitScript(() => {
+    const nativePlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      return new Promise((resolve, reject) => { window.__resumePodcastPlay = () => nativePlay.call(this).then(resolve, reject); });
+    };
+  });
   const external = [];
   await ctx.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith("podcast-replacement.webm"))
+      return route.fulfill({ body: webm, contentType: "video/webm" });
     if (url.pathname.endsWith("podcast-synthetic.webm"))
       return media === "ok"
         ? route.fulfill({ body: webm, contentType: "video/webm" })
@@ -254,6 +262,18 @@ try {
       console.log(`ok denied @${width}: blocked playback explained`);
       await ctx.close();
     }
+    // Pausing while a browser play promise is pending must win when the promise settles.
+    {
+      const { ctx, page } = await open(width, "/design-preview/home", { holdPlay:true, motion:"no-preference" });
+      await page.getByRole("button", { name:"synthetic clip" }).click();
+      await page.waitForFunction(()=>typeof window.__resumePodcastPlay === "function");
+      await page.getByRole("button", { name:"Pause clip" }).click();
+      await page.evaluate(()=>window.__resumePodcastPlay());
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator(".hp-hero video").evaluate(v=>v.paused),true,`pending pause @${width}: remains paused`);
+      assert.equal(await page.getByText(/blocked playback/).count(),0);
+      await ctx.close();
+    }
     // An approved clip whose media cannot load keeps its card (no jump) and says so.
     {
       const { ctx, page } = await open(width, "/design-preview/home", { media: "fail" });
@@ -264,7 +284,13 @@ try {
       const frame = await hero.locator(".hp-frame").boundingBox();
       assert.ok(Math.abs(frame.width / frame.height - 16 / 9) < 0.02, `failed-media @${width}: card keeps 16:9`);
       assert.equal(await page.locator(".hp-board-head").count(), 1);
-      console.log(`ok failed-media @${width}: card kept with honest note, board stays`);
+      // A different clip must mount a fresh video and metadata listener after failure.
+      await page.getByRole("button", { name: "replacement fixture" }).click();
+      await page.waitForFunction(() => document.querySelector(".hp-hero video")?.readyState >= 1);
+      await page.getByRole("button", { name: "Play clip, muted" }).click();
+      await page.waitForFunction(() => { const v=document.querySelector(".hp-hero video"); return v && !v.paused && v.currentTime > .1; });
+      assert.equal(await hero.locator("video").evaluate(v=>v.currentSrc.endsWith("podcast-replacement.webm")),true);
+      console.log(`ok failed-media @${width}: card kept, board stays, replacement plays`);
       await ctx.close();
     }
   }
