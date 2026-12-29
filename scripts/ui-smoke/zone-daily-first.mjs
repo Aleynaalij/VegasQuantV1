@@ -61,11 +61,59 @@ async function assertDeskLinks(sheet, who) {
 }
 
 
+async function mockPostVotes(ctx) {
+  await ctx.route("**/rest/v1/rpc/community_vote_states*", async route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON();
+    const ids = Array.isArray(body?.p_posts) ? body.p_posts : [];
+    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" },
+      json: ids.map(post_id => ({ post_id, up: 12346, down: 1, score: 12345, mine: null })) });
+  });
+}
+async function assertPostActions(page, who) {
+  const post = page.locator(".zone-post").first();
+  await post.getByRole("group", { name: "Post score 12345", exact: true }).waitFor({ timeout: 60000 });
+  // summary has the default button role. Use its DOM selector for reliable geometry.
+  const summary = post.locator(".zone-more > summary");
+  await summary.scrollIntoViewIfNeeded();
+  const closed = await post.evaluate(el => {
+    const outer = el.getBoundingClientRect();
+    const controls = [...el.querySelectorAll(".zone-actions > button, .zone-actions > .reaction-picker > button, .zone-actions > .zone-more > summary, .zone-actions > .zone-vote > button")]
+      .filter(c => c.getClientRects().length);
+    const r = controls.map(c => c.getBoundingClientRect());
+    return { count: r.length, bounds: r.every(c => c.left >= outer.left - 1 && c.right <= outer.right + 1 && c.width >= 24 && c.height >= 24),
+      noOverlap: r.every((a, i) => r.every((b, j) => i === j ||
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 1 ||
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= 1)) };
+  });
+  assert.ok(closed.count >= 6 && closed.bounds && closed.noOverlap, `${who}: actual vote/action controls stay in post (${JSON.stringify(closed)})`);
+  assert.ok(await summary.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), `${who}: post options hit is unobstructed`);
+  await summary.click();
+  await post.locator(".zone-more[open]").waitFor();
+  const block = post.getByRole("button", { name: "Block member", exact: true });
+  await block.waitFor();
+  assert.ok(await block.evaluate(el => {
+    const outer = el.closest(".zone-post").getBoundingClientRect(), r = el.getBoundingClientRect();
+    return r.left >= outer.left - 1 && r.right <= outer.right + 1;
+  }), `${who}: open options remain inside post`);
+  await summary.click();
+  await post.locator(".zone-more[open]").waitFor({ state: "hidden" });
+  assert.equal(await overflow(page), false, `${who}: post options do not widen page`);
+}
+
 try {
+  // Dedicated 360px regression: existing 390/430/1440 full journeys below stay intact.
+  {
+    const { ctx, page } = await open(360, "/community", true, mockPostVotes);
+    try { await assertPostActions(page, "/community member @360"); } finally { await ctx.close(); }
+  }
   for (const width of [390, 430, 1440]) {
     // 1a. Member, live Zone, nothing bound.
     {
-      const { ctx, page } = await open(width, "/community", true);
+      const { ctx, page } = await open(width, "/community", true, mockPostVotes);
       const who = `/community member @${width}`;
       const trigger = page.getByRole("button", { name: /Daily Cards/ });
       await trigger.waitFor({ timeout: 60000 });
@@ -158,7 +206,8 @@ try {
         await trigger.waitFor({ timeout: 60000 });
         await sheet.waitFor({ state: "hidden" });
       }
-      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet and desk navigation`);
+      await assertPostActions(page, who);
+      console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet, desk navigation and post action geometry`);
       await ctx.close();
     }
     // 1b. Guest: the join panel, no Daily Cards or daily cards.
