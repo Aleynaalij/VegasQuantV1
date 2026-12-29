@@ -1730,11 +1730,11 @@ zoneSports.length > 1 ? (
             {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, Trivia, This or That, the
                 composer, then the community discussion (no categories or filters). Daily Cards moved into the header sheet, so
                 the inline pinned-research strip is not repeated here. Each daily card renders
-                server state only. Live Spotlight is neutral published research until positive exact-game
-                availability and current quote evidence can certify a line. */}
+                server state only. The live Line of the Day uses only an independently reviewed,
+                exact current server publication; the compact fallback has no side or transfer. */}
             {zone2 && (
               <div className="zd-daily">
-                {fixtureDaily ? <BetOfDayCard pick={fixtureDaily.pick} /> : <ResearchSpotlightCard spotlight={spotlight} />}
+                {fixtureDaily ? <BetOfDayCard pick={fixtureDaily.pick} /> : <ResearchSpotlightCard spotlight={spotlight} uid={combinedViewer ? null : dailyUid} />}
                 <TriviaCard
                   key={`trivia:${daily.scope ?? "fixture-or-guest"}`}
                   trivia={fixtureDaily ? fixtureDaily.trivia : daily.value.trivia}
