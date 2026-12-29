@@ -56,6 +56,7 @@ export default function SportsDeskMenu({ children }: { children: ReactNode }) {
         aria-expanded={open}
         aria-controls={open ? `${title}-panel` : undefined}
         aria-haspopup="dialog"
+        aria-label="Sports Desk"
         onClick={() => setOpen((v) => !v)}
       >
         <Menu size={20} aria-hidden="true" />

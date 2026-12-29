@@ -42,6 +42,7 @@ html[data-theme] body .topbar .sdm-toggle:focus-visible {
 }
 @media (min-width: 700px) {
   html[data-theme] body .topbar .sdm-toggle {
+    margin: 0 12px 0 0;
     flex-direction: row;
     gap: 8px;
     padding: 8px 14px;
@@ -154,4 +155,27 @@ html[data-theme] body .sdm-panel nav a:hover {
 .sdm-panel nav a .sdm-icon svg {
   width: 28px;
   height: 28px;
+}
+/* The header spreads its items evenly; auto margins keep the button and logo together on the left
+   and the account controls on the right, clear of the centred navigation. */
+@media (min-width: 700px) {
+  html[data-theme] body .topbar:has(> .sdm-toggle) > :is(.top-actions, .breadcrumb) {
+    margin-left: auto;
+  }
+}
+/* Between tablet and wide desktop the navigation is centred in the header and the label would push
+   the logo under it: show the glowing icon alone there (the name stays for screen readers). */
+@media (min-width: 1025px) and (max-width: 1199px) {
+  html[data-theme] body .topbar .sdm-toggle {
+    min-width: 48px;
+    padding: 8px 12px;
+  }
+  html[data-theme] body .topbar .sdm-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
