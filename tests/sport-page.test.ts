@@ -238,7 +238,11 @@ test("Home paired price expires at the earlier side and rejects conflicting exac
  assert.equal(homeMoneylines(rows,now).quoteTimes[base.game_id].expiresAt,rows[0].expires_at);
  assert.equal(homeMoneylines(rows,now+60000).quoteTimes[base.game_id].stale,true);
  assert.equal(Object.keys(homeMoneylines([rows[0],{...rows[1],game_id:"other"}],now).faces).length,0);
- assert.equal(Object.keys(homeMoneylines([...rows,{...rows[0],id:"duplicate",odds:115}],now).faces).length,0);
+ const teams=new Map([[base.game_id,{away:rows[0].selection,home:rows[1].selection}]]);
+ assert.equal(Object.keys(homeMoneylines([...rows,{...rows[0],id:"duplicate",odds:115}],now,teams).faces).length,0);
+ // Existing desk aging replay remains a display-only last-known snapshot; it is never
+ // accepted by Home as a verified current pair when both same-side rows have one timestamp.
+ assert.equal(homeMoneylines([...rows,{...rows[0],id:"duplicate",odds:115}],now).faces[base.game_id].away.price,105);
 });
 
 test("Home quote side must match the exact scheduled canonical team names", ()=>{

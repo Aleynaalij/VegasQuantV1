@@ -75,7 +75,7 @@ async function open(name, opts, run) {
     return route.fulfill({ json: { ...body, sport } });
   });
   await ctx.route("**/rest/v1/nba_games*", async (route) => {
-    const tonight = new URL(route.request().url()).searchParams.get("select") === "id,slug,away_team,home_team,tipoff,tipoff_tbd,status";
+    const tonight = new URL(route.request().url()).searchParams.get("select") === "id,provider_id,slug,away_team,home_team,tipoff,tipoff_tbd,status";
     if (!tonight) return route.fulfill({ json: [] });
     calls.nba++;
     if (nbaDelay) await new Promise((r) => setTimeout(r, nbaDelay));
