@@ -80,6 +80,7 @@ type Schedule = { games: Game[]; unavailable: boolean };
 export type Home3Props = {
   zoneHref?: string;
   burgundyPreview?: boolean;
+  clip?: PodcastClip | null;
 } & (
   | { schedule: Promise<Schedule>; nflGames?: never; nflUnavailable?: never }
   | { schedule?: never; nflGames: Game[]; nflUnavailable?: boolean }
@@ -1899,6 +1900,7 @@ export default function Home3({
   nflUnavailable,
   zoneHref = "/community",
   burgundyPreview = false,
+  clip = null,
 }: Home3Props) {
   // The owner preview also accepts an already-read schedule.
   const schedule = useMemo(
@@ -1956,6 +1958,7 @@ export default function Home3({
       dayLabel={day.label}
       name={name}
       burgundyPreview={burgundyPreview}
+      clip={clip}
       scoreTimes={retrievedAt}
       rows={rows}
       edges={edges}
