@@ -105,6 +105,7 @@ jobs:
           node scripts/ui-smoke/nfl-today-chip.mjs
           node scripts/ui-smoke/home-podcast-first.mjs
           node scripts/ui-smoke/zone-daily-first.mjs
+          node scripts/ui-smoke/zone-daily-state.mjs
       - name: Verify production owner preview stays dark
         run: bash scripts/ui-smoke/production-owner-dark.sh
       - name: Save NHL chart phone and desktop previews

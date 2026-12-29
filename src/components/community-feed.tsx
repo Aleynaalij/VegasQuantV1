@@ -57,6 +57,7 @@ import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import { useResearchPinsState } from "./zone-sheet-pins";
 import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader, type BetOfDay, type ThisOrThat, type Trivia } from "./zone2/zone-daily";
+import { useZoneDailyCards } from "./zone2/use-zone-daily-cards";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard, type DealerPost } from "@/lib/dealer-post";
@@ -984,31 +985,9 @@ export default function CommunityFeed({
     () => (zone2 ? betOfTheDay(dealerToday, publisher, botdPicks) : null),
     [zone2, dealerToday, publisher, botdPicks],
   );
-  // Today's trivia and This or That from the server (zone_daily_cards); null hides a card.
-  const [daily, setDaily] = useState<{ trivia: Trivia | null; poll: ThisOrThat | null }>({
-    trivia: null,
-    poll: null,
-  });
-  useEffect(() => {
-    if (!zone2 || !uid || fixtureDaily) return;
-    let live = true;
-    void supabase.rpc("zone_daily_cards").then(({ data, error }) => {
-      if (live && !error && data) setDaily(data as { trivia: Trivia | null; poll: ThisOrThat | null });
-    });
-    return () => {
-      live = false;
-    };
-  }, [zone2, uid, fixtureDaily]);
-  const answerTrivia = useCallback(async (id: string, choice: number) => {
-    const { data, error } = await supabase.rpc("zone_trivia_answer", { p_day: id, p_choice: choice });
-    if (error || !data) throw error || new Error("No answer state");
-    return data as Trivia;
-  }, []);
-  const votePoll = useCallback(async (id: string, option: string) => {
-    const { data, error } = await supabase.rpc("zone_poll_vote", { p_poll: id, p_option: option });
-    if (error || !data) throw error || new Error("No poll state");
-    return data as ThisOrThat;
-  }, []);
+  // Auth and ET day scope is part of every read, write and mounted card identity.
+  const [dailyAuthEpoch, advanceDailyAuthEpoch] = useState(0);
+  const daily = useZoneDailyCards(zone2 && authReady && socialReady && !fixtureDaily ? uid : null, dailyAuthEpoch);
   const slip = useLaySlip();
   const epoch = useRef(0);
   const sessionUid = useRef<string | null | undefined>(undefined);
@@ -1017,6 +996,7 @@ export default function CommunityFeed({
     const update = (id: string | null) => {
       if (!live || sessionUid.current === id) return;
       sessionUid.current = id;
+      advanceDailyAuthEpoch(value => value + 1);
       epoch.current++;
       mutationEpoch.current++;
       if (photoInput.current) photoInput.current.value = "";
@@ -1756,12 +1736,16 @@ zoneSports.length > 1 ? (
               <div className="zd-daily">
                 <BetOfDayCard pick={fixtureDaily?.pick ?? botd} />
                 <TriviaCard
-                  trivia={fixtureDaily?.trivia ?? daily.trivia}
-                  onAnswer={fixtureDaily ? undefined : answerTrivia}
+                  key={`trivia:${daily.scope ?? "fixture-or-guest"}`}
+                  trivia={fixtureDaily ? fixtureDaily.trivia : daily.value.trivia}
+                  now={daily.now}
+                  onAnswer={fixtureDaily || !daily.scope ? undefined : daily.answer}
                 />
                 <ThisOrThatCard
-                  poll={fixtureDaily?.poll ?? daily.poll}
-                  onVote={fixtureDaily ? undefined : votePoll}
+                  key={`poll:${daily.scope ?? "fixture-or-guest"}`}
+                  poll={fixtureDaily ? fixtureDaily.poll : daily.value.poll}
+                  now={daily.now}
+                  onVote={fixtureDaily || !daily.scope ? undefined : daily.vote}
                 />
               </div>
             )}
