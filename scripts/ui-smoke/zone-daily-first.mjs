@@ -70,6 +70,65 @@ async function mockPostVotes(ctx) {
       json: ids.map(post_id => ({ post_id, up: 12346, down: 1, score: 12345, mine: null })) });
   });
 }
+async function assertSportsDesk(page, who, navigate = false) {
+  const header = page.locator(".topbar");
+  const menu = header.getByRole("button", { name: "Sports Desk", exact: true });
+  const brand = header.locator(".mobile-brand:visible");
+  const bell = header.locator(".update-bell");
+  const account = header.locator(".top-profile");
+  await menu.scrollIntoViewIfNeeded();
+  const controls = [menu, brand, bell, account];
+  await Promise.all(controls.map(c => c.waitFor()));
+  const boxes = await Promise.all(controls.map(c => c.boundingBox()));
+  const width = page.viewportSize().width;
+  assert.ok(boxes.every(b => b && b.x >= -1 && b.x + b.width <= width + 1 && b.width >= 24 && b.height >= 24),
+    `${who}: Sports Desk, brand, bell and account in viewport (${JSON.stringify(boxes)})`);
+  assert.ok(boxes[0].x + boxes[0].width <= boxes[1].x + 1 && boxes[1].x + boxes[1].width <= boxes[2].x + 1 && boxes[2].x + boxes[2].width <= boxes[3].x + 1,
+    `${who}: Sports Desk and header controls do not collide`);
+  for (const control of controls)
+    assert.ok(await control.evaluate(el => {
+      const b=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    }), `${who}: header control unobstructed`);
+  assert.equal(await page.locator(".sdm-dialog nav a").count(), 0, `${who}: closed global menu has no hidden links`);
+  const priorOverflow = await page.evaluate(() => getComputedStyle(document.documentElement).overflow);
+  await menu.click();
+  const sheet = page.getByRole("dialog", { name: "Sports Desk" });
+  await sheet.waitFor();
+  await sheet.locator('nav a[href="/nhl"]').waitFor({ timeout: 60000 }); // existing Frank hold may be pending
+  assert.equal(await sheet.locator("nav a").count(), deskLinks.length);
+  for (const [, href] of deskLinks) {
+    const link = sheet.locator(`nav a[href="${href}"]`);
+    assert.equal(await link.count(), 1, `${who}: one global destination ${href}`);
+    assert.ok((await link.boundingBox()).height >= 44, `${who}: reachable global destination ${href}`);
+  }
+  assert.ok(await sheet.evaluate(d => d.matches(":modal") && getComputedStyle(document.documentElement).overflow === "hidden"),
+    `${who}: native modal and scroll lock`);
+  await brand.evaluate(el => el.focus());
+  assert.ok(await sheet.evaluate(d => d.contains(document.activeElement)), `${who}: background header inert`);
+  const close = sheet.getByRole("button", { name: "Close Sports Desk" });
+  const last = sheet.locator("nav a").last();
+  await last.focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await close.evaluate(el => el === document.activeElement), `${who}: Tab wraps`);
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(await last.evaluate(el => el === document.activeElement), `${who}: reverse Tab wraps`);
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
+  assert.ok(await menu.evaluate(el => el === document.activeElement), `${who}: focus restored`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflow), priorOverflow, `${who}: scroll lock released`);
+  assert.equal(await page.locator(".sdm-dialog nav a").count(), 0, `${who}: closed again, no hidden links`);
+  if (navigate) {
+    await menu.click();
+    await sheet.locator('nav a[href="/nba"]').click();
+    await page.waitForURL(url => url.pathname === "/nba", { timeout: 60000 });
+    await page.locator("#main-content").waitFor({ timeout: 60000 });
+    await page.goBack({ waitUntil: "domcontentloaded", timeout: 60000 });
+    await menu.waitFor({ timeout: 60000 });
+    await sheet.waitFor({ state: "hidden" });
+  }
+}
+
 async function assertPostActions(page, who) {
   const post = page.locator(".zone-post").first();
   await post.getByRole("group", { name: "Post score 12345", exact: true }).waitFor({ timeout: 60000 });
@@ -108,7 +167,10 @@ try {
   // Dedicated 360px regression: existing 390/430/1440 full journeys below stay intact.
   {
     const { ctx, page } = await open(360, "/community", true, mockPostVotes);
-    try { await assertPostActions(page, "/community member @360"); } finally { await ctx.close(); }
+    try {
+      await assertSportsDesk(page, "/community member @360");
+      await assertPostActions(page, "/community member @360");
+    } finally { await ctx.close(); }
   }
   for (const width of [390, 430, 1440]) {
     // 1a. Member, live Zone, nothing bound.
@@ -206,6 +268,7 @@ try {
         await trigger.waitFor({ timeout: 60000 });
         await sheet.waitFor({ state: "hidden" });
       }
+      await assertSportsDesk(page, who, width === 390);
       await assertPostActions(page, who);
       console.log(`ok ${who}: header, PASS, no empty cards, order, Daily Cards sheet, desk navigation and post action geometry`);
       await ctx.close();
