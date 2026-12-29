@@ -1,4 +1,5 @@
 "use client";
+import { DESK_GAMES_FIRST, DESK_GAMES_MORE } from "@/lib/desk-page-size";
 import { useEffect, useRef, useState } from "react";
 import NbaLineups, { NbaAvailabilitySummary } from "./nba-lineups";
 import Link from "next/link";
@@ -54,7 +55,7 @@ export default function NbaGameBoard() {
   const [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [recent, setRecent] = useState(false),
-    [limit, setLimit] = useState(12);
+    [limit, setLimit] = useState(DESK_GAMES_FIRST);
   const [now, setNow] = useState(Date.now());
   const [epoch, setEpoch] = useState(0);
   const version = useRef(0);
@@ -155,7 +156,7 @@ export default function NbaGameBoard() {
           aria-pressed={!recent}
           onClick={() => {
             setRecent(false);
-            setLimit(12);
+            setLimit(DESK_GAMES_FIRST);
           }}
         >
           Upcoming & live
@@ -165,7 +166,7 @@ export default function NbaGameBoard() {
           aria-pressed={recent}
           onClick={() => {
             setRecent(true);
-            setLimit(12);
+            setLimit(DESK_GAMES_FIRST);
           }}
         >
           Recent finals & changes
@@ -227,9 +228,9 @@ export default function NbaGameBoard() {
         <button
           className="secondary"
           type="button"
-          onClick={() => setLimit((l) => l + 12)}
+          onClick={() => setLimit((l) => l + DESK_GAMES_MORE)}
         >
-          Show more games
+          Show more games ({visible.length - limit} remaining)
         </button>
       )}
     </section>
