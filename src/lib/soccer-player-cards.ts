@@ -1,8 +1,8 @@
 /**
  * Premier League player cards (Mike, Dec 12): the best anytime-goalscorer and shots-on-target
- * prices per player across books, with an ESPN headshot where ESPN has one and the club crest
+ * prices per player across books, with an ESPN headshot where ESPN has one and the original VQ emblem
  * otherwise. Identity comes from ESPN club rosters (soccer-portraits.json): a player gets a club,
- * and so a photo or crest, only when exactly one roster entry of the two clubs in that match carries
+ * and so a photo or emblem, only when exactly one roster entry of the two clubs in that match carries
  * his name (or, failing that, a shorter or fuller form of it: see identify). Anyone else keeps his prices but shows initials, never a guessed face or club.
  */
 import registry from "./soccer-portraits.json";
@@ -33,7 +33,6 @@ export type SoccerCard = {
     number: string | null;
   } | null;
   photo: string | null;
-  crest: string | null;
   scorer: PropRow | null;
   /** His lowest shots-on-target line (1+ before 2+). */
   shots: PropRow | null;
@@ -89,10 +88,10 @@ export function shirtName(player: string) {
   return w.slice(i).join(" ");
 }
 
-export const crestUrl = (clubId: string) =>
-  /^\d{1,6}$/.test(clubId)
-    ? `https://a.espncdn.com/i/teamlogos/soccer/500/${clubId}.png`
-    : null;
+/** Verify a canonical ESPN club identity before deriving any branded mark. */
+export const verifiedSoccerClubId = (team: SportGame["home"]): string | null =>
+  /^\d{1,9}$/.test(team.provider_id) &&
+  team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null;
 const photoUrl = (id: string) =>
   `https://a.espncdn.com/i/headshots/soccer/players/full/${id}.png`;
 
@@ -140,17 +139,25 @@ function nested(a: string[], b: string[]) {
   return short.length >= 2 && short.every((w) => long.includes(w));
 }
 
-/** Photo and crest for a player in this match: only from an unambiguous roster match (identify). */
+/** Photo and club mark for an unambiguous roster match with a verified ESPN club identity. */
 export function playerFace(
   player: string,
   game: SportGame,
   clubs: Map<string, RosterEntry[]> = roster(),
 ) {
-  const who = identify(player, game, clubs);
+  const match = identify(player, game, clubs);
+  const who = match && verifiedSoccerClubId(game[match.side]) === match.e.club ? match : null;
+  const club: SoccerCard["club"] = who ? {
+    id: who.e.club,
+    abbr: who.abbr,
+    side: who.side,
+    color: clubColor(who.e.club),
+    number: /^\d{1,2}$/.test(who.e.jersey ?? "") ? who.e.jersey! : null,
+  } : null;
   return {
     who,
+    club,
     photo: who?.e.photo ? photoUrl(who.e.id) : null,
-    crest: who ? crestUrl(who.e.club) : null,
   };
 }
 
@@ -183,24 +190,13 @@ export function soccerCards(
       scorer: PropRow | null,
       shots: PropRow | null,
     ) => {
-      const { who, photo, crest } = playerFace(player, game, clubs);
+      const { club, photo } = playerFace(player, game, clubs);
       return {
         gameId: game.id,
         game,
         player,
-        club: who
-          ? {
-              id: who.e.club,
-              abbr: who.abbr,
-              side: who.side,
-              color: clubColor(who.e.club),
-              number: /^\d{1,2}$/.test(who.e.jersey ?? "")
-                ? who.e.jersey!
-                : null,
-            }
-          : null,
+        club,
         photo,
-        crest,
         scorer,
         shots,
         assist: assists.get(playerKey(player)) ?? null,

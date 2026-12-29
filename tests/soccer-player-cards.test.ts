@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  crestUrl,
+  verifiedSoccerClubId,
   identify,
   roster,
   soccerCards,
@@ -83,7 +83,7 @@ const clubs = new Map<string, RosterEntry[]>([
   [faceKey("Otto Other"), [{ id: "505", club: "9003", photo: true }]],
 ]);
 
-test("photo, crest and club only for one unambiguous roster entry in this match", () => {
+test("photo and club only for one unambiguous roster entry with a verified match club", () => {
   const cards = soccerCards(
     [g1],
     new Map([
@@ -106,7 +106,6 @@ test("photo, crest and club only for one unambiguous roster entry in this match"
     by["Pat Photo"].photo,
     "https://a.espncdn.com/i/headshots/soccer/players/full/501.png",
   );
-  assert.equal(by["Pat Photo"].crest, crestUrl("9001"));
   assert.deepEqual(by["Pat Photo"].club, {
     id: "9001",
     abbr: "AAA",
@@ -115,11 +114,10 @@ test("photo, crest and club only for one unambiguous roster entry in this match"
     number: null,
   });
   assert.equal(by["Nia Nophoto"].photo, null);
-  assert.equal(by["Nia Nophoto"].crest, crestUrl("9002"));
+  assert.equal(by["Nia Nophoto"].club?.id, "9002");
   assert.equal(by["Nia Nophoto"].club?.side, "away");
   for (const name of ["Sam Same", "Otto Other", "Una Unknown"]) {
     assert.equal(by[name].photo, null, name);
-    assert.equal(by[name].crest, null, name);
     assert.equal(by[name].club, null, name);
     assert.ok(by[name].scorer, `${name} keeps his price`);
   }
@@ -196,12 +194,18 @@ test("no prices, no cards", () => {
   assert.deepEqual(soccerCards([g1], new Map(), 12, clubs), []);
 });
 
-test("crest URLs only for numeric ESPN club ids", () => {
-  assert.equal(
-    crestUrl("359"),
-    "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
-  );
-  assert.equal(crestUrl("../x"), null);
+test("only canonical numeric ESPN club identities can supply an emblem or player photo", () => {
+  assert.equal(verifiedSoccerClubId(A), "9001");
+  assert.equal(verifiedSoccerClubId({ ...A, id: "soccer:other:9001" }), null);
+  assert.equal(verifiedSoccerClubId({ ...A, id: "soccer:espn:9002" }), null);
+  assert.equal(verifiedSoccerClubId(team("../x", "AAA")), null);
+  const bad = game("g1", { ...A, id: "soccer:other:9001" }, B);
+  const cards = soccerCards([bad], new Map([["g1", props([row("Pat Photo", 150), row("Nia Nophoto", 200)])]]), 12, clubs);
+  const by = Object.fromEntries(cards.map(c => [c.player, c]));
+  assert.equal(by["Pat Photo"].club, null);
+  assert.equal(by["Pat Photo"].photo, null);
+  assert.equal(by["Pat Photo"].scorer?.best.price, 150);
+  assert.equal(by["Nia Nophoto"].club?.id, "9002");
 });
 
 test("the shipped ESPN roster registry loads with ids and clubs", () => {
@@ -281,8 +285,8 @@ test("no-photo cards: shirt name keeps particles, club colour and number come fr
     ],
   ]);
   const game = {
-    home: { provider_id: "367", abbreviation: "TOT" },
-    away: { provider_id: "1", abbreviation: "BBB" },
+    home: team("367", "TOT"),
+    away: team("1", "BBB"),
   } as unknown as SportGame;
   const props = new Map([
     [

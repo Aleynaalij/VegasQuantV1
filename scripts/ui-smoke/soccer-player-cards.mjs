@@ -1,4 +1,4 @@
-// Soccer player cards: headshot where ESPN has one, club crest otherwise, initials when the player's
+// Soccer player cards: headshot where ESPN has one, original club emblem otherwise, initials when the player's
 // club is unknown. Prices are synthetic; player names and clubs come from the shipped ESPN roster
 // registry so identity matching runs for real. ESPN images are replaced by labelled placeholders
 // (the test sandbox cannot reach ESPN). Needs stub.mjs on :54321 and the app on UI_SMOKE_URL.
@@ -292,11 +292,12 @@ try {
         const second = cards.nth(1);
         assert.match(await second.innerText(), new RegExp(noPhoto));
         assert.equal(await second.locator(".nr-face").count(), 0);
-        // No headshot, club known: crest on a club-colour backdrop with the shirt name.
-        assert.match(
-          await second.locator(".sr-kit img").getAttribute("src"),
-          new RegExp(`/teamlogos/soccer/500/${awayClub}\\.png$`),
+        // No headshot, club known: original VQ emblem on the existing club-colour backdrop.
+        assert.equal(
+          await second.locator(".sr-kit svg.vq-team-badge").getAttribute("data-emblem"),
+          `soccer:espn:${awayClub}`,
         );
+        assert.equal(await second.locator(".sr-kit img").count(), 0);
         assert.equal(
           await second
             .locator(".sr-top")
@@ -311,7 +312,7 @@ try {
         assert.match(await third.innerText(), new RegExp(unknown));
         assert.equal(await third.locator("img").count(), 0);
         assert.equal(await third.locator(".sr-crest > span").innerText(), "FS");
-        await p.getByText(/Player photos and club crests: ESPN/).waitFor();
+        await p.getByText(/Player photos: ESPN. Club emblems: Vegas Quant/).waitFor();
         assert.ok(quoteReads >= 1);
         // Match lines: the best price per outcome across books, FanDuel's old snapshot included.
         const three = await p.locator(".soccer-three").innerText();
@@ -322,7 +323,7 @@ try {
           /Over 2\.5[\s\S]*-135[\s\S]*DraftKings[\s\S]*Under 2\.5[\s\S]*\+105[\s\S]*DraftKings/,
         );
         assert.equal(await p.getByText("No recent quote").count(), 0);
-        // Prop rows: photo, crest or initials, and the book line on one line.
+        // Prop rows: photo, original emblem or initials, and the book line on one line.
         assert.equal(historyReads,0);
         await p.locator("details.soccer-props summary").click();
         const form=p.locator(".soccer-prop-list").first().getByRole("button",{name:/L5 · 2\/5 hit/}).first();
@@ -337,8 +338,19 @@ try {
         assert.equal(await rows.count(), 3);
         assert.deepEqual(
           await rows.locator(".sr-avatar").evaluateAll((a) => a.map((e) => e.dataset.kind)),
-          ["photo", "crest", "initials"],
+          ["photo", "emblem", "initials"],
         );
+        assert.equal(await rows.nth(1).locator("svg.vq-team-badge").getAttribute("data-emblem"), `soccer:espn:${awayClub}`);
+        assert.equal(await rows.nth(1).locator("img").count(), 0);
+        assert.equal(await rows.nth(2).locator("svg[data-emblem]").count(), 0);
+        // An image failure is a local mounted fallback, not a remote crest lookup.
+        await first.locator(".nr-face img").dispatchEvent("error");
+        await first.locator(".sr-kit svg.vq-team-badge").waitFor();
+        assert.equal(await first.locator(".sr-kit svg").getAttribute("data-emblem"), `soccer:espn:${homeClub}`);
+        await rows.nth(0).locator(".sr-avatar img").dispatchEvent("error");
+        await rows.nth(0).locator(".sr-avatar[data-kind='emblem'] svg").waitFor();
+        assert.equal(await rows.nth(0).locator("svg").getAttribute("data-emblem"), `soccer:espn:${homeClub}`);
+        assert.equal(images.filter(url => url.includes("/teamlogos/soccer/")).length, 0);
         for (const h of await rows
           .locator(".soccer-prop-who > small")
           .evaluateAll((a) => a.map((e) => e.getBoundingClientRect().height)))
@@ -374,7 +386,7 @@ try {
       console.log(
         `PASS soccer player cards ${width}px ${access ? "member" : "no access"}: ` +
           (access
-            ? "best price across books, shots line, headshot, crest fallback, initials when club unknown"
+            ? "best price across books, shots line, headshot, emblem fallback, initials when club unknown"
             : "no cards and no price read"),
       );
     }
