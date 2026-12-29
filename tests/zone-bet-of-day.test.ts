@@ -121,3 +121,30 @@ test("a stale quote is never Bet of the Day, even while its slip leg is open", (
   assert.equal(best?.side, "Alex Rowan Over");
   assert.equal(betOfTheDay([stale.post], "dealer", [stale.pick], now), null);
 });
+
+test("Bet of the Day fails closed: unknown publisher, superseded, started, postponed or expired picks are PASS", () => {
+  const base = () => play("n", "Alex Rowan", 7.5, -114, [8, 9, 3, 10, 8, 2, 9, 8, 1, 9]);
+  const ok = base();
+  assert.ok(betOfTheDay([ok.post], "dealer", [ok.pick], now), "control case qualifies");
+  // Unknown or wrong publisher: never a Dealer card.
+  assert.equal(betOfTheDay([ok.post], undefined as unknown as string, [ok.pick], now), null);
+  assert.equal(betOfTheDay([ok.post], "someone-else", [ok.pick], now), null);
+  // No pool at all (e.g. no NBA Dealer posts today).
+  assert.equal(betOfTheDay([], "dealer", [], now), null);
+  // Withdrawn or moved: a newer pick supersedes it.
+  const moved = base();
+  const newer = { ...moved.pick, id: "pick-newer", line: 8.5, supersedes_id: moved.pick.id };
+  assert.equal(betOfTheDay([moved.post], "dealer", [moved.pick, newer], now), null);
+  // Started, postponed, or past its editorial expiry.
+  for (const status of ["STATUS_IN_PROGRESS", "STATUS_POSTPONED", "STATUS_FINAL"]) {
+    const g = base();
+    g.pick.game = { ...g.pick.game!, status };
+    assert.equal(betOfTheDay([g.post], "dealer", [g.pick], now), null, status);
+  }
+  const expired = base();
+  expired.pick.expires_at = new Date(now - 60000).toISOString();
+  assert.equal(betOfTheDay([expired.post], "dealer", [expired.pick], now), null);
+  // Yesterday's post is not today's pick.
+  const old = play("o", "Alex Rowan", 7.5, -114, [8, 9, 3, 10, 8, 2, 9, 8, 1, 9], tip, "2026-12-19T14:00:00Z");
+  assert.equal(betOfTheDay([old.post], "dealer", [old.pick], now), null);
+});
