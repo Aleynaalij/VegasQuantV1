@@ -43,6 +43,7 @@ import {
   tickerItems,
   topGaps,
   boardPreview,
+  boardScore, boardStatus, boardPregame,
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
@@ -915,8 +916,7 @@ function StreakRail({
 }
 
 function score(g: BoardRow, side: "away" | "home") {
-  const s = g.live?.[side]?.score;
-  return g.phase === "upcoming" || g.phase === "off" || s == null ? null : s;
+  return boardScore(g, side);
 }
 
 /** Live and next games as a swipe row of glass cards. */
@@ -942,7 +942,7 @@ function Ticker({ rows }: { rows: BoardRow[] }) {
               </span>
               {g.phase === "live" ? (
                 <span className="h3-live">
-                  <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                  <i aria-hidden="true" /> {boardStatus(g, Date.now())}
                 </span>
               ) : (
                 <span>{boardStart(g)}</span>
@@ -1053,20 +1053,9 @@ function PodcastFirstRow({
 }) {
   const a = score(g, "away"),
     h = score(g, "home");
-  const priced =
-    price != null &&
-    g.phase === "upcoming" &&
-    !g.tbd &&
-    Date.parse(g.start) > Date.now() &&
-    !statusLabel(g.status);
-  const when =
-    g.phase === "final"
-      ? "Final"
-      : g.phase === "off"
-        ? statusLabel(g.status)
-        : g.phase === "live"
-          ? null
-          : startLabel(g);
+  const pregame = boardPregame(g, Date.now());
+  const priced = member && price != null && pregame;
+  const when = boardStatus(g, Date.now());
   return (
     <Link href={g.href} className={`hp-game ${g.phase}`}>
       {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
@@ -1089,7 +1078,7 @@ function PodcastFirstRow({
         <small>
           {g.phase === "live" ? (
             <span className="h3-live">
-              <i aria-hidden="true" /> {g.live?.detail || "Live"}
+              <i aria-hidden="true" /> {boardStatus(g, Date.now())}
             </span>
           ) : (
             when
@@ -1108,7 +1097,7 @@ function PodcastFirstRow({
             </b>
             <small>FD · {Math.round(price.probability * 100)}% implied</small>
           </span>
-        ) : member && g.phase === "upcoming" ? (
+        ) : member && g.phase === "upcoming" && !g.tbd && Date.parse(g.start) > Date.now() ? (
           <span className="hp-state muted">No price yet</span>
         ) : null}
       </span>
@@ -1278,14 +1267,14 @@ function Board({
                   <small>
                     {g.phase === "live" ? (
                       <span className="h3-live">
-                        <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                        <i aria-hidden="true" /> {boardStatus(g, Date.now())}
                       </span>
                     ) : g.phase === "final" ? (
                       "Final"
                     ) : g.phase === "off" ? (
                       statusLabel(g.status)
                     ) : (
-                      startLabel(g)
+                      boardStatus(g, Date.now())
                     )}{" "}
                     · {SPORTS[g.sport].label}
                   </small>
@@ -1293,14 +1282,14 @@ function Board({
                 <span className="h3-when">
                   {g.phase === "live" ? (
                     <span className="h3-live">
-                      <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                      <i aria-hidden="true" /> {boardStatus(g, Date.now())}
                     </span>
                   ) : g.phase === "final" ? (
                     "Final"
                   ) : g.phase === "off" ? (
                     <span className="h3-off">{statusLabel(g.status)}</span>
                   ) : (
-                    startLabel(g)
+                    boardStatus(g, Date.now())
                   )}
                   <small>{SPORTS[g.sport].label}</small>
                 </span>
@@ -1947,7 +1936,7 @@ export default function Home3({
     }
     return result;
   }, [loads, edges.member, edges.now, facesByGame]);
-  const rows = useMemo(() => board(tonight, live), [tonight, live]);
+  const rows = useMemo(() => board(tonight, live, { now: Date.now(), retrievedAt }), [tonight, live, retrievedAt, edges.now]);
   const clientSports = ["nba", "nhl", "ncaab"] as const;
   return (
     <Home3View

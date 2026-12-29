@@ -25,6 +25,11 @@ const nbaGame = {
   away_abbreviation: "SNW", tipoff: iso(2), tipoff_tbd: false, status: "STATUS_SCHEDULED",
 };
 
+// Synthetic existing sports_home contract: one started game absent from live scoreboard,
+ // one current two-sided FanDuel pair. Never call an actual provider in this smoke.
+const nhlLive = {id:"00000000-0000-4000-8000-000401893015",provider_id:"401893015",slug:"edm-wsh-401893015",sport:"nhl",start_time:iso(-0.1),status:"STATUS_IN_PROGRESS",away:{name:"Edmonton Oilers",short_name:"Oilers",abbreviation:"EDM",provider_id:"6"},home:{name:"Washington Capitals",short_name:"Capitals",abbreviation:"WSH",provider_id:"23"},away_score:2,home_score:2,source:{retrieved_at:iso(-0.01)}};
+const nhlFuture={...nhlLive,id:"00000000-0000-4000-8000-000401893016",provider_id:"401893016",slug:"tb-car-401893016",start_time:iso(1),status:"STATUS_SCHEDULED",away:{name:"Tampa Bay Lightning",short_name:"Lightning",abbreviation:"TB",provider_id:"20"},home:{name:"Carolina Hurricanes",short_name:"Hurricanes",abbreviation:"CAR",provider_id:"7"},away_score:null,home_score:null};
+const nhlPrices=["away","home"].map((side,i)=>({id:"fixture-"+side,game_id:nhlFuture.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:nhlFuture[side].name,odds:i? -120:105,observed_at:iso(-0.01),expires_at:nhlFuture.start_time,line:null,player:null,athlete_id:null,direction:null}));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
   headless: true,
@@ -64,6 +69,12 @@ async function open(width, path, { media = "ok", denyPlay = false, role = "guest
         : route.fulfill({ status: 404, body: "" });
     if (url.pathname.endsWith("podcast-synthetic.vtt"))
       return route.fulfill({ body: vtt, contentType: "text/vtt" });
+    if (path === "/" && url.pathname === "/api/live" && url.searchParams.get("sport") === "nhl")
+      return route.fulfill({json:{games:[],retrievedAt:iso(0)}});
+    if (path === "/" && url.pathname === "/rest/v1/rpc/sports_home" && route.request().postDataJSON()?.p_sport === "nhl")
+      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture],markets:role==="guest"?[]:nhlPrices}});
+    if (path === "/" && url.pathname === "/rest/v1/rpc/membership_status")
+      return route.fulfill({json:{allowed:role!=="guest"}});
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
     if (url.pathname === "/rest/v1/nba_games" && url.searchParams.has("tipoff") && !url.searchParams.has("slug"))
       return route.fulfill({ json: [nbaGame] });
@@ -125,6 +136,14 @@ try {
       const first = await page.locator(".home3.hp > *").first().getAttribute("class");
       assert.match(first || "", /hr-board/, `${who}: Tonight's Board leads when there is no clip`);
       assert.equal(await page.getByRole("link", { name: /Records/ }).count(), 0, `${who}: no Records for a guest`);
+      const live=page.locator(".hp-game", {hasText:"Oilers"});
+      await live.waitFor();
+      assert.match(await live.innerText(), /Oilers 2 – 2 Capitals/);
+      assert.match(await live.innerText(), /Last reported/);
+      assert.equal(await live.locator(".hp-side").innerText(), "");
+      const upcoming=page.locator(".hp-game", {hasText:"Lightning"});
+      await upcoming.waitFor();
+      assert.equal(await upcoming.locator(".hp-price").count(),0, "guest never sees protected price");
       assert.deepEqual(external, [], `${who}: no third-party images requested`);
       console.log(`ok ${who}: board leads, no greeting/pills/carousel, no Lays tab`);
       await ctx.close();
@@ -145,6 +164,11 @@ try {
         await page.waitForTimeout(1500);
         assert.equal(await nav.getByRole("link", { name: /Records/ }).count(), 0, `${who}: no Records`);
       }
+      const upcoming=page.locator(".hp-game", {hasText:"Lightning"});
+      await upcoming.locator(".hp-price").waitFor({timeout:20000});
+      assert.match(await upcoming.locator(".hp-price").innerText(), /\+105/);
+      const live=page.locator(".hp-game", {hasText:"Oilers"});
+      assert.equal(await live.locator(".hp-side").innerText(),"");
       console.log(`ok ${who}: role-correct tabs, no Lays`);
       await ctx.close();
     }

@@ -9,6 +9,8 @@ export type TonightGame = {
   away: string;
   awayAbbr?: string;
   awayId?: string;
+  providerId?: string; // exact ESPN event identity, not the internal game UUID
+  scheduleScore?: { away: number; home: number; observedAt: number };
   home: string;
   start: string; // scheduled start, ISO
   tbd: boolean;
@@ -56,6 +58,7 @@ export function statusLabel(status: string | null | undefined): string | null {
   if (/POSTPON/.test(s)) return "Postponed";
   if (/CANCEL/.test(s)) return "Cancelled";
   if (/SUSPEND/.test(s)) return "Suspended";
+  if (/DELAY/.test(s)) return "Delayed";
   if (/FINAL/.test(s)) return "Final";
   if (/IN_PROGRESS|HALFTIME|END_PERIOD|LIVE/.test(s)) return "In progress";
   return null;
@@ -86,6 +89,14 @@ export function startLabel(g: TonightGame) {
 
 const slugOk = (s: unknown): s is string => typeof s === "string" && /^[a-z0-9][a-z0-9-]{0,119}$/.test(s);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const providerId = (v: unknown) => typeof v === "string" && /^\d+$/.test(v) ? v : undefined;
+const validScore = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+function scheduleScore(g: Record<string, unknown>) {
+  const source = g.source as Record<string, unknown> | undefined;
+  const observedAt = Date.parse(str(source?.retrieved_at));
+  return validScore(g.away_score) && validScore(g.home_score) && Number.isFinite(observedAt)
+    ? { away: g.away_score, home: g.home_score, observedAt } : undefined;
+}
 
 /**
  * NHL / college games from `sports_home`. Only a version-1 response for the requested sport is
@@ -100,7 +111,7 @@ export function fromSportsHome(sport: "nhl" | "ncaab", data: unknown): TonightGa
     const away = g.away as Record<string, unknown> | undefined, home = g.home as Record<string, unknown> | undefined;
     if (!slugOk(g.slug) || !str(g.id) || !str(g.start_time) || !away || !home) return [];
     return [{
-      sport, id: str(g.id), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
+      sport, id: str(g.id), providerId: providerId(g.provider_id), scheduleScore: scheduleScore(g), away: str(away.short_name) || str(away.name), home: str(home.short_name) || str(home.name),
       ...(str(away.abbreviation) && { awayAbbr: str(away.abbreviation) }),
       ...(str(away.provider_id) && { awayId: str(away.provider_id) }),
       start: str(g.start_time), tbd: g.start_time_tbd === true, status: str(g.status) || null, href: gameHubPath(sport, g.slug),
