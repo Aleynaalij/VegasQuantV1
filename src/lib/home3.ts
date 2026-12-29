@@ -211,6 +211,32 @@ export function boardStatus(g: BoardRow, now: number) {
   }
   return !g.tbd && (Date.parse(g.start) <= now || (g.status !== "STATUS_SCHEDULED" && !(g.sport === "nfl" && g.status === null))) ? "Status update pending" : startLabel(g);
 }
+/**
+ * The period for a live row's LIVE pill, read only from what the feed reports: ESPN's short
+ * detail ("Q3 4:12", "12:34 - 2nd Half", "2nd Period", "Halftime") or a halftime status.
+ * Null when the feed gives no period, so the pill then reads just LIVE (nothing is guessed).
+ */
+export function livePeriod(g: BoardRow): string | null {
+  if (g.phase !== "live") return null;
+  const d = (g.live?.detail || "").trim();
+  if (/halftime/i.test(d) || (!d && /HALFTIME/i.test(g.status || ""))) return "HT";
+  if (/intermission/i.test(d)) return "INT";
+  if (/\b(\d?)OT\b/i.test(d)) return d.match(/\b(\d?OT)\b/i)![1].toUpperCase();
+  let m = d.match(/\bQ([1-4])\b/i);
+  if (m) return `Q${m[1]}`;
+  m = d.match(/\b([1-4])(?:st|nd|rd|th)\s*(half|quarter|qtr|period|per)?\b/i);
+  if (m) {
+    const unit = (m[2] || "").toLowerCase();
+    if (unit === "half") return `${m[1]}H`;
+    if (unit === "quarter" || unit === "qtr") return `Q${m[1]}`;
+    if (unit === "period" || unit === "per") return `P${m[1]}`;
+    if (g.sport === "nhl") return `P${m[1]}`;
+    if (g.sport === "ncaab") return `${m[1]}H`;
+    return `Q${m[1]}`;
+  }
+  return null;
+}
+
 export function boardPregame(g: BoardRow, now: number) {
   return g.phase === "upcoming" && !g.providerIdInvalid && !g.tbd && Date.parse(g.start) > now &&
     (g.status === "STATUS_SCHEDULED" || (g.sport === "nfl" && g.status === null));

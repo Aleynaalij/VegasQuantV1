@@ -247,7 +247,11 @@ try {
       const live=page.locator(".hp-game",{hasText:"Oilers"}); await live.waitFor();
       assert.match(await live.innerText(),/Oilers 2 – 2 Capitals/);
       assert.match(await live.innerText(),/Last reported/i);
-      assert.equal(await live.locator(".hp-side").innerText(),"");
+      // In progress: the LIVE pill on the right (Mike, Dec 29), never a price. A schedule-only
+      // score carries no period, so the pill reads just LIVE rather than a guessed half.
+      assert.equal(await live.locator(".hp-side").innerText(),"LIVE");
+      assert.equal(await live.locator(".hp-side .hp-live-pill").count(),1);
+      assert.equal(await live.locator(".hp-price").count(),0);
       await boardSearch.fill("Lightning");
       const upcoming=page.locator(".hp-game",{hasText:"Lightning"});await upcoming.waitFor();
       assert.equal(await upcoming.locator(".hp-price").count(),0,"guest rejects even leaked protected fixture");

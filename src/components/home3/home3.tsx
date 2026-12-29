@@ -44,7 +44,7 @@ import {
   tickerItems,
   topGaps,
   boardPreview,
-  boardScore, boardStatus, boardPregame, boardPriceCurrent, boardPriceLastSeen,
+  boardScore, boardStatus, livePeriod, boardPregame, boardPriceCurrent, boardPriceLastSeen,
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
@@ -1059,6 +1059,7 @@ function PodcastFirstRow({
   const pregame = boardPregame(g, Date.now());
   const priced = member && price != null && boardPriceCurrent(g, price, Date.now());
   const when = boardStatus(g, Date.now());
+  const period = livePeriod(g);
   return (
     // Mike, Dec 29: a game opens its sport's desk; the member picks the game from there.
     <Link href={SPORTS[g.sport].home} className={`hp-game ${g.phase}`} aria-label={`${g.away} vs ${g.home} · open the ${SPORTS[g.sport].label} desk`}>
@@ -1091,7 +1092,14 @@ function PodcastFirstRow({
         </small>
       </span>
       <span className="hp-side">
-        {priced ? (
+        {g.phase === "live" ? (
+          // Mike, Dec 29: in-progress rows carry a compact LIVE pill on the right, balancing the
+          // price pills on upcoming rows.
+          <span className="hp-live-pill">
+            <i aria-hidden="true" />
+            LIVE{period ? ` · ${period}` : ""}
+          </span>
+        ) : priced ? (
           <span
             className="hp-price"
             title={`FanDuel · ${g.away} moneyline · Last seen ${lineSeen(price.observed)} · ${Math.round(price.probability * 100)}% implied probability without vig · not a live offer`}
