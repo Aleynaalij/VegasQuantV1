@@ -792,3 +792,22 @@ html[data-theme] body .zone2-experience .zd-owner-line-demo button.zd-gold-link 
 html[data-theme] body .zone2-experience .zd-line-of-day .ticket-destinations { margin-left:auto; display:flex; flex:0 0 auto; }
 html[data-theme] body .zone2-experience .zd-line-of-day .ticket-destinations > button.btn { min-height:34px; background:var(--zd-gold); color:#140a0e; border:0; border-radius:8px; padding:0 12px; font-weight:700; font-size:13px; white-space:nowrap; }
 html[data-theme] .zone2-experience .zd-line-of-day .zd-card-top { justify-content:space-between; flex-wrap:wrap; }
+
+/* Keep the reviewed timestamp and gold handoff within the live line card, not the global ticket rail. */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,max-content); align-items:center; gap:6px 12px; min-width:0; max-width:100%;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .zd-meta {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.45;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations {
+  display:flex; width:auto; min-width:0; max-width:100%; margin:0; justify-self:end; box-sizing:border-box;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations > button.btn {
+  width:auto; min-width:0; max-width:100%; min-height:34px; white-space:normal; overflow-wrap:anywhere; box-sizing:border-box; text-align:center;
+}
+@media (max-width:600px) {
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot { grid-template-columns:minmax(0,1fr); }
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations { width:100%; justify-self:stretch; }
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations > button.btn { width:100%; }
+}

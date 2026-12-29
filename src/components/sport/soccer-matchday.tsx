@@ -32,7 +32,6 @@ import {
 } from "@/lib/soccer-desk";
 import {
   clubColor,
-  crestUrl,
   soccerCards,
   type SoccerCard,
 } from "@/lib/soccer-player-cards";
@@ -50,6 +49,7 @@ import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
 import { SLIP_MAX, slipFull, hasLeg } from "@/lib/lay-slip";
 import { showSoccerSlip, soccerSlipLeg } from "@/lib/soccer-slip";
 import "./soccer-matchday.css";
+import TeamBadge from "../team-badge";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 const pct1 = (p: number) => `${(100 * p).toFixed(1)}%`;
@@ -75,30 +75,15 @@ function Crest({
   team: SportGame["home"];
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
-  const src =
-    team.id === `soccer:espn:${team.provider_id}`
-      ? crestUrl(team.provider_id)
-      : null;
+  // The club's original Vegas Quant emblem by ESPN team ID; never the club's own crest.
+  const espnId = team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null;
   return (
     <span
       className="sd-crest"
       style={{ "--s": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
-      {src && !failed ? (
-        <img
-          src={src}
-          alt=""
-          width={size}
-          height={size}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        abbr(team).slice(0, 3)
-      )}
+      <TeamBadge name={team.name} abbr={abbr(team)} sport="soccer" espnId={espnId} size={size} />
     </span>
   );
 }

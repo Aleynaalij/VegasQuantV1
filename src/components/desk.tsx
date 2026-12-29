@@ -497,7 +497,7 @@ export default function DeskApp({
         )}
         {framedHome && (
           <>
-            <div className={nflStyles.title}>
+            <div className={`${nflStyles.title} vq-desk-title-row`} data-vq-desk-title="nfl">
               <h1>NFL Desk</h1>
               <span>
                 {slateDate} · {nflStats.today} today

@@ -30,6 +30,7 @@ import "./soccer-desk.css";
 import Link from "next/link";
 import { soccerMatchHref } from "@/lib/soccer-match";
 import LiveNow from "./live-now";
+import TeamBadge from "../team-badge";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import DeskResearchSection from "../research/desk-research-section";
 import ResearchMembersNote from "../research/research-members-note";
@@ -215,8 +216,8 @@ function SoccerHero({ title, id, counts, choose, filter, span }: {
   span: number;
 }) {
   return (
-    <DeskHero sport="soccer" title={title} headingId={id} stats={[]}
-      cue={`Next ${span} days · Eastern time`}>
+    <DeskHero sport="soccer" title={title} deskName="Soccer Desk" headingId={id} stats={[]}
+      cue={`Next ${span} days · Eastern time`} competitionHeading>
       <div className="soccer-counts" role="group" aria-label="Filter fixtures">
         {(["Today","Live","Upcoming"] as const).map(key => (
           <button type="button" key={key} onClick={() => choose(key)}
@@ -242,8 +243,9 @@ function SoccerRibbon({ title, id, counts, choose, filter, picker }: {
   const n = (v: number | null) => (v === null ? "—" : v);
   return (
     <>
-      <header className="sd-head">
-        <h1 id={id}><span>Soccer desk</span> · {title}</h1>
+      <header className="sd-head vq-desk-title-row" data-vq-desk-title="soccer">
+        <h1 id={id}>Soccer Desk</h1>
+        <h2 className="vq-desk-competition">{title}</h2>
         <p>Today: {n(counts.Today)} {counts.Today === 1 ? "match" : "matches"} · {n(counts.Upcoming)} upcoming</p>
       </header>
       {picker}
@@ -482,6 +484,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
         name: game[side].name,
         abbreviation: game[side].abbreviation || game[side].short_name || game[side].name,
         logo: crestUrl(game[side].provider_id), score: game[`${side}_score`],
+        teamId: game[side].id === `soccer:espn:${game[side].provider_id}` ? game[side].provider_id : null,
       });
       return [{ id: game.provider_id, state: state === "live" ? "in" : "post",
         start: game.start_time, detail: game.detail ?? "", home: team("home"), away: team("away") }];
@@ -638,24 +641,12 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
 }
 
 function FixtureClub({ team, side }: { team: SportGame["home"]; side: "home" | "away" }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const src = team.id === `soccer:espn:${team.provider_id}` ? crestUrl(team.provider_id) : null;
+  // The club's original Vegas Quant emblem by ESPN team ID; never the club's own crest.
+  const espnId = team.id === `soccer:espn:${team.provider_id}` ? team.provider_id : null;
   return (
     <span className="soccer-club">
       <span className="soccer-crest" aria-hidden="true">
-        {src && src !== failed ? (
-          <img
-            src={src}
-            alt=""
-            width={36}
-            height={36}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(src)}
-          />
-        ) : (
-          team.abbreviation?.slice(0, 3) || team.name.slice(0, 1)
-        )}
+        <TeamBadge name={team.name} abbr={team.abbreviation} sport="soccer" espnId={espnId} size={36} />
       </span>
       <span className="soccer-club-name">
         {team.name}

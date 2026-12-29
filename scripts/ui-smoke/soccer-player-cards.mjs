@@ -258,22 +258,17 @@ try {
       const badges = match.locator(".soccer-crest");
       await match.scrollIntoViewIfNeeded();
       assert.equal(await badges.count(), 2);
+      // Each club wears its original Vegas Quant emblem by ESPN team ID; no club crest is loaded.
       for (const [i, club] of [homeClub, awayClub].entries()) {
-        const img = badges.nth(i).locator("img");
-        assert.equal(await img.getAttribute("src"), `https://a.espncdn.com/i/teamlogos/soccer/500/${club}.png`);
-        await img.evaluate((el) => el.decode());
+        const badge = badges.nth(i).locator("svg.vq-team-badge");
+        assert.equal(await badge.getAttribute("data-emblem"), `soccer:espn:${club}`);
+        assert.equal(await badges.nth(i).locator("img").count(), 0);
       }
       const motion = () => match.evaluate((el) => getComputedStyle(el).animationName);
       assert.equal(await motion(), "none");
       await p.emulateMedia({ reducedMotion: "no-preference" });
       assert.equal(await motion(), "desk-in");
       await p.emulateMedia({ reducedMotion: "reduce" });
-      if (!access) {
-        await badges.first().locator("img").dispatchEvent("error");
-        await badges.first().locator("img").waitFor({ state: "detached" });
-        assert.equal(await badges.first().innerText(), game.home.abbreviation.slice(0, 3));
-        assert.equal(await badges.last().locator("img").count(), 1);
-      }
       const cards = p.locator(".sr-card");
       if (access) {
         await cards.first().waitFor();

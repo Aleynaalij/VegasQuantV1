@@ -170,6 +170,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/home-board-only": false,
       "claude/desk-matchups-first": false,
+      "claude/desk-emblems": false,
       "claude/home-board-polish": false,
       "claude/desk-five-games": false,
       "claude/desk-prices-hold": false,
@@ -196,6 +197,7 @@
       "elo/zone-post-actions-current-base-20261229": false,
       "elo/zone-trivia-state-scope-20261229": false,
       "elo/bills-subtitle-background-20261229": false,
+      "elo/desk-title-touch-20261229": false,
       "claude/zone-daily-first": false
     }
   },

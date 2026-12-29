@@ -405,7 +405,7 @@ export default function SportDesk({
         ) : null}
         {sport === "nhl" ? (
           // The same "Desk · date · games" header as NBA and NFL, on phones too (audit, Dec 25).
-          <div className={`${deskTitle.title} nhl-desk-head`}>
+          <div className={`${deskTitle.title} nhl-desk-head vq-desk-title-row`} data-vq-desk-title="nhl">
             <h1 className="nhl-desk-title">NHL Desk</h1>
             <span>
               {new Date(now).toLocaleDateString("en-US", {
@@ -426,7 +426,8 @@ export default function SportDesk({
           <DeskHero
             sport={sport}
             title="College Hoops"
-            cue="NCAAB Desk · Division I men’s basketball"
+            deskName="NCAAB Desk"
+            cue="Division I men’s basketball"
             stats={[
               { label: "Games today", value: page ? stats.today : null },
               {

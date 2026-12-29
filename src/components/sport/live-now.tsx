@@ -4,6 +4,7 @@ import type { Competition } from "@/lib/soccer-competitions";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Lock } from "lucide-react";
+import TeamBadge from "../team-badge";
 import "./live-board.css";
 import { supabase } from "@/lib/supabase";
 import {
@@ -405,7 +406,7 @@ export default function LiveNow({
             }`}
           >
             <span className="live-team">
-              <TeamLogo team={g[side]} />
+              <TeamLogo team={g[side]} sport={sport} />
               <span className="live-name">
                 {soccer ? (
                   <>
@@ -530,23 +531,11 @@ export default function LiveNow({
   );
 }
 
-function TeamLogo({ team }: { team: LiveGame["home"] }) {
-  const [failed, setFailed] = useState(false);
+/** The team's original Vegas Quant emblem (never a league or club logo), sized by .live-logo. */
+function TeamLogo({ team, sport }: { team: LiveGame["home"]; sport: ScoreSport }) {
   return (
     <span className="live-logo" aria-hidden="true">
-      {team.logo && !failed ? (
-        <img
-          src={team.logo}
-          alt=""
-          width={28}
-          height={28}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        team.abbreviation.slice(0, 3)
-      )}
+      <TeamBadge name={team.name} abbr={team.abbreviation} sport={sport} espnId={team.teamId} size={28} />
     </span>
   );
 }

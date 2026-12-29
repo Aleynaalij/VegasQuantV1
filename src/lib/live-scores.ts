@@ -36,6 +36,8 @@ export type LiveTeam = {
   score: number | null;
   /** ESPN's team logo, when it is one of ESPN's own images. */
   logo?: string | null;
+  /** ESPN's team ID: the emblem identity for college and soccer teams. */
+  teamId?: string | null;
 };
 
 export type LiveGame = {
@@ -81,6 +83,7 @@ export function parseScoreboard(data: unknown): LiveGame[] {
               typeof team.logo === "string" && LOGO.test(team.logo)
                 ? team.logo
                 : null,
+            teamId: /^\d{1,9}$/.test(String(team.id ?? "")) ? String(team.id) : null,
           }
         : null;
     };
