@@ -105,25 +105,38 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
   );
 });
 
-test("Zone2 opens on All / Dealer / Members filters with no search box, and no Follow", () => {
+test("Zone2 is one community discussion feed: no categories, filters, search box or Follow", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
-  assert.match(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
-  assert.match(source, /\["Members", membersOnly, "members"\]/);
+  // Mike, Dec 28: "the zone should ONLY be community discussion, no categories or filters".
+  assert.doesNotMatch(source, /\["Members", membersOnly, "members"\]/);
+  assert.doesNotMatch(source, /\["All", !followingOnly && !dealerOnly && !membersOnly, "all"\]/);
+  assert.doesNotMatch(source, /<div className="zx-top">/);
+  assert.match(source, /const routeMembers = zone2 && !hasTargetPost && !targetLay;/);
+  assert.match(source, /const routeDealer =\s*!zone2 &&/);
+  assert.match(
+    source,
+    /\{zone2 \? \(\s*<h2 className="zd-feed-label">\s*<MessageSquare[^>]*\/> The Feed · Community discussion\s*<\/h2>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/,
+  );
   // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
   assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
   assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);
   assert.match(source, /const routeFollowing = false;/);
   assert.doesNotMatch(source, /memberProfileLink\(/);
-  // Zone order (Mike/Elo, Dec 28): the daily cards, then the composer, then the feed filters and
-  // the feed. Daily Cards live in the header sheet, so no pinned strip repeats them.
-  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{null\} \/>\s*<TriviaCard trivia=\{null\} \/>\s*<ThisOrThatCard poll=\{null\} \/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
-  assert.match(source, /\{zone2 \? \(\s*<div className="zx-top">\s*\{feedTabs\}\s*\{sportChips\}\s*<\/div>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/);
-  assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('<div className="zx-top">'));
+  // Mockup order: Bet of the Day, This or That, Trivia, then the composer, then the feed.
+  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{fixtureDaily\?\.pick \?\? botd\} \/>\s*<TriviaCard\s+trivia=\{fixtureDaily\?\.trivia \?\? daily\.trivia\}\s+onAnswer=\{fixtureDaily \? undefined : answerTrivia\}\s+\/>\s*<ThisOrThatCard\s+poll=\{fixtureDaily\?\.poll \?\? daily\.poll\}\s+onVote=\{fixtureDaily \? undefined : votePoll\}\s+\/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('className="zd-feed-label"'));
+  // Dealer research lives in the Daily Cards sheet; no pinned strip, bookmarks or lays in the feed.
   assert.doesNotMatch(source, /<ZoneSheetPins/);
-  // Members leaves out the verified Dealer publisher, named by the Dealer feed itself.
-  assert.match(source, /supabase\.rpc\("community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}\)/);
-  assert.match(source, /p\.user_id !== dealerId/);
+  assert.match(source, /\{uid && !zone2 && <DealerBookmarks/);
+  assert.match(source, /zone2 \|\| followingOnly \|\| dealerOnly \|\|/);
+  // The Dealer is identified by the server registry (zone_dealer_identity), not by posts; the
+  // NBA pool for Line of the Day is a separate read. Members view fails closed without an identity.
+  assert.match(source, /supabase\.rpc\("zone_dealer_identity"\)[\s\S]*community_dealer_feed", \{ p_sport: "nba", p_limit: 30 \}/);
+  assert.match(source, /if \(membersOnly && !dealerIdentity\) \{\s*setFeedError\("Member posts could not refresh\. Please retry\."\);\s*return;/);
+  assert.match(source, /!membersOnly \|\| p\.user_id !== dealerIdentity/);
+  assert.match(source, /setPublisher\(dealerOnly \? [^;]*: dealerIdentity\)/);
+  assert.doesNotMatch(source, /community_dealer_feed", \{ p_sport: "all", p_limit: 1 \}/);
   // Paging counts what the server returned, so hiding Dealer posts never removes "Load more".
   assert.match(source, /setFetched\(\(\(r\.data \|\| \[\]\) as Post\[\]\)\.length\)/);
   assert.match(source, /rows\.length >= limit \|\| fetched >= limit/);
@@ -142,4 +155,15 @@ test("Zone2 reads like a feed: sticky filters, avatar gutter, next page loads on
   assert.match(css, /\.zone-post:not\(\.zone-lay\) > \.zone-comment-peek/);
   // Posts host popovers (reaction picker, menus); paint containment would clip them.
   assert.doesNotMatch(css, /content-visibility|contain:\s*(paint|strict|content)/);
+});
+
+test("Zone2 daily cards come only from the server's zone_daily_cards, answer and vote RPCs", () => {
+  const feed = readFileSync("src/components/community-feed.tsx", "utf8");
+  assert.match(feed, /supabase\.rpc\("zone_daily_cards"\)/);
+  assert.match(feed, /supabase\.rpc\("zone_trivia_answer", \{ p_day: id, p_choice: choice \}\)/);
+  assert.match(feed, /supabase\.rpc\("zone_poll_vote", \{ p_poll: id, p_option: option \}\)/);
+  const sql = readFileSync("supabase/migrations/20261229002150_zone_daily_trivia_polls.sql", "utf8");
+  // Imports always land pending; members never read the tables directly.
+  assert.match(sql, /r->>'external_key', 'pending'/);
+  assert.match(sql, /revoke all on public\.zone_trivia_questions, public\.zone_trivia_days, public\.zone_trivia_answers,\s*public\.zone_polls, public\.zone_poll_votes from public, anon, authenticated;/);
 });

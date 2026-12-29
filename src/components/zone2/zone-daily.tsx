@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowRight, BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
+import TeamBadge from "@/components/team-badge";
 import type { ResearchPin } from "@/lib/zone-sheet-pins";
 import "./zone-daily.css";
 
@@ -34,6 +36,8 @@ export type Trivia = {
   prompt: string;
   choices: string[];
   closesAt?: string | null;
+  /** Source credit (CC BY-SA), shown before and after answering. */
+  credit?: { label: string; href: string } | null;
   /** Present only after this member answered: the server's record of it. */
   answered?: {
     choice: number;
@@ -54,6 +58,8 @@ export type ThisOrThatOption = {
 
 export type ThisOrThat = {
   id: string;
+  /** League of the matchup, for the team emblems beside each player. */
+  sport?: "nba" | "nfl" | null;
   prompt: string;
   options: [ThisOrThatOption, ThisOrThatOption];
   closesAt: string;
@@ -76,6 +82,13 @@ const etTime = (iso: string) => {
   return Number.isFinite(t) ? `${et.format(t)} ET` : null;
 };
 const odds = (p: number) => (p > 0 ? `+${p}` : `${p}`);
+/** "2h 15m" / "40m" until a close time, or null once it has passed. */
+export const closesIn = (iso: string, now: number) => {
+  const mins = Math.ceil((Date.parse(iso) - now) / 60000);
+  if (!Number.isFinite(mins) || mins <= 0) return null;
+  const h = Math.floor(mins / 60);
+  return h ? `${h}h ${mins % 60}m` : `${mins}m`;
+};
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -101,6 +114,10 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
     const key = pinGroup(pin);
     groups.set(key, [...(groups.get(key) || []), pin]);
   }
+  // The trigger lives in the shell's top bar when that slot exists; inline otherwise.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("vq-zone-topbar-slot")), []);
+  const portal = (node: React.ReactNode) => (slot ? createPortal(node, slot) : node);
   const close = () => {
     dialog.current?.close();
     trigger.current?.focus();
@@ -113,7 +130,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
       </div>
       {pins !== null && (
         <>
-        <button
+        {portal(<button
           ref={trigger}
           type="button"
           className="zd-cards-trigger"
@@ -123,7 +140,7 @@ export function ZoneDailyHeader({ pins }: { pins: ResearchPin[] | null }) {
           Daily Cards
           {pins.length > 0 && <small>{pins.length}</small>}
           <Menu size={15} aria-hidden="true" />
-        </button>
+        </button>)}
       {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
       <dialog
         ref={dialog}
@@ -176,10 +193,10 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
     return (
       <section className="zd-card zd-bet zd-pass" aria-labelledby="zd-bet-title">
         <div className="zd-card-top">
-          <h2 id="zd-bet-title">Bet of the Day</h2>
+          <h2 id="zd-bet-title">Line of the Day</h2>
           <span className="zd-pass-tag">Pass</span>
         </div>
-        <p>No research card is approved as today&rsquo;s Bet of the Day. A pass is a valid decision.</p>
+        <p>No research card is approved as today&rsquo;s Line of the Day. A pass is a valid decision.</p>
       </section>
     );
   const seen = etTime(pick.observedAt);
@@ -191,12 +208,9 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
             <Star size={11} aria-hidden="true" /> Verified pick
           </span>
         )}
-        <h2 id="zd-bet-title">Bet of the Day</h2>
+        <h2 id="zd-bet-title">Line of the Day</h2>
       </div>
-      <p className="zd-bet-matchup">
-        {pick.matchup}
-        <span className="zd-bet-market"> · {pick.market}</span>
-      </p>
+      <p className="zd-bet-matchup">{pick.matchup}</p>
       <p className="zd-bet-line">
         <b>
           {pick.side}
@@ -209,9 +223,12 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
       <p className="zd-bet-why">{pick.reasoning}</p>
       {pick.caveat && <p className="zd-caveat">{pick.caveat}</p>}
       <div className="zd-bet-foot">
-        {seen && <small className="zd-meta">Price seen {seen}</small>}
+        {/* Mockup: a chip, the pass rule, then View Research. The chip is the price's real
+            observation time; no risk or unit size is shown because no source provides one. */}
+        {seen && <span className="zd-chip">Seen {seen}</span>}
+        <small className="zd-pass-rule">Pass when nothing qualifies</small>
         <Link className="zd-gold-link" href={pick.researchHref}>
-          View Research <span aria-hidden="true">→</span>
+          View Research <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </div>
     </section>
@@ -231,7 +248,8 @@ export function TriviaCard({
   const [pending, setPending] = useState<number | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => setState(trivia), [trivia]);
-  if (!state || state.choices.length !== 4) return null;
+  // Two (true/false) to four choices.
+  if (!state || state.choices.length < 2 || state.choices.length > 4) return null;
   const done = state.answered;
   const closes = state.closesAt ? etTime(state.closesAt) : null;
   const answer = async (choice: number) => {
@@ -276,7 +294,12 @@ export function TriviaCard({
       )}
       {!done && !error && (
         <p className="zd-meta zd-foot">
-          Pick one to see the answer{closes ? ` · Closes ${closes}` : ""}
+          <span>Vote to reveal{closes ? ` · Closes ${closes}` : ""}</span>
+          {state.credit && (
+            <a className="zd-credit" href={state.credit.href} target="_blank" rel="noopener noreferrer nofollow">
+              {state.credit.label}
+            </a>
+          )}
         </p>
       )}
       {done && (
@@ -366,18 +389,27 @@ export function ThisOrThatCard({
               onClick={() => void vote(o.id)}
             >
               <span className="zd-tot-row">
-                <span className="zd-initials" aria-hidden="true">
-                  {initials(o.name)}
-                </span>
+                {state.sport && o.detail ? (
+                  <TeamBadge name={o.detail} abbr={o.detail} sport={state.sport} size={30} className="zd-tot-face" />
+                ) : (
+                  <span className="zd-initials" aria-hidden="true">
+                    {initials(o.name)}
+                  </span>
+                )}
                 <span className="zd-tot-name">
-                  <b>
-                    {mine && <Check size={13} aria-label="Your pick" />}
+                  <span className="zd-tot-title">
+                    <b>
+                      {mine && <Check size={13} aria-label="Your pick" />}
+                      {initials(o.name)}
+                    </b>
+                    {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
+                  </span>
+                  <small>
                     {o.name}
-                  </b>
-                  {o.detail && <small>{o.detail}</small>}
+                    {o.detail ? ` (${o.detail})` : ""}
+                  </small>
                   {o.note && <small className="zd-note">{o.note}</small>}
                 </span>
-                {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
               </span>
               {pct !== null && (
                 <i
@@ -404,14 +436,14 @@ export function ThisOrThatCard({
             : reveal
               ? total === 0
                 ? "No votes yet."
-                : `${total.toLocaleString("en-US")} ${total === 1 ? "vote" : "votes"}${tie ? " · tied" : ""}${state.mine ? " · your pick is marked" : ""}`
+                : `${total.toLocaleString("en-US")} ${total === 1 ? "vote" : "votes"} cast${tie ? " · tied" : ""}`
               : canVote
                 ? "Vote to see how members split."
                 : closed
                   ? "Voting is closed."
                   : null}
         {state.result ? ` · Result: ${state.result}` : ""}
-        {!closed && closes ? ` · Closes ${closes}` : ""}
+        {!closed && closesIn(state.closesAt, now) ? ` · Closes in ${closesIn(state.closesAt, now)}` : ""}
       </p>
     </section>
   );
