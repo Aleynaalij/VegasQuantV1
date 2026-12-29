@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { playPodcast, readPodcastAudioPreference, rememberPodcastAudioPreference, type PodcastAudioPreference } from "@/lib/home-podcast-audio";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 
 /**
- * One approved daily featured clip (Elo/Mike, Dec 28): a 16:9 landscape clip that starts muted
- * and inline when Home loads, captions on, with visible pause and unmute; no surprise audio.
+ * Approved featured clips in a 16:9 player. Prefer sound unless the user explicitly muted;
+ * browser policy may require muted fallback or an explicit tap. Never synthesize gestures.
  * Codex binds the real, cleared clip and its metadata; until one exists Home passes null and the
  * hero is absent (Tonight's Board moves up).
  */
@@ -48,9 +49,14 @@ export default function PodcastHero({ clip, clips }: { clip?: PodcastClip | null
   // A newly approved set resets the playlist. Only one video is mounted at any time.
   return <PodcastPlaylist key={JSON.stringify(list.map(c => c.src))} clips={list} />;
 }
+function audioStorage(){try{return window.localStorage}catch{return null}}
 function PodcastPlaylist({ clips }: { clips: readonly PodcastClip[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [retryEpoch,setRetryEpoch]=useState(0);
+  const preference=useRef<PodcastAudioPreference|null>(null);
+  const getPreference=useCallback(()=>preference.current ?? (preference.current=readPodcastAudioPreference(audioStorage())),[]);
+  const setPreference=useCallback((value:PodcastAudioPreference)=>{preference.current=value;rememberPodcastAudioPreference(audioStorage(),value)},[]);
   const button = useRef<HTMLButtonElement>(null);
   const focusRequested = useRef(false);
   useEffect(() => {
@@ -64,13 +70,14 @@ function PodcastPlaylist({ clips }: { clips: readonly PodcastClip[] }) {
     setIndex(i => i === 0 ? 1 : 0);
   };
   const current = clips[index];
-  return <PodcastPlayer key={current.src} clip={current}
-    allowAutoplay={!paused} onPlaybackIntent={setPaused}
+  return <PodcastPlayer key={current.src+":"+retryEpoch} clip={current}
+    allowAutoplay={!paused} onPlaybackIntent={setPaused} getPreference={getPreference} setPreference={setPreference} onRetry={()=>setRetryEpoch(n=>n+1)}
     switcher={clips.length === 2 ? { index, onSwitch:switchClip, button } : undefined} />;
 }
 type Switcher = { index: number; onSwitch: () => void; button: RefObject<HTMLButtonElement | null> };
-function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
+function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher, getPreference, setPreference, onRetry }: {
   clip: PodcastClip; allowAutoplay: boolean; onPlaybackIntent: (paused: boolean) => void; switcher?: Switcher;
+  getPreference:()=>PodcastAudioPreference; setPreference:(value:PodcastAudioPreference)=>void; onRetry:()=>void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   // An explicit pause wins: nothing restarts the clip behind the member's back.
@@ -79,25 +86,38 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
   const eligible = useRef(false);
   const active = useRef(false);
   const pending = useRef(false);
+  const playEpoch=useRef(0);
   const [starting, setStarting] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState(0);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [soundBlocked,setSoundBlocked]=useState(false);
+  const [ready,setReady]=useState(false);
   // Only separately provided captions overlay the video; all controls sit in their own strip.
   const [cue, setCue] = useState("");
   const length =
     clip && Number.isFinite(clip.durationSec) && clip.durationSec > 0 && clip.durationSec <= 600
       ? clip.durationSec
       : 0;
+  const startPlayback=useCallback(async(v:HTMLVideoElement,automatic:boolean)=>{
+    const epoch=++playEpoch.current;
+    const allowed=()=>active.current&&video.current===v&&playEpoch.current===epoch&&!userPaused.current&&document.visibilityState==="visible"&&(!automatic||mayAutoplay());
+    pending.current=true;setStarting(true);setBlocked(false);setSoundBlocked(false);
+    try {
+      const result=await playPodcast(v,getPreference(),allowed);
+      if(!allowed()) { if(!active.current||userPaused.current||document.visibilityState!=="visible"||(automatic&&!mayAutoplay()))v.pause();return; }
+      setMuted(v.muted);setBlocked(result==="blocked");setSoundBlocked(result==="muted-fallback"&&getPreference()==="sound");
+    }finally { if(active.current&&video.current===v&&playEpoch.current===epoch){pending.current=false;setStarting(false)} }
+  },[getPreference]);
   useEffect(() => {
-    setFailed(false);
+    setFailed(false);setReady(false);setSoundBlocked(false);
     setBlocked(false);
     setPlaying(false);
     pending.current = false;
     setStarting(false);
-    setMuted(true);
+    setMuted(getPreference()==="muted");
     setTime(0);
     userPaused.current = !initialAutoplay;
     eligible.current = false;
@@ -105,6 +125,8 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
     let live = true;
     setCue("");
     const v = video.current;
+    if(v)v.muted=getPreference()==="muted";
+    const timeout=window.setTimeout(()=>{if(live&&!eligible.current){live=false;playEpoch.current++;pending.current=false;v?.pause();setFailed(true)}},15000);
     const track = v?.textTracks[0];
     const onCue = () => {
       const active = track?.activeCues;
@@ -114,58 +136,41 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
       track.mode = "hidden";
       track.addEventListener("cuechange", onCue);
     }
-    const onHidden = () => { if (document.visibilityState !== "visible") { userPaused.current = true; onPlaybackIntent(true); v?.pause(); setStarting(false); } };
+    const onHidden = () => { if (document.visibilityState !== "visible") { userPaused.current = true; onPlaybackIntent(true); playEpoch.current++;pending.current=false;v?.pause();setStarting(false); } };
     document.addEventListener("visibilitychange", onHidden);
     const check = () => {
-      if (!v || eligible.current || !live) return;
+      if (!v || video.current!==v || v.error || eligible.current || !live) return;
       const ratio = v.videoWidth / v.videoHeight;
       if (!Number.isFinite(ratio) || Math.abs(ratio - 16 / 9) > .055 ||
         !Number.isFinite(v.duration) || Math.abs(v.duration - length) > .5) {
-        v.pause(); setFailed(true); return;
+        live=false;clearTimeout(timeout);v.pause(); setFailed(true); return;
       }
-      eligible.current = true;
-      if (!userPaused.current && mayAutoplay() && document.visibilityState === "visible") {
-        v.muted = true;
-        pending.current = true; setStarting(true);
-        void v.play().then(() => { if (!live || userPaused.current || document.visibilityState !== "visible") v.pause(); })
-          .catch(() => { if (live && !userPaused.current) setBlocked(true); })
-          .finally(() => { if (live) { pending.current = false; setStarting(false); } });
-      }
+      eligible.current = true;clearTimeout(timeout);setReady(true);
+      if (!userPaused.current && mayAutoplay() && document.visibilityState === "visible") void startPlayback(v,true);
     };
     v?.addEventListener("loadedmetadata", check);
     if (v && v.readyState >= 1) check();
-    return () => { live = false; active.current = false; v?.pause(); v?.removeEventListener("loadedmetadata", check);
+    return () => { live = false; active.current = false;playEpoch.current++;clearTimeout(timeout);v?.pause(); v?.removeEventListener("loadedmetadata", check);
       track?.removeEventListener("cuechange", onCue); document.removeEventListener("visibilitychange", onHidden); };
-  }, [clip?.src, clip?.burnedInCaptions, length, initialAutoplay, onPlaybackIntent]);
+  }, [clip?.src, clip?.burnedInCaptions, length, initialAutoplay, onPlaybackIntent,getPreference,startPlayback]);
   // No clip or no real length: no hero, never a placeholder.
   if (!clip || !length) return null;
-  const toggle = async () => {
-    const v = video.current;
-    if (!v || !eligible.current) return;
-    if (pending.current || !v.paused) {
-      userPaused.current = true;
-      onPlaybackIntent(true);
-      v.pause();
-      setStarting(false);
-      return;
+  const toggle = () => {
+    if(failed){onRetry();return}
+    const v=video.current;
+    if(!v||!eligible.current)return;
+    if(pending.current||!v.paused){
+      userPaused.current=true;onPlaybackIntent(true);playEpoch.current++;pending.current=false;
+      v.pause();setStarting(false);return;
     }
-    try {
-      setBlocked(false);
-      userPaused.current = false;
-      onPlaybackIntent(false);
-      pending.current = true; setStarting(true);
-      await v.play();
-      if (!active.current || video.current !== v || userPaused.current || document.visibilityState !== "visible") v.pause();
-    } catch {
-      // The browser refused playback (data saver, policy): say so and keep the page usable.
-      if (active.current && video.current === v && !userPaused.current) setBlocked(true);
-    } finally { if (active.current && video.current === v) { pending.current = false; setStarting(false); } }
+    userPaused.current=false;onPlaybackIntent(false);void startPlayback(v,false);
   };
-  const toggleMute = () => {
-    const v = video.current;
-    if (!v) return;
-    v.muted = !v.muted;
-    setMuted(v.muted);
+  const toggleMute=()=>{
+    const v=video.current;if(!v)return;
+    const next=!v.muted;
+    setPreference(next?"muted":"sound");v.muted=next;setMuted(next);setSoundBlocked(false);
+    // A genuine tap for sound can retry a policy-blocked player; an explicit pause still wins.
+    if(!next&&blocked&&eligible.current&&!userPaused.current&&!pending.current)void startPlayback(v,false);
   };
   const seek = (value: number) => {
     const v = video.current;
@@ -201,7 +206,7 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
               onEnded={() => setPlaying(false)}
               onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
               onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-              onError={() => { video.current?.pause(); setFailed(true); }}
+              onError={() => { playEpoch.current++;pending.current=false;video.current?.pause();setStarting(false);setFailed(true); }}
               onClick={toggle}
             >
               {clip.captionsSrc && (
@@ -226,8 +231,8 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
           <button
             type="button"
             className="hp-ctl"
-            aria-label={playing || starting ? "Pause clip" : muted ? "Play clip, muted" : "Play clip"}
-            disabled={failed}
+            aria-label={failed ? "Retry clip" : playing || starting ? "Pause clip" : muted ? "Play clip, muted" : "Play clip"}
+            disabled={!ready&&!failed}
             onClick={toggle}
           >
             {playing || starting ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
@@ -245,7 +250,7 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
           <div className="hp-scrub">
             <input
               type="range"
-              disabled={failed}
+              disabled={failed||!ready}
               min={0}
               max={length}
               step={0.1}
@@ -258,11 +263,7 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher }: {
           </div>
           <span className="hp-time">{clock(time)} / {clock(length)}</span>
       </div>
-      {blocked && (
-        <p className="hp-note" role="status">
-          This browser blocked playback. Tap play again, or use the link below.
-        </p>
-      )}
+      <p className="hp-note" role="status">{failed?"Clip unavailable · retry":!ready?"Loading clip…":blocked?"Browser blocked playback · tap play":soundBlocked&&muted?"Tap speaker for sound":playing?muted?"Playing muted":"Playing with sound":starting?"Starting clip…":"Paused · tap play"}</p>
       <div className="hp-meta">
         <h2 id="hp-hero-title">{clip.title}</h2>
         <div className="hp-meta-row">

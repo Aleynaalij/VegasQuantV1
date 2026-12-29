@@ -2,8 +2,8 @@
 // Needs a dev server with VQ_BURGUNDY_PREVIEW=1 and VQ_DESIGN_FIXTURES=1, and the synthetic stub.
 //  1. The real entry point (/): no greeting, no sport/Fear pill row and no headline carousel above
 //     Tonight's Board; with no approved clip there is no hero and the board leads; no Lays tab.
-//  2. /design-preview/home: the synthetic 16:9 clip starts muted and inline with captions showing,
-//     credits its show, pauses for good when paused, unmutes only on request, keeps the board
+//  2. /design-preview/home: the synthetic 16:9 clip starts according to device preference with captions showing,
+//     credits its show, pauses for good when paused, falls back on denial, keeps the board
 //     still; reduced motion means no autoplay; denied playback is explained; media that fails to
 //     load keeps its card with an honest note; long names truncate; members without a price read
 //     "No price yet"; the last row clears the fixed bottom nav; nothing overflows the page.
@@ -17,6 +17,8 @@ const webm = fixture("podcast-synthetic.webm");
 const vtt = fixture("podcast-synthetic.vtt");
 const secondWebm = fixture("podcast-playlist-second.webm");
 
+// One synthetic upcoming NBA game with long names, so the real Home has a board row to check.
+// Home reads tonight's NBA list in the browser, so the list request is answered here.
 // Real-route Board smoke uses a deliberately late, fixed Eastern clock on the current
 // local day. The old wall-clock +2h fixture crossed into tomorrow after 10 PM ET,
 // so a correct Tonight's Board could be empty. Exercise both sides of midnight instead.
@@ -54,9 +56,9 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, { media = "ok", denyPlay = false, holdPlay = false, role = "guest", motion = "reduce" } = {}) {
+async function open(width, path, { media = "ok", denyPlay = false, holdPlay = false, role = "guest", motion = "reduce", audioPref = "muted", denySound = false, delaySecond = 0, saveData = false, browserInstance = browser, observePlay = false } = {}) {
   const phone = width < 600;
-  const ctx = await browser.newContext({
+  const ctx = await browserInstance.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
     isMobile: phone,
     hasTouch: phone,
@@ -64,6 +66,33 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
   });
   if (role === "guest") await ctx.addInitScript(() => sessionStorage.setItem("vq-prompt-shown", "fixture"));
   else await ctx.addInitScript(signIn);
+  if(audioPref)await ctx.addInitScript(pref=>localStorage.setItem("vq-home-podcast-audio-v1",pref),audioPref);
+  if(saveData)await ctx.addInitScript(()=>Object.defineProperty(navigator,"connection",{configurable:true,value:{saveData:true}}));
+  if(observePlay)await ctx.addInitScript(()=>{
+    const nativePlay=HTMLMediaElement.prototype.play;
+    const attempts=[],gestures=[];
+    for(const type of ["pointerdown","mousedown","touchstart","keydown","click"]){
+      document.addEventListener(type,event=>{if(event.isTrusted)gestures.push(type)},true);
+    }
+    HTMLMediaElement.prototype.play=function(){
+      attempts.push({muted:this.muted,active:navigator.userActivation.hasBeenActive,
+        transient:navigator.userActivation.isActive,trustedGestures:[...gestures]});
+      return nativePlay.call(this);
+    };
+    // Observe entirely inside the page before any Playwright locator or evaluate can
+    // manufacture CDP activation. Console observation never simulates a gesture.
+    const poll=setInterval(()=>{
+      const status=document.querySelector(".hp-note")?.textContent??"";
+      if(attempts.length&&/Playing with sound|Tap speaker for sound|Browser blocked playback/.test(status)){
+        clearInterval(poll);
+        console.log("VQ_COLD_PODCAST "+JSON.stringify({attempts,status,pref:localStorage.getItem("vq-home-podcast-audio-v1"),trustedGestures:gestures}));
+      }
+    },50);
+  });
+  if(denySound)await ctx.addInitScript(()=>{
+    const nativePlay=HTMLMediaElement.prototype.play;window.__podcastPlayModes=[];
+    HTMLMediaElement.prototype.play=function(){window.__podcastPlayModes.push(this.muted);if(!this.muted&&window.__podcastPlayModes.filter(v=>!v).length===1)return Promise.reject(new DOMException("sound denied","NotAllowedError"));return nativePlay.call(this)};
+  });
   if (denyPlay)
     await ctx.addInitScript(() => {
       HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -78,7 +107,7 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
   await ctx.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("podcast-playlist-second.webm"))
-      return route.fulfill({ body: secondWebm, contentType:"video/webm" });
+      return delaySecond ? new Promise(resolve=>setTimeout(resolve,delaySecond)).then(()=>route.fulfill({body:secondWebm,contentType:"video/webm"})) : route.fulfill({ body: secondWebm, contentType:"video/webm" });
     if (url.pathname.endsWith("podcast-replacement.webm"))
       return route.fulfill({ body: webm, contentType: "video/webm" });
     if (url.pathname.endsWith("podcast-synthetic.webm"))
@@ -90,14 +119,17 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
     if (url.pathname === "/rest/v1/nba_games" && url.searchParams.has("tipoff") && !url.searchParams.has("slug"))
       return route.fulfill({ json: [nbaGame, nextDayGame] });
+
     if (url.origin === new URL(base).origin || url.hostname === "127.0.0.1") return route.continue();
     if (route.request().resourceType() === "image") external.push(url.hostname);
     return route.abort();
   });
   const page = await ctx.newPage();
+  const coldReport=observePlay?page.waitForEvent("console",{predicate:m=>m.text().startsWith("VQ_COLD_PODCAST "),timeout:60000}):null;
   if (path === "/") await page.clock.setFixedTime(new Date(boardClock));
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
+  const coldEvidence=coldReport?JSON.parse((await coldReport).text().slice("VQ_COLD_PODCAST ".length)):null;
   await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
   if (path === "/") {
     const search = page.getByRole("searchbox", { name: "Find a team" });
@@ -108,12 +140,13 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
     await search.fill("");
     await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
   }
+
   // Mike, Dec 28: Home is only the clip and Tonight's Board. Lines, streaks, The Dealer and goal
   // prices live on the sport desks; Let's Sweat left the header.
   const extra = await page.locator(".hr-lines, .hr-streaks, .hr-dealer, .hp-more, .h3-section:not(.hr-board *), .hl-section").evaluateAll((els) => els.map((e) => e.className));
   assert.deepEqual(extra, [], `${path} @${width}: Home is clip + board only`);
   assert.equal(await page.getByText(/Let.s Sweat/).count(), 0, `${path} @${width}: no Let's Sweat`);
-  return { ctx, page, external };
+  return { ctx, page, external, coldEvidence };
 }
 
 async function common(page, width, who) {
@@ -148,6 +181,25 @@ async function common(page, width, who) {
 }
 
 try {
+  // No autoplay-policy override and no click: native browser decision on a synthetic fixture
+  // (not an assertion of audible sound on real media or a physical device).
+  const nativeBrowser=await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH||process.env.PLAYWRIGHT_EXECUTABLE,
+    headless:true,args:["--no-sandbox","--disable-dev-shm-usage"],
+  });
+  try {
+    const {ctx,coldEvidence:actual}=await open(390,"/design-preview/home?fixture=audio-playlist",
+      {motion:"no-preference",audioPref:null,browserInstance:nativeBrowser,observePlay:true});
+    console.log("native first-play evidence:",JSON.stringify(actual));
+    assert.equal(actual.attempts[0].active,false,"first native play began without activation");
+    assert.equal(actual.attempts[0].transient,false);
+    assert.deepEqual(actual.trustedGestures,[]);
+    assert.equal(actual.pref,null);
+    const modes=actual.attempts.map(a=>a.muted);
+    assert.ok(JSON.stringify(modes)==="[false]"||JSON.stringify(modes)==="[false,true]",JSON.stringify(actual));
+    console.log("ok native default autoplay policy, zero user gesture:",JSON.stringify(actual));
+    await ctx.close();
+  } finally {await nativeBrowser.close();}
   for (const width of [390, 430, 1440]) {
     // 1. The real entry point, signed out, with no clip bound.
     {
@@ -288,17 +340,75 @@ try {
       await hero.getByRole("heading",{name:"Hazie Thoughts × High Codes · NFL"}).waitFor();
       await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && !v.paused && v.currentSrc.endsWith("podcast-playlist-second.webm") && v.currentTime>.1});
       assert.equal(await hero.locator("video").count(),1);
-      assert.equal(await hero.locator("video").evaluate(v=>v.muted && v.playsInline && v.duration<4.1),true);
+      assert.equal(await hero.locator("video").evaluate(v=>!v.muted && v.playsInline && v.duration<4.1),true,`${width}: explicit sound preference follows Next`);
       assert.match(await hero.locator(".hp-time").innerText(),/\/ 0:04$/);
       const prev=hero.getByRole("button",{name:"Previous clip, 2 of 2"});
       assert.equal(await prev.evaluate(e=>e===document.activeElement),true,`${width}: keyboard focus restored`);
       assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await hero.getByRole("button",{name:"Mute clip"}).click();
       await hero.getByRole("button",{name:"Pause clip"}).click();
       await prev.click();
       await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && v.readyState>=1 && v.currentSrc.endsWith("podcast-synthetic.webm")});
       assert.equal(await hero.locator("video").evaluate(v=>v.paused && v.muted && v.currentTime<.15),true,`${width}: explicit pause carries across clip switch`);
       assert.match(await hero.locator(".hp-time").innerText(),/0:00 \/ 0:08$/);
       assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await ctx.close();
+    }
+    // Default audible autoplay when policy allows; explicit mute persists across reload and switches.
+    {
+      const {ctx,page,coldEvidence}=await open(width,"/design-preview/home?fixture=audio-playlist",{motion:"no-preference",audioPref:null,delaySecond:1200,observePlay:true});
+      const hero=page.locator(".hp-hero");
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&!v.muted&&v.currentTime>.1});
+      assert.equal(await hero.getByText("Playing with sound",{exact:true}).count(),1);
+      assert.equal(coldEvidence.attempts[0].active,false,"fresh fixture starts without a user gesture");
+      assert.deepEqual(coldEvidence.trustedGestures,[]);
+      assert.deepEqual(coldEvidence.attempts.map(a=>a.muted),[false]);
+      assert.equal(coldEvidence.pref,null);
+      const geometry=()=>page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
+      const top=await geometry(),frame=await hero.locator(".hp-frame").boundingBox();
+      await hero.getByRole("button",{name:"Mute clip"}).click();
+      assert.equal(await page.evaluate(()=>localStorage.getItem("vq-home-podcast-audio-v1")),"muted");
+      await hero.getByRole("button",{name:"Next clip, 1 of 2"}).click();
+      await hero.getByText("Loading clip…",{exact:true}).waitFor();
+      assert.equal(await geometry(),top,`${width}: Board stays fixed during delayed metadata`);
+      const loadingFrame=await hero.locator(".hp-frame").boundingBox();
+      assert.equal(Math.round(loadingFrame.height),Math.round(frame.height));
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&v.muted&&v.currentSrc.endsWith("podcast-playlist-second.webm")});
+      assert.equal(await geometry(),top,`${width}: Board stays fixed after metadata`);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&v.muted});
+      await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"))});
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.paused);
+      await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"});document.dispatchEvent(new Event("visibilitychange"))});
+      await page.getByRole("button",{name:"Next clip, 1 of 2"}).click();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&v.readyState>=1&&v.currentSrc.endsWith("podcast-playlist-second.webm")});
+      assert.equal(await hero.locator("video").evaluate(v=>v.paused&&v.muted),true,`${width}: hidden-page pause stays paused after visibility and Next`);
+      await ctx.close();
+    }
+    // Browser policy denial tries sound once then muted, without persisting a mute choice.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home?fixture=audio-playlist",{motion:"no-preference",audioPref:null,denySound:true});
+      const hero=page.locator(".hp-hero");
+      await hero.getByText("Tap speaker for sound",{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.__podcastPlayModes),[false,true]);
+      assert.equal(await hero.locator("video").evaluate(v=>!v.paused&&v.muted),true);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("vq-home-podcast-audio-v1")),null);
+      const top=await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
+      await hero.getByRole("button",{name:"Unmute clip"}).click();
+      assert.equal(await hero.locator("video").evaluate(v=>!v.muted),true);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("vq-home-podcast-audio-v1")),"sound");
+      assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await ctx.close();
+    }
+    // Data saver blocks automatic playback even with default sound; explicit play remains available.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home",{motion:"no-preference",audioPref:null,saveData:true});
+      await page.getByRole("button",{name:"playlist fixture"}).click();
+      const hero=page.locator(".hp-hero");
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.readyState>=1);
+      assert.equal(await hero.locator("video").evaluate(v=>v.paused),true);
+      await hero.getByRole("button",{name:"Play clip",exact:true}).click();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&!v.muted});
       await ctx.close();
     }
     // User switch under reduced motion does not force playback.

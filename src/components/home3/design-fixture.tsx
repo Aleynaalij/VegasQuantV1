@@ -132,13 +132,15 @@ const LIVE = {
 
 export default function DesignHome({
   burgundyPreview = false,
+  initialPlaylist = false,
 }: {
   burgundyPreview?: boolean;
+  initialPlaylist?: boolean;
 }) {
   const [phase, setPhase] = useState<"pregame" | "live" | "final">("live");
   // Podcast hero states: no clip (the default until a real one is bound) or a synthetic test clip.
   // The synthetic media is served only by the UI smoke; elsewhere it fails to load and hides.
-  const [clipOn, setClipOn] = useState<boolean | "replacement" | "cobrand" | "playlist">(false);
+  const [clipOn, setClipOn] = useState<boolean | "replacement" | "cobrand" | "playlist">(initialPlaylist ? "playlist" : false);
   const rows: BoardRow[] = useMemo(() => {
     if (!burgundyPreview || phase === "live")
       return board(SCHEDULE, LIVE as never);
