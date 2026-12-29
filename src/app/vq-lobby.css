@@ -623,7 +623,7 @@ html body .vq-tonight-skybox a.vq-tonight-card {
    bottom tab bar, so the footer does not add its own; links sit in two short rows; legal text is
    one small block. Applies to Home only. */
 html[data-theme] body .screen-lobby main > footer.vq-footer {
-  margin-top: 14px;
+  margin-top: 6px;
   padding: 12px 0 8px;
 }
 html[data-theme] body .screen-lobby main > footer.vq-footer > p,
