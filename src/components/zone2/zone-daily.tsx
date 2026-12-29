@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, BarChart3, Brain, Check, Menu, Star, X } from "lucide-react";
 import TeamBadge from "@/components/team-badge";
 import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
+import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
 import { dailyDeskGroups, dailyPublicationPins, isDailyDeskShortcut } from "@/lib/zone-daily-desks";
 
@@ -183,10 +184,30 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
                 <ul>
                   {list.map((pin) => (
                     <li key={pin.href}>
-                      <Link prefetch={false} href={pin.href} onClick={() => dialog.current?.close()}>
-                        <b>{pin.label}</b>
-                        <small>{pin.detail}</small>
-                      </Link>
+                      {/* A card opens as a PDF in a new tab (Mike, Dec 29), not in the feed. */}
+                      {pin.pdf ? (
+                        <a
+                          href={pin.members ? pin.href : pin.pdf}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-pdf={pin.pdf}
+                          onClick={(e) => {
+                            if (pin.members && pin.pdf) {
+                              e.preventDefault();
+                              void openMemberPdf(pin.pdf, pin.href);
+                            }
+                            dialog.current?.close();
+                          }}
+                        >
+                          <b>{pin.label}</b>
+                          <small>{pin.detail}<span className="zd-pdf-tag">PDF</span></small>
+                        </a>
+                      ) : (
+                        <Link prefetch={false} href={pin.href} onClick={() => dialog.current?.close()}>
+                          <b>{pin.label}</b>
+                          <small>{pin.detail}</small>
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>

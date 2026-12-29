@@ -14,6 +14,9 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     "/api/nba/cheat-sheet": ["./src/assets/fonts/*.ttf"],
     "/api/nhl/cheat-sheet": ["./src/assets/fonts/*.ttf"],
+    "/api/zone/card-pdf/threes/[day]": ["./src/assets/fonts/*.ttf"],
+    "/api/zone/card-pdf/nhl/[id]": ["./src/assets/fonts/*.ttf"],
+    "/api/zone/card-pdf/sheet/[id]": ["./src/assets/fonts/*.ttf"],
   },
   async redirects() {
     return [
