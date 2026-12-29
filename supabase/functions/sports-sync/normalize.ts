@@ -133,8 +133,30 @@ const key = (s: string) =>
     .replace(/[^a-z0-9]/g, "");
 /** Soccer books write "Brighton and Hove Albion" where ESPN writes "Brighton & Hove Albion". */
 const loose = (s: string) => key(s.replace(/&|\band\b/gi, " "));
-const sameName = (a: string, b: string, sport: string) =>
-  key(a) === key(b) || (sport === "soccer" && loose(a) === loose(b));
+/**
+ * The Odds API abbreviates college names that ESPN spells out ("Florida St Seminoles", "Mt. St.
+ * Mary's", "Albany Great Danes"). Exact full names only: each alias is one book spelling, and
+ * a bare "St" is State only when it is not the first word (so "St. John's" is unchanged).
+ */
+const COLLEGE_ALIASES: Record<string, string> = {
+  "Albany Great Danes": "UAlbany Great Danes",
+  "Seattle Redhawks": "Seattle U Redhawks",
+  "LIU Sharks": "Long Island University Sharks",
+  "Miss Valley St Delta Devils": "Mississippi Valley State Delta Devils",
+  "Prairie View Panthers": "Prairie View A&M Panthers",
+  "New Orleans Privateers": "LSU New Orleans Privateers",
+  "Texas A&M-CC Islanders": "Texas A&M-Corpus Christi Islanders",
+};
+const college = (s: string) =>
+  key(
+    (COLLEGE_ALIASES[s.trim()] ?? s)
+      .replace(/^Mt\.?\s/i, "Mount ")
+      .replace(/(\S\s+)St(?![.\w])/g, "$1State"),
+  );
+export const sameName = (a: string, b: string, sport: string) =>
+  key(a) === key(b) ||
+  (sport === "soccer" && loose(a) === loose(b)) ||
+  (sport === "ncaab" && college(a) === college(b));
 /** Match names to the SAME pair and start, never fuzzy text. Short/team abbreviations are aliases. */
 export function gameForEvent(e: any, games: SportGame[]) {
   const matches = (t: SportGame["home"], name: string, sport: string) =>
