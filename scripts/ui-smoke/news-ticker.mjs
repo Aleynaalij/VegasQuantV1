@@ -72,6 +72,30 @@ try {
     assert.equal(await ticker.locator(".nt-pause").isVisible(), false);
     await page.close();
   }
+  // A short feed still fills the desktop strip: repeats until one set is at least as wide.
+  {
+    const { page } = await open(1440, { feed: rows.slice(2, 3) });
+    const ticker = page.locator(".news-ticker");
+    await ticker.waitFor();
+    await page.waitForTimeout(300);
+    const [setW, winW] = await ticker.evaluate((t) => [t.querySelector(".nt-set").scrollWidth, t.querySelector(".nt-window").clientWidth]);
+    assert.ok(setW >= winW, `short feed: set ${setW}px covers the ${winW}px strip`);
+    assert.equal(await ticker.locator(".nt-set:not([aria-hidden]) .nt-item:not([aria-hidden])").count(), 1, "short feed: the story is read once");
+    await page.close();
+  }
+  // A failed refresh after a good load hides the ticker, so withdrawn stories never linger.
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.clock.install();
+    let down = false;
+    await page.route("**/rest/v1/rpc/home_headlines", (r) => r.fulfill(down ? { status: 500, json: { message: "down" } } : { json: rows }));
+    await page.goto(base + "/design-preview/home", { waitUntil: "networkidle", timeout: 180000 });
+    await page.locator(".news-ticker").waitFor();
+    down = true;
+    await page.clock.runFor(5 * 60_000 + 1000);
+    await page.locator(".news-ticker").waitFor({ state: "detached", timeout: 15000 });
+    await page.close();
+  }
   for (const [label, opts] of [["empty feed", { feed: [] }], ["failed feed", { status: 500 }]]) {
     const { page, errors } = await open(390, opts);
     await page.waitForTimeout(800);

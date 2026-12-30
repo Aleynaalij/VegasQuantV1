@@ -24,16 +24,21 @@ export default function NewsTicker() {
   const [items, setItems] = useState<Headline[]>([]);
   const [paused, setPaused] = useState(false);
   const [duration, setDuration] = useState(0);
+  /** Passes of the stories in each set: enough that one set is at least as wide as the strip,
+   * so a short feed still loops without a gap. */
+  const [passes, setPasses] = useState(1);
   const set = useRef<HTMLDivElement>(null);
+  const win = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let live = true;
     const load = async () => {
       try {
         const r = await supabase.rpc("home_headlines");
-        if (!live || r.error) return;
-        setItems(parseHeadlines(r.data, 12));
+        if (!live) return;
+        // A failed refresh hides the ticker too, so a story withdrawn meanwhile never lingers.
+        setItems(r.error ? [] : parseHeadlines(r.data, 12));
       } catch {
-        // Nothing shown on failure.
+        if (live) setItems([]);
       }
     };
     void load();
@@ -43,19 +48,31 @@ export default function NewsTicker() {
       clearInterval(timer);
     };
   }, []);
+  useEffect(() => setPasses(1), [items]);
   // One loop scrolls exactly one set's width, so the pace is the same however long the set is.
   useEffect(() => {
-    const el = set.current;
-    if (!el) return;
-    const measure = () => setDuration(el.scrollWidth / PX_PER_SECOND);
+    const el = set.current,
+      view = win.current;
+    if (!el || !view) return;
+    const measure = () => {
+      const one = el.scrollWidth / passes;
+      if (one > 0 && view.clientWidth > 0) {
+        const need = Math.max(1, Math.ceil(view.clientWidth / one));
+        if (need !== passes) return setPasses(need);
+      }
+      setDuration(el.scrollWidth / PX_PER_SECOND);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    ro.observe(view);
     return () => ro.disconnect();
-  }, [items]);
+  }, [items, passes]);
   if (!items.length) return null;
+  // Only the first pass of the first set is read out and reachable by Tab; repeats are visual.
   const stories = (copy: boolean) =>
-    items.map((h) => {
+    Array.from({ length: passes }, (_, pass) => items.map((h) => ({ h, pass }))).flat().map(({ h, pass }) => {
+      const hidden = copy || pass > 0;
       const body = (
         <>
           <b>{tickerTag(h)}</b>
@@ -64,16 +81,17 @@ export default function NewsTicker() {
       );
       return h.link ? (
         <Link
-          key={h.id}
+          key={`${h.id}:${pass}`}
           className="nt-item"
           href={h.link}
           prefetch={false}
-          tabIndex={copy ? -1 : undefined}
+          tabIndex={hidden ? -1 : undefined}
+          aria-hidden={copy ? undefined : hidden || undefined}
         >
           {body}
         </Link>
       ) : (
-        <span key={h.id} className="nt-item">
+        <span key={`${h.id}:${pass}`} className="nt-item" aria-hidden={copy ? undefined : hidden || undefined}>
           {body}
         </span>
       );
@@ -83,7 +101,7 @@ export default function NewsTicker() {
       <span className="nt-label" aria-hidden="true">
         NEWS
       </span>
-      <div className="nt-window">
+      <div className="nt-window" ref={win}>
         <div
           className="nt-run"
           style={duration ? { animationDuration: `${duration.toFixed(1)}s` } : undefined}
