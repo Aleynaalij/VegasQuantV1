@@ -6,7 +6,9 @@ html[data-theme] body .shell.screen-lobby main .home3.hp .news-ticker {
   align-items: center;
   flex: none;
   height: 38px;
-  margin: 0 -8px 12px;
+  /* In line with the clip card below it: 8px from the screen edges on a phone, as in the mockup,
+     so the rounded corners show. */
+  margin: 4px 0 12px;
   overflow: hidden;
   box-sizing: border-box;
   border: 1px solid #4a3638;

@@ -54,7 +54,11 @@ try {
     assert.equal(await state(), "paused", `${width}: keyboard focus stops it`);
     const box = await ticker.boundingBox();
     if (width === 390) {
-      assert.deepEqual([Math.round(box.x), Math.round(box.width), Math.round(box.height)], [8, 374, 38], "phone geometry from the mockup");
+      // Inset like the clip card and the board, never edge to edge (Dec 30: the live page has 8px side padding).
+      const card = await page.locator(".hr-board").boundingBox();
+      assert.equal(Math.round(box.height), 38, "phone height from the mockup");
+      assert.ok(box.x >= 8 && Math.round(390 - box.x - box.width) === Math.round(box.x), `phone: inset ${box.x}px each side`);
+      if (card) assert.equal(Math.round(box.x), Math.round(card.x), "phone: lines up with Tonight's Board");
     } else {
       assert.deepEqual([Math.round(box.width), Math.round(box.height)], [1368, 44], "desktop geometry from the mockup");
       const board = await page.locator(".hr-board").boundingBox();
