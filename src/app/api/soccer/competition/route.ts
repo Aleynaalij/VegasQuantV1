@@ -1,6 +1,8 @@
 import { unstable_cache } from "next/cache";
 import { boundPrices } from "@/lib/competition-prices";
-import { requestUser } from "@/lib/billing-server";
+import { createClient } from "@supabase/supabase-js";
+import { supabaseUrl, publishableKey } from "@/lib/supabase";
+import { competitionResearchAccess } from "@/lib/competition-research-access";
 import {
   soccerLeague,
   soccerEventId,
@@ -46,19 +48,18 @@ export async function GET(req: Request) {
   )
     return reply(null, 400);
   try {
-    const viewer = await requestUser(req);
-    if (!viewer) return reply(null, 401);
-    const { data, error } = await viewer.db.rpc("sports_home", {
-      p_sport: "soccer",
-      p_days: 10,
+    const token = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    if (!token) return reply(null, 401);
+    const db = createClient(supabaseUrl, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
     });
-    if (
-      error ||
-      data?.access !== true ||
-      data.sport !== "soccer" ||
-      data.version !== 1
-    )
-      return reply(null, 403);
+    const access = await competitionResearchAccess(
+      token,
+      () => db.auth.getUser(token),
+      () => db.rpc("sports_home", { p_sport: "soccer", p_days: 10 }),
+    );
+    if (access !== 200) return reply(null, access);
     const g = (await day(league, date)).find(
       (x) =>
         x.provider_id === event &&
@@ -94,7 +95,7 @@ export async function GET(req: Request) {
       Promise.allSettled(
         historyBlocks(Date.parse(easternDay.format(now))).map(
           async ([a, b]) => {
-            const { data, error } = await viewer.db.rpc(
+            const { data, error } = await db.rpc(
               "competition_history_read",
               { l: league, a, b },
             );
@@ -108,7 +109,7 @@ export async function GET(req: Request) {
         ),
       ),
       summary().catch(() => null),
-      viewer.db.rpc("competition_prices", { l: league, ev: event }).then(
+      db.rpc("competition_prices", { l: league, ev: event }).then(
         ({ data }) => data,
         () => null,
       ),
