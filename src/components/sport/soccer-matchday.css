@@ -1194,3 +1194,42 @@ html[data-theme] body .sd2 .sd-add[aria-pressed="true"] {
   outline: 2px solid var(--sd-gold);
   outline-offset: 2px;
 }
+
+/* Member markets and expanded season records keep their real content inside phone-width cards.
+   Allow the flexible grid tracks and market descriptions to shrink/wrap, not the numeric price
+   or add button. No document-level overflow masking. */
+.sd2 .sd-props ul,
+.sd2 ul.sd-props {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.sd2 .sd-prop-body, .sd2 .sd-prop-head,
+.sd2 .sd-prop-name, .sd2 .sd-prop-price, .sd2 .sd-prop-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sd2 .sd-prop-price { white-space: normal; }
+.sd2 .sd-prop-price b { white-space: nowrap; }
+.sd2 .soccer-match {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.sd2 .soccer-match .soccer-lines,
+.sd2 .soccer-match .soccer-lines > div,
+.sd2 .soccer-match .soccer-props { min-width: 0; }
+.sd2 .soccer-match .soccer-lines dt { flex-wrap: wrap; }
+.sd2 .soccer-match .soccer-props summary > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-matchup { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .sd2 .sd-tiles, .sd2 .sd-chances, .sd2 .sd-book-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sd2 .sd-side, .sd2 .sd-tiles > div, .sd2 .sd-chances > span, .sd2 .sd-book-tiles > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

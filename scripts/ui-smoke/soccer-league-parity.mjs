@@ -172,7 +172,40 @@ try {
           await fixtureRow.locator(".soccer-total").getByText("Over 2.5",{exact:true}).waitFor();
           await p.locator(".sd-props").getByText("Synthetic "+league+" Scorer",{exact:false}).first().waitFor();
         }
-        assert.ok(await p.evaluate(()=>{const roots=[document.documentElement,document.body],prev=roots.map(x=>x.style.overflowX);roots.forEach(x=>x.style.overflowX="visible");const w=document.documentElement.scrollWidth;roots.forEach((x,i)=>x.style.overflowX=prev[i]);return w<=innerWidth+1;}),league+" @"+width+" overflow");
+        // Remove only the two document-level masks while measuring; intentional component rails
+        // may scroll internally, but no content may force the whole page wider than the viewport.
+        const measured=await p.evaluate(()=>{
+          const roots=[document.documentElement,document.body],prev=roots.map(x=>x.style.overflowX);
+          const initial={document:document.documentElement.scrollWidth,body:document.body.scrollWidth};
+          try{
+            roots.forEach(x=>x.style.overflowX="visible");
+            const viewport=innerWidth,documentWidth=document.documentElement.scrollWidth,bodyWidth=document.body.scrollWidth;
+            const describe=el=>{
+              const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+              return {tag:el.tagName,class:typeof el.className==="string"?el.className.slice(0,140):"",
+                x:Math.round(box.left*10)/10,right:Math.round(box.right*10)/10,width:Math.round(box.width*10)/10,
+                scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,position:style.position,
+                minWidth:style.minWidth,whiteSpace:style.whiteSpace};
+            };
+            const offenders=documentWidth>viewport+1 ? [...document.body.querySelectorAll("*")].filter(el=>{
+              const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+              if(!box.width||!box.height||style.visibility==="hidden"||style.display==="none")return false;
+              const extendsPage=box.right>viewport+1 || box.left< -1 ||
+                (style.overflowX==="visible" && el.scrollWidth>el.clientWidth+1 && box.left+el.scrollWidth>viewport+1);
+              if(!extendsPage)return false;
+              // A child inside a horizontally contained rail is expected to extend beyond its rail.
+              for(let a=el.parentElement;a&&a!==document.body;a=a.parentElement){
+                const r=a.getBoundingClientRect();
+                if(/^(auto|scroll|hidden|clip)$/.test(getComputedStyle(a).overflowX) &&
+                    r.left>=-1 && r.right<=viewport+1)return false;
+              }
+              return true;
+            }).map(el=>({element:describe(el),parent:el.parentElement?describe(el.parentElement):null})).sort((a,b)=>
+              Math.max(b.element.right,b.element.x+b.element.scrollWidth)-Math.max(a.element.right,a.element.x+a.element.scrollWidth)).slice(0,25):[];
+            return {viewport,visualViewport:visualViewport?.width,clientWidth:document.documentElement.clientWidth,documentWidth,bodyWidth,initial,offenders};
+          }finally{roots.forEach((x,i)=>x.style.overflowX=prev[i]);}
+        });
+        assert.ok(measured.documentWidth<=measured.viewport+1,league+" @"+width+" overflow: "+JSON.stringify(measured));
         assert.deepEqual(errors,[]);
       }
       console.log("ok synthetic member: "+leagues.length+" competitions @"+width);
