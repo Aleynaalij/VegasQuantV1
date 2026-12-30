@@ -62,8 +62,10 @@ const as = async (uid, sql, params = [], role = "authenticated") => {
 const cards = (uid) => as(uid, "select public.zone_daily_cards() c").then((r) => r[0].c);
 const vote = (uid, poll, opt) => as(uid, "select public.zone_poll_vote($1,$2) r", [poll, opt]).then((r) => r[0].r);
 const { rows: [clock] } = await db.query(`select
- least(now() + interval '3 hours', ((now() at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York' - interval '1 minute') kick,
- least(now() + interval '3 hours', ((now() at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York' - interval '1 minute') > now() + interval '31 minutes' ok`);
+ date_trunc('minute', least(now() + interval '3 hours', ((now() at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York' - interval '1 minute')) kick,
+ date_trunc('minute', least(now() + interval '3 hours', ((now() at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York' - interval '1 minute')) > now() + interval '31 minutes' ok`);
+// Kickoffs are whole minutes, as ESPN publishes them: now() + 3 hours alone carries seconds, which the
+// kickoff check (rightly) rejects, so the test only passed in the 3 hours before Eastern midnight.
 if (!clock.ok) { console.log("skip: within 31 minutes of Eastern midnight"); process.exit(0); }
 const G = "00000000-0000-4000-8000-300000000001";
 // Our schedule says WSH @ LAR (ESPN codes); nflverse files them as WAS and LA.
