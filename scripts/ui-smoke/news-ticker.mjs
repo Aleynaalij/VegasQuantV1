@@ -28,7 +28,7 @@ try {
     const { page, errors } = await open(width);
     const ticker = page.locator(".news-ticker");
     await ticker.waitFor();
-    const live = ticker.locator(".nt-set:not([aria-hidden]) .nt-item");
+    const live = ticker.locator(".nt-set:not([aria-hidden]) .nt-item:not([aria-hidden])");
     assert.equal(await live.count(), 4, `${width}: every approved story once`);
     assert.equal(await live.first().locator("b").innerText(), "NBA", `${width}: sport tag`);
     assert.match(await live.first().innerText(), /Fixture Falcons trade for a synthetic star guard$/);
@@ -38,16 +38,17 @@ try {
     assert.match(await live.nth(3).innerText(), /Test Hawks at Mock Owls$/);
     assert.doesNotMatch(await live.nth(3).innerText(), /Big matchup/);
     // The loop's copy is hidden from screen readers and skipped by Tab.
-    assert.equal(await ticker.locator('.nt-set[aria-hidden="true"] a[tabindex="-1"]').count(), 4);
+    // (A wide strip repeats the stories to fill it, so the copy holds 4 per pass.)
+    const copies = await ticker.locator('.nt-set[aria-hidden="true"] a[tabindex="-1"]').count();
+    assert.ok(copies >= 4 && copies % 4 === 0, `${width}: hidden copy holds whole passes (${copies})`);
     const run = ticker.locator(".nt-run");
     const state = () => run.evaluate((e) => getComputedStyle(e).animationPlayState);
     assert.equal(await run.evaluate((e) => getComputedStyle(e).animationName), "nt-marquee");
     assert.equal(await state(), "running");
-    await ticker.getByRole("button", { name: "Pause news ticker" }).click();
-    assert.equal(await state(), "paused", `${width}: pause button stops it`);
-    await ticker.getByRole("button", { name: "Play news ticker" }).click();
-    // Focus and hover also hold it, so move both away before checking it runs again.
-    await page.evaluate(() => document.activeElement?.blur());
+    // Mike, Dec 30: no pause button; hover and focus hold it.
+    assert.equal(await ticker.locator("button").count(), 0, `${width}: no pause button`);
+    await ticker.hover();
+    assert.equal(await state(), "paused", `${width}: hover stops it`);
     await page.mouse.move(0, 0);
     assert.equal(await state(), "running");
     await live.first().focus();
@@ -56,11 +57,11 @@ try {
     if (width === 390) {
       // Inset like the clip card and the board, never edge to edge (Dec 30: the live page has 8px side padding).
       const card = await page.locator(".hr-board").boundingBox();
-      assert.equal(Math.round(box.height), 38, "phone height from the mockup");
+      assert.equal(Math.round(box.height), 28, "phone: compact (Mike, Dec 30)");
       assert.ok(box.x >= 8 && Math.round(390 - box.x - box.width) === Math.round(box.x), `phone: inset ${box.x}px each side`);
       if (card) assert.equal(Math.round(box.x), Math.round(card.x), "phone: lines up with Tonight's Board");
     } else {
-      assert.deepEqual([Math.round(box.width), Math.round(box.height)], [1368, 44], "desktop geometry from the mockup");
+      assert.deepEqual([Math.round(box.width), Math.round(box.height)], [1368, 32], "desktop: full width, compact");
       const board = await page.locator(".hr-board").boundingBox();
       assert.ok(board.y >= box.y + box.height, "desktop: the ticker spans above Tonight's Board");
     }
@@ -73,7 +74,6 @@ try {
     const ticker = page.locator(".news-ticker");
     await ticker.waitFor();
     assert.equal(await ticker.locator(".nt-run").evaluate((e) => getComputedStyle(e).animationName), "none", "reduced motion: still");
-    assert.equal(await ticker.locator(".nt-pause").isVisible(), false);
     await page.close();
   }
   // A short feed still fills the desktop strip: repeats until one set is at least as wide.
@@ -107,7 +107,7 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log("News ticker: approved stories only, tags and in-app links, seamless loop, pause on button/hover/focus, reduced motion, mockup geometry, hidden when empty or down; phone and desktop pass.");
+  console.log("News ticker: approved stories only, tags and in-app links, seamless loop, pause on hover/focus, no pause button, reduced motion, mockup geometry, hidden when empty or down; phone and desktop pass.");
 } finally {
   await browser.close();
 }
