@@ -252,6 +252,7 @@ html body .shell main#main-content .boxing-desk .bx {
   .bx-more summary { cursor: pointer; color: var(--bx-muted); font-size: 9.5px; }
   .bx-more[open] { display: grid; gap: 12px; }
   .bx-feature > :is(.members-only, .ufc-note) { margin: 0 10px; }
+  .bx-feature > .ufc-note { padding: 6px 10px; font-size: 11px; }
 
   /* Schedule & odds. */
   .bx-slate { border: 1px solid var(--bx-line); border-radius: 12px; background: var(--bx-card); overflow: hidden; }

@@ -619,7 +619,8 @@ function Featured({
             <Laurel />
           </span>
           <p>
-            {when.toLocaleString("en-US", { weekday: "long", timeZone: "America/New_York" })} · {clock.format(when)} ET
+            {/* Always a calendar date: the featured fight is not repeated in the schedule rows. */}
+            {when.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" })} · {clock.format(when)} ET
             {division ? <span className="bx-vs-div"> · {division}</span> : null}
           </p>
         </div>
@@ -632,6 +633,8 @@ function Featured({
         <p className="ufc-note desk-loading" role="status">
           Checking fight prices…
         </p>
+      ) : lines === "error" ? (
+        <LinesNote state={lines} />
       ) : lines === "ready" ? (
         <>
           <div className="bx-read" aria-label="The read">
