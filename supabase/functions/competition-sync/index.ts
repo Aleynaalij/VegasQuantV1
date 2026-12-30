@@ -8,6 +8,7 @@ import {
 } from "../sports-sync/cadence.ts";
 import { COMPETITION_CAP, competitionLinesDue, linesCache } from "./cadence.ts";
 import { identity, snapshots } from "./markets.ts";
+import { competitionQuoteAudit } from "./quote-audit.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
   BOOKMAKERS,
@@ -142,6 +143,10 @@ async function fetchAndWrite(
     const prices = snapshots(l, g, found[0] ?? { ...e, bookmakers: [] }, r.source, markets.split(","), Date.now());
     await rpc("competition_prices_write", { l, fixture: g, external_id: e.id, kind, prices });
     n += prices.reduce((m, p) => m + p.outcomes.length, 0);
+    // Existing scheduled request only; normalizer remains unchanged. Store no raw receipt or secrets.
+    console.info(JSON.stringify({ type: "competition_quote_audit_v1", league: l, event: g.provider_id,
+      responseSha256: r.source.sha256, observedAt: r.source.retrieved_at,
+      markets: competitionQuoteAudit(found[0] ?? null, prices, markets.split(",")) }));
   }
   return n;
 }
