@@ -62,6 +62,7 @@ import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import PodcastHero, { type PodcastClip } from "./podcast-hero";
+import NewsTicker from "./news-ticker";
 import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
 import "./home3.css";
 import "./home-redesign.css";
@@ -1830,6 +1831,7 @@ export function Home3View({
     return (
       <div className="h3-layout hp-layout">
         <div className="home3 hr hp">
+          <NewsTicker />
           <PodcastHero clip={clip} clips={clips} />
           <div className="hr-board">
             <Board

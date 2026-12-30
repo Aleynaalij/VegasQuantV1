@@ -144,3 +144,9 @@ function trimLead(headline: string | null, kind: HeadlineKind | null) {
   const out = lead ? headline.replace(lead, "") : headline;
   return out ? out.charAt(0).toUpperCase() + out.slice(1) : out;
 }
+
+/** The news ticker's short tag before each story, as in the mockup (NBA, NFL, NHL, SOCCER...). */
+export function tickerTag(h: Pick<Headline, "sport" | "label">) {
+  if (h.label === "UFC" || h.label === "Boxing") return h.label.toUpperCase();
+  return h.sport === "other" ? "SPORTS" : h.sport.toUpperCase();
+}
