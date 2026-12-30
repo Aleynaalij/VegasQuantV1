@@ -171,6 +171,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/zone-nfl-polls": false,
       "claude/home-board-only": false,
+      "claude/lotd-always": false,
       "claude/zone-mid-width": false,
       "claude/zone-quantum": false,
       "claude/home-header-live-feed": false,

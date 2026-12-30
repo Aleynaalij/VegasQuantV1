@@ -2,17 +2,28 @@ import { requestUser } from "@/lib/billing-server";
 import { bestReviewedLine, lineOfDayFromReviewedSelection, parseLineReviewPackets } from "@/lib/zone-line-of-day-publication.mjs";
 
 import { nbaEditorialLine, parseNBAPropPacket } from "@/lib/zone-line-of-day-nba-prop.mjs";
+import { publishedLineOfDay } from "@/lib/zone-line-of-day-published.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const reply = (line: unknown, status = 200) =>
+const respond = (line: unknown, status = 200) =>
   Response.json({ line }, { status, headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
 
 /** Member-only exact read; never writes, calls a provider or publishes. */
 export async function GET(req: Request) {
+  // Fallback for every "no reviewed line" answer: today's latest published editorial pick,
+  // shown until midnight ET. Read in parallel with the member checks; used only after they pass.
+  let published: PromiseLike<unknown[] | null> = Promise.resolve(null);
+  const reply = async (line: unknown, status = 200) =>
+    respond(line ?? (status === 200 ? publishedLineOfDay(await published, Date.now()) : null), status);
   try {
     const auth = await requestUser(req);
     if (!auth) return reply(null, 401);
+    published = auth.db.from("nba_editorial_picks")
+      .select("id,game_id,player,market,direction,line,odds,book,rationale,published_at,supersedes_id,game:nba_games!inner(id,provider_id,away_team,home_team,tipoff,status)")
+      .gte("published_at", new Date(Date.now() - 36 * 3600000).toISOString())
+      .order("published_at", { ascending: false }).limit(25)
+      .then(r => (r.error ? null : (r.data as unknown[])), () => null);
     const [access, age] = await Promise.all([
       auth.db.rpc("membership_status"), auth.db.rpc("age_verification_status"),
     ]);
