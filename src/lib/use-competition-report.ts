@@ -9,8 +9,9 @@ import { easternDay, type Competition } from "./soccer-competitions";
 import type { SportGame } from "./sport-contract";
 import type { SoccerMatchPage } from "./soccer-match";
 
+import { competitionReportKey, exactCompetitionReport, exactCompetitionMatch, createCompetitionReportReadGate, refreshingCompetitionReportStatus } from "./competition-report-identity";
+
 export type CompetitionDeskReport = CompetitionReport & { match?: SoccerMatchPage | null };
-import { competitionReportKey, exactCompetitionReport, exactCompetitionMatch, createCompetitionReportReadGate } from "./competition-report-identity";
 export type CompetitionReportState = "idle" | "loading" | "ready" | "locked" | "error";
 
 export function useCompetitionReport(league: Competition) {
@@ -43,7 +44,7 @@ export function useCompetitionReport(league: Competition) {
     const setState = (state: CompetitionReportState) => setStatus({ key, state });
     async function load() {
       const { request: c, current } = gate.begin();
-      setState("loading");
+      setStatus((previous) => refreshingCompetitionReportStatus(previous, key));
       try {
         const token = (await supabase.auth.getSession()).data.session
           ?.access_token;
