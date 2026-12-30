@@ -1727,7 +1727,7 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
-            {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, Trivia, This or That, the
+            {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, This or That, Trivia (poll first, Mike Dec 30), the
                 composer, then the community discussion (no categories or filters). Daily Cards moved into the header sheet, so
                 the inline pinned-research strip is not repeated here. Each daily card renders
                 server state only. The live Line of the Day uses only an independently reviewed,
@@ -1735,17 +1735,17 @@ zoneSports.length > 1 ? (
             {zone2 && (
               <div className="zd-daily">
                 {fixtureDaily ? <BetOfDayCard pick={fixtureDaily.pick} /> : <ResearchSpotlightCard spotlight={spotlight} uid={combinedViewer ? null : dailyUid} />}
-                <TriviaCard
-                  key={`trivia:${daily.scope ?? "fixture-or-guest"}`}
-                  trivia={fixtureDaily ? fixtureDaily.trivia : daily.value.trivia}
-                  now={daily.now}
-                  onAnswer={fixtureDaily || !daily.scope ? undefined : daily.answer}
-                />
                 <ThisOrThatCard
                   key={`poll:${daily.scope ?? "fixture-or-guest"}`}
                   poll={fixtureDaily ? fixtureDaily.poll : daily.value.poll}
                   now={daily.now}
                   onVote={fixtureDaily || !daily.scope ? undefined : daily.vote}
+                />
+                <TriviaCard
+                  key={`trivia:${daily.scope ?? "fixture-or-guest"}`}
+                  trivia={fixtureDaily ? fixtureDaily.trivia : daily.value.trivia}
+                  now={daily.now}
+                  onAnswer={fixtureDaily || !daily.scope ? undefined : daily.answer}
                 />
               </div>
             )}
