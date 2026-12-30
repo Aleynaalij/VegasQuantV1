@@ -104,7 +104,7 @@ test("PASS (null) when nothing qualifies: not the Dealer, yesterday, started, st
   assert.equal(betOfTheDay([a.post], "dealer", [], now), null);
 });
 
-test("live Zone renders a side only from qualified server line; a synthetic owner preview is separate", () => {
+test("live Zone renders a side only from qualified server line; never a synthetic preview", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /betOfTheDay\(/);
   assert.match(source, /researchSpotlight\(dailyUid, publisher, spotlightRead\)/);
@@ -117,9 +117,10 @@ test("live Zone renders a side only from qualified server line; a synthetic owne
   assert.match(card, /const readPath="\/api\/zone\/line-of-day"/);
   assert.match(card, /Authorization:"Bearer "\+token/);
   assert.match(card, /candidate=parseQualifiedLine\(body\.line\);verifiedNull=body\.line===null/);
-  assert.match(card, /\{candidate\?<\>[\s\S]*className="zd-price"[\s\S]*<GamblyLink[\s\S]*showKalshi=\{false\}[\s\S]*beforeOpen=\{recheck\} allowTransfer=\{current\}[\s\S]*<\/>\s*:\s*<\>[\s\S]*Today’s line is being reviewed\./);
+  assert.match(card, /\{candidate\?<\>[\s\S]*className="zd-price"[\s\S]*<GamblyLink[\s\S]*showKalshi=\{false\}[\s\S]*beforeOpen=\{recheck\} allowTransfer=\{current\}[\s\S]*<\/>\s*:!uid\|\|settled===uid\?<\>[\s\S]*No line published yet today\.[\s\S]*Loading today’s line…/);
+  // Mike, Dec 30: no fictional demo pick in production; a published pick fills the card instead.
+  assert.doesNotMatch(card, /OwnerLineDemo|being reviewed/);
   assert.doesNotMatch(card, /Open matchup|Add leg|betOfTheDay\(|entry\.label|spotlight\?\.publication/);
-  assert.match(card, /return !candidate&&uid&&line\?\.uid===uid&&line\.line===null \? <OwnerLineDemo/);
   assert.match(card, /publish\(candidate,verifiedNull\)/);
 });
 
