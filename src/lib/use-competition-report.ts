@@ -22,9 +22,9 @@ export function useCompetitionReport(league: Competition) {
   const show = useCallback(
     (g: SportGame) =>
       setShown((p) =>
-        p?.id === g.id && p.start_time === g.start_time ? p : g,
+        p && competitionReportKey(league, p) === competitionReportKey(league, g) ? p : g,
       ),
-    [],
+    [league],
   );
   useEffect(() => {
     setReports([]);
