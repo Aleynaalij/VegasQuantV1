@@ -26,3 +26,14 @@ test("empty upstream, missing event/book/market and normalizer rejection are dis
   assert.equal(suspended.providerMarketAt,"2026-12-30T14:00:00.000Z");
   assert.equal(JSON.stringify(suspended).includes("Synthetic Player"),false);
 });
+
+import { competitionAuditEnabled } from "../supabase/functions/competition-sync/quote-audit";
+test("diagnostics fail closed unless explicitly enabled for a bounded UTC window",()=>{
+  const now=Date.parse("2026-12-30T14:00:00Z");
+  assert.equal(competitionAuditEnabled(undefined,now),false);
+  assert.equal(competitionAuditEnabled("true",now),false);
+  assert.equal(competitionAuditEnabled("2026-12-30T14:00:00Z",now),false);
+  assert.equal(competitionAuditEnabled("2026-12-31T14:00:01Z",now),false);
+  assert.equal(competitionAuditEnabled("2026-12-30T15:00:00Z",now),true);
+  assert.equal(competitionAuditEnabled("2026-12-30T15:00:00Z",now+3600000),false);
+});
