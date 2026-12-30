@@ -1,5 +1,6 @@
-// Home headlines. The podcast-first Home (Mike/Elo, Dec 28) archived the headline carousel: Home
-// neither shows nor reads headlines, whether approved ones exist, there are none or the read fails.
+// Home headlines. The podcast-first Home (Mike/Elo, Dec 28) archived the headline carousel; since
+// Dec 29 approved headlines show only in the NEWS ticker, which hides when there are none or the
+// read fails.
 // The headline records and the admin queue are unchanged: the queue still edits and approves a
 // draft. Needs stub.mjs on :54321 and the app (VQ_GLASS_HOME=1) on UI_SMOKE_URL.
 import assert from "node:assert/strict";
@@ -123,7 +124,10 @@ try {
       await p.waitForTimeout(300);
       for (const gone of ["section.hh", ".hh-card", "nav.h3-sports", ".h3-headliner", ".h3-hello"])
         assert.equal(await p.locator(gone).count(), 0, `${mode}: ${gone} archived from Home`);
-      assert.equal(reads, 0, `${mode}: Home no longer reads headlines`);
+      // Mike, Dec 29: the NEWS ticker is Home's one read of the approved feed. It shows only when
+      // approved stories exist and hides when there are none or the read fails.
+      assert.equal(reads, 1, `${mode}: Home reads approved headlines once, for the ticker`);
+      assert.equal(await p.locator(".news-ticker").count(), mode === "approved" ? 1 : 0, `${mode}: ticker only with approved stories`);
       if (shots) await p.screenshot({ path: `${shots}/home-headlines-${width}-${mode}.png` });
       assert.equal(await overflow(p), false);
       assert.deepEqual(errors, []);
