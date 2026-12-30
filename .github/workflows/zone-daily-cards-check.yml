@@ -16,7 +16,7 @@ on:
       - 'supabase/migrations/20261229011054_zone_nfl_this_or_that.sql'
       - 'supabase/migrations/20261229011757_zone_nfl_uncertain_schedule.sql'
       - 'supabase/migrations/20261229012144_zone_nfl_playoff_weeks.sql'
-      - 'supabase/migrations/20261229030000_zone_nfl_evidence_integrity.sql'
+      - 'supabase/migrations/20261230191330_zone_nfl_evidence_integrity.sql'
       - 'src/lib/zone-nfl-stats.ts'
       - 'tests/zone-nfl-stats.test.ts'
       - 'tests/sql/zone-nfl-polls.mjs'

@@ -42,7 +42,7 @@ create table public.feed_runs(id uuid primary key default gen_random_uuid(), pro
 // Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
 await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);
-for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql", "20261229011757_zone_nfl_uncertain_schedule.sql", "20261229012144_zone_nfl_playoff_weeks.sql", "20261229030000_zone_nfl_evidence_integrity.sql"])
+for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql", "20261229011757_zone_nfl_uncertain_schedule.sql", "20261229012144_zone_nfl_playoff_weeks.sql", "20261230191330_zone_nfl_evidence_integrity.sql"])
   await db.exec(fs.readFileSync(`supabase/migrations/${f}`, "utf8"));
 assert.deepEqual((await db.query("select name, schedule from cron.jobs order by name")).rows,
   [{ name: "zone-nfl-stats", schedule: "23 11 * * *" }, { name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
