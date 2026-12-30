@@ -8,7 +8,7 @@
  * count is left off rather than guessed.
  */
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import { boxingBoard, type BoxingBout } from "@/lib/use-boxing";
@@ -29,19 +29,56 @@ const mmss = (ms: number) => {
 };
 
 /** "LIVE FEED // 00:32": time since the live scores were last read. Hidden until one was. */
+/** Does the pill collide with the wordmark, the header actions or (desktop) the header tabs? */
+function pillCollides(pill: HTMLElement) {
+  const bar = pill.closest(".topbar");
+  if (!bar) return false;
+  const p = pill.getBoundingClientRect();
+  if (!p.width) return false;
+  const brand = bar.querySelector<HTMLElement>(".mobile-brand");
+  // The wordmark's text can spill past its shrunken box, so measure what it actually draws.
+  const brandRight = brand ? brand.getBoundingClientRect().left + brand.scrollWidth : -Infinity;
+  if (p.left < brandRight + 6) return true;
+  const barBox = bar.getBoundingClientRect();
+  const blockers = [bar.querySelector(".top-actions"), ...document.querySelectorAll(".mobile-nav > a")];
+  return blockers.some((el) => {
+    const r = el?.getBoundingClientRect();
+    return !!r && r.width > 0 && r.top < barBox.bottom && r.bottom > barBox.top && r.left < p.right + 6 && r.right > p.left - 6;
+  });
+}
+
 export function LiveFeedPill({ readAt }: { readAt: number | null }) {
   const [now, setNow] = useState(() => Date.now());
+  // 0: "LIVE FEED // 00:34"; 1: the dot and the time; 2: hidden. The header's signed-in actions
+  // (bell, avatar) leave less room than the guest's Login link, so the pill steps down to fit.
+  const [fit, setFit] = useState<0 | 1 | 2>(0);
+  const pill = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  useEffect(() => {
+    let width = innerWidth;
+    const onResize = () => {
+      if (innerWidth !== width) {
+        width = innerWidth;
+        setFit(0);
+      }
+    };
+    addEventListener("resize", onResize);
+    return () => removeEventListener("resize", onResize);
+  }, []);
+  useLayoutEffect(() => {
+    if (fit < 2 && pill.current && pillCollides(pill.current)) setFit((f) => (f < 2 ? ((f + 1) as 1 | 2) : f));
+  });
   if (readAt == null || !Number.isFinite(readAt)) return null;
   const age = mmss(now - readAt);
   return (
     <HeaderSlot id="vq-feed-slot">
-      <span className="vq-live-feed" role="img" aria-label={`Live scores read ${age} ago`}>
+      <span ref={pill} className="vq-live-feed" data-fit={fit} role="img" aria-label={`Live scores read ${age} ago`}>
         <i aria-hidden="true" />
-        LIVE FEED // {age}
+        <span className="vq-live-feed-label">LIVE FEED //</span>
+        {age}
       </span>
     </HeaderSlot>
   );
