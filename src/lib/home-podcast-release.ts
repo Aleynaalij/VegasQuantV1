@@ -5,8 +5,9 @@ import type { PodcastClip } from "@/components/home3/podcast-hero";
  * The owner may enable the exact two-clip playlist; expiry is a display guard, not storage revocation. */
 type Env = Readonly<Record<string, string | undefined>>;
 const clips = {
-  nba: { durationSec: 26.8, title: "Hazie Thoughts × High Codes · NBA", burnedInCaptions: true },
-  nfl: { durationSec: 18, title: "Hazie Thoughts × High Codes · NFL", burnedInCaptions: false },
+  // Headlines are the titles burned into each released clip's own frame.
+  nba: { durationSec: 26.8, title: "Hazie Thoughts × High Codes · NBA", burnedInCaptions: true, headline: "Appreciate This Era", league: "NBA" },
+  nfl: { durationSec: 18, title: "Hazie Thoughts × High Codes · NFL", burnedInCaptions: false, headline: "Do You Believe in Buffalo?", league: "NFL" },
 } as const;
 const ASSET_BASE = "https://uowearboulykfcwnuirn.supabase.co/storage/v1/object/public/vq-podcast/";
 const filenames = {

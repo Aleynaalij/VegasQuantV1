@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { playPodcast, readPodcastAudioPreference, rememberPodcastAudioPreference, type PodcastAudioPreference } from "@/lib/home-podcast-audio";
-import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, Star, Volume2, VolumeX } from "lucide-react";
 
 /**
  * Approved featured clips in a 16:9 player. Prefer sound unless the user explicitly muted;
@@ -27,6 +27,10 @@ export type PodcastClip = {
   episodeHref: string;
   /** Short episode label from approved metadata (e.g. its date), shown only when present. */
   episodeLabel?: string;
+  /** The title burned into the released clip's own frame (e.g. "Appreciate This Era"). */
+  headline?: string;
+  /** The league the clip is about, for the broadcast eyebrow (e.g. "NBA"). */
+  league?: string;
 };
 
 const clock = (s: number) => {
@@ -72,9 +76,9 @@ function PodcastPlaylist({ clips }: { clips: readonly PodcastClip[] }) {
   const current = clips[index];
   return <PodcastPlayer key={current.src+":"+retryEpoch} clip={current}
     allowAutoplay={!paused} onPlaybackIntent={setPaused} getPreference={getPreference} setPreference={setPreference} onRetry={()=>setRetryEpoch(n=>n+1)}
-    switcher={clips.length === 2 ? { index, onSwitch:switchClip, button } : undefined} />;
+    switcher={clips.length === 2 ? { index, onSwitch:switchClip, button, clips } : undefined} />;
 }
-type Switcher = { index: number; onSwitch: () => void; button: RefObject<HTMLButtonElement | null> };
+type Switcher = { index: number; onSwitch: () => void; button: RefObject<HTMLButtonElement | null>; clips: readonly PodcastClip[] };
 function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher, getPreference, setPreference, onRetry }: {
   clip: PodcastClip; allowAutoplay: boolean; onPlaybackIntent: (paused: boolean) => void; switcher?: Switcher;
   getPreference:()=>PodcastAudioPreference; setPreference:(value:PodcastAudioPreference)=>void; onRetry:()=>void;
@@ -184,7 +188,22 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher, getPre
     clip.episodeLabel].filter(Boolean).join(" · ");
   return (
     <section className="hp-hero" aria-labelledby="hp-hero-title" data-failed={failed || undefined}>
-      <div className="hp-frame">
+      {/* Quantum Terminal frame (Mike, Dec 30): corner brackets, drawn only. */}
+      <i className="hp-trim hp-trim-a" aria-hidden="true" />
+      <i className="hp-trim hp-trim-b" aria-hidden="true" />
+      <header className="hp-broadcast">
+        <p className="hp-eyebrow">
+          VQ // {(clip.creatorName ?? clip.show).toUpperCase()}
+          {clip.league ? <span> · {clip.league} / PODCAST CLIP</span> : null}
+        </p>
+        <span className="hp-featured">
+          <Star size={12} aria-hidden="true" fill="currentColor" /> Featured broadcast
+        </span>
+        {clip.headline ? <p className="hp-headline">{clip.headline}</p> : null}
+      </header>
+      {/* Co-branded renders print their title and footer in the frame: crop to the speakers and captions.
+          The crop stays on a media failure so the card never changes height under the reader. */}
+      <div className="hp-frame" data-crop={clip.burnedInCaptions ? true : undefined}>
         {failed ? (
           // An approved clip that will not load keeps its card, so the board never jumps.
           <div className="hp-fallback" role="status">
@@ -262,8 +281,9 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher, getPre
             />
           </div>
           <span className="hp-time">{clock(time)} / {clock(length)}</span>
+          {/* Info states stay quiet on phones; anything the member must act on always shows. */}
+          <p className="hp-note" role="status" data-act={failed||blocked||(soundBlocked&&muted)||!ready?true:undefined}>{failed?"Clip unavailable · retry":!ready?"Loading clip…":blocked?"Browser blocked playback · tap play":soundBlocked&&muted?"Tap speaker for sound":playing?muted?"Playing muted":"Playing with sound":starting?"Starting clip…":"Paused · tap play"}</p>
       </div>
-      <p className="hp-note" role="status">{failed?"Clip unavailable · retry":!ready?"Loading clip…":blocked?"Browser blocked playback · tap play":soundBlocked&&muted?"Tap speaker for sound":playing?muted?"Playing muted":"Playing with sound":starting?"Starting clip…":"Paused · tap play"}</p>
       <div className="hp-meta">
         <h2 id="hp-hero-title">{clip.title}</h2>
         <div className="hp-meta-row">
@@ -278,6 +298,22 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher, getPre
           </a>
         </div>
       </div>
+      {switcher && (
+        // Desktop playlist (Mike, Dec 30): the approved clips only, never placeholders.
+        <ol className="hp-playlist" aria-label="Clips">
+          {switcher.clips.map((c, i) => (
+            <li key={c.src}>
+              <button type="button" aria-current={i === switcher.index ? "true" : undefined}
+                onClick={() => { if (i !== switcher.index) switcher.onSwitch(); }}>
+                <span className="hp-thumb" aria-hidden="true">
+                  {c.poster ? <img src={c.poster} alt="" width={96} height={54} loading="lazy" decoding="async" /> : <b>{c.league ?? "VQ"}</b>}
+                </span>
+                <span>{i + 1}. {c.headline ?? c.title}{i === switcher.index ? " (Playing)" : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

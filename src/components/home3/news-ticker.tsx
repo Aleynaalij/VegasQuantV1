@@ -16,11 +16,20 @@ import { parseHeadlines, tickerTag, type Headline } from "@/lib/home-headlines";
 import "./news-ticker.css";
 
 const REFRESH_MS = 5 * 60_000;
+const wireTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZoneName: "short",
+});
 /** Scroll speed: the same reading pace at every width. */
 const PX_PER_SECOND = 42;
 
 export default function NewsTicker() {
   const [items, setItems] = useState<Headline[]>([]);
+  /** When the approved feed was last read, shown as the wire's time (Eastern). */
+  const [readAt, setReadAt] = useState("");
   const [duration, setDuration] = useState(0);
   /** Passes of the stories in each set: enough that one set is at least as wide as the strip,
    * so a short feed still loops without a gap. */
@@ -35,6 +44,7 @@ export default function NewsTicker() {
         if (!live) return;
         // A failed refresh hides the ticker too, so a story withdrawn meanwhile never lingers.
         setItems(r.error ? [] : parseHeadlines(r.data, 12));
+        if (!r.error) setReadAt(wireTime.format(new Date()));
       } catch {
         if (live) setItems([]);
       }
@@ -73,8 +83,9 @@ export default function NewsTicker() {
       const hidden = copy || pass > 0;
       const body = (
         <>
-          <b>{tickerTag(h)}</b>
+          <b>NEWS // {tickerTag(h)}</b>
           {h.headline}
+          {readAt ? <i> · LIVE WIRE · {readAt}</i> : null}
         </>
       );
       return h.link ? (
@@ -96,9 +107,6 @@ export default function NewsTicker() {
     });
   return (
     <section className="news-ticker" aria-label="News">
-      <span className="nt-label" aria-hidden="true">
-        NEWS
-      </span>
       <div className="nt-window" ref={win}>
         <div
           className="nt-run"

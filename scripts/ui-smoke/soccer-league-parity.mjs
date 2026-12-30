@@ -113,10 +113,17 @@ try {
         }
         await form.getByText("Head-to-head · up to five in this competition",{exact:true}).waitFor({timeout:30000});
         assert.ok((await fore.innerText()).includes(fixture(league).home.name), league+" fixture identity");
-        await form.getByText("Head-to-head · up to five in this competition",{exact:true}).click();
-        assert.equal(await form.locator("details").filter({hasText:"Head-to-head · up to five in this competition"}).locator("p").count(),5);
-        await form.getByText("All venues · this season",{exact:true}).click();
-        await form.getByText("W–D–L",{exact:true}).waitFor();
+        const h2h=form.locator("details").filter({has:p.getByText("Head-to-head · up to five in this competition",{exact:true})});
+        await h2h.locator("summary").click();
+        await h2h.locator("p").first().waitFor();
+        assert.equal(await h2h.locator("p").count(),5);
+        const season=form.locator("details").filter({has:p.getByText("All venues · this season",{exact:true})});
+        await season.locator("summary").click();
+        // Labels share their row with two team values; assert actual visible opened data.
+        const wdl=season.locator(".epl-row").filter({hasText:"W–D–L"});
+        await wdl.waitFor();
+        assert.equal(await season.evaluate(el=>el.open),true,"season record disclosure opened");
+        assert.deepEqual(await wdl.locator("b").allTextContents(),["10–4–3","10–4–3"]);
         if(["uefa.champions","uefa.europa","eng.fa","ita.coppa_italia"].includes(league))await fore.getByText(/No validated home-advantage model/).waitFor();
         else await fore.getByText("51.0%",{exact:true}).waitFor();
         if(league==="sco.1"){
@@ -124,7 +131,17 @@ try {
           assert.equal(await fixtureRow.locator(".soccer-three").count(),0);
           const players=p.locator(".sd-players");
           assert.equal(history.reads,0,"no eager selected player history read");
-          await players.getByText("Explore recorded player form",{exact:true}).click();
+          const entry=players.getByText("Explore recorded player form",{exact:true});
+          assert.ok(await entry.evaluate(el=>{
+            const style=getComputedStyle(el),arrow=getComputedStyle(el,"::after").content;
+            const sample=document.createElement("span");
+            sample.style.color="var(--sd-gold)";
+            el.append(sample);
+            const gold=getComputedStyle(sample).color;
+            sample.remove();
+            return el.getBoundingClientRect().height>=44 && arrow==="\"⌄\"" && style.color===gold && style.borderTopStyle==="solid";
+          }),"player form has a gold chevron and 44px disclosure target");
+          await entry.click();
           const selection=players.getByRole("combobox",{name:"Player",exact:true});
           await selection.locator("option").filter({hasText:"Recorded player 0"}).waitFor({state:"attached"});
           await selection.selectOption(fixture("sco.1").home.provider_id+":98000");
@@ -143,7 +160,9 @@ try {
           assert.equal(await players.locator(".sd-player-table").count(),0,"denied reopen must not display old rows");
           assert.equal(history.reads,2);
           await p.locator(".sd-strip-rail button").filter({hasText:"Live"}).first().click();
-          await p.locator(".sd-context").getByText("Corners",{exact:true}).waitFor();
+          const corners=p.locator(".sd-context .epl-row").filter({hasText:"Corners"});
+          await corners.waitFor();
+          assert.deepEqual(await corners.locator("b").allTextContents(),["5","0"]);
           assert.equal(await p.locator(".sd-player-table").count(),0,"player selection clears on fixture change");
           await p.locator(".sd-context").getByText("Goals, assists & cards",{exact:true}).click();
           await p.locator(".sd-context").getByText(/Synthetic Assist/).waitFor();

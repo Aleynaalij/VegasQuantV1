@@ -1166,3 +1166,31 @@ html[data-theme] body .sd2 .sd-add[aria-pressed="true"] {
   .sd2 .sd-grid:has(.sd-players):has(.sd-context) { grid-template-areas: "fore" "line" "props" "form" "players" "context" "books"; }
   .sd2 .sd-players { grid-area: players; }
 }
+
+/* The quote-independent research entry is a visible, accessible disclosure, not a hidden prop menu. */
+.sd2 .sd-player-history > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--sd-gold);
+  border: 1px solid rgb(232 196 106 / 45%);
+  border-radius: 10px;
+  background: rgb(232 196 106 / 8%);
+}
+.sd2 .sd-player-history > summary::-webkit-details-marker { display: none; }
+.sd2 .sd-player-history > summary::after {
+  content: "⌄";
+  color: var(--sd-gold);
+  flex: none;
+  font-size: 18px;
+  line-height: 1;
+}
+.sd2 .sd-player-history[open] > summary::after { transform: rotate(180deg); }
+.sd2 .sd-player-history > summary:focus-visible {
+  outline: 2px solid var(--sd-gold);
+  outline-offset: 2px;
+}

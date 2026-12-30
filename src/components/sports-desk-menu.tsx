@@ -58,7 +58,8 @@ export default function SportsDeskMenu({ children }: { children: ReactNode }) {
         onClick={() => (open ? hide() : show())}
       >
         <Menu size={20} aria-hidden="true" />
-        <span>Sports Desk</span>
+        <span className="sdm-long">Sports Desk</span>
+        <span className="sdm-short" aria-hidden="true">Desk</span>
       </button>
       <dialog
         ref={dialog}
