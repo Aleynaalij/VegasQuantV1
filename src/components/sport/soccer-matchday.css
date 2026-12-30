@@ -1126,3 +1126,43 @@ html[data-theme] body .sd2 .sd-add[aria-pressed="true"] {
     flex: none;
   }
 }
+
+/* The same actual research details for all competitions. Compact at phone widths. */
+.sd2 .sd-form-details.epl-report {
+  border: 0;
+  padding: 0;
+  margin: 4px 0 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sd2 .sd-form-details .epl-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+.sd2 .sd-form-details details summary {
+  min-height: 44px;
+}
+.sd2 .sd-form-details section + section { margin-top: 8px; }
+
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-grid:has(.sd-context) { grid-template-areas: "fore" "line" "props" "form" "context" "books"; }
+  .sd2 .sd-context { grid-area: context; }
+}
+
+.sd2 .sd-player-history select {
+  display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 16px;
+  margin: 4px 0 8px; color: var(--text); background: var(--sd-card);
+  border: 1px solid var(--sd-edge); border-radius: 8px;
+}
+.sd2 .sd-player-table-wrap { max-width: 100%; overflow-x: auto; }
+.sd2 .sd-player-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sd2 .sd-player-table th, .sd2 .sd-player-table td { padding: 6px 2px; border-bottom: 1px solid var(--sd-edge); text-align: right; white-space: nowrap; }
+.sd2 .sd-player-table th:first-child, .sd2 .sd-player-table td:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-grid:has(.sd-players) { grid-template-areas: "fore" "line" "props" "form" "players" "books"; }
+  .sd2 .sd-grid:has(.sd-players):has(.sd-context) { grid-template-areas: "fore" "line" "props" "form" "players" "context" "books"; }
+  .sd2 .sd-players { grid-area: players; }
+}

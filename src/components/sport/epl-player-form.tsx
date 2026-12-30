@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { onUserChange } from "@/lib/auth-user";
 import {
   COMPETITION_SHORT,
   logIdentity,
@@ -34,31 +35,49 @@ export function usePlayerLog(id: string, open: boolean) {
   }, [id, open]);
   return rows;
 }
-/** Any other competition's history: both clubs' last 30 league games (members only). */
-export function useCompetitionPlayerLog(
-  league: string,
-  game: SportGame,
-  open: boolean,
-) {
-  const [rows, set] = useState<GameLog[] | null>(null);
-  const home = game.home.provider_id,
-    away = game.away.provider_id;
+/** A single bounded member read for the two clubs of the selected fixture. */
+type CompetitionHistoryState = "idle" | "loading" | "ready" | "locked" | "error";
+type CompetitionHistory = { key: string; state: CompetitionHistoryState; rows: GameLog[] | null };
+export function useCompetitionPlayerLogStatus(league: string, game: SportGame, open: boolean) {
+  const home = game.home.provider_id, away = game.away.provider_id;
+  const key = [league, game.provider_id, game.start_time, home, away].join(":");
+  const [result, setResult] = useState<CompetitionHistory>({ key: "", state: "idle", rows: null });
   useEffect(() => {
-    set(null);
     if (!open) return;
-    const c = new AbortController();
-    const read = async () => {
-      const { data, error } = await supabase
-        .rpc("competition_player_form", { l: league, home, away })
-        .abortSignal(c.signal);
-      if (!c.signal.aborted) set(!error && Array.isArray(data) ? data : []);
-    };
-    void read().catch(() => {
-      if (!c.signal.aborted) set([]);
+    let alive = true;
+    let control: AbortController | undefined;
+    const update = (state: CompetitionHistoryState, rows: GameLog[] | null = null) =>
+      setResult({ key, state, rows });
+    async function load() {
+      control?.abort();
+      const c = (control = new AbortController());
+      update("loading");
+      try {
+        const { data, error } = await supabase
+          .rpc("competition_player_form", { l: league, home, away }).abortSignal(c.signal);
+        if (!alive || c.signal.aborted) return;
+        if (error) update(error.code === "42501" || error.code === "PGRST301" ? "locked" : "error");
+        else if (Array.isArray(data)) update("ready", data);
+        else if (data === null) update("locked");
+        else update("error");
+      } catch {
+        if (alive && !c.signal.aborted) update("error");
+      }
+    }
+    const stop = onUserChange(() => {
+      control?.abort();
+      update("loading");
+      setTimeout(() => { if (alive) void load(); }, 0);
     });
-    return () => c.abort();
-  }, [league, home, away, open]);
-  return rows;
+    void load();
+    return () => { alive = false; stop(); control?.abort(); };
+  }, [league, home, away, open, key]);
+  return !open ? { state: "idle" as const, rows: null } :
+    result.key === key ? result : { state: "loading" as const, rows: null };
+}
+export function useCompetitionPlayerLog(league: string, game: SportGame, open: boolean) {
+  const result = useCompetitionPlayerLogStatus(league, game, open);
+  return result.state === "error" || result.state === "locked" ? [] : result.rows;
 }
 
 const units = {

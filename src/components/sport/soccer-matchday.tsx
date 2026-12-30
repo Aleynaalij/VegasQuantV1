@@ -44,6 +44,10 @@ import {
   usePlayerLog,
 } from "./epl-player-form";
 import type { Competition } from "@/lib/soccer-competitions";
+import type { CompetitionReportState } from "@/lib/use-competition-report";
+import type { SoccerMatchPage } from "@/lib/soccer-match";
+import { RecordRows } from "./epl-report";
+import CompetitionPlayerResearch from "./competition-player-research";
 import { rows as xiRows, type LineupSide } from "@/lib/soccer-lineups";
 import { PlayerAvatar } from "./soccer-player-rail";
 import { LaySlipDock, useLaySlip, type LaySlipApi } from "../lay-slip";
@@ -93,6 +97,9 @@ type Model = NonNullable<EplReport["model"]>;
 /** The Premier League report, or a competition's (goals markets null while under review). */
 export type Report = Pick<EplReport, "id" | "home" | "away" | "meetings"> & {
   through: string | null;
+  reason?: string | null;
+  missing?: number;
+  match?: SoccerMatchPage | null;
   model:
     | (Omit<Model, "btts" | "over" | "over15"> & {
         btts: number | null;
@@ -119,6 +126,9 @@ export type MatchdayProps = {
   leagueName?: string;
   /** Told which match is on screen, so a competition can load that match's report. */
   onShow?: (game: SportGame) => void;
+  /** Explicit match research authorization/read state, separate from market coverage. */
+  reportState?: CompetitionReportState;
+  missingDays?: number;
 };
 
 const scoreLine = (l: LiveGame) =>
@@ -141,11 +151,16 @@ export default function SoccerMatchday(props: MatchdayProps) {
   if (!m)
     return (
       <p className="sd-empty" role="status">
-        No {props.leagueName ?? "Premier League"} matches coming up in the next{" "}
-        {props.league && props.league !== "eng.1" ? "week" : "ten days"}.
+        {props.missingDays ? "No verified upcoming matches on file. Schedule coverage is incomplete." :
+          <>No {props.leagueName ?? "Premier League"} matches coming up in the next{" "}
+          {props.league && props.league !== "eng.1" ? "week" : "ten days"}.</>}
       </p>
     );
-  const report = reports.find((r) => r.id === m.game.id);
+  // A report is usable only for the current authorized request. Never restore an old
+  // report merely because the sportsbook reader has access.
+  const report = props.reportState === undefined || props.reportState === "ready"
+    ? reports.find((r) => r.id === m.game.id) : undefined;
+  const researchAccess = props.reportState === "locked" ? false : access || !!report;
   return (
     <div className="sd-matchday">
       <MatchStrip choices={choices} active={m.game.id} onPick={setPicked} />
@@ -153,15 +168,21 @@ export default function SoccerMatchday(props: MatchdayProps) {
           one list: forecast, lineups, props, form, books. */}
       <div className="sd-grid">
         <div className="sd-col sd-col-left">
-          <Forecast m={m} report={report} access={access} />
-          <Form game={m.game} report={report} access={access} />
+          <Forecast m={m} report={report} access={access} researchAccess={researchAccess} reportState={props.reportState} />
+          <Form game={m.game} report={report} access={researchAccess} reportState={props.reportState} />
+          {props.league && props.league !== "eng.1" && researchAccess ? (
+            <Panel area="players" title={<>Player form · research only</>}>
+              <CompetitionPlayerResearch key={`${props.league}:${m.game.provider_id}:${m.game.start_time}`} game={m.game} league={props.league} />
+            </Panel>
+          ) : null}
+          {report?.match && report.match.state !== "upcoming" ? <MatchContext match={report.match} /> : null}
         </div>
         <div className="sd-col sd-col-mid">
           <PropFinder {...props} slip={slip} />
         </div>
         <div className="sd-col sd-col-right">
           <Lineups game={m.game} now={now} league={props.league} />
-          <Books m={m} lines={props.lines} access={access} now={now} />
+          <Books m={m} lines={props.lines} access={access} now={now} propState={props.propState} />
         </div>
       </div>
       {showSoccerSlip(access, slip.legs, now) ? <LaySlipDock slip={slip} /> : null}
@@ -272,18 +293,29 @@ function Locked({ what }: { what: string }) {
   );
 }
 
+function ResearchStatus({ state, access, what }: { state?: CompetitionReportState; access: boolean; what: string }) {
+  if (state === "loading" || state === "idle") return <p className="sd-fine" role="status">Loading match research…</p>;
+  if (state === "error") return <p className="sd-fine" role="status">Match research unavailable. It will retry automatically.</p>;
+  if (!access || state === "locked") return <Locked what={what} />;
+  return <p className="sd-fine" role="status">No verified match research on file yet.</p>;
+}
+
 function Forecast({
   m,
   report,
   access,
+  researchAccess,
+  reportState,
 }: {
   m: Featured;
   report?: Report;
   access: boolean;
+  researchAccess: boolean;
+  reportState?: CompetitionReportState;
 }) {
   const { game } = m;
   if (m.state === "live") return <InPlay m={m} />;
-  const model = report?.model ?? null;
+  const model = researchAccess ? report?.model ?? null : null;
   // VQ's model first; without one, the books' no-vig consensus, labelled as such.
   const chances = model
     ? {
@@ -292,7 +324,7 @@ function Forecast({
         away: model.p[2],
         source: "VQ forecast",
       }
-    : m.result
+    : access && m.result
       ? { ...m.result.fair, source: "Sportsbook consensus (no vig)" }
       : null;
   const home = clubColor(game.home.provider_id);
@@ -306,9 +338,9 @@ function Forecast({
       area="fore"
       title={
         <>
-          {access && model
+          {model
             ? "VQ forecast"
-            : access && chances
+            : chances
               ? "Sportsbook consensus"
               : "Match outlook"}{" "}
           · {abbr(game.home)} v{" "}
@@ -341,9 +373,7 @@ function Forecast({
           <b>{game.away.name}</b>
         </div>
       </div>
-      {!access ? (
-        <Locked what="VQ's forecast and every book's price" />
-      ) : chances ? (
+      {chances ? (
         <>
           <div className="sd-chances" aria-label={chances.source}>
             <span className="sd-c-home">
@@ -419,12 +449,13 @@ function Forecast({
             </>
           ) : (
             <p className="sd-fine">
-              No VQ forecast for this match yet. These probabilities come from sportsbooks, with the margin removed.
+              {report?.reason || (reportState === "loading" || reportState === "idle" ? "Loading match research…" : reportState === "error" ? "Match research unavailable; it will retry." : "No VQ forecast for this match yet.")} These probabilities come from sportsbooks, with the margin removed.
             </p>
           )}
         </>
       ) : (
-        <p className="sd-fine">No forecast or prices for this match yet.</p>
+        report ? <p className="sd-fine" role="status">{report.reason ?? "No validated VQ forecast for this match."}</p> :
+          <ResearchStatus state={reportState} access={researchAccess} what="VQ’s forecast and match research" />
       )}
     </Panel>
   );
@@ -485,12 +516,16 @@ function Form({
   game,
   report,
   access,
+  reportState,
 }: {
   game: SportGame;
   report?: Report;
   access: boolean;
+  reportState?: CompetitionReportState;
 }) {
-  if (!access || !report) return null;
+  if (!access || !report) return <Panel area="form" title={<>Recent form &amp; head-to-head (last 5)</>}>
+    <ResearchStatus state={reportState} access={access} what="recent form and head-to-head research" />
+  </Panel>;
   const short = (name: string) =>
     name === game.home.name
       ? abbr(game.home)
@@ -512,8 +547,9 @@ function Form({
         <span
           className="sd-wdl"
           role="img"
-          aria-label={`Last ${results.length}: ${results.join(" ")}, latest last`}
+          aria-label={results.length ? `Last ${results.length}: ${results.join(" ")}, latest last` : "No verified recent results"}
         >
+          {!results.length && <small>—</small>}
           {results.map((r, i) => (
             <i key={i} data-r={r} aria-hidden="true">
               {r}
@@ -533,6 +569,7 @@ function Form({
     <Panel area="form" title={<>Recent form &amp; head-to-head (last 5)</>}>
       {row(report.home, game.home)}
       {row(report.away, game.away)}
+      {!!report.missing && <p className="sd-fine" role="status">Partial history · {report.missing} periods unavailable. Recorded games only.</p>}
       <div className="sd-h2h">
         <span>Head-to-head</span>
         {report.meetings.length ? (
@@ -542,15 +579,32 @@ function Form({
             </b>
           ))
         ) : (
-          <small>No meetings on file</small>
+          <small>No verified meetings on file for this competition</small>
         )}
       </div>
       <p className="sd-fine">
-        League games this season · GF/GA per game
+        Recent competition games · GF/GA per game this season
         {report.through ? ` · results through ${report.through}` : ""}
       </p>
+      <div className="sd-form-details epl-report">
+        { (report.home.overall || report.away.overall) ? <><RecordRows r={report} venue={false} /><RecordRows r={report} venue /></> : <p>No verified season records for these teams.</p> }
+        <details><summary>Last five results by team</summary>{[report.home, report.away].map(t => <section key={t.name}><strong>{t.name}</strong>{t.recent.length ? t.recent.map((r,i) => <p key={`${r.date}:${i}`}>{r.date} · {r.home} {r.hg}–{r.ag} {r.away}</p>) : <p>No verified recent results.</p>}</section>)}</details>
+        <details><summary>Head-to-head · up to five in this competition</summary>{report.meetings.length ? report.meetings.slice(0,5).map((r,i) => <p key={`${r.date}:${i}`}>{r.date} · {r.home} {r.hg}–{r.ag} {r.away}</p>) : <p>No verified meetings in this window.</p>}</details>
+        {report.match?.meetings.length ? <details><summary>Head-to-head across competitions</summary>{report.match.meetings.map(r => <p key={r.event}>{r.kickoff.slice(0,10)} · {r.competition ?? "Competition unreported"} · {r.home.name} {r.home.score}–{r.away.score} {r.away.name}{r.finish ? ` · ${r.finish}` : ""}</p>)}</details> : null}
+      </div>
     </Panel>
   );
+}
+
+/** Only the verified ESPN summary returned by the member report. Missing stats are not zero. */
+function MatchContext({ match }: { match: SoccerMatchPage }) {
+  return <Panel area="context" title={<>Reported match stats · {match.home.abbreviation ?? match.home.name} v {match.away.abbreviation ?? match.away.name}</>}>
+    <div className="sd-form-details epl-report">
+      {match.stats.length ? match.stats.map(s => <div className="epl-row" key={s.label}><b>{s.home}</b>{s.label}<b>{s.away}</b></div>) : <p>Match stats unavailable from ESPN.</p>}
+      {match.events.length ? <details><summary>Goals, assists &amp; cards</summary>{match.events.map((e,i)=> <p key={i}>{e.minute} · {e.side ? match[e.side].name : "Team unreported"} · {e.kind.replaceAll("-"," ")} · {e.player ?? "Player unreported"}{e.assist ? ` · Assist ${e.assist}` : ""}</p>)}</details> : <p>No verified events on file.</p>}
+    </div>
+    <small className="sd-fine">ESPN · checked {clock.format(new Date(match.retrieved_at))} ET · Reported stats only</small>
+  </Panel>;
 }
 
 function Lineups({ game, now, league = "eng.1" }: { game: SportGame; now: number; league?: Competition }) {
@@ -658,11 +712,13 @@ function Books({
   lines,
   access,
   now,
+  propState,
 }: {
   m: Featured;
   lines: QuoteRow[];
   access: boolean;
   now: number;
+  propState: PropState;
 }) {
   const { game } = m;
   const inPlay = m.state === "live";
@@ -670,7 +726,9 @@ function Books({
     () => bookComparison(lines, game.id, now),
     [lines, game.id, now],
   );
-  if (!access) return null;
+  if (!access) return <Panel area="books" title={<>Book comparison · {abbr(game.home)} v {abbr(game.away)}</>}>
+    {propState === "loading" ? <p className="sd-fine" role="status">Loading match prices…</p> : propState === "error" ? <p className="sd-fine" role="status">Match prices could not load.</p> : <Locked what="verified match prices" />}
+  </Panel>;
   if (inPlay)
     return (
       <Panel area="books" title={<>Book comparison · {abbr(game.home)} to win</>}>
@@ -703,13 +761,6 @@ function Books({
               </>
             ) : null}
           </p>
-          {m.total ? (
-            <p className="sd-book-rest">
-              Over {m.total.line} <b>{signed(m.total.over.price)}</b>{" "}
-              {m.total.over.book} · Under {m.total.line}{" "}
-              <b>{signed(m.total.under.price)}</b> {m.total.under.book}
-            </p>
-          ) : null}
           <p className="sd-fine">
             Best price first · {c.home.length}{" "}
             {c.home.length === 1 ? "book" : "books"} · quoted{" "}
@@ -717,8 +768,9 @@ function Books({
           </p>
         </>
       ) : (
-        <p className="sd-fine">No recent match-result prices for this match.</p>
+        <p className="sd-fine">{propState === "error" ? "Match-result prices could not load." : "No recent match-result prices for this match."}</p>
       )}
+      {m.total ? <p className="sd-book-rest">Over {m.total.line} <b>{signed(m.total.over.price)}</b> {m.total.over.book} · Under {m.total.line} <b>{signed(m.total.under.price)}</b> {m.total.under.book} · quoted {dayClock.format(new Date(m.total.observedAt))} ET</p> : null}
     </Panel>
   );
 }
@@ -785,17 +837,17 @@ export function PropFinder({
           ? `${total} props · best price across books`
           : "Best price across books"}
       </p>
-      {!access ? (
-        <Locked what="the best price across books for every player" />
-      ) : propState !== "ready" ? (
+      {propState !== "ready" ? (
         <p className="sd-fine" role="status">
           {propState === "error"
             ? "Player prices could not load."
             : "Loading player prices…"}
         </p>
+      ) : !access ? (
+        <Locked what="available player prices" />
       ) : !cards.length ? (
         <p className="sd-fine">
-          No player prices on file yet. Books post them the day before kickoff.
+          No recent player prices on file for these fixtures. Market coverage varies by competition and book.
         </p>
       ) : (
         <>
@@ -814,6 +866,7 @@ export function PropFinder({
               </button>
             ))}
           </div>
+          {list.length === 0 ? <p className="sd-fine" role="status">No recent prices for this player market in this competition.</p> : null}
           <ul className="sd-props" data-all={all ? "" : undefined}>
             {shown.map((c) => (
               <PropCard

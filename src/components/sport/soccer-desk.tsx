@@ -3,7 +3,7 @@
 import { deskCoverageNote, lineCoverage, type DeskLoad, type QuoteTime } from "@/lib/data-state";
 import { useBoard } from "@/lib/use-competition-board";
 import { gameStartLabel } from "@/components/game-start-label";
-import { History, usePlayerLog, PlayerHistory } from "./epl-player-form";
+import { History, usePlayerLog, useCompetitionPlayerLog, PlayerHistory } from "./epl-player-form";
 import type { Market } from "@/lib/epl-player-form";
 import CompetitionBooks from "./competition-books";
 import CompetitionPanel from "./competition-panel";
@@ -508,6 +508,8 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
         scores={scoreboard}
         league={league}
         leagueName={name}
+        reportState={research.state}
+        missingDays={board.missing.length}
       />
       <h2 className="sd-all-title">All fixtures</h2>
     </> : null}
@@ -521,7 +523,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
       <button aria-pressed={week === 0} onClick={reset}>Today</button>
       <button disabled={week === 3} onClick={() => setWeek(week + 1)}>Next →</button>
     </nav>}
-    {week === 0 ? <FixtureList key={filter} data={current} filter={filter} /> :
+    {week === 0 ? <FixtureList key={filter} data={current} filter={filter} feed={picker ? feed : undefined} /> :
       <OtherWeek key={week} league={league} week={week} />}
     <p className="desk-fine">ESPN · Times in ET.</p>
   </>;
@@ -540,9 +542,11 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
       { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: <>
         {fixtures}
         {/* Player research and recent results used to be the Research tab. */}
-        {feed.access && <DeskResearchSection sport="soccer" />}
+        {(feed.access || research.access) ? <><h2 className="sd-all-title">Soccer-wide player research</h2><DeskResearchSection sport="soccer" /></> : feed.propState === "ready" && research.state !== "loading" ? <ResearchMembersNote sport="soccer" /> : null}
         <section id="soccer-reports" aria-label={name + " results"}>
           <RecentResults league={league} />
+          <p className="desk-fine">Soccer-wide publications · competition coverage varies.</p>
+          <DeskResearch sport="soccer" />
         </section>
       </> },
     ]} />
@@ -564,7 +568,7 @@ function RecentResults({league}: {league: Competition}) {
   const data = useBoard(league, -1);
   const { board } = data;
   // Under the fixtures, the fixture list already reports loading and errors.
-  if (!board) return null;
+  if (!board) return <p className="desk-fine" role="status">{data.failed ? "Recent results unavailable." : "Loading recent results…"}</p>;
   const finals = matchesFor(board).filter(m => m.state === "final" &&
     m.game.home_score !== null && m.game.away_score !== null);
   const both = finals.filter(({game}) => game.home_score && game.away_score).length;
@@ -583,7 +587,7 @@ function RecentResults({league}: {league: Competition}) {
   </section>;
 }
 
-function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter: Filter}) {
+function FixtureList({data, filter, feed}: {data: ReturnType<typeof useBoard>; filter: Filter; feed?: ReturnType<typeof useCompetitionFeed>}) {
   const {board, failed, retry, setRetry, setFailed} = data;
   const again = (
     <button
@@ -624,10 +628,16 @@ function FixtureList({data, filter}: {data: ReturnType<typeof useBoard>; filter:
       <Matchdays days={days}>{matches => (
           <ul>
             {matches.map(({ game, state }) => {
+              // A binding may change the game ID to a sportsbook UUID, but must still be this exact
+              // provider event, kickoff and pair of club IDs. Never borrow another competition’s quotes.
+              const exact = feed?.matches.find(m => m.game.provider_id === game.provider_id &&
+                Date.parse(m.game.start_time) === Date.parse(game.start_time) &&
+                m.game.home.provider_id === game.home.provider_id && m.game.away.provider_id === game.away.provider_id);
               return (
                 <li key={game.id} className="soccer-match" data-state={state}>
                   <FixtureHeader game={game} state={state} league={data.board?.league} />
                   {data.board && state !== "off" && <CompetitionPanel key={game.id+game.start_time+state} league={data.board.league} game={game} />}
+                  {data.board && feed?.access && exact && state === "upcoming" && <MatchMarkets m={exact} access={feed.access} quotes={feed.quotes} propState={feed.propState} now={feed.now} league={data.board.league} />}
                   <small>
                     ESPN · {quotedAt.format(new Date(game.updated_at))} ET
                   </small>
@@ -700,11 +710,7 @@ function Match({
   propState: PropState;
   now: number;
 }) {
-  const { game, state, result, total } = m;
-  const props = useMemo(
-    () => matchProps(quotes, game.id, now),
-    [quotes, game.id, now],
-  );
+  const { game, state } = m;
   return (
     <li className="soccer-match" data-state={state}>
       <FixtureHeader game={game} state={state} league="eng.1" />
@@ -729,6 +735,17 @@ function Match({
           <p className="soccer-none">Scorer and assist details unavailable</p>
         ) : null
       ) : null}
+      <MatchMarkets m={m} access={access} quotes={quotes} propState={propState} now={now} />
+    </li>
+  );
+}
+
+function MatchMarkets({m, access, quotes, propState, now, league = "eng.1"}: {
+  m: SoccerMatch; access: boolean; quotes: QuoteRow[]; propState: PropState; now: number; league?: Competition;
+}) {
+  const { game, state, result, total } = m;
+  const props = useMemo(() => matchProps(quotes, game.id, now), [quotes, game.id, now]);
+  return <>
       {state === "upcoming" && !game.start_time_tbd && access ? (
         <dl className="soccer-lines">
           <div>
@@ -793,13 +810,13 @@ function Match({
             {propState === "error" ? "Player prices could not load." : "Loading player prices…"}
           </p>
         ) : access && (props.scorers.length || props.shots.length || props.assists.length || props.combined.length) ? (
-          <Props props={props} game={game} />
+          <Props props={props} game={game} league={league} />
         ) : (
-          <PropsPreview start={game.start_time} now={now} member={access} />
+          league === "eng.1" ? <PropsPreview start={game.start_time} now={now} member={access} /> :
+            access ? <p className="soccer-props-none">No recent player quotes in this competition for this match.</p> : null
         )
       ) : null}
-    </li>
-  );
+  </>;
 }
 
 function Books({ n }: { n: number }) {
@@ -847,13 +864,18 @@ function PropsPreview({ start, now, member }: { start: string; now: number; memb
 function Props({
   props,
   game,
+  league = "eng.1",
 }: {
   props: ReturnType<typeof matchProps>;
   game: SportGame;
+  league?: Competition;
 }) {
   const { scorers, shots, assists, combined } = props;
   const [opened, setOpened] = useState(false);
-  const log = usePlayerLog(game.id, opened);
+  const epl = league === "eng.1";
+  const eplLog = usePlayerLog(game.id, opened && epl);
+  const otherLog = useCompetitionPlayerLog(league, game, opened && !epl);
+  const log = epl ? eplLog : otherLog;
   return (
     <details className="soccer-props" onToggle={e=>setOpened(e.currentTarget.open)}>
       <summary>
@@ -876,18 +898,18 @@ function Props({
         </span>
       </summary>
       <History.Provider value={log}>
-      {opened ? <p className="soccer-none">{!log ? "Loading EPL history…" : log.some(g=>g.players?.length) ? "ESPN · L5 counts hits at this line in five appearances. Missing or ambiguous records stay blank." : "EPL appearance history unavailable."}</p> : null}
+      {opened ? <p className="soccer-none">{!log ? "Loading appearance history…" : log.some(g=>g.players?.length) ? "ESPN · L5 counts hits at this line in five appearances. Missing or ambiguous records stay blank." : "Verified appearance history unavailable."}</p> : null}
       {scorers.length ? (
-        <PropList title="Anytime goalscorer" market="goals" rows={scorers} game={game} />
+        <PropList title="Anytime goalscorer" market="goals" rows={scorers} game={game} league={league} />
       ) : null}
       {combined.length ? (
-        <PropList title="Score or Assist · PropLine" market="combined" rows={combined} game={game} />
+        <PropList title="Score or Assist · PropLine" market="combined" rows={combined} game={game} league={league} />
       ) : null}
       {assists.length ? (
-        <PropList title="Player assists" market="assists" rows={assists} game={game} />
+        <PropList title="Player assists" market="assists" rows={assists} game={game} league={league} />
       ) : null}
       {shots.length ? (
-        <PropList title="Shots on target" market="shots" rows={shots} game={game} />
+        <PropList title="Shots on target" market="shots" rows={shots} game={game} league={league} />
       ) : null}
       </History.Provider>
     </details>
@@ -899,11 +921,13 @@ function PropList({
   title,
   rows,
   game,
+  league,
 }: {
   title: string;
   market: Market;
   rows: PropRow[];
   game: SportGame;
+  league: Competition;
 }) {
   const [all, setAll] = useState(false);
   const list = all ? rows : rows.slice(0, SHOWN);
@@ -912,7 +936,7 @@ function PropList({
       <h3>{title}</h3>
       <ol>
         {list.map((r) => (
-          <PropItem market={market} key={`${r.player}|${r.line}`} r={r} game={game} />
+          <PropItem market={market} key={`${r.player}|${r.line}`} r={r} game={game} league={league} />
         ))}
       </ol>
       {rows.length > SHOWN ? (
@@ -925,9 +949,9 @@ function PropList({
 }
 
 /** One player: face, name and line, then the best price with its book, book count and quote time. */
-function PropItem({ r, game, market }: { market: Market; r: PropRow; game: SportGame }) {
+function PropItem({ r, game, market, league }: { market: Market; r: PropRow; game: SportGame; league: Competition }) {
   const face = useMemo(() => playerFace(r.player, game), [r.player, game]);
-  const { data } = useSoccerLineups(game.provider_id, game.start_time);
+  const { data } = useSoccerLineups(game.provider_id, game.start_time, undefined, league);
   const status = lineupStatus(r.player, data, face.who?.side ?? null);
   return (
     <li>
@@ -953,7 +977,9 @@ function PropItem({ r, game, market }: { market: Market; r: PropRow; game: Sport
         <small>Book {pct(r.implied)}</small>
       </span>
       </div>
-      <PlayerHistory r={r} game={game} market={market} lineups={data} />
+      <PlayerHistory r={r} game={game} market={market} lineups={data}
+        leagueName={league === "eng.1" ? "EPL" : competitions.find(([id]) => id === league)?.[1] ?? "competition"}
+        allCompetitions={["eng.fa", "ita.coppa_italia", "uefa.champions", "uefa.europa"].includes(league)} />
     </li>
   );
 }
