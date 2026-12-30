@@ -121,3 +121,29 @@ export function logIdentity(
         found.set(p.club + ":" + p.id, { id: p.id, club: p.club });
   return found.size === 1 ? [...found.values()][0] : null;
 }
+
+/** Exact club/athlete IDs from prior recorded appearances, not an inferred current roster.
+ * Stop at the same missing-report boundary used by playerForm. No odds or player-name guessing.
+ */
+export function competitionPlayerChoices(log: GameLog[], game: SportGame) {
+  const kickoff = Date.parse(game.start_time);
+  if (!Number.isFinite(kickoff)) return [];
+  const options = new Map<string, { key: string; id: string; club: string; name: string; team: string }>();
+  for (const t of [game.home, game.away]) {
+    const seen = new Set<string>();
+    const rows = log.filter(r => r.club === t.provider_id).sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
+    for (const r of rows) {
+      if (!Number.isFinite(Date.parse(r.date)) || Date.parse(r.date) >= kickoff || !/^\d{6,12}$/.test(r.event) || seen.has(r.event)) break;
+      seen.add(r.event);
+      if (!Array.isArray(r.players) || r.players.length < 11) break;
+      const ids = new Set<string>();
+      if (r.players.some(p => { if (p.club !== r.club || !/^\d+$/.test(p.id) || ids.has(p.id)) return true; ids.add(p.id); return false; })) break;
+      for (const p of r.players) {
+        if (!p.name?.trim()) continue;
+        const key = t.provider_id + ":" + p.id;
+        if (!options.has(key)) options.set(key, {key,id:p.id,club:t.provider_id,name:p.name.trim(),team:t.name});
+      }
+    }
+  }
+  return [...options.values()].sort((a,b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}

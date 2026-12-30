@@ -1126,3 +1126,116 @@ html[data-theme] body .sd2 .sd-add[aria-pressed="true"] {
     flex: none;
   }
 }
+
+/* The same actual research details for all competitions. Compact at phone widths. */
+.sd2 .sd-form-details.epl-report {
+  border: 0;
+  padding: 0;
+  margin: 4px 0 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sd2 .sd-form-details .epl-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+.sd2 .sd-form-details details summary {
+  min-height: 44px;
+}
+.sd2 .sd-form-details section + section { margin-top: 8px; }
+
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-grid:has(.sd-context) { grid-template-areas: "fore" "line" "props" "form" "context" "books"; }
+  .sd2 .sd-context { grid-area: context; }
+}
+
+.sd2 .sd-player-history select {
+  display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 16px;
+  margin: 4px 0 8px; color: var(--text); background: var(--sd-card);
+  border: 1px solid var(--sd-edge); border-radius: 8px;
+}
+.sd2 .sd-player-table-wrap { max-width: 100%; overflow-x: auto; }
+.sd2 .sd-player-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sd2 .sd-player-table th, .sd2 .sd-player-table td { padding: 6px 2px; border-bottom: 1px solid var(--sd-edge); text-align: right; white-space: nowrap; }
+.sd2 .sd-player-table th:first-child, .sd2 .sd-player-table td:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-grid:has(.sd-players) { grid-template-areas: "fore" "line" "props" "form" "players" "books"; }
+  .sd2 .sd-grid:has(.sd-players):has(.sd-context) { grid-template-areas: "fore" "line" "props" "form" "players" "context" "books"; }
+  .sd2 .sd-players { grid-area: players; }
+}
+
+/* The quote-independent research entry is a visible, accessible disclosure, not a hidden prop menu. */
+.sd2 .sd-player-history > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  min-height: 44px;
+  padding: 10px 12px;
+  color: var(--sd-gold);
+  border: 1px solid rgb(232 196 106 / 45%);
+  border-radius: 10px;
+  background: rgb(232 196 106 / 8%);
+}
+.sd2 .sd-player-history > summary::-webkit-details-marker { display: none; }
+/* The shared dark shell colors every summary with !important. Retain this one
+   deliberate gold interaction while leaving all other disclosures unchanged. */
+html[data-theme] body .sd2 .sd-player-history > summary,
+html[data-theme] body .sd2 .sd-player-history > summary > span {
+  color: var(--sd-gold) !important;
+}
+.sd2 .sd-player-chevron {
+  color: var(--sd-gold);
+  stroke: currentColor;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.sd2 .sd-player-history[open] .sd-player-chevron { transform: rotate(180deg); }
+.sd2 .sd-player-history > summary:focus-visible {
+  outline: 2px solid var(--sd-gold);
+  outline-offset: 2px;
+}
+
+/* Member markets and expanded season records keep their real content inside phone-width cards.
+   Allow the flexible grid tracks and market descriptions to shrink/wrap, not the numeric price
+   or add button. No document-level overflow masking. */
+.sd2 .sd-props ul,
+.sd2 ul.sd-props {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.sd2 .sd-prop-body, .sd2 .sd-prop-head,
+.sd2 .sd-prop-name, .sd2 .sd-prop-price, .sd2 .sd-prop-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sd2 .sd-prop-price { white-space: normal; }
+.sd2 .sd-prop-price b { white-space: nowrap; }
+.sd2 .soccer-match {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.sd2 .soccer-match .soccer-lines,
+.sd2 .soccer-match .soccer-lines > div,
+.sd2 .soccer-match .soccer-props { min-width: 0; }
+.sd2 .soccer-match .soccer-lines dt { flex-wrap: wrap; }
+.sd2 .soccer-match .soccer-props summary > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sd2 .sd-matchup { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .sd2 .sd-tiles, .sd2 .sd-chances, .sd2 .sd-book-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sd2 .sd-side, .sd2 .sd-tiles > div, .sd2 .sd-chances > span, .sd2 .sd-book-tiles > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

@@ -23,7 +23,8 @@ export function boundPrices(
   if (
     !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id) ||
     game.provider_id !== g.provider_id ||
-    game.start_time !== g.start_time ||
+    !Number.isFinite(Date.parse(game.start_time)) ||
+    Date.parse(game.start_time) !== Date.parse(g.start_time) ||
     game.home.provider_id !== g.home.provider_id ||
     game.away.provider_id !== g.away.provider_id ||
     !Array.isArray(rows) ||
