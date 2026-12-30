@@ -6,6 +6,7 @@ import TeamBadge from "@/components/team-badge";
 import type { ResearchPinsState } from "@/lib/zone-sheet-pins";
 import { openMemberPdf } from "@/lib/open-card-pdf";
 import "./zone-daily.css";
+import { HeaderSlot } from "@/components/home3/quantum-desks";
 import ResearchSpotlightCard from "./research-spotlight-card";
 import "./zone-trivia-feedback.css";
 import { dailyCardGroups, dailyPublicationPins, shortcutSport, type ShortcutSport } from "@/lib/zone-daily-desks";
@@ -91,7 +92,8 @@ export const closesIn = (iso: string, now: number) => {
   const mins = Math.ceil((Date.parse(iso) - now) / 60000);
   if (!Number.isFinite(mins) || mins <= 0) return null;
   const h = Math.floor(mins / 60);
-  return h ? `${h}h ${mins % 60}m` : `${mins}m`;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h ? `${pad(h)}h ${pad(mins % 60)}m` : `${pad(mins)}m`;
 };
 const initials = (name: string) =>
   name
@@ -107,6 +109,15 @@ const initials = (name: string) =>
 export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; cards: ResearchPinsState }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 1100px)");
+    // Only where the shell has the header slot (The Zone); previews keep the inline button.
+    const on = () => setDesktop(mq.matches && !!document.getElementById("vq-zone-cards-slot"));
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const { pins, status } = cards;
   const publicationPins = dailyPublicationPins(pins);
   const shortcuts = new Map(pins.flatMap(pin => { const sport = shortcutSport(pin); return sport ? [[zoneSportLabel(sport), pin] as const] : []; }));
@@ -124,17 +135,23 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
       {canNavigate && (
         <>
         {/* On The Zone's title line, not a band of its own under the header (Mike, Dec 29). */}
-        <button
-          ref={trigger}
-          type="button"
-          className="zd-cards-trigger"
-          aria-haspopup="dialog"
-          onClick={() => dialog.current?.showModal()}
-        >
-          Daily Cards
-          {publicationPins.length > 0 && <small>{publicationPins.length}</small>}
-          <Files size={14} aria-hidden="true" />
-        </button>
+        {(() => {
+          const button = (
+            <button
+              ref={trigger}
+              type="button"
+              className={desktop ? "zd-cards-trigger zq-cards-header" : "zd-cards-trigger"}
+              aria-haspopup="dialog"
+              onClick={() => dialog.current?.showModal()}
+            >
+              <Files size={desktop ? 15 : 14} aria-hidden="true" />
+              Daily Cards
+              {publicationPins.length > 0 && <small>{publicationPins.length}</small>}
+            </button>
+          );
+          // Desktop: in the header beside the bell (Mike, Dec 30 mockup); phones: on the title line.
+          return desktop ? <HeaderSlot id="vq-zone-cards-slot">{button}</HeaderSlot> : button;
+        })()}
       {/* Rendered only with its trigger: a closed dialog's controls must not lead the page. */}
       <dialog
         ref={dialog}
@@ -215,7 +232,20 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
   );
 }
 
-/* ---------- Bet of the Day ---------- */
+/* ---------- Line of the Day ---------- */
+
+/** The two teams of a "Away vs Home" / "Away @ Home" matchup, as original VQ emblems. */
+export function MatchupBadges({ matchup, sport }: { matchup: string; sport?: string | null }) {
+  const teams = matchup.split(/\s+(?:vs\.?|@|at)\s+/i).map((t) => t.trim()).filter(Boolean);
+  if (teams.length !== 2) return null;
+  return (
+    <span className="zq-badges" aria-hidden="true">
+      {teams.map((t) => (
+        <TeamBadge key={t} name={t} sport={sport} size={30} />
+      ))}
+    </span>
+  );
+}
 
 export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
   if (!pick) return <ResearchSpotlightCard spotlight={null} />;
@@ -223,14 +253,19 @@ export function BetOfDayCard({ pick }: { pick: BetOfDay | null }) {
   return (
     <section className="zd-card zd-bet" aria-labelledby="zd-bet-title">
       <div className="zd-card-top">
+        <h2 id="zd-bet-title">
+          Line of the Day<span className="zq-tab-sub" aria-hidden="true"> // Quantum Pick</span>
+        </h2>
         {pick.verified && (
           <span className="zd-verified">
             <Star size={11} aria-hidden="true" /> Verified pick
           </span>
         )}
-        <h2 id="zd-bet-title">Line of the Day</h2>
       </div>
-      <p className="zd-bet-matchup">{pick.matchup}</p>
+      <div className="zq-lotd-match">
+        <p className="zd-bet-matchup">{pick.matchup}</p>
+        <MatchupBadges matchup={pick.matchup} />
+      </div>
       <p className="zd-bet-line">
         <b>
           {pick.side}
@@ -433,8 +468,14 @@ function ThisOrThatCardSession({
       <div className="zd-card-top">
         <h2 id="zd-tot-title">
           <BarChart3 size={14} aria-hidden="true" className="zd-ico-poll" /> This or That{" "}
-          <span>· Quick poll</span>
+          <span>· Live quick poll</span>
         </h2>
+        {/* The total arrives with the split: only once this member voted or the poll closed. */}
+        {reveal && total > 0 && (
+          <span className="zq-votes-cast" aria-hidden="true">
+            {total.toLocaleString("en-US")} {total === 1 ? "vote" : "votes"} cast
+          </span>
+        )}
       </div>
       <p className="zd-prompt">{state.prompt}</p>
       <div className="zd-tot-options" role="group" aria-label="Choices">
@@ -468,9 +509,9 @@ function ThisOrThatCardSession({
                       {mine && <Check size={13} aria-label="Your pick" />}
                       {initials(o.name)}
                     </b>
-                    {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
                   </span>
                   <small>
+                    {`${initials(o.name)} · `}
                     {o.name}
                     {o.detail ? ` (${o.detail})` : ""}
                   </small>
@@ -484,9 +525,11 @@ function ThisOrThatCardSession({
                   style={{ ["--zd-pct" as string]: `${pct}%` }}
                 />
               )}
+              {pct !== null && <span className="zd-tot-pct">{pct}%</span>}
             </button>
           );
         })}
+        <span className="zq-vs" aria-hidden="true">VS</span>
       </div>
       {error && (
         <p className="zd-error" role="alert">
@@ -499,17 +542,21 @@ function ThisOrThatCardSession({
           ? "This matchup was canceled, so the poll is closed."
           : unavailable && !closed
             ? "A player in this poll was reported unavailable, so voting is closed."
-            : reveal
-              ? total === 0
-                ? "No votes yet."
-                : `${total.toLocaleString("en-US")} ${total === 1 ? "vote" : "votes"} cast${tie ? " · tied" : ""}`
-              : canVote
-                ? "Vote to see how members split."
-                : closed
-                  ? "Voting is closed."
-                  : null}
-        {state.result ? ` · Result: ${state.result}` : ""}
-        {!closed && closesIn(state.closesAt, now) ? ` · Closes in ${closesIn(state.closesAt, now)}` : ""}
+            : [
+                !closed && closesIn(state.closesAt, now) ? `Closes in ${closesIn(state.closesAt, now)}` : null,
+                reveal
+                  ? total === 0
+                    ? "No votes yet"
+                    : `${total.toLocaleString("en-US")} ${total === 1 ? "vote" : "votes"} cast${tie ? " · tied" : ""}`
+                  : canVote
+                    ? "Tap to cast your vote"
+                    : closed
+                      ? "Voting is closed"
+                      : null,
+                state.result ? `Result: ${state.result}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
       </p>
     </section>
   );

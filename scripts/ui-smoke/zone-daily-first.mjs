@@ -276,10 +276,18 @@ try {
       }), `${who}: brand has unobstructed hit target`);
       const [headBox, brandBox, bellBox, acctBox, buttonBox, betBox] = await Promise.all(
         [header, brand, bell, account, trigger, bet].map(el => el.boundingBox()));
-      assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: Daily Cards below shell header`);
-      const titleBox=await page.locator(".zd-head .zd-eyebrow").boundingBox();
-      assert.ok(titleBox&&Math.min(titleBox.y+titleBox.height,buttonBox.y+buttonBox.height)>Math.max(titleBox.y,buttonBox.y)&&titleBox.x+titleBox.width<=buttonBox.x+1, `${who}: Daily Cards inline with Zone title`);
-      assert.ok(buttonBox.y + buttonBox.height <= betBox.y + 1 && buttonBox.height >= 44, `${who}: reachable Daily Cards above Line of the Day`);
+      assert.equal(await trigger.count(), 1, `${who}: one Daily Cards button`);
+      if (width < 1100) {
+        assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: Daily Cards below shell header`);
+        const titleBox=await page.locator(".zd-head .zd-eyebrow").boundingBox();
+        assert.ok(titleBox&&Math.min(titleBox.y+titleBox.height,buttonBox.y+buttonBox.height)>Math.max(titleBox.y,buttonBox.y)&&titleBox.x+titleBox.width<=buttonBox.x+1, `${who}: Daily Cards inline with Zone title`);
+        assert.ok(buttonBox.y + buttonBox.height <= betBox.y + 1 && buttonBox.height >= 44, `${who}: reachable Daily Cards above Line of the Day`);
+      } else {
+        // Quantum Zone desktop mockup (Mike, Dec 30): "Daily Cards [n]" sits in the header, after the
+        // wordmark and before the bell.
+        assert.ok(buttonBox.y >= headBox.y - 1 && buttonBox.y + buttonBox.height <= headBox.y + headBox.height + 1, `${who}: Daily Cards in the shell header`);
+        assert.ok(brandBox.x + brandBox.width <= buttonBox.x + 1 && buttonBox.x + buttonBox.width <= bellBox.x + 1, `${who}: Daily Cards between wordmark and bell`);
+      }
       for (const [name, box] of [["brand", brandBox], ["bell", bellBox], ["account", acctBox], ["Daily Cards", buttonBox]]) {
         assert.ok(box.x >= -1 && box.x + box.width <= width + 1, `${who}: ${name} not clipped`);
       }

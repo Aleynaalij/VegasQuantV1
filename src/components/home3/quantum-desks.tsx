@@ -8,6 +8,7 @@
  * count is left off rather than guessed.
  */
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
@@ -21,6 +22,41 @@ export function HeaderSlot({ id, children }: { id: string; children: ReactNode }
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => setEl(document.getElementById(id)), [id]);
   return el ? createPortal(children, el) : null;
+}
+
+/** The desktop header's search field (⌘K / Ctrl+K focuses it), filtering the page it sits on. */
+export function HeaderSearch({
+  query,
+  onQuery,
+  label = "Search Tonight’s Board",
+  placeholder = "Search teams, leagues…",
+}: {
+  query: string;
+  onQuery: (q: string) => void;
+  label?: string;
+  placeholder?: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && input.current?.offsetParent) {
+        e.preventDefault();
+        input.current.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <HeaderSlot id="vq-home-search">
+      <label className="vq-home-search">
+        <Search size={16} aria-hidden="true" />
+        <span className="sr-only">{label}</span>
+        <input ref={input} type="search" value={query} placeholder={placeholder} onChange={(e) => onQuery(e.target.value)} />
+        <kbd aria-hidden="true">⌘K</kbd>
+      </label>
+    </HeaderSlot>
+  );
 }
 
 const mmss = (ms: number) => {

@@ -106,7 +106,7 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
   );
 });
 
-test("Zone2 is one community discussion feed: no categories, filters, search box or Follow", () => {
+test("Zone2 is one community discussion feed: no categories, Dealer tabs, in-feed search box or Follow", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
   // Mike, Dec 28: "the zone should ONLY be community discussion, no categories or filters".
@@ -117,8 +117,13 @@ test("Zone2 is one community discussion feed: no categories, filters, search box
   assert.match(source, /const routeDealer =\s*!zone2 &&/);
   assert.match(
     source,
-    /\{zone2 \? \(\s*<h2 className="zd-feed-label">\s*<MessageSquare[^>]*\/> The Feed · Community discussion\s*<\/h2>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/,
+    /\{zone2 \? \(\s*<>\s*<h2 className="zd-feed-label">\s*<MessageSquare[^>]*\/> The Feed · Community discussion\s*<\/h2>[\s\S]*?<div className="zq-tabs" role="group" aria-label="Feed filter">[\s\S]*?<\/>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/,
   );
+  // Quantum Zone (Mike, Dec 30 spec): two filters over the same discussion feed, All Activity and
+  // Verified Only (staff authors, client-side). My Follows was dropped with Follow (Mike, Dec 30).
+  // No sport categories, no Dealer/Members tabs, and no Follow button.
+  assert.match(source, /\["All Activity", !verifiedOnly, "all"\],\s*\["Verified Only", verifiedOnly, "verified"\]/);
+  assert.doesNotMatch(source, /"My Follows"/);
   // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
   assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
   assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);

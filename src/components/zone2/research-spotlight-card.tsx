@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import GamblyLink from "@/components/gambly-link";
 import OwnerLineDemo from "./owner-line-demo";
+import { MatchupBadges } from "./zone-daily";
 import { type ResearchSpotlight } from "@/lib/zone-research-spotlight";
 import { parseQualifiedLine,sameQualifiedLine,lineSelectionLabel,canTransferQualifiedLine,type QualifiedLine } from "@/lib/zone-line-of-day-contract";
 import { supabase } from "@/lib/supabase";
@@ -85,14 +86,14 @@ export default function ResearchSpotlightCard({uid}:{spotlight:ResearchSpotlight
     return !!next&&sameQualifiedLine(candidate,next)&&current();
   };
   const rendered=<section className="zd-card zd-bet zd-research-spotlight zd-line-of-day" aria-labelledby="zd-bet-title">
-    <div className="zd-card-top"><h2 id="zd-bet-title">Line of the Day</h2>{candidate&&<span className={candidate.sport==="nba"&&!canTransfer?"zd-chip":"zd-verified"}>{candidate.sport==="nba"?(canTransfer?"Current quote":candidate.quoteStatus==="review-required"?"Review required":"Recorded quote"):"Current line"}</span>}</div>
+    <div className="zd-card-top"><h2 id="zd-bet-title">Line of the Day<span className="zq-tab-sub" aria-hidden="true"> // Quantum Pick</span></h2>{candidate&&<span className={candidate.sport==="nba"&&!canTransfer?"zd-chip":"zd-verified"}>{candidate.sport==="nba"?(canTransfer?"Current quote":candidate.quoteStatus==="review-required"?"Review required":"Recorded quote"):"Current line"}</span>}</div>
     {candidate?<>
-      <p className="zd-bet-matchup">{candidate.matchup}</p>
+      <div className="zq-lotd-match"><p className="zd-bet-matchup">{candidate.matchup}</p><MatchupBadges matchup={candidate.matchup} sport={candidate.sport}/></div>
       <p className="zd-bet-line"><b>{lineSelectionLabel(candidate)}</b><span className="zd-dot" aria-hidden="true">•</span><span className="zd-price">{candidate.americanPrice>0?"+":""}{candidate.americanPrice}</span><small>({candidate.book})</small></p>
       <div className="zd-bet-foot"><span className="zd-meta">{candidate.sport==="nba"?(canTransfer?`Seen ${fmtRecorded(candidate.quotedAt)}`:`Reviewed quote · as of ${fmtRecorded(candidate.quotedAt)}${candidate.quoteStatus==="review-required"?" · Recheck quote":""}`):`Seen ${fmtTime(candidate.quotedAt)}`}</span>
         {canTransfer&&candidate.gamblyText?<GamblyLink key={JSON.stringify(candidate)} url="https://gambly.com/" selection={candidate.gamblyText} label="Open with Gambly ↗" showKalshi={false} portalDialog beforeOpen={recheck} allowTransfer={current}/>:candidate.sport==="nba"&&!candidate.transferEligible&&candidate.gamblyText===null?<div className="ticket-destinations"><a className="btn zd-gambly-direct" href="https://gambly.com/" target="_blank" rel="noopener noreferrer" aria-label="Open Gambly (no prefill)" title="Opens Gambly without copying or prefilling this line">Open Gambly ↗</a></div>:<div className="ticket-destinations"><button type="button" className="btn" disabled aria-label="Gambly unavailable for this line">Open with Gambly ↗</button></div>}
       </div>
-      <p className="zd-bet-why">{candidate.reasoning}{candidate.sport==="nba"&&<small className="zd-meta"> · {candidate.availabilityLabel}</small>}</p>
+      <p className="zd-bet-why">{candidate.reasoning}{candidate.sport==="nba"&&<small className="zd-meta"> · {candidate.availabilityLabel}</small>}<small className="zq-tip"> · {fmtTime(candidate.startAt)} {candidate.sport==="nhl"?"puck drop":"tip-off"}</small></p>
     </>:<>
       <p className="zd-bet-matchup"><b>Today’s line is being reviewed.</b></p>
       <p className="zd-bet-why">Check Daily Cards for available research.</p>

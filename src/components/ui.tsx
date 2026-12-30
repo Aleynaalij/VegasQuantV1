@@ -161,11 +161,11 @@ export function Shell({
             <span className="mobile-brand-name">
               VEGAS QUANT
               {/* The owner's mockups put a place line under the wordmark (burgundy only). */}
-              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : lobby ? <small className="mobile-brand-sub vq-terminal-sub">Quantum Terminal // Home</small> : deskName ? <small className="mobile-brand-sub">{deskKey === "ufc" ? "UFC Desk · Octagon Quant" : deskName}</small> : null}
+              {active === "community" ? <small className="mobile-brand-sub vq-terminal-sub">Quantum Zone // Live Feed</small> : lobby ? <small className="mobile-brand-sub vq-terminal-sub">Quantum Terminal // Home</small> : deskName ? <small className="mobile-brand-sub">{deskKey === "ufc" ? "UFC Desk · Octagon Quant" : deskName}</small> : null}
             </span>
           </Link>
           {/* Home's LIVE FEED pill renders here from the page (Mike, Dec 30). */}
-          {lobby ? <div className="vq-feed-slot" id="vq-feed-slot" /> : null}
+          {lobby || active === "community" ? <div className="vq-feed-slot" id="vq-feed-slot" /> : null}
           <div className="breadcrumb">
             Vegas Quant <span>/</span>{" "}
             <b>
@@ -199,8 +199,10 @@ export function Shell({
           </div>
           {/* Its own slot, so on desktop the search sits between the centered tabs and the
               actions instead of over the tabs (Mike, Dec 29). display: contents elsewhere. */}
-          {deskSearch ? <div className="desk-search-slot">{deskSearch}</div> : lobby ? <div className="desk-search-slot" id="vq-home-search" /> : null}
+          {deskSearch ? <div className="desk-search-slot">{deskSearch}</div> : lobby || active === "community" ? <div className="desk-search-slot" id="vq-home-search" /> : null}
           <div className="top-actions">
+            {/* The Zone's Daily Cards button joins the header on desktop (Mike, Dec 30 mockup). */}
+            {active === "community" ? <div className="vq-zone-cards-slot" id="vq-zone-cards-slot" /> : null}
             {/* Let's Sweat left the header (Mike, Dec 28). */}
             <InstallApp />
             <UpdateInbox />
