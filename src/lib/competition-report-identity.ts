@@ -14,3 +14,20 @@ export function exactCompetitionMatch(match: SoccerMatchPage | null, league: Com
     Number.isFinite(Date.parse(game.start_time)) && Date.parse(match.kickoff ?? "") === Date.parse(game.start_time) &&
     match.home.teamId === game.home.provider_id && match.away.teamId === game.away.provider_id;
 }
+
+/** Each account change aborts any previous request before starting the next read. */
+export function createCompetitionReportReadGate() {
+  let active: AbortController | undefined;
+  let alive = true;
+  return {
+    begin() {
+      active?.abort();
+      const request = new AbortController();
+      active = request;
+      if (!alive) request.abort();
+      return { request, current: () => alive && active === request && !request.signal.aborted };
+    },
+    invalidate() { active?.abort(); active = undefined; },
+    stop() { alive = false; active?.abort(); active = undefined; },
+  };
+}
