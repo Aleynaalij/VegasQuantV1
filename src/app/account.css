@@ -221,3 +221,146 @@ html[data-theme] body .screen-account .research-more {
 html[data-theme] body .photo-status {
   color: var(--muted);
 }
+
+/* ---------- Account: one settings table + Danger zone (Mike, Dec 30) ---------- */
+html[data-theme] body .acct-table {
+  display: grid;
+  margin: 0 0 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+html[data-theme] body .acct-row {
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+}
+html[data-theme] body .acct-row:first-child {
+  border-top: 0;
+}
+html[data-theme] body .acct-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+html[data-theme] body .acct-label {
+  flex: 0 0 auto;
+  min-width: 108px;
+  font-weight: 700;
+  font-size: 15px;
+  display: grid;
+  gap: 3px;
+}
+html[data-theme] body .acct-label small {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+html[data-theme] body .acct-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 15px;
+}
+html[data-theme] body .acct-action {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+html[data-theme] body .acct-action a,
+html[data-theme] body .acct-edit {
+  color: var(--brand-ink);
+  font-weight: 700;
+  font-size: 14px;
+  background: none;
+  border: 0;
+  padding: 10px 0 10px 10px;
+  cursor: pointer;
+}
+html[data-theme] body .acct-signout {
+  color: var(--brand-ink);
+  font-weight: 700;
+  font-size: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 9px 16px;
+  background: transparent;
+  cursor: pointer;
+}
+html[data-theme][data-theme] body .acct-table .acct-avatar :is(img, span, div) {
+  display: inline-block;
+  max-width: 36px !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+}
+html[data-theme] body .acct-row-body:not(:empty) {
+  margin-top: 8px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+html[data-theme] body .acct-row-body p {
+  margin: 0;
+}
+html[data-theme] body .acct-row-body .alert-preference {
+  margin: 0;
+}
+html[data-theme] body .acct-more > summary {
+  cursor: pointer;
+  color: var(--brand-ink);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 0;
+}
+html[data-theme] body .acct-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+html[data-theme] body .acct-admin {
+  margin: 0 0 22px;
+}
+html[data-theme] body .danger-zone {
+  border: 1px solid rgb(229 72 77 / 55%) !important;
+}
+html[data-theme] body .danger-zone .panel-head h2 {
+  color: #ff6b6f;
+}
+html[data-theme] body .danger-zone .danger-details p {
+  font-size: 13px;
+  color: var(--muted);
+}
+html[data-theme] body .danger-zone button.danger {
+  color: #fff;
+  background: #c8373c;
+  border: 1px solid #e5484d;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+html[data-theme] body .danger-zone button.danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  html[data-theme] body .acct-label {
+    min-width: 96px;
+  }
+}
+html[data-theme] body .danger-zone .acct-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html[data-theme] body .danger-zone .acct-row-main {
+  flex-wrap: wrap;
+}
