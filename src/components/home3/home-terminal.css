@@ -3,7 +3,7 @@
    with a faint grid, gold for identity and frames, emerald only for live, crimson for trim. */
 
 
-html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) {
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) {
   --qt-bg: #0e0a0c;
   --qt-panel: #171013;
   --qt-panel-2: #1c1418;
@@ -21,13 +21,13 @@ html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) {
     radial-gradient(ellipse at 30% 0%, #1d1216, var(--qt-bg) 60%);
   background-color: var(--qt-bg);
 }
-html[data-theme][data-theme] body:has(.home3.hp) { background-color: #0e0a0c; }
-html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) :is(.main-wrap, main) {
+html[data-theme][data-theme] body:is(:has(.home3.hp), :has(.zone2-experience)) { background-color: #0e0a0c; }
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) :is(.main-wrap, main) {
   background: transparent !important;
 }
 
 /* ---------- Header ---------- */
-html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .topbar {
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
   background: #110c0e !important;
   border-bottom: 1px solid rgb(229 184 92 / 35%) !important;
   box-shadow: 0 1px 0 rgb(229 184 92 / 8%), 0 6px 18px rgb(0 0 0 / 35%) !important;
@@ -479,7 +479,7 @@ html[data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
 }
 
 /* Phone bottom nav: solid, with an emerald bar over the active tab. */
-html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .mobile-nav {
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .mobile-nav {
   background: #120c0f !important;
   border-top: 1px solid rgb(229 184 92 / 22%) !important;
   a { position: relative; }
@@ -498,7 +498,7 @@ html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .mobile-nav
 
 /* ---------- Desktop ---------- */
 @media (min-width: 1100px) {
-  html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .topbar {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
     .sdm-toggle { height: 34px; padding: 0 15px 0 12px; font-size: 14px; }
     .mobile-brand-name { font-size: 22px !important; }
     .vq-terminal-sub { font-size: 10.5px !important; }
@@ -622,7 +622,7 @@ html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .mobile-nav
    The mockup is denser than the rest of the app: a 46px header, 21px news wire, 43px board rows
    and a 45px tab bar. Every control keeps a 44px tap area through an invisible ::after. */
 @media (max-width: 1099px) {
-  html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) {
     .topbar {
       height: 46px !important;
       min-height: 46px !important;
@@ -765,22 +765,60 @@ html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp
     grid-template-columns: minmax(0, 785fr) minmax(380px, 573fr);
     column-gap: 30px;
   }
-  html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .topbar .sdm-toggle { text-transform: uppercase; }
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .sdm-toggle { text-transform: uppercase; }
 }
 html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-controls .hp-ctl { background: none !important; border: 0 !important; box-shadow: none !important; }
 html[data-theme] body .topbar .sdm-toggle .sdm-short { text-transform: uppercase; }
 /* Desktop: the header spreads its items apart, so the live-feed pill drifted under the centered
    tabs and the header search. Keep it beside the wordmark; hide it where the tabs need the room. */
 @media (min-width: 1100px) {
-  html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .topbar {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
     justify-content: flex-start !important;
     .top-actions { margin-left: auto !important; }
     .vq-live-feed { margin-left: 22px; margin-right: 0; }
   }
 }
 @media (min-width: 1100px) and (max-width: 1439px) {
-  html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) .topbar .vq-live-feed { display: none; }
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .vq-live-feed { display: none; }
 }
 /* The pill steps down when the header is crowded (see LiveFeedPill): the time alone, then nothing. */
 html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-fit="1"] .vq-live-feed-label { display: none; }
 html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-fit="2"] { display: none; }
+
+/* Phone: the 20px Desk pill and 22px bell keep their mockup size on screen, but their boxes grow (Desk 24px,
+   bell 36px) with a transparent border: WCAG 2.5.8 target size, which the Zone smoke checks. */
+@media (max-width: 1099px) {
+  html[data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
+    .sdm-toggle {
+      height: 24px;
+      min-height: 24px !important;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+      box-shadow: inset 0 0 0 1px rgb(229 184 92 / 55%), 0 0 10px rgb(229 184 92 / 22%), inset 0 0 8px rgb(229 184 92 / 10%);
+      margin-right: 7px;
+    }
+    .top-actions .update-bell.update-bell {
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      margin-inline: -7px !important;
+      border: 7px solid transparent !important;
+      background-clip: padding-box !important;
+    }
+  }
+}
+
+/* Desktop header search: the global field chrome (border, fill, padding) drew a second box inside
+   the search pill on Home and The Zone. Only the pill's own outline shows. */
+@media (min-width: 1100px) {
+  html[data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .vq-home-search input[type="search"] {
+    height: 30px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+  }
+}

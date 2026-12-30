@@ -63,7 +63,7 @@ import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import PodcastHero, { type PodcastClip } from "./podcast-hero";
 import NewsTicker from "./news-ticker";
-import { HeaderSlot, LiveFeedPill, QuantumDesks } from "./quantum-desks";
+import { HeaderSearch, LiveFeedPill, QuantumDesks } from "./quantum-desks";
 import "./home-terminal.css";
 import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
 import "./home3.css";
@@ -1126,30 +1126,6 @@ function PodcastFirstRow({
 }
 
 /** Desktop header search (Mike, Dec 30 mockup): the same board filter, with Cmd/Ctrl+K to focus. */
-function HeaderSearch({ query, onQuery }: { query: string; onQuery: (q: string) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && input.current?.offsetParent) {
-        e.preventDefault();
-        input.current.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-  return (
-    <HeaderSlot id="vq-home-search">
-      <label className="vq-home-search">
-        <Search size={16} aria-hidden="true" />
-        <span className="sr-only">Search Tonight&rsquo;s Board</span>
-        <input ref={input} type="search" value={query} placeholder="Search teams, leagues…" onChange={(e) => onQuery(e.target.value)} />
-        <kbd aria-hidden="true">⌘K</kbd>
-      </label>
-    </HeaderSlot>
-  );
-}
-
 function Board({
   member = false,
   prices,
