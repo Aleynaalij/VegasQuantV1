@@ -63,6 +63,8 @@ import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import PodcastHero, { type PodcastClip } from "./podcast-hero";
 import NewsTicker from "./news-ticker";
+import { HeaderSlot, LiveFeedPill, QuantumDesks } from "./quantum-desks";
+import "./home-terminal.css";
 import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
 import "./home3.css";
 import "./home-redesign.css";
@@ -1066,6 +1068,10 @@ function PodcastFirstRow({
     <Link href={SPORTS[g.sport].home} className={`hp-game ${g.phase}`} aria-label={`${g.away} vs ${g.home} · open the ${SPORTS[g.sport].label} desk`}>
       {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
+        <svg className="hp-hex" viewBox="0 0 48 52" aria-hidden="true">
+          <path d="M24 1.5 45.5 13.75v24.5L24 50.5 2.5 38.25v-24.5Z" />
+          <path d="M24 5.5 42 15.75v20.5L24 46.5 6 36.25v-20.5Z" />
+        </svg>
         <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={28} />
       </span>
       <span className="hp-game-main">
@@ -1119,6 +1125,31 @@ function PodcastFirstRow({
   );
 }
 
+/** Desktop header search (Mike, Dec 30 mockup): the same board filter, with Cmd/Ctrl+K to focus. */
+function HeaderSearch({ query, onQuery }: { query: string; onQuery: (q: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && input.current?.offsetParent) {
+        e.preventDefault();
+        input.current.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <HeaderSlot id="vq-home-search">
+      <label className="vq-home-search">
+        <Search size={16} aria-hidden="true" />
+        <span className="sr-only">Search Tonight&rsquo;s Board</span>
+        <input ref={input} type="search" value={query} placeholder="Search teams, leagues…" onChange={(e) => onQuery(e.target.value)} />
+        <kbd aria-hidden="true">⌘K</kbd>
+      </label>
+    </HeaderSlot>
+  );
+}
+
 function Board({
   member = false,
   prices,
@@ -1143,7 +1174,7 @@ function Board({
   const shown = rows.filter(
     (g) =>
       (sport === "all" || g.sport === sport) &&
-      (!q || `${g.away} ${g.home}`.toLowerCase().includes(q)),
+      (!q || `${g.away} ${g.home} ${g.awayAbbr ?? ""} ${g.homeAbbr ?? ""} ${SPORTS[g.sport].label}`.toLowerCase().includes(q)),
   );
   const visible = boardPreview(shown, all);
   const collapsed = boardPreview(shown, false);
@@ -1159,12 +1190,12 @@ function Board({
           <h2 id="h3-board-title">Tonight&rsquo;s Board</h2>
           <p>
             {podcastFirst.dayLabel} · {total.games}{" "}
-            {total.games === 1 ? "game" : "games"}
+            {total.games === 1 ? "game" : "games total"}
             {total.live > 0 && (
               <>
                 {" · "}
                 <span className="hp-live-count">
-                  {total.live} LIVE NOW
+                  {total.live} LIVE
                 </span>
               </>
             )}
@@ -1207,7 +1238,7 @@ function Board({
               setAll(false);
             }}
           >
-            <SportIcon sport={s === "ncaab" ? "nba" : s} /> {SPORTS[s].label}{" "}
+            {podcastFirst ? null : <SportIcon sport={s === "ncaab" ? "nba" : s} />} {SPORTS[s].label}{" "}
             <small>{counts[s] || 0}</small>
           </button>
         ))}
@@ -1218,10 +1249,11 @@ function Board({
         <input
           type="search"
           value={query}
-          placeholder="Find a team"
+          placeholder={podcastFirst ? "Search teams, leagues…" : "Find a team"}
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
+      {podcastFirst && <HeaderSearch query={query} onQuery={setQuery} />}
       {loading.length > 0 && (
         <p className="h3-quiet" role="status">
           Loading {loading.join(", ")}…
@@ -1337,7 +1369,7 @@ function Board({
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
-          {all ? "Show fewer" : `Show all ${shown.length} games`}
+          {all ? "Show fewer" : podcastFirst ? <>View all {shown.length} games <span aria-hidden="true">→</span></> : `Show all ${shown.length} games`}
         </button>
       )}
     </section>
@@ -1834,6 +1866,8 @@ export function Home3View({
           <NewsTicker />
           <PodcastHero clip={clip} clips={clips} />
           <div className="hr-board">
+            <LiveFeedPill readAt={Object.values(scoreTimes).length ? Math.max(...Object.values(scoreTimes)) : null} />
+            <QuantumDesks rows={rows} />
             <Board
               member={edges.member}
               prices={prices}
