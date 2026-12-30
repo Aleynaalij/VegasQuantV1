@@ -8,8 +8,15 @@ import { useCompetitionPlayerLogStatus } from "./epl-player-form";
 /** Historical player appearances for the selected fixture only. No quote, prediction or slip required. */
 export default function CompetitionPlayerResearch({ game, league }: { game: SportGame; league: Competition }) {
   const [open,setOpen] = useState(false);
+  return <details className="sd-form-details epl-report sd-player-history" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary>Explore recorded player form</summary>
+    {open ? <OpenPlayerResearch game={game} league={league} /> : null}
+  </details>;
+}
+
+function OpenPlayerResearch({game,league}: {game:SportGame;league:Competition}) {
   const [picked,setPicked] = useState("");
-  const history = useCompetitionPlayerLogStatus(league, game, open);
+  const history = useCompetitionPlayerLogStatus(league, game, true);
   const log = history.state === "ready" ? history.rows : null;
   const options = useMemo(() => log ? competitionPlayerChoices(log,game) : [], [log,game]);
   const selected = options.find(p => p.key === picked);
@@ -17,10 +24,7 @@ export default function CompetitionPlayerResearch({ game, league }: { game: Spor
   // Only the factual rows are displayed. Never display a hit rate, model projection or line here.
   const form = selected && log ? playerForm(log,selected.club,selected.id,"goals",null,Date.parse(game.start_time),false) : null;
   const count = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : "—";
-  return <details className="sd-form-details epl-report sd-player-history"
-    onToggle={e=>{setOpen(e.currentTarget.open);if(!e.currentTarget.open)setPicked("");}}>
-    <summary>Explore recorded player form</summary>
-    {open ? <div>
+  return     <div>
       <p>Recorded appearances for these clubs, independent of sportsbook coverage. This is not a current roster or a prediction.</p>
       {history.state==="loading" ? <p role="status">Loading recorded appearances…</p> :
        history.state==="error" ? <p role="status">Player history unavailable. Reopen to retry.</p> :
@@ -46,6 +50,5 @@ export default function CompetitionPlayerResearch({ game, league }: { game: Spor
           {form.gap ? <p role="status">History stops at an unavailable match report; older games are not substituted.</p> : null}
          </> : <p role="status">No verified appearances for this player and club before this fixture.</p> : <p>Choose a player to see recorded results.</p>}
        </> : null}
-    </div> : null}
-  </details>;
+    </div>;
 }

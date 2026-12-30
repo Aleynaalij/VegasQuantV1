@@ -48,6 +48,7 @@ const report = (league,live) => {
   return {report:{id:g.id,start:g.start_time,home:side(g.home),away:side(g.away),missing:0,through:iso(-24).slice(0,10),meetings:Array.from({length:5},(_,i)=>({...score(g.home.name,i),id:league+":past"+i,away:g.away.name})),model:unavailable?null:{p:[.51,.24,.25],h:1.6,a:1.1,btts:null,over15:.72,over:null,n:350},reason:unavailable?(live?"Forecast closed":"No validated home-advantage model for this format"):null},match};
 };
 async function context(width,member) {
+  const history={allowed:true,reads:0};
   const phone=width<600;
   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
   await ctx.addInitScript(({member,version})=>{
@@ -78,19 +79,21 @@ async function context(width,member) {
   await ctx.route("**/api/soccer/lineups?*",r=>r.fulfill({json:{state:"pending"}}));
   await ctx.route("**/rest/v1/rpc/competition_player_form*",r=>{
     const {l,home,away}=r.request().postDataJSON();
+    history.reads++;
     assert.equal(l,"sco.1","only the explicitly opened selected Scotland history is queried");
     assert.equal(home,fixture("sco.1").home.provider_id);
     assert.equal(away,fixture("sco.1").away.provider_id);
+    if(!history.allowed)return r.fulfill({status:403,json:{code:"42501",message:"Synthetic denial"}});
     return r.fulfill({json:Array.from({length:5},(_,i)=>({
       club:home,event:String(499003000+i),date:iso(-24*(i+1)),opponent:"Recorded opponent "+i,
       players:Array.from({length:11},(_,j)=>({id:String(98000+j),club:home,name:"Recorded player "+j,start:true,goals:0,assists:i===0?null:0,shots:i===0?null:1,minutes:90,estimated:false}))
     }))});
   });
-  return ctx;
+  return {ctx,history};
 }
 try {
   for(const width of [390,430,1440]){
-    const ctx=await context(width,true), p=await ctx.newPage(), errors=[];
+    const {ctx,history}=await context(width,true), p=await ctx.newPage(), errors=[];
     p.on("pageerror",e=>errors.push(e.message));
     try{
       await p.clock.setFixedTime(new Date(now));
@@ -120,6 +123,7 @@ try {
           await book.getByText(/No recent match-result prices/).waitFor();
           assert.equal(await fixtureRow.locator(".soccer-three").count(),0);
           const players=p.locator(".sd-players");
+          assert.equal(history.reads,0,"no eager selected player history read");
           await players.getByText("Explore recorded player form",{exact:true}).click();
           const selection=players.getByRole("combobox",{name:"Player",exact:true});
           await selection.locator("option").filter({hasText:"Recorded player 0"}).waitFor({state:"attached"});
@@ -128,6 +132,16 @@ try {
           await rows.first().waitFor();
           assert.equal(await rows.count(),5);
           assert.deepEqual(await rows.first().locator("td").allTextContents().then(v=>v.slice(1)),["90","0","—","—"]);
+          assert.equal(history.reads,1,"one selected-club history read, not one per player");
+          await selection.selectOption(fixture("sco.1").home.provider_id+":98001");
+          assert.equal(history.reads,1,"changing the selected player does not fetch");
+          await players.getByText("Explore recorded player form",{exact:true}).click();
+          await players.locator(".sd-player-table").waitFor({state:"detached"});
+          history.allowed=false;
+          await players.getByText("Explore recorded player form",{exact:true}).click();
+          await players.getByText("Membership required to read player history.",{exact:true}).waitFor();
+          assert.equal(await players.locator(".sd-player-table").count(),0,"denied reopen must not display old rows");
+          assert.equal(history.reads,2);
           await p.locator(".sd-strip-rail button").filter({hasText:"Live"}).first().click();
           await p.locator(".sd-context").getByText("Corners",{exact:true}).waitFor();
           assert.equal(await p.locator(".sd-player-table").count(),0,"player selection clears on fixture change");
@@ -144,13 +158,14 @@ try {
       }
       console.log("ok synthetic member: "+leagues.length+" competitions @"+width);
     }finally{await ctx.close()}
-    const guest=await context(width,false), q=await guest.newPage();
+    const {ctx:guest,history:guestHistory}=await context(width,false), q=await guest.newPage();
     try{
       await q.clock.setFixedTime(new Date(now));
       await q.goto(base+"/soccer?league=ita.1",{waitUntil:"domcontentloaded"});
       await q.locator(".sd-form").getByText(/Members see recent form/).waitFor({timeout:30000});
       assert.equal(await q.locator(".soccer-lines, .sd-chances, .sd-wdl, .sd-prop, .sd-context, .sd-players").count(),0);
       await q.locator("#soccer-research").getByText(/Player research is part of membership/).waitFor();
+      assert.equal(guestHistory.reads,0,"guest makes no player history request");
       console.log("ok guest denial @"+width);
     }finally{await guest.close()}
   }

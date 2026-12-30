@@ -542,7 +542,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
       { id: "fixtures", buttonRef, label: "Fixtures", icon: CalendarDays, panel: <>
         {fixtures}
         {/* Player research and recent results used to be the Research tab. */}
-        {(feed.access || research.access) ? <><h2 className="sd-all-title">Soccer-wide player research</h2><DeskResearchSection sport="soccer" /></> : feed.propState === "ready" && research.state !== "loading" ? <ResearchMembersNote sport="soccer" /> : null}
+        {(feed.access || research.access) ? <><h2 className="sd-all-title">Soccer-wide player research</h2><DeskResearchSection sport="soccer" /></> : feed.propState === "ready" && (research.state === "locked" || research.state === "idle") ? <ResearchMembersNote sport="soccer" /> : research.state === "error" || feed.propState === "error" ? <p className="desk-fine" role="status">Player research access could not be verified.</p> : null}
         <section id="soccer-reports" aria-label={name + " results"}>
           <RecentResults league={league} />
           <p className="desk-fine">Soccer-wide publications · competition coverage varies.</p>
@@ -630,14 +630,14 @@ function FixtureList({data, filter, feed}: {data: ReturnType<typeof useBoard>; f
             {matches.map(({ game, state }) => {
               // A binding may change the game ID to a sportsbook UUID, but must still be this exact
               // provider event, kickoff and pair of club IDs. Never borrow another competition’s quotes.
-              const exact = feed?.matches.find(m => m.game.provider_id === game.provider_id &&
+              const exact = game.id === `${board.league}:${game.provider_id}` && Number.isFinite(Date.parse(game.start_time)) ? feed?.matches.find(m => m.game.provider_id === game.provider_id &&
                 Date.parse(m.game.start_time) === Date.parse(game.start_time) &&
-                m.game.home.provider_id === game.home.provider_id && m.game.away.provider_id === game.away.provider_id);
+                m.game.home.provider_id === game.home.provider_id && m.game.away.provider_id === game.away.provider_id) : undefined;
               return (
                 <li key={game.id} className="soccer-match" data-state={state}>
                   <FixtureHeader game={game} state={state} league={data.board?.league} />
                   {data.board && state !== "off" && <CompetitionPanel key={game.id+game.start_time+state} league={data.board.league} game={game} />}
-                  {data.board && feed?.access && exact && state === "upcoming" && <MatchMarkets m={exact} access={feed.access} quotes={feed.quotes} propState={feed.propState} now={feed.now} league={data.board.league} />}
+                  {data.board && feed?.access && exact && exact.state === "upcoming" && state === "upcoming" && !game.start_time_tbd && Date.parse(game.start_time) > feed.now && <MatchMarkets m={exact} access={feed.access} quotes={feed.quotes} propState={feed.propState} now={feed.now} league={data.board.league} />}
                   <small>
                     ESPN · {quotedAt.format(new Date(game.updated_at))} ET
                   </small>

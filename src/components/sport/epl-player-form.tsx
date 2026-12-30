@@ -43,7 +43,6 @@ export function useCompetitionPlayerLogStatus(league: string, game: SportGame, o
   const key = [league, game.provider_id, game.start_time, home, away].join(":");
   const [result, setResult] = useState<CompetitionHistory>({ key: "", state: "idle", rows: null });
   useEffect(() => {
-    if (!open) return;
     let alive = true;
     let control: AbortController | undefined;
     const update = (state: CompetitionHistoryState, rows: GameLog[] | null = null) =>
@@ -66,10 +65,11 @@ export function useCompetitionPlayerLogStatus(league: string, game: SportGame, o
     }
     const stop = onUserChange(() => {
       control?.abort();
-      update("loading");
-      setTimeout(() => { if (alive) void load(); }, 0);
+      update(open ? "loading" : "idle");
+      if (open) setTimeout(() => { if (alive) void load(); }, 0);
     });
-    void load();
+    // Invalidate on auth changes even while collapsed; a reopen must not display an old viewer’s rows.
+    if (open) void load(); else update("idle");
     return () => { alive = false; stop(); control?.abort(); };
   }, [league, home, away, open, key]);
   return !open ? { state: "idle" as const, rows: null } :
