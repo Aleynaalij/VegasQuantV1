@@ -110,6 +110,8 @@ test("market drift takes the books' median each hour, first and current", () => 
   assert.deepEqual([d.first.a, d.first.b], [-160, 140]);
   assert.deepEqual([d.current.a, d.current.b], [-200, 170]);
   assert.equal(d.first.at, Date.parse("2026-01-01T10:00:00Z"));
+  // The newest observation behind "current", so a stale endpoint can be labelled as such.
+  assert.equal(d.latestAt, Date.parse("2026-01-01T12:15:00Z"));
 });
 
 test("market drift ignores snapshots missing a side or with bad prices", () => {

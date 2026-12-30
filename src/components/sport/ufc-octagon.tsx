@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Bout, FightCard, Fighter } from "@/lib/ufc-card";
-import { american, fightBoard, moneylineFor, type FightQuoteRow, type MarketBoard } from "@/lib/ufc-odds";
+import { american, fightBoard, FIGHT_QUOTES_MAX_AGE, moneylineFor, type FightQuoteRow, type MarketBoard } from "@/lib/ufc-odds";
 import type { LinesState } from "@/lib/use-ufc";
 import {
   compareRows,
@@ -23,6 +23,13 @@ import "./ufc-octagon.css";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const dayFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+const stampFmt = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 /** The bout a visitor lands on: the main event, else the first on the card. */
 export const leadBout = (card: FightCard) => card.bouts.find((b) => b.mainEvent) ?? card.bouts[0] ?? null;
@@ -69,7 +76,7 @@ export function Octagon({
       <StyleClash a={a} b={b} />
       <Performance a={a} b={b} />
       <Methods a={a} b={b} />
-      <Drift bout={bout} a={a} b={b} lines={lines} gate={gate}>
+      <Drift bout={bout} a={a} b={b} lines={lines} gate={gate} now={now}>
         {priced ? markets(boards) : null}
       </Drift>
     </div>
@@ -197,12 +204,21 @@ function Tape({
   ml: (f: Fighter) => number | null;
   day: string | null;
 }) {
+  const winner = bout.fighters.find((f) => f.id === bout.winner);
   return (
     <section className="oq-card oq-tape" aria-label={`${a.name} vs ${b.name}`}>
       {[a, b].map((f, i) => (
         <div key={f.id} className="oq-corner" data-corner={i ? "b" : "a"}>
           <Portrait f={f} won={bout.winner === f.id} />
-          <h2>{f.name}</h2>
+          <h2>
+            {f.name}
+            {bout.winner === f.id ? <span className="sr-only"> (winner)</span> : null}
+          </h2>
+          {bout.winner === f.id ? (
+            <p className="oq-won" aria-hidden="true">
+              Winner
+            </p>
+          ) : null}
           <p className="oq-rec">
             <span>{f.record}</span>
             <Odds price={ml(f)} />
@@ -225,7 +241,12 @@ function Tape({
         </span>
         <p>
           {[day, `${bout.rounds} rounds`, bout.weightClass].filter(Boolean).join(" · ")}
-          {bout.result ? <b>{bout.result}</b> : null}
+          {bout.result ? (
+            <b>
+              {winner ? `${last(winner)} wins · ` : "Final · "}
+              {bout.result}
+            </b>
+          ) : null}
         </p>
       </div>
     </section>
@@ -419,6 +440,7 @@ function Drift({
   b,
   lines,
   gate,
+  now,
   children,
 }: {
   bout: Bout;
@@ -426,6 +448,7 @@ function Drift({
   b: Fighter;
   lines: LinesState;
   gate: ReactNode;
+  now: number;
   children: ReactNode;
 }) {
   const rows = useDrift(bout.id, lines === "ready");
@@ -451,7 +474,11 @@ function Drift({
             </dd>
           </div>
           <div>
-            <dt>Current:</dt>
+            {/* Current only while the newest snapshot is as fresh as the markets table requires. */}
+            <dt>
+              {now - drift.latestAt <= FIGHT_QUOTES_MAX_AGE ? "Current" : "Last stored"} ·{" "}
+              {stampFmt.format(new Date(drift.latestAt))} ET:
+            </dt>
             <dd>
               {last(a)} <b data-side="a">{american(drift.current.a)}</b> / {last(b)} <b data-side="b">{american(drift.current.b)}</b>
             </dd>

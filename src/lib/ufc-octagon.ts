@@ -98,11 +98,13 @@ export type DriftPoint = { at: number; a: number; b: number };
 /**
  * Moneyline movement for one bout from the stored snapshots: per hour, each book's latest
  * two-sided price, then the books' median implied chance for each fighter (with the vig, as
- * posted). `first` is the earliest hour Vegas Quant tracked, not necessarily the opening line.
- * Null with no complete two-sided snapshot.
+ * posted). `first` is the earliest hour Vegas Quant tracked, not necessarily the opening line;
+ * `current` is the latest stored hour, observed at `latestAt`, which may be stale. Null with no
+ * complete two-sided snapshot.
  */
 export function marketDrift(rows: FightQuoteRow[], boutId: string, a: string, b: string) {
   const hours = new Map<number, Map<string, { at: number; a: number; b: number }>>();
+  let latestAt = -Infinity;
   for (const r of rows) {
     if (r.bout_id !== boutId || r.market !== "h2h") continue;
     const at = Date.parse(r.observed_at);
@@ -110,6 +112,7 @@ export function marketDrift(rows: FightQuoteRow[], boutId: string, a: string, b:
     const oa = outcomeFor(outs, a), ob = outcomeFor(outs, b);
     if (!Number.isFinite(at) || !oa || !ob || oa === ob) continue;
     if (![oa.price, ob.price].every((p) => Number.isInteger(p) && Math.abs(p) >= 100 && Math.abs(p) <= 100000)) continue;
+    latestAt = Math.max(latestAt, at);
     const hour = Math.floor(at / 3600000) * 3600000;
     const books = hours.get(hour) ?? new Map();
     const prev = books.get(r.book);
@@ -128,6 +131,8 @@ export function marketDrift(rows: FightQuoteRow[], boutId: string, a: string, b:
     points,
     first: { at: first.at, a: priceOf(first.a), b: priceOf(first.b) },
     current: { at: last.at, a: priceOf(last.a), b: priceOf(last.b) },
+    /** When the newest snapshot behind `current` was observed. */
+    latestAt,
   };
 }
 
