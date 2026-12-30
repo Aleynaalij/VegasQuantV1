@@ -31,3 +31,9 @@ export function createCompetitionReportReadGate() {
     stop() { alive = false; active?.abort(); active = undefined; },
   };
 }
+
+/** A normal same-selection refresh keeps ready data; account transitions explicitly clear it
+ * before scheduling the fresh read. Never retain data from a different fixture/team key. */
+export function refreshingCompetitionReportStatus<T extends {key:string; state:string}>(previous:T, key:string): T | {key:string;state:"loading"} {
+  return previous.key === key && previous.state === "ready" ? previous : {key,state:"loading"};
+}
