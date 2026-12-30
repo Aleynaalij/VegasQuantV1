@@ -558,6 +558,12 @@ function ThisOrThatCardSession({
                 .filter(Boolean)
                 .join(" · ")}
       </p>
+      {/* NFL options come from season history; nothing confirms who is active today (Elo, #602). */}
+      {state.sport === "nfl" && !state.result && state.status !== "canceled" && (
+        <p className="zd-meta zd-tot-basis">
+          Each team&rsquo;s season leader so far, not a confirmed starter. If either doesn&rsquo;t play, the poll is void.
+        </p>
+      )}
     </section>
   );
 }

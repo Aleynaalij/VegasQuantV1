@@ -93,6 +93,13 @@ Deno.serve(async (req: Request) => {
             details: {
               games: games.length,
               mode: body.bootstrap ? "season import" : "scheduled refresh",
+              // The schedule record this run read for each game (stored once per fingerprint), so a
+              // reader can tell the current record even when it repeats an older one.
+              schedule: Object.fromEntries(
+                observations
+                  .filter((o) => o.kind === "schedule")
+                  .map((o) => [o.provider_id, o.fingerprint]),
+              ),
             },
           },
         });

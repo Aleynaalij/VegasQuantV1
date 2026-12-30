@@ -31,14 +31,21 @@ create table public.nba_games(id uuid primary key default gen_random_uuid(), pro
  away_team text, home_team text, away_abbreviation text, home_abbreviation text, tipoff timestamptz,
  tipoff_tbd boolean default false, season integer, season_type integer, status text);
 create table public.nba_player_results(game_id uuid, athlete_id text, player text, team text, side text,
- played boolean, minutes integer, points integer, rebounds integer, assists integer, threes integer);`);
+ played boolean, minutes integer, points integer, rebounds integer, assists integer, threes integer);
+create table public.games(id uuid primary key default gen_random_uuid(), sport text, season integer, week integer,
+ kickoff timestamptz, kickoff_tbd boolean not null default false, away_abbreviation text, home_abbreviation text,
+ provider_id text, away_team text, home_team text);
+create table public.source_observations(id uuid primary key default gen_random_uuid(), game_id uuid, provider text, kind text,
+ source text, observed_at timestamptz, recorded_at timestamptz not null default now(), fingerprint text, payload jsonb);
+create table public.feed_runs(id uuid primary key default gen_random_uuid(), provider text not null, status text not null,
+ details jsonb not null default '{}', created_at timestamptz not null default now());`);
 // Stand-ins for pg_cron and the feed vault; the jobs are recorded, not run.
 await db.exec(`create schema cron; create table cron.jobs(name text, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$insert into cron.jobs values (n, s, c) returning 1::bigint$$;`);
-for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql"])
+for (const f of ["20261229002150_zone_daily_trivia_polls.sql", "20261229002605_zone_trivia_import_rpc.sql", "20261229004357_zone_daily_cards_hardening.sql", "20261229005904_zone_daily_cards_closure.sql", "20261229011054_zone_nfl_this_or_that.sql", "20261229011732_zone_daily_cards_uncertain_schedule.sql", "20261229011757_zone_nfl_uncertain_schedule.sql", "20261229012144_zone_nfl_playoff_weeks.sql", "20261230191330_zone_nfl_evidence_integrity.sql"])
   await db.exec(fs.readFileSync(`supabase/migrations/${f}`, "utf8"));
 assert.deepEqual((await db.query("select name, schedule from cron.jobs order by name")).rows,
-  [{ name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
+  [{ name: "zone-nfl-stats", schedule: "23 11 * * *" }, { name: "zone-poll-settle", schedule: "41 * * * *" }, { name: "zone-trivia-import", schedule: "17 10 * * 1" }]);
 
 // Six final games for each team; tonight's game tips 35+ minutes from now, same Eastern day.
 const { rows: [clock] } = await db.query(`select

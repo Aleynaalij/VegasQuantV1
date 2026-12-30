@@ -715,6 +715,15 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
 .zd-foot:has(.zd-credit) { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .zd-foot .zd-credit { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 10.5px; color: #d8b45a; text-decoration: none; }
 
+/* NFL polls: one line on where the two names come from (season leaders, not confirmed starters). */
+html[data-theme] .zone2-experience .zd-tot-basis {
+  margin-top: -2px;
+  color: var(--zd-muted) !important;
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.35;
+}
+
 /* Phones (Mike, Dec 29): with the vote pill, the action row was wider than a 360-390px card and
    pushed the post's ⋯ menu outside it. On phones the row may not overflow: the action buttons
    share the width (never under 34px), the vote pill tightens, and ⋯ stays at the row's end. Only
