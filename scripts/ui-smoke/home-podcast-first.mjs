@@ -255,7 +255,7 @@ try {
       await boardSearch.fill("Lightning");
       const upcoming=page.locator(".hp-game",{hasText:"Lightning"});await upcoming.waitFor();
       assert.equal(await upcoming.locator(".hp-price").count(),0,"guest rejects even leaked protected fixture");
-      assert.doesNotMatch(await upcoming.innerText(),/FD · Last seen|Price unverified/);
+      assert.doesNotMatch(await upcoming.innerText(),/FD · Last seen|Price unverified/i);
       await boardSearch.fill("");
       assert.deepEqual(external, [], `${who}: no third-party images requested`);
       console.log(`ok ${who}: board leads, no greeting/pills/carousel, no Lays tab`);
@@ -292,7 +292,7 @@ try {
         assert.ok(g.priceScroll<=g.priceWidth+1&&g.docScroll<=g.viewport+1,`${who}: price label does not overflow`);
       };
       assert.match(await upcoming.locator(".hp-price").innerText(),/FD · Last seen .+ ET/);
-      assert.match(await upcoming.locator(".hp-price").innerText(),/% implied/);
+      assert.match(await upcoming.locator(".hp-price").innerText(),/% implied/i);
       await priceGeometry(upcoming,who);
       await boardSearch.fill("Ducks");
       const prior=page.locator(".hp-game",{hasText:"Ducks"});
@@ -308,12 +308,12 @@ try {
       const final=page.locator(".hp-game",{hasText:"Rangers"});await final.waitFor();
       assert.match(await final.innerText(),/Rangers 3 – 1 Bruins/);
       assert.equal(await final.locator(".hp-price").count(),0);
-      assert.doesNotMatch(await final.innerText(),/FD · Last seen|Price unverified/);
+      assert.doesNotMatch(await final.innerText(),/FD · Last seen|Price unverified/i);
       await boardSearch.fill("Maple Leafs");
       const tbd=page.locator(".hp-game",{hasText:"Maple Leafs"});await tbd.waitFor();
       assert.equal(await tbd.locator(".hp-price").count(),0);
       assert.match(await tbd.innerText(),/Time not confirmed/i);
-      assert.doesNotMatch(await tbd.innerText(),/FD · Last seen|Price unverified/);
+      assert.doesNotMatch(await tbd.innerText(),/FD · Last seen|Price unverified/i);
       await boardSearch.fill("Lightning");
       // Mike, Dec 29: a price never expires before tip-off; it changes when the line moves.
       await page.clock.setFixedTime(new Date(boardClock+120000));
@@ -383,7 +383,8 @@ try {
 
       assert.equal(await boardTop(), top0, `${who}: board does not shift once media loads`);
       // The hero sits directly above the board, inside the column.
-      const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hp-board-head").boundingBox()]);
+      // Dec 30: the Quantum Desks row opens the board column, above Tonight's Board's heading.
+      const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hr-board").boundingBox()]);
       // Desktop (Mike's mockup, Dec 29): the board panel sits beside the hero instead.
       if (width >= 1100) assert.ok(b.x > h.x + h.width && b.y >= h.y && b.y - h.y <= 40, `${who}: board beside the hero`);
       else assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
@@ -392,10 +393,10 @@ try {
       // Long names truncate; a member without a current price is told so.
       const long = page.locator(".hp-game", { hasText: "Western Illinois" });
       assert.equal(await long.locator(".hp-matchup").evaluate((e) => getComputedStyle(e).textOverflow), "ellipsis");
-      assert.match(await long.locator(".hp-side").innerText(), /Price unverified/);
+      assert.match(await long.locator(".hp-side").innerText(), /Price unverified/i);
       // The last row scrolls clear of the fixed bottom nav (phones).
       if (width < 1100) {
-        await page.getByRole("button", { name: /Show all \d+ games/ }).click();
+        await page.getByRole("button", { name: /(Show|View) all \d+ games/i }).click();
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await page.waitForTimeout(300);
         const last = await page.locator(".hp-game").last();

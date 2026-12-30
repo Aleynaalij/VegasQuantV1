@@ -30,12 +30,12 @@ try {
     await ticker.waitFor();
     const live = ticker.locator(".nt-set:not([aria-hidden]) .nt-item:not([aria-hidden])");
     assert.equal(await live.count(), 4, `${width}: every approved story once`);
-    assert.equal(await live.first().locator("b").innerText(), "NBA", `${width}: sport tag`);
-    assert.match(await live.first().innerText(), /Fixture Falcons trade for a synthetic star guard$/);
-    assert.equal(await live.nth(2).locator("b").innerText(), "SOCCER");
+    assert.equal(await live.first().locator("b").innerText(), "NEWS // NBA", `${width}: sport tag`);
+    assert.match(await live.first().innerText(), /Fixture Falcons trade for a synthetic star guard\s*· LIVE WIRE · \d\d:\d\d E[SD]T$/);
+    assert.equal(await live.nth(2).locator("b").innerText(), "NEWS // SOCCER");
     assert.equal(await live.first().getAttribute("href"), "/nba", `${width}: in-app link`);
     // The matchup drops its "Big matchup:" lead, as on the headline cards.
-    assert.match(await live.nth(3).innerText(), /Test Hawks at Mock Owls$/);
+    assert.match(await live.nth(3).innerText(), /Test Hawks at Mock Owls\s*· LIVE WIRE · \d\d:\d\d E[SD]T$/);
     assert.doesNotMatch(await live.nth(3).innerText(), /Big matchup/);
     // The loop's copy is hidden from screen readers and skipped by Tab.
     // (A wide strip repeats the stories to fill it, so the copy holds 4 per pass.)
@@ -55,13 +55,11 @@ try {
     assert.equal(await state(), "paused", `${width}: keyboard focus stops it`);
     const box = await ticker.boundingBox();
     if (width === 390) {
-      // Inset like the clip card and the board, never edge to edge (Dec 30: the live page has 8px side padding).
-      const card = await page.locator(".hr-board").boundingBox();
-      assert.equal(Math.round(box.height), 28, "phone: compact (Mike, Dec 30)");
-      assert.ok(box.x >= 8 && Math.round(390 - box.x - box.width) === Math.round(box.x), `phone: inset ${box.x}px each side`);
-      if (card) assert.equal(Math.round(box.x), Math.round(card.x), "phone: lines up with Tonight's Board");
+      // Quantum Terminal Home (Mike, Dec 30 mockup): a 21px wire edge to edge under the header.
+      assert.equal(Math.round(box.height), 21, "phone: compact wire");
+      assert.deepEqual([Math.round(box.x), Math.round(box.width)], [0, 390], "phone: edge to edge");
     } else {
-      assert.deepEqual([Math.round(box.width), Math.round(box.height)], [1368, 32], "desktop: full width, compact");
+      assert.deepEqual([Math.round(box.x), Math.round(box.width), Math.round(box.height)], [0, 1440, 34], "desktop: edge to edge, compact");
       const board = await page.locator(".hr-board").boundingBox();
       assert.ok(board.y >= box.y + box.height, "desktop: the ticker spans above Tonight's Board");
     }
