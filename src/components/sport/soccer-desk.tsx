@@ -82,11 +82,26 @@ export default function SoccerDesk({
   framed?: boolean;
 } = {}) {
   const slug = useSearchParams().get("league");
-  const league = competitions.find(([id]) => id === slug)?.[0] ?? "eng.1";
+  const routeLeague = competitions.find(([id]) => id === slug)?.[0] ?? "eng.1";
+  // pushState changes the URL before the App Router's search-param render commits.
+  // Switch the keyed desk immediately on this discrete selection so an old report
+  // cannot remain interactive while the selector/URL already names a new league.
+  const [pendingLeague, setPendingLeague] = useState<Competition | null>(null);
+  const league = pendingLeague ?? routeLeague;
+  useEffect(() => {
+    if (pendingLeague === routeLeague) setPendingLeague(null);
+  }, [pendingLeague, routeLeague]);
+  useEffect(() => {
+    const reset = () => setPendingLeague(null);
+    window.addEventListener("popstate", reset);
+    return () => window.removeEventListener("popstate", reset);
+  }, []);
   const tabs = competitions.filter(([id], i) => i < (framed ? 5 : 8) || id === league);
   const rail = useCenteredChoice(league);
   function choose(id: string) {
-    if (id === league) return;
+    const selected = competitions.find(([key]) => key === id)?.[0];
+    if (!selected || selected === league) return;
+    setPendingLeague(selected);
     const url = new URL(window.location.href);
     if (id === "eng.1") url.searchParams.delete("league");
     else url.searchParams.set("league", id);
@@ -390,7 +405,7 @@ function PremierLeague({ framed, picker }: { framed: boolean; picker?: ReactNode
   );
   if (framed)
     return (
-      <section className={picker ? "soccer-desk sd2" : "soccer-desk"} aria-labelledby="soccer-desk-title">
+      <section className={picker ? "soccer-desk sd2" : "soccer-desk"} data-competition="eng.1" aria-labelledby="soccer-desk-title">
         {hero}
         <DeskTabs
           sport="soccer"
@@ -530,7 +545,7 @@ function CompetitionDesk({ league, picker }: { league: Competition; picker?: Rea
   const counts = { Today: known ? sets.Today.length : null, Live: known ? sets.Live.length : null,
     Upcoming: board && !board.missing.length ? sets.Upcoming.length : null };
   const pick = (key: Filter) => { setWeek(0); choose(key); };
-  return <section className={picker ? "soccer-desk sd2" : "soccer-desk"} aria-labelledby="competition-name">
+  return <section className={picker ? "soccer-desk sd2" : "soccer-desk"} data-competition={league} aria-labelledby="competition-name">
     {picker ? (
       <SoccerRibbon title={name} id="competition-name" picker={picker}
         filter={filter} choose={pick} counts={counts} />

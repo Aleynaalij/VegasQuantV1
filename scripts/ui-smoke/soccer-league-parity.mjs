@@ -48,7 +48,7 @@ const report = (league,live) => {
   return {report:{id:g.id,start:g.start_time,home:side(g.home),away:side(g.away),missing:0,through:iso(-24).slice(0,10),meetings:Array.from({length:5},(_,i)=>({...score(g.home.name,i),id:league+":past"+i,away:g.away.name})),model:unavailable?null:{p:[.51,.24,.25],h:1.6,a:1.1,btts:null,over15:.72,over:null,n:350},reason:unavailable?(live?"Forecast closed":"No validated home-advantage model for this format"):null},match};
 };
 async function context(width,member) {
-  const history={allowed:true,reads:0};
+  const history={allowed:true,reads:0,reportHold:null};
   const phone=width<600;
   const ctx=await browser.newContext({viewport:{width,height:900},isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
   await ctx.addInitScript(({member,version})=>{
@@ -70,11 +70,15 @@ async function context(width,member) {
     const u=new URL(r.request().url()),league=u.searchParams.get("league"),week=Number(u.searchParams.get("week"));
     return r.fulfill({json:{league,days:days(week),missing:league==="bra.1"?[days(week)[0]]:[],games:week===0?[fixture(league),fixture(league,true)]:[]}});
   });
-  await ctx.route("**/api/soccer/competition?*",r=>{
+  await ctx.route("**/api/soccer/competition?*",async r=>{
     const q=new URL(r.request().url()).searchParams,league=q.get("league");
     if(!member)return r.fulfill({status:403,json:null});
-    if(league==="bra.1")return r.fulfill({status:503,json:null});
-    return r.fulfill({json:report(league,q.get("event")===fixture(league,true).provider_id)});
+    const held=history.reportHold;
+    if(held && held.league===league && held.event===q.get("event"))await held.until;
+    const payload=league==="bra.1"?{status:503,json:null}:{json:report(league,q.get("event")===fixture(league,true).provider_id)};
+    // A canonical fixture may acquire its quote UUID while the report is held.
+    // The old request is deliberately aborted; the current exact request still resolves.
+    try{ return await r.fulfill(payload); }catch(e){ if(!r.request().failure())throw e; }
   });
   await ctx.route("**/api/soccer/lineups?*",r=>r.fulfill({json:{state:"pending"}}));
   await ctx.route("**/rest/v1/rpc/competition_player_form*",r=>{
@@ -102,21 +106,52 @@ try {
       await picker.waitFor({timeout:60000});
       assert.equal(await picker.locator("option").count(),15);
       const leagues=width===1440?ids.slice(1):["ita.1","sco.1","uefa.champions","bra.1"];
+      let previous="ita.1";
       for(const league of leagues){
-        await picker.selectOption(league);
-        await p.waitForURL(u=>u.searchParams.get("league")===league);
-        const form=p.locator(".sd-form"),fore=p.locator(".sd-fore"),book=p.locator(".sd-books"),fixtureRow=p.locator(".soccer-match[data-state='upcoming']").first();
+        const expected=fixture(league),switching=league!==previous;
+        let release=()=>{};
+        if(switching){
+          const until=new Promise(resolve=>{release=resolve;});
+          history.reportHold={league,event:expected.provider_id,until};
+        }
+        const desk=p.locator(`.soccer-desk[data-competition="${league}"]`);
+        const matchday=desk.locator(`.sd-matchday[data-competition="${league}"][data-fixture-event="${expected.provider_id}"]`);
+        const form=matchday.locator(".sd-form"),fore=matchday.locator(".sd-fore"),book=matchday.locator(".sd-books"),fixtureRow=desk.locator(".soccer-match[data-state='upcoming']").first();
+        try {
+          await picker.selectOption(league);
+          await p.waitForURL(u=>u.searchParams.get("league")===league);
+          // URL updates before the App Router commits; never match previous league's generic headings.
+          await desk.waitFor({state:"visible",timeout:30000});
+          assert.equal(await desk.getByRole("combobox",{name:"Competition",exact:true}).inputValue(),league);
+          assert.equal(await p.locator(".soccer-desk[data-competition]").count(),1,"only the selected competition is interactive");
+          if(switching)assert.equal(await p.locator(`.soccer-desk[data-competition="${previous}"]`).count(),0,"previous league unmounted");
+          await matchday.waitFor({state:"visible",timeout:30000});
+          await fore.getByText(expected.home.name,{exact:true}).first().waitFor({state:"visible"});
+          await fore.getByText(expected.away.name,{exact:true}).first().waitFor({state:"visible"});
+          assert.ok((await fore.innerText()).includes(expected.home.name) && (await fore.innerText()).includes(expected.away.name),league+" exact fixture identity");
+          if(switching){
+            // The matching report is intentionally held, not timed with a sleep.
+            await form.getByText("Loading match research…",{exact:true}).waitFor({state:"visible"});
+            assert.equal(await form.locator(".sd-wdl").count(),0,"no previous form on the new fixture while loading");
+            assert.equal(await form.getByText("Head-to-head · up to five in this competition",{exact:true}).count(),0,"no previous H2H on the new fixture while loading");
+          }
+        } finally {
+          history.reportHold=null;
+          release();
+        }
+        previous=league;
         if(league==="bra.1"){
           await form.getByText(/Match research unavailable/).waitFor({timeout:30000});
           assert.equal(await form.locator(".sd-wdl").count(),0);
           continue;
         }
         await form.getByText("Head-to-head · up to five in this competition",{exact:true}).waitFor({timeout:30000});
-        assert.ok((await fore.innerText()).includes(fixture(league).home.name), league+" fixture identity");
         const h2h=form.locator("details").filter({has:p.getByText("Head-to-head · up to five in this competition",{exact:true})});
         await h2h.locator("summary").click();
         await h2h.locator("p").first().waitFor();
         assert.equal(await h2h.locator("p").count(),5);
+        const meetings=await h2h.locator("p").allTextContents();
+        assert.ok(meetings.every(row=>row.includes(expected.home.name)&&row.includes(expected.away.name)),league+" exact H2H identity: "+JSON.stringify(meetings));
         const season=form.locator("details").filter({has:p.getByText("All venues · this season",{exact:true})});
         await season.locator("summary").click();
         // Labels share their row with two team values; assert actual visible opened data.

@@ -162,7 +162,7 @@ export default function SoccerMatchday(props: MatchdayProps) {
     ? reports.find((r) => r.id === m.game.id) : undefined;
   const researchAccess = props.reportState === "locked" ? false : access || !!report;
   return (
-    <div className="sd-matchday">
+    <div className="sd-matchday" data-competition={props.league ?? "eng.1"} data-fixture-event={m.game.provider_id}>
       <MatchStrip choices={choices} active={m.game.id} onPick={setPicked} />
       {/* Desktop stacks each column on its own; phones flatten them (display: contents) into
           one list: forecast, lineups, props, form, books. */}
