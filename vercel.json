@@ -170,6 +170,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/home-board-only": false,
       "claude/news-ticker-compact": false,
+      "claude/live-scores-stale-cache": false,
       "claude/news-ticker-inset": false,
       "claude/home-news-ticker": false,
       "claude/desk-matchups-first": false,
