@@ -1,0 +1,396 @@
+/* Octagon Quant UFC desk (Mike, Dec 30 mockup). Obsidian-burgundy canvas, stepped card surfaces,
+   1px translucent hairlines; crimson for corner A / striking, cyan for corner B / grappling, gold
+   for the selected fight and emerald only for wins. Every number is tabular. */
+.ufc-desk .oq {
+  --oq-card: #1e1117;
+  --oq-card-2: #22131a;
+  --oq-line: rgb(255 255 255 / 10%);
+  --oq-gold: #e5b85c;
+  --oq-gold-deep: #d4a24c;
+  --oq-a: #f43f5e;
+  --oq-a-soft: #fb7185;
+  --oq-b: #22d3ee;
+  --oq-win: #34d399;
+  --oq-muted: #a998a0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  color: #f5f1f3;
+  font-variant-numeric: tabular-nums;
+}
+.ufc-desk .oq :where(h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; }
+.ufc-desk .oq :where(ul, ol) { list-style: none; }
+
+/* Banner */
+.oq-banner { padding: 2px 2px 0; }
+.oq-kicker {
+  color: var(--oq-gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.oq-sub { margin-top: 1px; color: var(--oq-muted); font-size: 11px; }
+
+/* Fight strip: one row, scrolls sideways, the next bout peeking on the right. */
+.oq-strip { margin: 0 -12px; overflow: hidden; }
+.oq-strip ul {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 12px 2px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.oq-strip ul::-webkit-scrollbar { display: none; }
+.oq-strip li { flex: none; scroll-snap-align: start; }
+.oq-fight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  height: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--oq-line);
+  border-radius: 10px;
+  background: var(--oq-card);
+  color: #f5f1f3;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &[data-main] { flex-direction: column; align-items: flex-start; gap: 1px; max-width: 290px; }
+  &[aria-current="true"] {
+    border-color: rgb(229 184 92 / 85%);
+    background: linear-gradient(180deg, rgb(229 184 92 / 7%), rgb(229 184 92 / 2%)), var(--oq-card);
+  }
+  &:focus-visible { outline: 2px solid var(--oq-gold); outline-offset: 2px; }
+  i { color: var(--oq-muted); font-style: normal; font-weight: 500; }
+}
+.oq-fight-tag {
+  color: var(--oq-gold);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.oq-fight-names { font-size: 11px; line-height: 1.35; b { font-weight: 600; } }
+.oq-fight-sub { color: var(--oq-muted); font-size: 9.5px; }
+.oq-fight-pair { display: flex; flex-direction: column; gap: 2px; font-size: 11px; b { font-weight: 600; white-space: nowrap; } }
+.oq-fight-live { color: var(--oq-win); font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+.oq-mini {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #2b1a21;
+  color: var(--oq-muted);
+  font-size: 11px;
+  font-weight: 700;
+  img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+}
+.oq-odds {
+  color: var(--oq-b);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  &[data-fav] { color: var(--oq-a-soft); }
+}
+
+/* Cards */
+.oq-card {
+  position: relative;
+  min-width: 0;
+  padding: 10px 10px 10px;
+  border: 1px solid var(--oq-line);
+  border-radius: 10px;
+  background: var(--oq-card);
+  > h2 {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+}
+.oq-card-sub { margin-top: 1px; color: var(--oq-muted); font-size: 9.5px; }
+.oq-pending { margin-top: 8px; color: var(--oq-muted); font-size: 10px; line-height: 1.4; }
+.oq-foot { margin-top: 7px; color: rgb(169 152 160 / 80%); font-size: 9.5px; line-height: 1.4; }
+
+/* Tale of the tape */
+.oq-tape {
+  display: grid;
+  grid-template-columns: 1fr 84px 1fr;
+  align-items: start;
+  padding: 10px 4px 10px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgb(225 29 72 / 16%), transparent 55%),
+    radial-gradient(120% 90% at 100% 0%, rgb(34 211 238 / 13%), transparent 55%),
+    var(--oq-card-2);
+}
+.oq-corner {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+  &[data-corner="a"] { grid-column: 1; }
+  &[data-corner="b"] { grid-column: 3; }
+  h2 { margin-top: 2px; font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+}
+.oq-face {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #2b1a21;
+  img:first-child { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: top; }
+  &[data-won] { box-shadow: 0 0 0 2px var(--oq-win); }
+}
+.oq-initials { display: grid; place-items: center; width: 100%; height: 100%; color: var(--oq-muted); font-weight: 700; }
+.oq-flag {
+  position: absolute;
+  right: -4px;
+  bottom: 3px;
+  width: 16px;
+  height: 11px;
+  border-radius: 2px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
+}
+.oq-rec {
+  display: flex;
+  gap: 10px;
+  color: #cbbcc3;
+  font-size: 11px;
+  .oq-odds, .oq-odds[data-fav] { color: var(--oq-gold); }
+  .oq-odds { font-weight: 700; }
+}
+.oq-form {
+  display: flex;
+  gap: 3px;
+  li {
+    display: grid;
+    place-items: center;
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: #14532d;
+    color: #bbf7d0;
+    font-size: 7.5px;
+    font-weight: 700;
+  }
+  li[data-r="L"] { background: #7f1d1d; color: #fecaca; }
+  li:is([data-r="D"], [data-r="NC"]) { background: #3f3438; color: #d6cbd0; }
+}
+.oq-style { color: var(--oq-muted); font-size: 9.5px; line-height: 1.3; }
+.oq-vs {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-block: 2px;
+  text-align: center;
+  p { color: var(--oq-muted); font-size: 8px; letter-spacing: 0.03em; line-height: 1.45; text-transform: uppercase; }
+  b { display: block; margin-top: 4px; color: #f5f1f3; }
+}
+.oq-vs-mark {
+  color: rgb(225 29 72 / 18%);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-shadow: 0 0 10px rgb(244 63 94 / 70%), 0 0 22px rgb(225 29 72 / 45%);
+  -webkit-text-stroke: 1.6px #fb4d6d;
+}
+/* Hairlines above and below the VS mark, as in the mockup. */
+.oq-vs::before,
+.oq-vs::after {
+  content: "";
+  flex: 1 1 auto;
+  width: 1px;
+  min-height: 10px;
+  margin-block: 2px 6px;
+  background: rgb(255 255 255 / 12%);
+}
+.oq-vs::after { margin-block: 6px 2px; }
+
+/* Style clash gauge */
+.oq-gauge {
+  display: grid;
+  grid-template-columns: 1fr 118px 1fr;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  svg { width: 118px; height: auto; display: block; }
+}
+.oq-gauge-side {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  b { display: block; margin-top: 1px; font-size: 13px; }
+  &[data-side="a"] { color: var(--oq-a); text-align: right; }
+  &[data-side="b"] { color: var(--oq-b); }
+}
+.oq-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 5px;
+    border: 1px solid var(--oq-line);
+    border-radius: 5px;
+    background: var(--oq-card-2);
+    color: #e7dde1;
+    font-size: 8.5px;
+    white-space: nowrap;
+  }
+  li[data-corner]::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--oq-a); }
+  li[data-corner="b"]::before { background: var(--oq-b); }
+  li[data-pending] { color: var(--oq-muted); b { color: #e7dde1; font-weight: 600; } }
+}
+
+/* Core performance */
+.oq-perf ul { display: grid; gap: 5px; margin-top: 6px; }
+.oq-perf li {
+  display: grid;
+  grid-template-columns: 34px 1fr 38px;
+  align-items: center;
+  column-gap: 6px;
+}
+.oq-perf-label { grid-column: 1 / -1; color: var(--oq-muted); font-size: 9px; }
+.oq-perf-v {
+  font-size: 10.5px;
+  font-weight: 600;
+  &[data-side="b"] { text-align: right; }
+}
+.oq-bars {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 2px;
+  height: 8px;
+  padding: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 5%);
+  i { border-radius: 2px; background: transparent; }
+  i[data-on][data-side="a"] { background: var(--oq-a); }
+  i[data-on][data-side="b"] { background: #1fb6d0; }
+  i:nth-child(10) { margin-right: 2px; }
+}
+
+/* Method of victory */
+.oq-method { margin-top: 7px; h3 { font-size: 11px; font-weight: 600; } }
+.oq-stack {
+  display: flex;
+  gap: 3px;
+  height: 7px;
+  margin-top: 5px;
+  i { min-width: 0; border-radius: 2px; background: #5b4d55; }
+  i[data-m="ko"] { background: #a8843c; }
+}
+.oq-method[data-corner="a"] .oq-stack i[data-m="sub"] { background: var(--oq-a); }
+.oq-method[data-corner="b"] .oq-stack i[data-m="sub"] { background: var(--oq-b); }
+.oq-stack-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--oq-muted);
+  font-size: 9px;
+  b { font-weight: 600; color: #cbbcc3; }
+}
+.oq-method[data-corner="a"] [data-m="sub"] b { color: var(--oq-a-soft); }
+.oq-method[data-corner="b"] [data-m="sub"] b { color: var(--oq-b); }
+.oq-stack-labels [data-m="ko"] b { color: var(--oq-gold); }
+
+/* Market drift */
+.oq-drift-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; h2 { font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; } }
+.oq-spark {
+  flex: none;
+  width: 56px;
+  height: 18px;
+  path { fill: none; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  path[data-side="a"] { stroke: var(--oq-a); }
+  path[data-side="b"] { stroke: var(--oq-b); }
+}
+.oq-lines {
+  display: grid;
+  gap: 3px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  div { display: flex; flex-wrap: wrap; gap: 4px; }
+  dt { color: var(--oq-muted); }
+  dd { color: #e7dde1; }
+  b { font-weight: 600; }
+  b[data-side="a"] { color: var(--oq-gold); }
+  b[data-side="b"] { color: var(--oq-gold); }
+}
+.oq-split { margin-top: 8px; }
+.oq-drift .ufc-markets { margin-top: 10px; }
+.oq-drift .members-only { margin-top: 8px; }
+
+/* Phones: the banner and fight strip carry the event, as in the mockup; the desk hero stays on wider screens. */
+@media (max-width: 640px) {
+  html body .shell main#main-content .ufc-desk:has(> .oq) > section.desk-hero[data-sport] { display: none; }
+}
+
+/* The site paints every paragraph in main muted with !important; the Octagon's own text colours win back here. */
+.ufc-desk .oq .oq-kicker { color: var(--oq-gold) !important; }
+.ufc-desk .oq :is(.oq-sub, .oq-card-sub, .oq-pending, .oq-style, .oq-vs p, .oq-stack-labels) { color: var(--oq-muted) !important; }
+.ufc-desk .oq .oq-foot { color: rgb(169 152 160 / 80%) !important; }
+.ufc-desk .oq .oq-rec { color: #cbbcc3 !important; }
+.ufc-desk .oq .oq-gauge-side[data-side="a"] { color: var(--oq-a) !important; }
+.ufc-desk .oq .oq-gauge-side[data-side="b"] { color: var(--oq-b) !important; }
+@media (max-width: 640px) {
+  html body .shell main#main-content section.ufc-desk[aria-labelledby]:has(> .oq) { background: transparent; }
+}
+
+/* Wider screens: the tape spans the row, the analysis cards pair up, type steps up. */
+@media (min-width: 900px) {
+  .ufc-desk .oq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .oq-banner, .oq-strip, .oq-tape, .oq-drift { grid-column: 1 / -1; }
+  .oq-strip { margin: 0; }
+  .oq-strip ul { padding: 0 0 2px; }
+  .oq-kicker { font-size: 13px; }
+  .oq-sub { font-size: 12px; }
+  .oq-fight-names, .oq-fight-pair { font-size: 12.5px; }
+  .oq-fight-tag, .oq-fight-sub { font-size: 10.5px; }
+  .oq-tape { grid-template-columns: 1fr 160px 1fr; padding: 18px 12px; }
+  .oq-face { width: 88px; height: 88px; }
+  .oq-flag { width: 22px; height: 15px; }
+  .oq-corner h2 { font-size: 17px; }
+  .oq-rec { font-size: 13.5px; }
+  .oq-form li { width: 15px; height: 15px; font-size: 9.5px; }
+  .oq-style { font-size: 12px; }
+  .oq-vs p { font-size: 10.5px; }
+  .oq-vs-mark { font-size: 44px; }
+  .oq-card { padding: 14px 16px; }
+  .oq-card > h2, .oq-drift-head h2 { font-size: 13.5px; }
+  .oq-card-sub, .oq-pending, .oq-foot { font-size: 11.5px; }
+  .oq-gauge { grid-template-columns: 1fr 170px 1fr; }
+  .oq-gauge svg { width: 170px; }
+  .oq-gauge-side { font-size: 11px; b { font-size: 18px; } }
+  .oq-pills li { font-size: 11px; padding: 3px 8px; }
+  .oq-perf li { grid-template-columns: 48px 1fr 52px; }
+  .oq-perf-label { font-size: 11.5px; }
+  .oq-perf-v { font-size: 14px; }
+  .oq-bars { height: 10px; }
+  .oq-method h3 { font-size: 13.5px; }
+  .oq-stack { height: 9px; }
+  .oq-stack-labels { font-size: 11.5px; }
+  .oq-lines { font-size: 13px; }
+  .oq-spark { width: 110px; height: 30px; }
+}

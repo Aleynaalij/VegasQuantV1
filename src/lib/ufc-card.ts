@@ -35,6 +35,8 @@ export type Fighter = {
   history: PastFight[];
   /** Career wins and losses by method, from ESPN's record splits. */
   finish: FinishProfile | null;
+  /** ESPN's fighting style for the fighter, e.g. "Striker" or "Wrestler". */
+  style?: string | null;
 };
 export type Segment = "main" | "prelims" | "early";
 export type Bout = {
@@ -323,6 +325,7 @@ export function withProfile(f: Fighter, body: unknown): Fighter {
     stance: str(obj(a.stance).text),
     age: num(a.age),
     team: str(obj(a.association).name),
+    style: str(a.displayFightingStyle),
     history,
     finish: finishProfile(f.record, a.statsSummary),
   };
