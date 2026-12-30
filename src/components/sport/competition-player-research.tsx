@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { competitionPlayerChoices, playerForm, COMPETITION_SHORT } from "@/lib/epl-player-form";
 import type { SportGame } from "@/lib/sport-contract";
 import type { Competition } from "@/lib/soccer-competitions";
@@ -9,7 +10,10 @@ import { useCompetitionPlayerLogStatus } from "./epl-player-form";
 export default function CompetitionPlayerResearch({ game, league }: { game: SportGame; league: Competition }) {
   const [open,setOpen] = useState(false);
   return <details className="sd-form-details epl-report sd-player-history" onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>Explore recorded player form</summary>
+    <summary>
+      <span>Explore recorded player form</span>
+      <ChevronDown className="sd-player-chevron" size={20} aria-hidden="true" />
+    </summary>
     {open ? <OpenPlayerResearch game={game} league={league} /> : null}
   </details>;
 }

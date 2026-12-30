@@ -131,16 +131,28 @@ try {
           assert.equal(await fixtureRow.locator(".soccer-three").count(),0);
           const players=p.locator(".sd-players");
           assert.equal(history.reads,0,"no eager selected player history read");
-          const entry=players.getByText("Explore recorded player form",{exact:true});
-          assert.ok(await entry.evaluate(el=>{
-            const style=getComputedStyle(el),arrow=getComputedStyle(el,"::after").content;
+          const entry=players.locator(".sd-player-history > summary");
+          await entry.waitFor({state:"visible"});
+          await entry.getByText("Explore recorded player form",{exact:true}).waitFor({state:"visible"});
+          await entry.locator("svg.sd-player-chevron").waitFor({state:"visible"});
+          const disclosure=await entry.evaluate(el=>{
+            const style=getComputedStyle(el),icon=el.querySelector("svg.sd-player-chevron"),label=el.querySelector("span");
             const sample=document.createElement("span");
-            sample.style.color="var(--sd-gold)";
+            sample.style.setProperty("color","var(--sd-gold)","important");
             el.append(sample);
             const gold=getComputedStyle(sample).color;
             sample.remove();
-            return el.getBoundingClientRect().height>=44 && arrow==="\"⌄\"" && style.color===gold && style.borderTopStyle==="solid";
-          }),"player form has a gold chevron and 44px disclosure target");
+            const box=el.getBoundingClientRect(),iconBox=icon.getBoundingClientRect(),iconStyle=getComputedStyle(icon);
+            return {height:box.height,width:box.width,color:style.color,labelColor:getComputedStyle(label).color,
+              gold,border:style.borderTopStyle,iconColor:iconStyle.color,stroke:iconStyle.stroke,
+              markerWidth:iconBox.width,markerHeight:iconBox.height,markerHidden:icon.getAttribute("aria-hidden"),
+              theme:document.documentElement.dataset.theme,display:style.display};
+          });
+          assert.ok(disclosure.height>=44 && disclosure.width>=44 &&
+            disclosure.color===disclosure.gold && disclosure.labelColor===disclosure.gold &&
+            disclosure.iconColor===disclosure.gold && disclosure.stroke===disclosure.gold &&
+            disclosure.border==="solid" && disclosure.markerWidth>=16 && disclosure.markerHeight>=16 &&
+            disclosure.markerHidden==="true","player form disclosure "+league+" @"+width+": "+JSON.stringify(disclosure));
           await entry.click();
           const selection=players.getByRole("combobox",{name:"Player",exact:true});
           await selection.locator("option").filter({hasText:"Recorded player 0"}).waitFor({state:"attached"});
@@ -152,10 +164,10 @@ try {
           assert.equal(history.reads,1,"one selected-club history read, not one per player");
           await selection.selectOption(fixture("sco.1").home.provider_id+":98001");
           assert.equal(history.reads,1,"changing the selected player does not fetch");
-          await players.getByText("Explore recorded player form",{exact:true}).click();
+          await entry.click();
           await players.locator(".sd-player-table").waitFor({state:"detached"});
           history.allowed=false;
-          await players.getByText("Explore recorded player form",{exact:true}).click();
+          await entry.click();
           await players.getByText("Membership required to read player history.",{exact:true}).waitFor();
           assert.equal(await players.locator(".sd-player-table").count(),0,"denied reopen must not display old rows");
           assert.equal(history.reads,2);

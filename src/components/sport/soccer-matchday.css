@@ -1182,14 +1182,20 @@ html[data-theme] body .sd2 .sd-add[aria-pressed="true"] {
   background: rgb(232 196 106 / 8%);
 }
 .sd2 .sd-player-history > summary::-webkit-details-marker { display: none; }
-.sd2 .sd-player-history > summary::after {
-  content: "⌄";
-  color: var(--sd-gold);
-  flex: none;
-  font-size: 18px;
-  line-height: 1;
+/* The shared dark shell colors every summary with !important. Retain this one
+   deliberate gold interaction while leaving all other disclosures unchanged. */
+html[data-theme] body .sd2 .sd-player-history > summary,
+html[data-theme] body .sd2 .sd-player-history > summary > span {
+  color: var(--sd-gold) !important;
 }
-.sd2 .sd-player-history[open] > summary::after { transform: rotate(180deg); }
+.sd2 .sd-player-chevron {
+  color: var(--sd-gold);
+  stroke: currentColor;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.sd2 .sd-player-history[open] .sd-player-chevron { transform: rotate(180deg); }
 .sd2 .sd-player-history > summary:focus-visible {
   outline: 2px solid var(--sd-gold);
   outline-offset: 2px;
