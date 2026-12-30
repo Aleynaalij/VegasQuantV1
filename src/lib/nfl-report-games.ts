@@ -11,11 +11,16 @@ export const week16Window = {
   checked: "2026-12-23T05:00:00Z",
   expires: "2026-12-30T12:00:00Z",
 } as const;
+export const week17Window = {
+  checked: "2026-12-30T12:02:33Z",
+  expires: "2027-01-06T12:00:00Z",
+} as const;
 export function reportWeek(now: number) {
   for (const [week, window] of [
     [14, reportWindow],
     [15, week15Window],
     [16, week16Window],
+    [17, week17Window],
   ] as const) {
     if (now >= Date.parse(window.checked) && now < Date.parse(window.expires))
       return week;
@@ -66,17 +71,42 @@ export const week16Games = {
   JAXDAL: "6fe8eb20-e77c-4c6c-bd77-c7f019de3884",
   NYGDET: "5846f793-488d-41e0-86ac-1398b1918465",
 } as const;
+export const week17Games = {
+  BALCIN: "03614a03-4e11-45a4-9f0f-8c20f40aeb71",
+  WSHJAX: "d3bc210c-8fc8-4e90-b714-4f58efaf07fa",
+  KCLAC: "e4c1e34c-413c-4f0c-80bc-6590b4298942",
+  LARTB: "32124912-5c6c-4df6-90cd-bfe5ae3ce608",
+  BUFMIA: "e7e4bde1-0212-4f19-8228-b4fc6fd7790f",
+  INDCLE: "a2ac6121-dd12-4129-b0cc-c39ba216e782",
+  MINNYJ: "1ef28048-cf5f-4cc0-b2f2-f9b9f0838015",
+  NOATL: "e4ae3f36-dbbb-452c-83f6-9bcad0ee5e07",
+  NYGDAL: "2f0d8a0b-de27-436e-a28a-e10c43812a25",
+  PITTEN: "11cbd12c-92f6-456d-9af2-67a530e56a95",
+  SEACAR: "3b113670-7557-4798-9ee5-753c1cf4fac4",
+  LVARI: "a9a2a60f-1865-4b3a-b34e-8f3baf83c3aa",
+  DETCHI: "872d90c8-b1fc-487c-a4d2-aac06e40bdc7",
+  PHISF: "b4cf4bdd-dcb3-406d-917e-f892aeb06654",
+  DENNE: "5c0499ef-eaa5-4684-bb71-83fb0c211e60",
+  HOUGB: "ef020e61-4bfc-43a4-8f3a-b2e5b9da8a7c",
+} as const;
 export function needsReports(gameId?: string, now?: number) {
   const week = now === undefined ? undefined : reportWeek(now);
   if (week === null) return false;
   const games =
-    week === 16
-      ? week16Games
-      : week === 15
-        ? week15Games
-        : week === 14
-          ? reportGames
-          : { ...reportGames, ...week15Games, ...week16Games };
+    week === 17
+      ? week17Games
+      : week === 16
+        ? week16Games
+        : week === 15
+          ? week15Games
+          : week === 14
+            ? reportGames
+            : {
+                ...reportGames,
+                ...week15Games,
+                ...week16Games,
+                ...week17Games,
+              };
   return (
     gameId === undefined || Object.values(games).some((id) => id === gameId)
   );

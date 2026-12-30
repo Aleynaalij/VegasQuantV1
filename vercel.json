@@ -14,6 +14,7 @@
       "claude/home-fear-index": false,
       "claude/headline-nfl-logos": false,
       "claude/remove-frank-nhl-card": false,
+      "codex/nfl-w17-incentives": false,
       "codex/nfl-w16-incentives": false,
       "claude/nfl-week16-milestones": false,
       "claude/nfl-week16-missing-incentives": false,

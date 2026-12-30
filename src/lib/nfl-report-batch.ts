@@ -7,6 +7,8 @@ import {
   week15Games,
   week16Window,
   week16Games,
+  week17Window,
+  week17Games,
   reportWeek,
 } from "./nfl-report-games";
 import type { ReportedBaseline } from "./nfl-counter";
@@ -987,6 +989,329 @@ const incentives16: Group<keyof typeof week16Games>[] = [
   },
 ];
 
+const matches17 = {
+  BALCIN: {
+    event: "401873156",
+    slug: "bal-cin-2026-2-17",
+    kickoff: "2027-01-01T01:15:00.000Z",
+  },
+  WSHJAX: {
+    event: "401873160",
+    slug: "wsh-jax-2026-2-17",
+    kickoff: "2027-01-02T21:30:00.000Z",
+  },
+  KCLAC: {
+    event: "401873158",
+    slug: "kc-lac-2026-2-17",
+    kickoff: "2027-01-03T01:00:00.000Z",
+  },
+  LARTB: {
+    event: "401873159",
+    slug: "lar-tb-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  BUFMIA: {
+    event: "401873161",
+    slug: "buf-mia-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  INDCLE: {
+    event: "401873162",
+    slug: "ind-cle-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  MINNYJ: {
+    event: "401873163",
+    slug: "min-nyj-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  NOATL: {
+    event: "401873164",
+    slug: "no-atl-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  NYGDAL: {
+    event: "401873165",
+    slug: "nyg-dal-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  PITTEN: {
+    event: "401873166",
+    slug: "pit-ten-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  SEACAR: {
+    event: "401873167",
+    slug: "sea-car-2026-2-17",
+    kickoff: "2027-01-03T18:00:00.000Z",
+  },
+  LVARI: {
+    event: "401873168",
+    slug: "lv-ari-2026-2-17",
+    kickoff: "2027-01-03T21:05:00.000Z",
+  },
+  DETCHI: {
+    event: "401873169",
+    slug: "det-chi-2026-2-17",
+    kickoff: "2027-01-03T21:25:00.000Z",
+  },
+  PHISF: {
+    event: "401873170",
+    slug: "phi-sf-2026-2-17",
+    kickoff: "2027-01-03T21:25:00.000Z",
+  },
+  DENNE: {
+    event: "401873157",
+    slug: "den-ne-2026-2-17",
+    kickoff: "2027-01-04T01:20:00.000Z",
+  },
+  HOUGB: {
+    event: "401873171",
+    slug: "hou-gb-2026-2-17",
+    kickoff: "2027-01-05T01:15:00.000Z",
+  },
+} as const;
+export const week17Release = {
+  task: "nfl-2026-w17-reported",
+  assigned: "Codex",
+  approved: "2026-12-30",
+  ...week17Window,
+  source: "Action Network",
+  url: "https://images.actionnetwork.com/blog/2026/12/nfl_incentives_records_wk17.html?v=a1",
+} as const;
+
+// NFL regular-season logs through Week 16, including Dec 28. Dates refer
+// to first statistical crossings. No fresh box counts toward a closed row.
+const incentives17: Group<keyof typeof week17Games>[] = [
+  {
+    player: "Tyler Allgeier",
+    slug: "tyler-allgeier",
+    team: "ARI",
+    room: "LVARI",
+    athlete: "4373626",
+    targets: [["rushingYards", 750, 749]],
+    condition:
+      "Highest tier only. Arizona eliminated, playoff uplift unavailable.",
+  },
+  {
+    player: "Noah Gray",
+    slug: "noah-gray",
+    team: "KC",
+    room: "KCLAC",
+    athlete: "4240472",
+    targets: [["receptions", 30, 29]],
+    condition: "Highest tier only.",
+  },
+  {
+    player: "Jacob Martin",
+    slug: "jake-martin",
+    team: "TEN",
+    room: "PITTEN",
+    targets: [["sacks", 10, 9.5]],
+    condition: "Dec 27 final · highest tier only · no live credit.",
+  },
+  {
+    player: "T.J. Hockenson",
+    slug: "t-j-hockenson",
+    team: "MIN",
+    room: "MINNYJ",
+    athlete: "4036133",
+    targets: [
+      ["receptions", 70, 67],
+      ["receivingYards", 725, 658],
+      ["totalTouchdowns", 6, 5],
+    ],
+    condition:
+      "Highest tier per stat. Total TDs combine rushing and receiving.",
+  },
+  {
+    player: "Hunter Henry",
+    slug: "hunter-henry",
+    team: "NE",
+    room: "DENNE",
+    athlete: "3046439",
+    targets: [["receptions", 55, 51]],
+    condition: "Separate reception tiers.",
+  },
+  {
+    player: "Christian Watson",
+    slug: "christian-watson",
+    team: "GB",
+    room: "HOUGB",
+    athlete: "4248528",
+    targets: [
+      ["receivingTouchdowns", 12, 11],
+      ["receptions", 85, 76],
+    ],
+    condition: "Salary escalator · highest tier per stat.",
+  },
+  {
+    player: "Khalil Shakir",
+    slug: "khalil-shakir",
+    team: "BUF",
+    room: "BUFMIA",
+    athlete: "4373678",
+    targets: [
+      ["receivingYards", 1000, 963],
+      ["receivingTouchdowns", 6, 5],
+    ],
+    condition: "Salary escalator · highest tier per stat.",
+  },
+  {
+    player: "Jonathan Taylor",
+    slug: "jonathan-taylor",
+    team: "IND",
+    room: "INDCLE",
+    athlete: "4242335",
+    targets: [["scrimmageYards", 1500, 1431]],
+    condition:
+      "Rushing plus receiving · Indianapolis eliminated, playoff tier unavailable.",
+  },
+  {
+    player: "Kenneth Walker III",
+    slug: "kenneth-walker-iii",
+    team: "KC",
+    room: "KCLAC",
+    athlete: "4567048",
+    targets: [["scrimmageYards", 1500, 1418]],
+    condition: "Rushing plus receiving · highest tier only.",
+  },
+  {
+    player: "Emanuel Wilson",
+    slug: "emanuel-wilson",
+    team: "SEA",
+    room: "SEACAR",
+    athlete: "4887558",
+    targets: [["rushingYards", 800, 724]],
+    condition: "Highest tier only.",
+  },
+  {
+    player: "Tommy Tremble",
+    slug: "tommy-tremble",
+    team: "CAR",
+    room: "SEACAR",
+    athlete: "4372780",
+    targets: [
+      ["receptions", 50, 42],
+      ["receivingYards", 500, 427],
+    ],
+    condition: "Independent receiving tiers.",
+  },
+  {
+    player: "Chris Olave",
+    slug: "chris-olave",
+    team: "NO",
+    room: "NOATL",
+    athlete: "4361370",
+    targets: [["receptions", 101, 89]],
+    condition: "Salary escalator · separate reception target.",
+  },
+  {
+    player: "Isaiah Likely",
+    slug: "isaiah-likely",
+    team: "NYG",
+    room: "NYGDAL",
+    athlete: "4361050",
+    targets: [
+      ["receivingTouchdowns", 10, 10],
+      ["receptions", 80, 80],
+      ["receivingYards", 850, 879],
+    ],
+    cleared: true,
+    condition: "Reached Dec 28 · highest tier per stat.",
+  },
+  {
+    player: "Hunter Henry",
+    slug: "hunter-henry",
+    team: "NE",
+    room: "DENNE",
+    athlete: "3046439",
+    targets: [["receptions", 50, 51]],
+    cleared: true,
+    condition: "Reached Dec 27 · separate reception tiers.",
+  },
+  {
+    player: "Kenneth Walker III",
+    slug: "kenneth-walker-iii",
+    team: "KC",
+    room: "KCLAC",
+    athlete: "4567048",
+    targets: [["scrimmageYards", 1350, 1418]],
+    cleared: true,
+    condition: "Reached Dec 27 · rushing plus receiving · highest tier only.",
+  },
+  {
+    player: "Christian Watson",
+    slug: "christian-watson",
+    team: "GB",
+    room: "HOUGB",
+    athlete: "4248528",
+    targets: [
+      ["receptions", 75, 76],
+      ["receivingYards", 1200, 1245],
+    ],
+    cleared: true,
+    condition: "Reached Dec 25 · salary escalator · highest tier per stat.",
+  },
+  {
+    player: "Khalil Shakir",
+    slug: "khalil-shakir",
+    team: "BUF",
+    room: "BUFMIA",
+    athlete: "4373678",
+    targets: [
+      ["receivingYards", 900, 963],
+      ["receivingTouchdowns", 5, 5],
+    ],
+    cleared: true,
+    condition: "Reached Dec 25 · salary escalator · highest tier per stat.",
+  },
+  {
+    player: "T.J. Hockenson",
+    slug: "t-j-hockenson",
+    team: "MIN",
+    room: "MINNYJ",
+    athlete: "4036133",
+    targets: [
+      ["receptions", 60, 67],
+      ["receivingYards", 600, 658],
+    ],
+    cleared: true,
+    condition: "Reached Dec 20 · highest tier per stat.",
+  },
+  {
+    player: "Tyler Allgeier",
+    slug: "tyler-allgeier",
+    team: "ARI",
+    room: "LVARI",
+    athlete: "4373626",
+    targets: [["rushingYards", 650, 749]],
+    cleared: true,
+    condition:
+      "Reached Dec 20 · Arizona eliminated, playoff uplift unavailable.",
+  },
+  {
+    player: "Chris Olave",
+    slug: "chris-olave",
+    team: "NO",
+    room: "NOATL",
+    athlete: "4361370",
+    targets: [["receivingYards", 1200, 1333]],
+    cleared: true,
+    condition: "Reached Dec 20 · salary escalator.",
+  },
+  {
+    player: "Emanuel Wilson",
+    slug: "emanuel-wilson",
+    team: "SEA",
+    room: "SEACAR",
+    athlete: "4887558",
+    targets: [["rushingYards", 600, 724]],
+    cleared: true,
+    condition: "Reached Dec 19 · highest tier only.",
+  },
+];
+
 const weeks = {
   14: { batch: release, groups, finals, url: sources[release.source] },
   15: {
@@ -1001,14 +1326,20 @@ const weeks = {
     finals: {} as typeof finals,
     url: week16Release.url,
   },
+  17: {
+    batch: week17Release,
+    groups: incentives17,
+    finals: {} as typeof finals,
+    url: week17Release.url,
+  },
 } as const;
 export function reports(now: number) {
   const week = reportWeek(now);
   if (!week || nflContractSeason(now) !== 2026) return [];
   const { batch, url, ...picked } = weeks[week];
 
-  const rooms = { ...matches, ...matches15, ...matches16 },
-    ids = { ...reportGames, ...week15Games, ...week16Games };
+  const rooms = { ...matches, ...matches15, ...matches16, ...matches17 },
+    ids = { ...reportGames, ...week15Games, ...week16Games, ...week17Games };
   const selected: Group<keyof typeof rooms>[] = [...picked.groups];
   if (week === 16 && now >= incentiveReview16) selected.push(...incentives16);
   return selected.flatMap(
