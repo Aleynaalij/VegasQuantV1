@@ -23,38 +23,36 @@ try {
       assert.equal(await shell.getByRole("heading",{name,exact:true,level:1}).count(),1,`${name}: unique accessible desk heading`);
       const g=await page.evaluate(sport=>{
         const shell=document.querySelector(`.shell[data-vq-sport-desk="${sport}"]`);
-        const row=shell.querySelector(`[data-vq-desk-title="${sport}"]`),h=row.querySelector("h1"),rail=shell.querySelector(".sports-rail"),bar=shell.querySelector(".topbar"),tabs=shell.querySelector(".desk-tabs-bar");
-        const r=row.getBoundingClientRect(),a=h.getBoundingClientRect(),b=rail.getBoundingClientRect(),t=bar.getBoundingClientRect(),z=tabs?.getBoundingClientRect();
+        const row=shell.querySelector(`[data-vq-desk-title="${sport}"]`),h=row.querySelector("h1"),rail=shell.querySelector(".sports-rail, nav[aria-label=\"Sport selection\"]"),bar=shell.querySelector(".topbar"),tabs=shell.querySelector(".desk-tabs-bar");
+        const r=row.getBoundingClientRect(),a=h.getBoundingClientRect(),t=bar.getBoundingClientRect(),z=tabs?.getBoundingClientRect();
         const viewport=document.querySelector('meta[name="viewport"]')?.content||"";
         // Read true page width rather than allowing an overflow:hidden rule to mask wide content.
         const roots=[document.documentElement,document.body],prior=roots.map(el=>el.style.overflowX);
         roots.forEach(el=>el.style.overflowX="visible");const documentWidth=document.documentElement.scrollWidth;roots.forEach((el,i)=>el.style.overflowX=prior[i]);
-        return {width:innerWidth,documentWidth,titleTop:r.top,titleBottom:r.bottom,titleHeight:r.height,titleLeft:a.left,titleRight:a.right,headingSize:parseFloat(getComputedStyle(h).fontSize),railBottom:b.bottom,railTop:b.top,headerBottom:t.bottom,tabsTop:z&&z.height?z.top:null,viewport,touch:getComputedStyle(document.documentElement).touchAction,coarse:matchMedia("(pointer:coarse)").matches,scale:visualViewport?.scale};
+        return {width:innerWidth,documentWidth,titleTop:r.top,titleBottom:r.bottom,titleHeight:r.height,titleLeft:a.left,titleRight:a.right,headingSize:parseFloat(getComputedStyle(h).fontSize),rail:!!rail,headerBottom:t.bottom,tabsTop:z&&z.height?z.top:null,viewport,touch:getComputedStyle(document.documentElement).touchAction,coarse:matchMedia("(pointer:coarse)").matches,scale:visualViewport?.scale};
       },sport);
       assert.equal(g.width,width,`${name} @${width}: true device-width viewport`);
       assert.ok(g.documentWidth<=width+1,`${name} @${width}: actual horizontal overflow ${JSON.stringify(g)}`);
       assert.ok(g.headingSize>=22&&g.titleHeight>=42,`${name}: visible substantial title ${JSON.stringify(g)}`);
       assert.ok(g.titleLeft>=0&&g.titleRight<=width+1,`${name}: heading within viewport`);
-      assert.ok(g.railTop>=g.headerBottom-2&&g.titleTop>=g.railBottom+4,`${name}: independent title row below sticky rail ${JSON.stringify(g)}`);
+      // Mike, Dec 30: no sport chip row on any desk; the title sits directly below the header.
+      assert.equal(g.rail,false,`${name}: no sport chip row`);
+      assert.ok(g.titleTop>=g.headerBottom-2,`${name}: title row below the header ${JSON.stringify(g)}`);
       if(g.tabsTop!==null)assert.ok(g.tabsTop>=g.titleBottom-1,`${name}: title does not overlap tabs`);
       assert.match(g.viewport,/width=device-width/);assert.doesNotMatch(g.viewport,/maximum-scale|user-scalable\s*=\s*no/i);
       if(phone){
         assert.ok(g.coarse&&g.scale===1,`${name}: initial mobile scale 1`);
         assert.equal(g.touch,"manipulation","browser mode preserves native pinch zoom");
         const rails=await page.evaluate(()=>{
-          const rail=document.querySelector(".sports-rail"),before=window.scrollX;
-          const max=rail.scrollWidth-rail.clientWidth;rail.scrollTo({left:max,behavior:"instant"});
-          const moved=rail.scrollLeft;rail.scrollTo({left:0,behavior:"instant"});
           const input=[...document.querySelectorAll(".shell input, .shell textarea, .shell select")].filter(el=>!["checkbox","radio","range","hidden","file","button","submit"].includes(el.type)&&el.getBoundingClientRect().width>0).map(el=>parseFloat(getComputedStyle(el).fontSize));
           // Synthetic CSS probe when no text input is visible on a guest desk.
           const probe=document.createElement("input");probe.type="search";document.querySelector("#main-content").append(probe);
           const probeSize=parseFloat(getComputedStyle(probe).fontSize);probe.remove();
-          return {max,moved,pageX:window.scrollX,before,input,probeSize};
+          return {input,probeSize};
         });
-        assert.ok(rails.max>0&&rails.moved>0&&rails.pageX===rails.before,`${name}: rail remains independently scrollable`);
         assert.ok(rails.probeSize>=16&&rails.input.every(n=>n>=16),`${name}: readable inputs avoid iOS input zoom`);
       }
-      console.log(`ok ${name} @${width}: title/rail/tabs and overflow`);
+      console.log(`ok ${name} @${width}: title/tabs and overflow`);
     }
     if(phone){
       const cdp=await ctx.newCDPSession(page);

@@ -417,13 +417,6 @@ export default function DeskApp({
       <Shell
         active={page}
         sport="nfl"
-        deskContext={
-          framedHome ? (
-            <span className={nflStyles.context}>
-              {slateDate} · NFL slate · {nflStats.today} today
-            </span>
-          ) : undefined
-        }
         deskSearch={
           framedHome ? (
             <input

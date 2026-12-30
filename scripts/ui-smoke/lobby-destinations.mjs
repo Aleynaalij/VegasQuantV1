@@ -113,9 +113,11 @@ async function verifyCombinedRoutes() {
         : null;
       await page.locator(`.vq-lobby-desks a[data-sport="${sport}"]`).click();
       await page.waitForURL(new RegExp("/" + sport + "(?:[?#]|$)"));
+      // Mike, Dec 30: no sport chip row; the desk's own header names the sport. The breadcrumb
+      // is hidden below 950px and on framed desks, so wait for it to be attached, not visible.
       await page
-        .locator(`.sport-switch a[data-sport="${sport}"][aria-current="page"]`)
-        .waitFor();
+        .locator(".breadcrumb b", { hasText: `${sport.toUpperCase()} desk` })
+        .waitFor({ state: "attached" });
       if (deskRefresh) {
         const desk = await (await deskRefresh).json();
         assert.equal(desk.access.allowed, false, "signed-out desk fixture must deny member access");
