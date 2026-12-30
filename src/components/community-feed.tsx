@@ -73,6 +73,9 @@ import { nextReaction } from "@/lib/community-reaction-contracts";
 import "@/app/reaction-picker.css";
 import "@/app/zone-entry.css";
 import "./zone2/zone-x.css";
+import "./home3/home-terminal.css";
+import "./zone2/zone-quantum.css";
+import { HeaderSearch, LiveFeedPill } from "./home3/quantum-desks";
 import { PollComposer, ZonePoll, useZonePolls } from "./zone-poll";
 import {
   emptyPoll,
@@ -981,6 +984,10 @@ export default function CommunityFeed({
   const [publisher, setPublisher] = useState<string>();
   const dealerPicks = useDealerPicks(rows, publisher);
   const [spotlightRead, setSpotlightRead] = useState<SpotlightRead | null>(null);
+  // When the feed was last read successfully: the header's LIVE FEED clock counts up from it.
+  const [feedReadAt, setFeedReadAt] = useState<number | null>(null);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [feedQuery, setFeedQuery] = useState("");
   // Auth and ET day scope is part of every read, write and mounted card identity.
   const [dailyAuthEpoch, advanceDailyAuthEpoch] = useState(0);
   const daily = useZoneDailyCards(zone2 && authReady && socialReady && !fixtureDaily ? uid : null, dailyAuthEpoch);
@@ -1080,6 +1087,7 @@ export default function CommunityFeed({
       return;
     }
     setFeedError("");
+    setFeedReadAt(Date.now());
     setFetched(((r.data || []) as Post[]).length);
     setPublisher(dealerOnly ? (r.data as { user_id?: string }[] | null)?.[0]?.user_id : dealerIdentity);
     const posts: Post[] = ((r.data || []) as Post[]).filter(
@@ -1552,7 +1560,15 @@ export default function CommunityFeed({
     rows,
     dealerOnly ? [] : lays.filter((lay) => lay.id !== targetLay),
   );
-  const visibleFeed = feed;
+  const feedNeedle = zone2 ? feedQuery.trim().toLowerCase() : "";
+  // Filters over the posts already loaded: no new queries (verified = staff authors).
+  const visibleFeed = feed.filter((item) => {
+    if (!zone2 || (!verifiedOnly && !feedNeedle)) return true;
+    if (item.kind === "lay") return false;
+    const p = item.post;
+    if (verifiedOnly && !avatars[p.user_id]?.staff) return false;
+    return !feedNeedle || `${p.author_name} ${p.title} ${p.body} ${p.sport}`.toLowerCase().includes(feedNeedle);
+  });
   // Zone2 uses native toggle filters, not a tab widget: refresh is an independent action and
   // every filter remains keyboard reachable. Zone2 leads with them (Mike, Dec 9: no search box).
   const feedTabs = (
@@ -1654,6 +1670,12 @@ zoneSports.length > 1 ? (
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
+        {zone2 && uid ? (
+          <>
+            <LiveFeedPill readAt={feedReadAt} />
+            <HeaderSearch query={feedQuery} onQuery={setFeedQuery} label="Search the feed" placeholder="Search the feed…" />
+          </>
+        ) : null}
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
         {zone2 ? (
@@ -1751,7 +1773,12 @@ zoneSports.length > 1 ? (
             )}
             {/* The feed column. display: contents on phones; beside the daily cards from 1100px. */}
             <div className="zd-main">
-            <form className="zone-composer" onSubmit={post}>
+            <form className="zone-composer" onSubmit={post} aria-labelledby={zone2 ? "zq-composer-title" : undefined}>
+              {zone2 ? (
+                <p className="zq-card-head" id="zq-composer-title">
+                  The Feed <span>// What&rsquo;s your take?</span>
+                </p>
+              ) : null}
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
                   {face(me.username || "You", me.avatar)}
@@ -1763,7 +1790,7 @@ zoneSports.length > 1 ? (
                     maxLength={2000}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder={zone2 ? "What’s your take?" : "Share a take, a lay or a photo…"}
+                    placeholder={zone2 ? "What’s your take? Share your picks, questions, or reactions…" : "Share a take, a lay or a photo…"}
                     rows={body ? 3 : 1}
                   />
                 </div>
@@ -1855,6 +1882,11 @@ zoneSports.length > 1 ? (
                       Profile
                     </Link>
                   )}
+                  {zone2 ? (
+                    <small className="zq-count" aria-live="off">
+                      {body.length.toLocaleString("en-US")} / 2,000
+                    </small>
+                  ) : null}
                   <button
                     className="zone-post-button"
                     disabled={busy || (!body.trim() && !photo && !poll)}
@@ -1879,9 +1911,41 @@ zoneSports.length > 1 ? (
               </p>
             )}
             {zone2 ? (
-              <h2 className="zd-feed-label">
-                <MessageSquare size={15} aria-hidden="true" /> The Feed · Community discussion
-              </h2>
+              <>
+                <h2 className="zd-feed-label">
+                  <MessageSquare size={15} aria-hidden="true" /> The Feed · Community discussion
+                </h2>
+                {/* Quantum Zone filters (Mike, Dec 30): the existing following feed and the
+                    staff-verified authors already loaded. No new queries. */}
+                <div className="zq-tabs" role="group" aria-label="Feed filter">
+                  {(
+                    [
+                      ["All Activity", !followingOnly && !verifiedOnly, "all"],
+                      ["My Follows", followingOnly, "follows"],
+                      ["Verified Only", verifiedOnly, "verified"],
+                    ] as const
+                  ).map(([label, on, view]) => (
+                    <button
+                      key={view}
+                      type="button"
+                      aria-pressed={on}
+                      className={on ? "is-active" : ""}
+                      onClick={() => {
+                        setVerifiedOnly(view === "verified");
+                        if ((view === "follows") !== followingOnly) {
+                          epoch.current++;
+                          setRows([]);
+                          setFeedError("");
+                          setLimit(20);
+                          setFollowingOnly(view === "follows");
+                        }
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
             ) : (
               <>
                 {feedTabs}
@@ -1933,7 +1997,7 @@ zoneSports.length > 1 ? (
                 </p>
               </section>
             ) : null}
-            {zone2 && !loading && !feedError && feed.length > 0 && visibleFeed.length === 0 ? <p role="status" className="zone-status">No matching content in the loaded feed. Clear your search, switch to all content, or load more posts below.</p> : null}
+            {zone2 && !loading && !feedError && feed.length > 0 && visibleFeed.length === 0 ? <p role="status" className="zone-status">No matching posts in the loaded feed. Clear your search, switch to All Activity, or load more posts below.</p> : null}
             {visibleFeed.map((item) =>
               item.kind === "lay" ? (
                 <ZoneLay
@@ -2006,8 +2070,9 @@ zoneSports.length > 1 ? (
                               ) : null}
                             </b>
                             {/* zone2: the time sits at the card's top right, as in the owner's mockup. */}
-                            <small className={zone2 ? "zone-post-time" : undefined}>
-                              {zone2 ? "" : `@${p.author_name} · `}
+                            {/* Quantum Zone (Dec 30 mockup): the handle and time under the name. */}
+                            <small>
+                              {`@${p.author_name} · `}
                               <time
                                 dateTime={p.created_at}
                                 title={time(p.created_at)}
@@ -2018,8 +2083,9 @@ zoneSports.length > 1 ? (
                           </span>
                         </AuthorTag>
                       </header>
-                      {p.kind !== "talk" || p.sport !== "nfl" ? (
+                      {p.kind !== "talk" || p.sport !== "nfl" || (zone2 && avatars[p.user_id]?.staff) ? (
                         <div className="zone-post-tags">
+                          {zone2 && avatars[p.user_id]?.staff ? <span className="zq-staff-tag">Vegas Quant</span> : null}
                           {p.kind !== "talk" ? (
                             <span>{kinds[p.kind]}</span>
                           ) : null}
@@ -2228,6 +2294,7 @@ zoneSports.length > 1 ? (
                           onClick={() => void sharePost(p)}
                         >
                           <Share2 size={20} aria-hidden="true" />
+                          {zone2 ? <span aria-hidden="true">Share</span> : null}
                         </button>
                         {card && uid && <DealerBookmark title={p.title} key={uid} uid={uid} postId={p.id} />}
                         <details className="post-options zone-more">
