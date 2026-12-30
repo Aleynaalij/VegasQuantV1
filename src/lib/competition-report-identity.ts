@@ -1,0 +1,16 @@
+import type { SportGame } from "./sport-contract";
+import type { Competition } from "./soccer-competitions";
+import type { SoccerMatchPage } from "./soccer-match";
+import type { CompetitionReport } from "./competition-research";
+
+export function competitionReportKey(league: Competition, game: SportGame) {
+  return JSON.stringify([league, game.id, game.provider_id, game.start_time, game.home.provider_id, game.away.provider_id]);
+}
+export function exactCompetitionReport(report: CompetitionReport | undefined, canonical: string, start: string): report is CompetitionReport {
+  return !!report && report.id === canonical && Number.isFinite(Date.parse(start)) && Date.parse(report.start) === Date.parse(start);
+}
+export function exactCompetitionMatch(match: SoccerMatchPage | null, league: Competition, game: SportGame) {
+  return !!match && match.league === league && match.event === game.provider_id &&
+    Number.isFinite(Date.parse(game.start_time)) && Date.parse(match.kickoff ?? "") === Date.parse(game.start_time) &&
+    match.home.teamId === game.home.provider_id && match.away.teamId === game.away.provider_id;
+}
