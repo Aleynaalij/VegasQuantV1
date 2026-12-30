@@ -8,6 +8,7 @@ import {
 } from "../sports-sync/cadence.ts";
 import { COMPETITION_CAP, competitionLinesDue, linesCache } from "./cadence.ts";
 import { identity, snapshots } from "./markets.ts";
+import { competitionQuoteAudit, competitionAuditEnabled } from "./quote-audit.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
   BOOKMAKERS,
@@ -116,6 +117,7 @@ type Run = {
   linesAt: Record<string, string>;
   key: string;
   deadline: number;
+  audit: { lines: number; props: number; omitted: number; enabled: boolean };
 };
 async function fetchAndWrite(
   l: League,
@@ -123,6 +125,7 @@ async function fetchAndWrite(
   markets: string,
   key: string,
   targets: { e: OddsEvent; g: any }[],
+  audit: Run["audit"],
 ) {
   const endpoint = "https://api.the-odds-api.com/v4/sports/" + keys[l];
   const path = kind === "lines" ? "" : "/events/" + targets[0].e.id;
@@ -142,6 +145,15 @@ async function fetchAndWrite(
     const prices = snapshots(l, g, found[0] ?? { ...e, bookmakers: [] }, r.source, markets.split(","), Date.now());
     await rpc("competition_prices_write", { l, fixture: g, external_id: e.id, kind, prices });
     n += prices.reduce((m, p) => m + p.outcomes.length, 0);
+    // Existing scheduled request only; normalizer remains unchanged. Store no raw receipt or secrets.
+    if (audit[kind] > 0) {
+      audit[kind]--;
+      try {
+        console.info(JSON.stringify({ type: "competition_quote_audit_v1", league: l, event: g.provider_id,
+          responseSha256: r.source.sha256, observedAt: r.source.retrieved_at,
+          markets: competitionQuoteAudit(found[0] ?? null, prices, markets.split(",")) }));
+      } catch { /* Diagnostics must never alter a successful quote write or force retries. */ }
+    } else if (audit.enabled) audit.omitted++;
   }
   return n;
 }
@@ -176,7 +188,7 @@ async function priceLeague(l: League, run: Run) {
       linesAt[l] = new Date(now).toISOString();
       await rpc("sports_feed_checkpoint", { ...SPORT, p: { lines_fetched: linesAt } });
       requests.push("lines");
-      outcomes.lines += await fetchAndWrite(l, "lines", "h2h,totals", key, matched);
+      outcomes.lines += await fetchAndWrite(l, "lines", "h2h,totals", key, matched, run.audit);
     }
   }
   if (s.props_enabled) {
@@ -199,7 +211,7 @@ async function priceLeague(l: League, run: Run) {
       cache[due[i].e.id] = new Date().toISOString();
       await rpc("sports_feed_checkpoint", { ...SPORT, p: { prop_fetched: cache } });
       requests.push("props");
-      outcomes.props += await fetchAndWrite(l, "props", markets, key, [due[i]]);
+      outcomes.props += await fetchAndWrite(l, "props", markets, key, [due[i]], run.audit);
     }
   }
   return { l, requests, outcomes };
@@ -219,6 +231,9 @@ async function priceAll() {
       linesAt: linesCache(settings.lines_fetched, leagues, now),
       key,
       deadline: now + 75000,
+      audit: competitionAuditEnabled(Deno.env.get("SOCCER_COMPETITION_QUOTE_AUDIT_UNTIL_UTC"), now)
+        ? { lines: 8, props: 16, omitted: 0, enabled: true }
+        : { lines: 0, props: 0, omitted: 0, enabled: false },
     };
     // Start from a rotating league so a slow run never leaves the same league last every time.
     const first = Math.floor(now / (15 * 60000)) % leagues.length;
@@ -236,6 +251,7 @@ async function priceAll() {
       }
     }
     await rpc("sports_feed_checkpoint", { ...SPORT, p: { prop_fetched: run.cache, lines_fetched: run.linesAt } });
+    if (run.audit.omitted) { try { console.info(JSON.stringify({ type: "competition_quote_audit_omitted_v1", count: run.audit.omitted })); } catch { /* optional diagnostics */ } }
     return { state: "ok", results };
   } finally {
     await rpc("sports_refresh_lease", { ...SPORT, p_release: true });
