@@ -354,7 +354,17 @@
 
 /* Phones: the banner and fight strip carry the event, as in the mockup; the desk hero stays on wider screens. */
 @media (max-width: 640px) {
-  html body .shell main#main-content .ufc-desk:has(> .oq) > section.desk-hero[data-sport] { display: none; }
+  /* Visually hidden, not display:none, so the desk keeps its h1 for screen readers. */
+  html body .shell main#main-content .ufc-desk:has(> .oq) > section.desk-hero[data-sport] {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    border: 0 !important;
+  }
 }
 
 /* The site paints every paragraph in main muted with !important; the Octagon's own text colours win back here. */
