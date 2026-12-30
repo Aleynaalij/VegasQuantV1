@@ -79,13 +79,19 @@ test("headlines: Home reads approved headlines only, admin page needs MFA admin,
   // The podcast-first Home (Mike/Elo, Dec 28) archives the carousel: its branch renders the clip and
   // Tonight's Board, with no HeadlineHero, greeting or sport pills. The records stay untouched.
   const podcast = home.slice(home.indexOf('<div className="home3 hr hp">'), home.indexOf("<footer", home.indexOf('<div className="home3 hr hp">')));
-  assert.match(podcast, /^<div className="home3 hr hp">\s*<PodcastHero clip=\{clip\} clips=\{clips\} \/>\s*<div className="hr-board">/);
+  // Mike, Dec 29: a NEWS ticker of the same approved headlines sits above the clip.
+  assert.match(podcast, /^<div className="home3 hr hp">\s*<NewsTicker \/>\s*<PodcastHero clip=\{clip\} clips=\{clips\} \/>\s*<div className="hr-board">/);
   assert.doesNotMatch(podcast, /HeadlineHero|SportChips|\{hello\}|<Headliner/);
   // One lead story: the computed headliner steps aside while approved headlines show.
   assert.match(home, /\{headlines \? null : \(\s*<Headliner/);
   const hero = readFileSync("src/components/home3/headline-hero.tsx", "utf8");
   assert.match(hero, /rpc\("home_headlines"\)/);
   assert.match(hero, /prefers-reduced-motion: reduce/);
+  // The ticker reads the approved feed and nothing else.
+  const ticker = readFileSync("src/components/home3/news-ticker.tsx", "utf8");
+  assert.match(ticker, /rpc\("home_headlines"\)/);
+  assert.equal(ticker.match(/supabase\.(rpc|from)\(/g)?.length, 1);
+  assert.match(readFileSync("src/components/home3/news-ticker.css", "utf8"), /prefers-reduced-motion: reduce/);
   const queue = readFileSync("src/components/headline-queue.tsx", "utf8");
   assert.match(queue, /useIsAdmin\(\)/);
 });
