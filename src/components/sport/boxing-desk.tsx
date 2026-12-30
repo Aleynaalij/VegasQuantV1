@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import MembersOnly from "../members-only";
 import { CombatUpdates, fightTime } from "./combat-updates";
-import { CalendarDays, ChevronDown, Flame } from "lucide-react";
-import { DeskHero, DeskTabs } from "./desk-frame";
+import { ChevronDown } from "lucide-react";
+import { DeskHero } from "./desk-frame";
 import {
   Face,
   Form,
@@ -40,12 +40,12 @@ import {
 } from "@/lib/boxing-fighters";
 import {
   booksView,
-  divisionChips,
   featuredIndex,
   fighterFacts,
 } from "@/lib/boxing-read";
 import "./ufc-desk.css";
 import "./live-board.css";
+import "./boxing-fight-night.css";
 
 const day = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -61,6 +61,12 @@ const clock = new Intl.DateTimeFormat("en-US", {
 const short = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
+  timeZone: "America/New_York",
+  weekday: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const bell = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   weekday: "short",
   hour: "numeric",
@@ -143,7 +149,35 @@ export default function BoxingDesk() {
   }, [cards, fighters, now]);
   const next = upcoming[0]?.bout.starts_at;
 
-  const body =
+  const board = [...live, ...upcoming];
+  const notes = (
+    <>
+      {stale && checkedAt ? (
+        <p role="status" className="ufc-note" data-boxing-state="stale">
+          Schedule last checked {short.format(new Date(checkedAt))} ET. The
+          feed is behind, so this is the last schedule we had: start times may
+          have moved and prices are held until it updates.
+        </p>
+      ) : lines === "loading" && upcoming.length ? (
+        <p className="ufc-note desk-loading" role="status">
+          Checking fight prices…
+        </p>
+      ) : lines === "ready" && !books && upcoming.length ? (
+        <p role="status" className="ufc-note" data-boxing-state="unpriced">
+          These fights are scheduled, but we don’t have current sportsbook
+          prices.
+        </p>
+      ) : null}
+      {unconfirmed.length > 0 && (
+        <p className="ufc-note">
+          Status unconfirmed:{" "}
+          {unconfirmed.map(({ a, b }) => a.name + " vs " + b.name).join("; ")}
+          .
+        </p>
+      )}
+    </>
+  );
+  const empty =
     state === "loading" ? (
       <p role="status" className="ufc-note desk-loading desk-loading-fight">
         Loading the fights…
@@ -165,69 +199,30 @@ export default function BoxingDesk() {
           ? `The fight schedule hasn’t updated since ${short.format(new Date(checkedAt))} ET. We’ll show fights again as soon as it does.`
           : "No fights are scheduled right now on the sportsbook board. Check Calendar for announced fights."}
       </p>
-    ) : (
-      <>
-        {stale && checkedAt ? (
-          <p role="status" className="ufc-note" data-boxing-state="stale">
-            Schedule last checked {short.format(new Date(checkedAt))} ET. The
-            feed is behind, so this is the last schedule we had: start times may
-            have moved and prices are held until it updates.
-          </p>
-        ) : lines === "loading" && upcoming.length ? (
-          <p className="ufc-note desk-loading" role="status">
-            Checking fight prices…
-          </p>
-        ) : lines === "ready" && !books && upcoming.length ? (
-          <p role="status" className="ufc-note" data-boxing-state="unpriced">
-            These fights are scheduled, but we don’t have current sportsbook
-            prices.
-          </p>
-        ) : null}
-        {unconfirmed.length > 0 && (
-          <p className="ufc-note">
-            Status unconfirmed:{" "}
-            {unconfirmed.map(({ a, b }) => a.name + " vs " + b.name).join("; ")}
-            .
-          </p>
-        )}
-        <DeskTabs
-          sport="boxing"
-          label="Boxing desk"
-          tabs={[
-            {
-              id: "tonight",
-              label: live.length ? "Live" : "Fight night",
-              icon: Flame,
-              count: live.length || tonight.length,
-              panel: (
-                <FightNight
-                  live={live}
-                  day={nextDay}
-                  cards={tonight}
-                  quotes={quotes}
-                  now={now}
-                  lines={lines}
-                />
-              ),
-            },
-            {
-              id: "schedule",
-              label: "Schedule",
-              icon: CalendarDays,
-              count: upcoming.length,
-              panel: (
-                <Schedule
-                  cards={upcoming}
-                  quotes={quotes}
-                  now={now}
-                  lines={lines}
-                />
-              ),
-            },
-          ]}
-        />
-      </>
-    );
+    ) : null;
+  const kpis = [
+    { label: "On board", value: state === "loading" ? "…" : String(cards.length) },
+    {
+      label: live.length ? "In the ring" : stale ? "Last listed" : "Next bell",
+      value: live.length
+        ? String(live.length)
+        : next
+          ? bell.format(new Date(next)) + " ET"
+          : state === "loading"
+            ? "…"
+            : "–",
+      live: live.length > 0,
+    },
+    {
+      label: "Books",
+      value: lines === "loading" ? "…" : lines === "ready" ? String(books) : "–",
+    },
+  ];
+  const wire = (
+    <CombatUpdates sport="boxing" title="Boxing Night Wire">
+      {(q) => <FighterList now={now} rows={profiled} q={q} />}
+    </CombatUpdates>
+  );
 
   return (
     <section
@@ -265,161 +260,574 @@ export default function BoxingDesk() {
           },
         ]}
       />
-      <h2 className="ufc-kicker">Sportsbook board</h2>
-      {body}
-      {cards.length ? (
+      {/* Mike, Dec 30 (championship fight-night mockups): bout strip, key numbers, the featured
+          fight, its moneyline and the night's schedule; the news wire beside them on desktop. */}
+      {board.length ? (
+        <FightNightBoard
+          board={board}
+          live={live}
+          tonight={tonight}
+          kpis={kpis}
+          fightNight={live.length || tonight.length}
+          quotes={quotes}
+          now={now}
+          lines={lines}
+          notes={notes}
+          wire={wire}
+        />
+      ) : (
         <>
-          <p className="ufc-fine">
-            Fights and prices as the sportsbooks list them; times are the books’
-            listed start, and a main event often goes later. “Fair” and the
-            books’ view are the average no-vig chance across books, not picks.
-            Records and recent fights come from Wikipedia and show only for
-            fighters we have matched; others show initials. 21+.
-          </p>
+          <h2 className="ufc-kicker">Sportsbook board</h2>
+          {empty ?? notes}
+          {wire}
         </>
+      )}
+      {cards.length ? (
+        <p className="ufc-fine">
+          Fights and prices as the sportsbooks list them; times are the books’
+          listed start, and a main event often goes later. “Fair” and the
+          books’ view are the average no-vig chance across books, not picks.
+          KO/TKO and DEC are each fighter’s share of career wins. Records and
+          recent fights come from Wikipedia and show only for fighters we have
+          matched; others show initials. 21+.
+        </p>
       ) : null}
-      {/* Mike, Dec 29: the sportsbook board comes first; news, calendar, results and fighter
-          search follow, so the fights sit above the fold on a phone. */}
-      <CombatUpdates sport="boxing">
-        {(q) => <FighterList now={now} rows={profiled} q={q} />}
-      </CombatUpdates>
       <Credits fighters={fighters} />
     </section>
   );
 }
 
-function FightNight({
-  live,
-  day: d,
-  cards,
-  quotes,
-  now,
-  lines,
-}: {
-  live: Card[];
-  day: string | null;
-  cards: Card[];
-  quotes: FightQuoteRow[];
-  now: number;
-  lines: LinesState;
-}) {
-  const main = useMemo(() => {
-    const i = featuredIndex(
-      cards.map((c) => ({
-        a: c.a,
-        b: c.b,
-        start: c.bout.starts_at,
-        markets: new Set(
-          quotes.filter((q) => q.bout_id === c.bout.id).map((q) => q.market),
-        ).size,
-      })),
-    );
-    return i >= 0 ? cards[i] : null;
-  }, [cards, quotes]);
-  const rest = cards.filter((c) => c !== main);
-  return (
-    <>
-      <BoxingLive cards={live} />
-      <LinesNote state={lines} />
-      {main ? (
-        <Headliner card={main} quotes={quotes} now={now} lines={lines} />
-      ) : !live.length ? (
-        <p className="ufc-note">No fights on the books for the next card.</p>
-      ) : null}
-      {rest.length ? (
-        <section className="ufc-segment" aria-label={d ?? "Next card"}>
-          <h2>
-            Schedule &amp; odds · {d ?? "Next card"}
-            <small>{rest.length} more</small>
-          </h2>
-          <ul>
-            {rest.map((c) => (
-              <BoutCard
-                key={c.bout.id}
-                card={c}
-                quotes={quotes}
-                now={now}
-                lines={lines}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </>
-  );
-}
+type Kpi = { label: string; value: string; live?: boolean };
 
-function Schedule({
-  cards,
+/** "27-2 (22 KO)": the record without a zero draw column, with knockouts when known. */
+function recordLine(f: Fighter) {
+  if (!f.record) return null;
+  const r = f.record.replace(/-0$/, "");
+  return f.finish ? `${r} (${f.finish.winBy.ko} KO)` : r;
+}
+/** Stance and reach, as the profile lists them. */
+function frameLine(f: Fighter) {
+  const reach = f.reachIn !== null ? `${+f.reachIn.toFixed(1)}" reach` : f.reach ? `${f.reach} reach` : null;
+  return [f.stance, reach].filter(Boolean).join(" · ") || null;
+}
+/** Share of career wins by KO/TKO and by decision; null without a finish record. */
+function careerMethods(f: Fighter) {
+  const w = f.finish?.wins ?? 0;
+  if (!f.finish || w <= 0) return null;
+  return {
+    ko: Math.round((f.finish.winBy.ko / w) * 100),
+    dec: Math.round((f.finish.winBy.dec / w) * 100),
+  };
+}
+const edge = (v: number | null | undefined) =>
+  v != null && v > 0.005 ? `+${(v * 100).toFixed(1)}%` : null;
+
+/**
+ * The fight-night board (Mike, Dec 30 mockups): a bout strip that swaps the featured fight, the
+ * desk's key numbers, the featured fight with the books' read and moneyline, and the schedule with
+ * odds, all from boxing_bouts, fight_quotes and approved profiles. Nothing here is a pick.
+ */
+function FightNightBoard({
+  board,
+  live,
+  tonight,
+  kpis,
+  fightNight,
   quotes,
   now,
   lines,
+  notes,
+  wire,
 }: {
-  cards: Card[];
+  board: Card[];
+  live: Card[];
+  tonight: Card[];
+  kpis: Kpi[];
+  fightNight: number;
   quotes: FightQuoteRow[];
   now: number;
   lines: LinesState;
+  notes: ReactNode;
+  wire: ReactNode;
 }) {
-  const [division, setDivision] = useState<string | null>(null);
-  const chips = divisionChips(cards.map((c) => c.division));
-  const unknown = cards.some((c) => !c.division);
-  const shown = cards.filter(
-    (c) =>
-      division === null ||
-      (division === "other" ? !c.division : c.division === division),
-  );
+  // Each day's main event: the fight with the most known about it, latest start breaking ties.
+  const mains = useMemo(() => {
+    const byDay = new Map<string, Card[]>();
+    for (const c of board) {
+      const k = c.bout.live ? "live" : day.format(new Date(c.bout.starts_at));
+      byDay.set(k, [...(byDay.get(k) ?? []), c]);
+    }
+    const out = new Set<string>();
+    for (const list of byDay.values()) {
+      const i = featuredIndex(
+        list.map((c) => ({
+          a: c.a,
+          b: c.b,
+          start: c.bout.starts_at,
+          markets: new Set(quotes.filter((q) => q.bout_id === c.bout.id).map((q) => q.market)).size,
+        })),
+      );
+      if (i >= 0) out.add(list[i].bout.id);
+    }
+    return out;
+  }, [board, quotes]);
+  const lead =
+    live[0]?.bout.id ??
+    tonight.find((c) => mains.has(c.bout.id))?.bout.id ??
+    board[0].bout.id;
+  const [picked, pick] = useState<string | null>(null);
+  const card = board.find((c) => c.bout.id === picked) ?? board.find((c) => c.bout.id === lead)!;
+  // The strip leads with each night's main event, then that night's other bouts by start.
+  const strip = useMemo(() => {
+    const key = (c: Card) => (c.bout.live ? "" : day.format(new Date(c.bout.starts_at)));
+    const order: string[] = [];
+    for (const c of board) if (!order.includes(key(c))) order.push(key(c));
+    return [...board].sort(
+      (x, y) =>
+        order.indexOf(key(x)) - order.indexOf(key(y)) ||
+        Number(mains.has(y.bout.id)) - Number(mains.has(x.bout.id)),
+    );
+  }, [board, mains]);
+  const rest = board.filter((c) => c !== card && !c.bout.live);
   const days = new Map<string, Card[]>();
-  for (const c of shown) {
+  for (const c of rest) {
     const k = day.format(new Date(c.bout.starts_at));
     days.set(k, [...(days.get(k) ?? []), c]);
   }
   return (
-    <>
-      {chips.length ? (
-        <div className="box-chips" role="group" aria-label="Filter by division">
-          {[
-            { id: null, label: "All" },
-            ...chips.map((c) => ({ id: c, label: c })),
-            ...(unknown ? [{ id: "other", label: "Division not listed" }] : []),
-          ].map((c) => (
-            <button
-              key={c.label}
-              type="button"
-              aria-pressed={division === c.id}
-              onClick={() => setDivision(c.id)}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {[...days].map(([d, list]) => (
-        <section key={d} className="ufc-segment" aria-label={d}>
-          <h2>
-            {d}
-            <small>
-              {list.length} fight{list.length === 1 ? "" : "s"}
-            </small>
-          </h2>
+    <div className="bx">
+      <div className="bx-top">
+        <nav className="bx-strip" aria-label="Fights on the board">
           <ul>
-            {list.map((c) => (
-              <BoutCard
-                key={c.bout.id}
-                card={c}
-                quotes={quotes}
-                now={now}
-                lines={lines}
-              />
-            ))}
+            {strip.map((c) => {
+              const on = c === card;
+              const main = mains.has(c.bout.id);
+              return (
+                <li key={c.bout.id}>
+                  <button
+                    type="button"
+                    className="bx-bout"
+                    aria-current={on || undefined}
+                    data-main={main || undefined}
+                    onClick={() => pick(c.bout.id)}
+                  >
+                    {main ? <BoxingGlove /> : null}
+                    <span>
+                      <b>
+                        <span className="bx-full">{c.a.name} vs {c.b.name}</span>
+                        <span className="bx-short">
+                          <span>{c.a.short}</span> <span>vs {c.b.short}</span>
+                        </span>
+                      </b>
+                      <small>
+                        {c.bout.live ? (
+                          <>
+                            <i className="bx-dot" aria-hidden="true" /> Live
+                          </>
+                        ) : main ? (
+                          <>Main event<span className="bx-full"> · {bell.format(new Date(c.bout.starts_at))}</span></>
+                        ) : (
+                          <span className="bx-full">{bell.format(new Date(c.bout.starts_at))}</span>
+                        )}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
-        </section>
-      ))}
-      {!shown.length ? (
-        <p className="ufc-note">No fights in this division right now.</p>
-      ) : null}
-    </>
+        </nav>
+        <dl className="bx-kpis">
+          {kpis.map((k) => (
+            <div key={k.label} data-live={k.live || undefined}>
+              <dt>{k.label}</dt>
+              <dd>{k.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul className="bx-pills" aria-hidden="true">
+          <li>{kpis[0].value} on board</li>
+          <li>{kpis[2].value} books</li>
+          <li>
+            {live.length ? "In the ring" : "Fight night"} <b>{fightNight}</b>
+          </li>
+        </ul>
+      </div>
+      <div className="bx-main">
+        {notes}
+        <BoxingLive cards={live} />
+        <Featured
+          key={card.bout.id}
+          card={card}
+          main={mains.has(card.bout.id)}
+          quotes={quotes}
+          now={now}
+          lines={lines}
+        />
+        {[...days].map(([d, list], i) => (
+          <section key={d} className="bx-slate" aria-label={d}>
+            <h2>
+              {i === 0 ? "Schedule & odds · " : ""}
+              {d}
+              <small>
+                {list.length} {i === 0 ? "more" : list.length === 1 ? "fight" : "fights"}
+              </small>
+            </h2>
+            <ul>
+              {list.map((c) => (
+                <SlateRow key={c.bout.id} card={c} quotes={quotes} now={now} lines={lines} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <aside className="bx-wire" aria-label="Boxing Night Wire">
+        {wire}
+      </aside>
+    </div>
   );
 }
+
+/** Two laurel sprigs curving up either side of the desktop VS medallion. */
+function Laurel() {
+  const leaves = (side: 1 | -1) =>
+    [96, 116, 136, 156, 176, 196].map((deg, i) => {
+      const a = ((side === 1 ? deg : 180 - deg) * Math.PI) / 180;
+      const cx = 47 + 33 * Math.cos(a);
+      const cy = 39 + 30 * Math.sin(a);
+      const turn = (side === 1 ? deg : 180 - deg) - side * 22;
+      return (
+        <ellipse key={`${side}${i}`} cx={cx.toFixed(1)} cy={cy.toFixed(1)} rx="2.6" ry="5.6" transform={`rotate(${turn.toFixed(0)} ${cx.toFixed(1)} ${cy.toFixed(1)})`} fill="currentColor" />
+      );
+    });
+  return (
+    <svg className="bx-laurel" viewBox="0 0 94 78" aria-hidden="true">
+      {leaves(1)}
+      {leaves(-1)}
+    </svg>
+  );
+}
+
+function BoxingGlove() {
+  return (
+    <svg className="bx-glove" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M6 9.5C6 6.5 8.2 4 11.3 4h3.2C17.5 4 20 6.4 20 9.4v3.2c0 1.8-.8 3.4-2.1 4.4V20H8.4v-2.6C6.9 16.4 6 14.6 6 12.6zM6 10.5c-1.6.1-2.8 1.3-2.8 2.9 0 1.5 1.1 2.7 2.6 2.9"
+        fill="currentColor"
+      />
+      <path d="M9 17.4h8" stroke="#140a0e" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+/** The featured fight: corners, the books' read, the moneyline table, then the deeper research. */
+function Featured({
+  card,
+  main,
+  quotes,
+  now,
+  lines,
+}: {
+  card: Card;
+  main: boolean;
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const { bout, a, b, division } = card;
+  const pricesAllowed = boxingPricesAllowed(bout);
+  const boards = useMemo(
+    () => (pricesAllowed ? fightBoard(quotes, bout.id, now) : []),
+    [quotes, bout.id, now, pricesAllowed],
+  );
+  const priced = pricesAllowed && lines === "ready";
+  const ml = boards.find((m) => m.market === "h2h") ?? null;
+  const rows = [a, b].map((f) => ({ f, row: priced ? moneylineFor(boards, f.name) : null }));
+  const [wa, wb] = [rows[0].row?.fair ?? null, rows[1].row?.fair ?? null];
+  const split = wa !== null && wb !== null && wa + wb > 0 ? Math.round((wa / (wa + wb)) * 100) : null;
+  const when = new Date(bout.starts_at);
+  const others = boards.filter((m) => m.market !== "h2h");
+  return (
+    <article className="bx-feature" aria-label={`Featured fight: ${a.name} vs ${b.name}`}>
+      <i className="bx-post" data-post="tl" aria-hidden="true" />
+      <i className="bx-post" data-post="tr" aria-hidden="true" />
+      <i className="bx-post" data-post="bl" aria-hidden="true" />
+      <i className="bx-post" data-post="br" aria-hidden="true" />
+      <header className="bx-feature-head">
+        <h2 className="box-match">
+          {a.name} vs {b.name}
+        </h2>
+        <span className="bx-badge">
+          {bout.live ? "In the ring" : main ? "Main event" : "Featured fight"}
+          {division ? ` · ${division}` : ""}
+        </span>
+        <p className="bx-when">
+          <span className="bx-when-t">Featured fight · </span><span className="game-phase bx-when-t">{when.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" })} at {clock.format(when)} ET</span>
+          {card.divisionSource && (
+            <>
+              {" "}·{" "}
+              <a href={card.divisionSource} target="_blank" rel="noreferrer">
+                Promoter source
+              </a>
+            </>
+          )}
+        </p>
+      </header>
+      <div className="bx-corners">
+        {rows.map(({ f, row }, i) => {
+          const m = careerMethods(f);
+          const rec = recordLine(f);
+          const frame = frameLine(f);
+          return (
+            <div key={f.id} className="bx-corner" data-corner={i ? "b" : "a"}>
+              <span className="bx-crest">
+                <Face f={f} size="lg" fill />
+                <em aria-hidden="true">{f.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</em>
+              </span>
+              <div className="bx-id">
+                <h3>
+                  {f.name}
+                  {f.nickname ? <small> “{f.nickname}”</small> : null}
+                </h3>
+                <p className="bx-rec">{rec ?? "Record not matched yet"}</p>
+                {frame ? <p className="bx-frame">{frame}</p> : null}
+                {priced ? (
+                  row ? (
+                    <p className="bx-price">
+                      <b>{american(row.best.price)}</b> {row.best.books[0]}
+                    </p>
+                  ) : (
+                    <p className="bx-price">
+                      <b>–</b> No line yet
+                    </p>
+                  )
+                ) : null}
+                {row?.fair != null ? <p className="bx-fair">Fair: {pct(row.fair)}</p> : null}
+              </div>
+              {m ? (
+                <ul className="bx-methods" aria-label={`${f.name}: share of career wins`}>
+                  <li>KO/TKO {m.ko}%</li>
+                  <li>DEC {m.dec}%</li>
+                </ul>
+              ) : null}
+            </div>
+          );
+        })}
+        <div className="bx-vs">
+          <span className="bx-vs-mark" aria-hidden="true">
+            VS
+            <Laurel />
+          </span>
+          <p>
+            {/* Always a calendar date: the featured fight is not repeated in the schedule rows. */}
+            {when.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" })} · {clock.format(when)} ET
+            {division ? <span className="bx-vs-div"> · {division}</span> : null}
+          </p>
+        </div>
+      </div>
+      {!pricesAllowed ? (
+        <p className="ufc-note">{BOXING_PRICES_HELD}</p>
+      ) : lines === "members" ? (
+        <MembersOnly title="The books’ win chances and every moneyline" compact />
+      ) : lines === "loading" ? (
+        <p className="ufc-note desk-loading" role="status">
+          Checking fight prices…
+        </p>
+      ) : lines === "error" ? (
+        <LinesNote state={lines} />
+      ) : lines === "ready" ? (
+        <>
+          <div className="bx-read" aria-label="The read">
+            {split !== null ? (
+              <>
+                <p>
+                  <span>
+                    The read: <b>{a.short} {split}%</b>
+                  </span>
+                  <small>Books’ win chance</small>
+                  <span>
+                    <b>{100 - split}% {b.short}</b>
+                  </span>
+                </p>
+                <span
+                  className="bx-bar"
+                  role="img"
+                  aria-label={`Books give ${a.name} ${split}% and ${b.name} ${100 - split}%`}
+                >
+                  <i style={{ width: `${split}%` }} />
+                </span>
+              </>
+            ) : (
+              <p>
+                <span>The read</span>
+                <small>Pending: the books haven’t posted a two-sided consensus yet.</small>
+              </p>
+            )}
+            <small className="bx-read-note">Market consensus prices and historical record facts, not a pick.</small>
+          </div>
+          <section className="bx-ml" aria-label="Moneyline comparison">
+            <h4>
+              Moneyline comparison
+              {ml ? (
+                <small>
+                  {ml.books.length} {ml.books.length === 1 ? "book" : "books"} · {clock.format(new Date(ml.observedAt))} ET
+                </small>
+              ) : null}
+            </h4>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Best</th>
+                  <th scope="col">Fair</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(ml ? ml.rows.map((r) => ({ label: r.label, r })) : [a, b].map((f) => ({ label: f.name, r: null }))).map(({ label, r }) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    <td>
+                      <b>{r ? american(r.best.price) : "–"}</b>
+                      {r ? <small>{r.best.books.join(", ")}</small> : <small>No line yet</small>}
+                    </td>
+                    <td>
+                      <b>{r?.fair != null ? pct(r.fair) : "–"}</b>
+                      {edge(r?.value) ? <span className="bx-edge">{edge(r?.value)} Above market</span> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          {others.length ? <Markets boards={others} /> : null}
+        </>
+      ) : null}
+      <details className="bx-more">
+        <summary>Tale of the tape, form and recent fights</summary>
+        <Read a={a} b={b} boards={[]} lines="ready" now={now} />
+        <Tape a={a} b={b} boxing />
+        <HowItEnds a={a} b={b} boxing />
+        <Recent a={a} b={b} />
+      </details>
+    </article>
+  );
+}
+
+/** One row of the schedule: the pair, its start, both best prices and any edge, opening to research. */
+function SlateRow({
+  card,
+  quotes,
+  now,
+  lines,
+}: {
+  card: Card;
+  quotes: FightQuoteRow[];
+  now: number;
+  lines: LinesState;
+}) {
+  const { bout, a, b, division } = card;
+  const [open, setOpen] = useState(false);
+  const pricesAllowed = boxingPricesAllowed(bout);
+  const boards = useMemo(
+    () => (pricesAllowed ? fightBoard(quotes, bout.id, now) : []),
+    [quotes, bout.id, now, pricesAllowed],
+  );
+  const priced = pricesAllowed && lines === "ready";
+  const count = boards.length;
+  const sides = [a, b].map((f) => (priced ? moneylineFor(boards, f.name) : null));
+  const best = sides.map((r) => edge(r?.value)).find(Boolean);
+  return (
+    <li className="ufc-bout bx-row" data-state="pre">
+      <button
+        type="button"
+        className="ufc-bout-head"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="bx-row-faces" aria-hidden="true">
+          <Face f={a} fill />
+          <Face f={b} fill />
+        </span>
+        <span className="bx-row-id">
+          <b>
+            {a.name} vs {b.name}
+          </b>
+          {division ? <small>{division}</small> : null}
+          <small>
+            {when(bout.starts_at)}
+            {a.record || b.record ? ` · ${a.record || "–"} / ${b.record || "–"}` : ""}
+          </small>
+        </span>
+        {priced ? (
+          <span className="bx-row-odds">
+            <span className="bx-edge-slot">
+              {best ? (
+                <span className="bx-edge">
+                  {best}
+                  <small> Fair</small>
+                </span>
+              ) : null}
+            </span>
+            {[a, b].map((f, i) => (
+              <span key={f.id} className="bx-odd" aria-label={`${f.name} ${sides[i] ? american(sides[i]!.best.price) : "no line yet"}`}>
+                {sides[i] ? american(sides[i]!.best.price) : "–"}
+              </span>
+            ))}
+          </span>
+        ) : null}
+        <span className="bx-row-more">
+          {best ? (
+            <span className="bx-edge bx-edge-phone">
+              {best}
+              <small> Fair</small>
+            </span>
+          ) : null}
+          <span className="ufc-bout-more">
+            {!pricesAllowed
+              ? "Prices unavailable"
+              : priced
+                ? count
+                  ? count === 1
+                    ? "1 market"
+                    : count + " markets"
+                  : "No lines yet"
+                : lines === "members"
+                  ? "Lines for members"
+                  : "Details"}
+            <ChevronDown aria-hidden="true" size={14} />
+          </span>
+        </span>
+      </button>
+      {open ? (
+        <div className="ufc-bout-body">
+          {card.divisionSource && (
+            <p className="ufc-note">
+              <a href={card.divisionSource} target="_blank" rel="noreferrer">
+                Bout division: promoter source
+              </a>
+            </p>
+          )}
+          <Read a={a} b={b} boards={boards} lines={lines} now={now} />
+          <Tape a={a} b={b} boxing />
+          <HowItEnds a={a} b={b} boxing />
+          <Recent a={a} b={b} />
+          {!pricesAllowed ? (
+            <p className="ufc-note">{BOXING_PRICES_HELD}</p>
+          ) : priced ? (
+            <Markets boards={boards} />
+          ) : (
+            <LinesNote state={lines} />
+          )}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+const when = (s: string) => {
+  const t = new Date(s);
+  return `${t.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" })} at ${clock.format(t)} ET`;
+};
+
 
 function FighterList({
   q,
@@ -508,176 +916,6 @@ function FighterList({
         <p className="ufc-note">No matching in-app profile.</p>
       ) : null}
     </>
-  );
-}
-
-/** The featured fight: face-off, form, the read, tale of the tape and every market. */
-function Headliner({
-  card,
-  quotes,
-  now,
-  lines,
-}: {
-  card: Card;
-  quotes: FightQuoteRow[];
-  now: number;
-  lines: LinesState;
-}) {
-  const { bout, a, b, division } = card;
-  const pricesAllowed = boxingPricesAllowed(bout);
-  const boards = useMemo(
-    () => (pricesAllowed ? fightBoard(quotes, bout.id, now) : []),
-    [quotes, bout.id, now, pricesAllowed],
-  );
-  return (
-    <article
-      className="ufc-headliner"
-      aria-label={`Featured fight: ${a.name} vs ${b.name}`}
-    >
-      <h2 className="box-match">
-        {a.name} vs {b.name}
-      </h2>
-      <p className="ufc-kicker">
-        Featured fight ·{" "}
-        <span className="game-phase">{fightTime(bout.starts_at)}</span>
-        {division ? ` · ${division}` : ""}
-        {card.divisionSource && <> · <a href={card.divisionSource} target="_blank" rel="noreferrer">Promoter source</a></>}
-      </p>
-      <div className="ufc-faceoff">
-        {[a, b].map((f, i) => (
-          <div
-            key={f.id}
-            className="ufc-corner"
-            data-corner={i ? "blue" : "red"}
-          >
-            <Face f={f} size="lg" fill />
-            <h3>
-              {f.name}
-              {f.nickname ? <small>“{f.nickname}”</small> : null}
-            </h3>
-            {f.record ? <p className="ufc-record">{f.record}</p> : null}
-            {pricesAllowed && lines === "ready" ? (
-              <Price
-                row={moneylineFor(boards, f.name)}
-                fallback="No line yet"
-              />
-            ) : null}
-            <Form f={f} />
-          </div>
-        ))}
-        <span className="ufc-vs" aria-hidden="true">
-          VS
-        </span>
-      </div>
-      <Read a={a} b={b} boards={boards} lines={lines} now={now} />
-      <Tape a={a} b={b} boxing />
-      <HowItEnds a={a} b={b} boxing />
-      {a.history.length || b.history.length ? (
-        <details>
-          <summary>Recent fights</summary>
-          <Recent a={a} b={b} />
-        </details>
-      ) : null}
-      {!pricesAllowed ? (
-        <p className="ufc-note">{BOXING_PRICES_HELD}</p>
-      ) : lines === "ready" ? (
-        <Markets boards={boards} />
-      ) : null}
-    </article>
-  );
-}
-
-function BoutCard({
-  card,
-  quotes,
-  now,
-  lines,
-}: {
-  card: Card;
-  quotes: FightQuoteRow[];
-  now: number;
-  lines: LinesState;
-}) {
-  const { bout, a, b, division } = card;
-  const [open, setOpen] = useState(false);
-  const pricesAllowed = boxingPricesAllowed(bout);
-  const boards = useMemo(
-    () => (pricesAllowed ? fightBoard(quotes, bout.id, now) : []),
-    [quotes, bout.id, now, pricesAllowed],
-  );
-  const priced = pricesAllowed && lines === "ready";
-  const count = boards.length;
-  return (
-    <li className="ufc-bout" data-state="pre">
-      <button
-        type="button"
-        className="ufc-bout-head"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="box-pair">
-          <span className="box-lineup">
-            <Face key={a.id} f={a} fill />
-            <Face key={b.id} f={b} fill />
-            {division && <small>{division}</small>}
-          </span>
-          <b>
-            {a.name} vs {b.name}
-          </b>
-          <span>
-            {a.record || b.record
-              ? (a.record || "–") + " / " + (b.record || "–") + " · "
-              : ""}
-            {fightTime(bout.starts_at)}
-          </span>
-        </span>
-        <span className="box-quotes">
-          {priced && count
-            ? [a, b].map((f) => {
-                const row = moneylineFor(boards, f.name);
-                return (
-                  <span key={f.id} aria-label={f.name}>
-                    <b>{row ? american(row.best.price) : "–"}</b>
-                    {row?.value != null && row.value > 0.005 && (
-                      <small>+{(row.value * 100).toFixed(1)}% Fair</small>
-                    )}
-                  </span>
-                );
-              })
-            : null}
-          <span className="ufc-bout-more">
-            {!pricesAllowed
-              ? "Prices unavailable"
-              : priced
-                ? count
-                  ? count === 1
-                    ? "1 market"
-                    : count + " markets"
-                  : "No lines yet"
-                : lines === "members"
-                  ? "Lines for members"
-                  : "Details"}
-            <ChevronDown aria-hidden="true" size={14} />
-          </span>
-        </span>
-      </button>
-      {open ? (
-        <div className="ufc-bout-body">
-          {card.divisionSource && <p className="ufc-note"><a href={card.divisionSource} target="_blank" rel="noreferrer">Bout division: promoter source</a></p>}
-          <Read a={a} b={b} boards={boards} lines={lines} now={now} />
-          <Tape a={a} b={b} boxing />
-          <HowItEnds a={a} b={b} boxing />
-          <Recent a={a} b={b} />
-          {!pricesAllowed ? (
-            <p className="ufc-note">{BOXING_PRICES_HELD}</p>
-          ) : priced ? (
-            <Markets boards={boards} />
-          ) : (
-            <LinesNote state={lines} />
-          )}
-        </div>
-      ) : null}
-    </li>
   );
 }
 
