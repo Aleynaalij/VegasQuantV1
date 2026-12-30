@@ -7,10 +7,15 @@ import { supabase } from "./supabase";
 import type { CompetitionReport } from "./competition-research";
 import { easternDay, type Competition } from "./soccer-competitions";
 import type { SportGame } from "./sport-contract";
+import type { SoccerMatchPage } from "./soccer-match";
+
+export type CompetitionReportState = "idle" | "loading" | "ready" | "locked" | "error";
 
 export function useCompetitionReport(league: Competition) {
   const [shown, setShown] = useState<SportGame | null>(null);
   const [reports, setReports] = useState<CompetitionReport[]>([]);
+  const [status, setStatus] = useState<{ key: string; state: CompetitionReportState }>({ key: "", state: "idle" });
+  const [match, setMatch] = useState<SoccerMatchPage | null>(null);
   // Same match, same kickoff: keep the state as is, so a re-render never starts a reload loop.
   const show = useCallback(
     (g: SportGame) =>
@@ -19,9 +24,9 @@ export function useCompetitionReport(league: Competition) {
       ),
     [],
   );
-  useEffect(() => onUserChange(() => setReports([])), []);
   useEffect(() => {
     setReports([]);
+    setMatch(null);
   }, [league]);
   const id = shown?.id,
     event = shown?.provider_id,
@@ -31,13 +36,18 @@ export function useCompetitionReport(league: Competition) {
     // A priced match carries its price binding's id; the report is keyed by league and event.
     const canonical = league + ":" + event;
     let control: AbortController | undefined;
+    let alive = true;
+    const key = `${canonical}:${start}`;
+    const setState = (state: CompetitionReportState) => setStatus({ key, state });
     async function load() {
       control?.abort();
       const c = (control = new AbortController());
+      setState("loading");
       try {
         const token = (await supabase.auth.getSession()).data.session
           ?.access_token;
-        if (c.signal.aborted || !token) return;
+        if (!alive || c.signal.aborted) return;
+        if (!token) { setReports([]); setMatch(null); setState("locked"); return; }
         const q = new URLSearchParams({
           league,
           event: event!,
@@ -49,24 +59,40 @@ export function useCompetitionReport(league: Competition) {
           signal: AbortSignal.any([c.signal, AbortSignal.timeout(18000)]),
           headers: { Authorization: "Bearer " + token },
         });
-        if (!res.ok || c.signal.aborted) return;
-        const r: CompetitionReport | undefined = (await res.json())?.report;
-        if (c.signal.aborted || !r || r.id !== canonical || r.start !== start)
-          return;
+        if (!alive || c.signal.aborted) return;
+        if (res.status === 401 || res.status === 403) { setReports([]); setMatch(null); setState("locked"); return; }
+        if (!res.ok) throw Error("Report unavailable");
+        const response = await res.json();
+        const r: CompetitionReport | undefined = response?.report;
+        if (!alive || c.signal.aborted) return;
+        if (!r || r.id !== canonical || !Number.isFinite(Date.parse(start!)) || Date.parse(r.start) !== Date.parse(start!)) throw Error("Report identity mismatch");
         const report = { ...r, id: id! };
         setReports((all) => [...all.filter((x) => x.id !== id), report]);
+        const m: SoccerMatchPage | null = response?.match ?? null;
+        setMatch(m && m.league === league && m.event === event && Date.parse(m.kickoff ?? "") === Date.parse(start!) ? m : null);
+        setState("ready");
       } catch {
-        // Keep the last report; the matchday falls back to the books' consensus without one.
+        if (alive && !c.signal.aborted) { setReports((all) => all.filter((x) => x.id !== id)); setMatch(null); setState("error"); }
       }
     }
-    const stop = onUserChange(() => control?.abort());
+    const stop = onUserChange(() => {
+      control?.abort();
+      setReports([]);
+      setMatch(null);
+      setState("loading");
+      // Release the SDK auth notification lock before asking for the new session.
+      setTimeout(() => { if (alive) void load(); }, 0);
+    });
     void load();
     const timer = setInterval(load, 60000);
     return () => {
+      alive = false;
       stop();
       control?.abort();
       clearInterval(timer);
     };
   }, [league, id, event, start]);
-  return { reports, show };
+  const activeKey = event && start ? `${league}:${event}:${start}` : "";
+  const state: CompetitionReportState = !activeKey ? "idle" : status.key === activeKey ? status.state : "loading";
+  return { reports, show, state, access: state === "ready", match: state === "ready" ? match : null };
 }
