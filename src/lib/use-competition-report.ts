@@ -9,11 +9,12 @@ import { easternDay, type Competition } from "./soccer-competitions";
 import type { SportGame } from "./sport-contract";
 import type { SoccerMatchPage } from "./soccer-match";
 
+export type CompetitionDeskReport = CompetitionReport & { match?: SoccerMatchPage | null };
 export type CompetitionReportState = "idle" | "loading" | "ready" | "locked" | "error";
 
 export function useCompetitionReport(league: Competition) {
   const [shown, setShown] = useState<SportGame | null>(null);
-  const [reports, setReports] = useState<CompetitionReport[]>([]);
+  const [reports, setReports] = useState<CompetitionDeskReport[]>([]);
   const [status, setStatus] = useState<{ key: string; state: CompetitionReportState }>({ key: "", state: "idle" });
   const [match, setMatch] = useState<SoccerMatchPage | null>(null);
   // Same match, same kickoff: keep the state as is, so a re-render never starts a reload loop.
@@ -66,10 +67,11 @@ export function useCompetitionReport(league: Competition) {
         const r: CompetitionReport | undefined = response?.report;
         if (!alive || c.signal.aborted) return;
         if (!r || r.id !== canonical || !Number.isFinite(Date.parse(start!)) || Date.parse(r.start) !== Date.parse(start!)) throw Error("Report identity mismatch");
-        const report = { ...r, id: id! };
-        setReports((all) => [...all.filter((x) => x.id !== id), report]);
         const m: SoccerMatchPage | null = response?.match ?? null;
-        setMatch(m && m.league === league && m.event === event && Date.parse(m.kickoff ?? "") === Date.parse(start!) ? m : null);
+        const exactMatch = m && m.league === league && m.event === event && Date.parse(m.kickoff ?? "") === Date.parse(start!) && m.home.teamId === shown?.home.provider_id && m.away.teamId === shown?.away.provider_id ? m : null;
+        const report = { ...r, id: id!, match: exactMatch };
+        setReports((all) => [...all.filter((x) => x.id !== id), report]);
+        setMatch(exactMatch);
         setState("ready");
       } catch {
         if (alive && !c.signal.aborted) { setReports((all) => all.filter((x) => x.id !== id)); setMatch(null); setState("error"); }
@@ -91,7 +93,7 @@ export function useCompetitionReport(league: Competition) {
       control?.abort();
       clearInterval(timer);
     };
-  }, [league, id, event, start]);
+  }, [league, id, event, start, shown?.home.provider_id, shown?.away.provider_id]);
   const activeKey = event && start ? `${league}:${event}:${start}` : "";
   const state: CompetitionReportState = !activeKey ? "idle" : status.key === activeKey ? status.state : "loading";
   return { reports, show, state, access: state === "ready", match: state === "ready" ? match : null };
