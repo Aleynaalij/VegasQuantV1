@@ -21,7 +21,8 @@ const out = await p.evaluate((S) => {
   const TOK =
     /zd-card|zd-tot|zd-trivia|zd-choices|zd-prompt|zq-votes|zq-vs|zd-bar|zd-line-of-day|zd-bet|zq-lotd|zq-badges|zd-verified|zone-composer|zone-post-button|zq-card-head|zd-reveal|zd-verdict|zd-foot|zd-meta|zd-head|zd-eyebrow|zd-daily|zd-initials|zd-note|zd-credit|zd-chip|zd-price|zd-gold-link|zd-burst|zd-error|zd-tot|zq-lotd|zd-pass|zq-gambly|zd-caveat|zd-why|zone-icon-button|zd-cards-trigger|zd-tot-title|zd-tot-name|zd-tot-row|zd-tot-option|zd-tot-pct|zd-tot-face|zd-choices|zq-tip|zd-gambly|zd-research-spotlight|zq-tab-sub|ticket-destinations/;
   // A rule is scaled only where its selector (with its nesting parents) names one of the three
-  // cards, the Line of the Day or the composer, never feed posts, tabs or publication cards.
+  // cards, the Line of the Day or the composer inside the redesigned Zone (.zone2-experience),
+  // never feed posts, tabs, publication cards or the older feed layout.
   const SCOPE = /\.(zd-|zq-|zone-composer|zone-post-button|zone-icon-button)/;
   const scale = (txt) =>
     txt
@@ -94,7 +95,11 @@ const out = await p.evaluate((S) => {
     if (top && /^(:root|html:root)/.test(rule.selectorText)) return ""; // this file's own rules
     const parts = matched
       ? splitTop(rule.selectorText)
-      : splitTop(rule.selectorText).filter((x) => SCOPE.test(chain + " " + x));
+      : splitTop(rule.selectorText).filter(
+          (x) =>
+            SCOPE.test(chain + " " + x) &&
+            /zone2-experience/.test(chain + " " + x),
+        );
     const own = matched || (parts.length > 0 && TOK.test(parts.join(",")));
     const selText = parts.length ? parts.join(", ") : rule.selectorText;
     const kids = [...(rule.cssRules || [])]
