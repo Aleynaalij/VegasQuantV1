@@ -8,7 +8,7 @@ import {
 } from "../sports-sync/cadence.ts";
 import { COMPETITION_CAP, competitionLinesDue, linesCache } from "./cadence.ts";
 import { identity, snapshots } from "./markets.ts";
-import { competitionQuoteAudit } from "./quote-audit.ts";
+import { competitionQuoteAudit, competitionAuditEnabled } from "./quote-audit.ts";
 import { createClient } from "@supabase/supabase-js";
 import {
   BOOKMAKERS,
@@ -117,7 +117,7 @@ type Run = {
   linesAt: Record<string, string>;
   key: string;
   deadline: number;
-  audit: { lines: number; props: number; omitted: number };
+  audit: { lines: number; props: number; omitted: number; enabled: boolean };
 };
 async function fetchAndWrite(
   l: League,
@@ -153,7 +153,7 @@ async function fetchAndWrite(
           responseSha256: r.source.sha256, observedAt: r.source.retrieved_at,
           markets: competitionQuoteAudit(found[0] ?? null, prices, markets.split(",")) }));
       } catch { /* Diagnostics must never alter a successful quote write or force retries. */ }
-    } else audit.omitted++;
+    } else if (audit.enabled) audit.omitted++;
   }
   return n;
 }
@@ -231,7 +231,9 @@ async function priceAll() {
       linesAt: linesCache(settings.lines_fetched, leagues, now),
       key,
       deadline: now + 75000,
-      audit: { lines: 32, props: 32, omitted: 0 },
+      audit: competitionAuditEnabled(Deno.env.get("SOCCER_COMPETITION_QUOTE_AUDIT_UNTIL_UTC"), now)
+        ? { lines: 8, props: 16, omitted: 0, enabled: true }
+        : { lines: 0, props: 0, omitted: 0, enabled: false },
     };
     // Start from a rotating league so a slow run never leaves the same league last every time.
     const first = Math.floor(now / (15 * 60000)) % leagues.length;
@@ -249,7 +251,7 @@ async function priceAll() {
       }
     }
     await rpc("sports_feed_checkpoint", { ...SPORT, p: { prop_fetched: run.cache, lines_fetched: run.linesAt } });
-    if (run.audit.omitted) console.info(JSON.stringify({ type: "competition_quote_audit_omitted_v1", count: run.audit.omitted }));
+    if (run.audit.omitted) { try { console.info(JSON.stringify({ type: "competition_quote_audit_omitted_v1", count: run.audit.omitted })); } catch { /* optional diagnostics */ } }
     return { state: "ok", results };
   } finally {
     await rpc("sports_refresh_lease", { ...SPORT, p_release: true });
