@@ -72,11 +72,6 @@ function NbaDeskContent({
               <div id="nba-desk-search" className={styles.search} />
             ) : undefined
           }
-          deskContext={
-            burgundyPreview ? (
-              <span id="nba-desk-date" className={shared.context} />
-            ) : undefined
-          }
         >
           <NbaHome
             framed={burgundyPreview}

@@ -51,7 +51,8 @@ test("every sport's matchup page mounts the Zone section with its own game id", 
   assert.match(read("src/components/sport/sport-game.tsx"), /<GameZonePosts[^>]*sport=\{sport\}\s+gameId=\{raw\.id\}/);
 });
 
-test("the NFL chip names its sport inside The Zone, and the NFL desk has no VQ Tonight", () => {
-  assert.match(readFileSync("src/components/ui.tsx", "utf8"), /community: "\/community\?sport=nfl"/);
+test("no sport chip row in the shell, and the NFL desk has no VQ Tonight", () => {
+  // Mike, Dec 30: the chip row (and its per-section links) left every desk.
+  assert.doesNotMatch(readFileSync("src/components/ui.tsx", "utf8"), /sports-rail|chipHref/);
   assert.doesNotMatch(readFileSync("src/components/desk.tsx", "utf8"), /VqTonight/);
 });

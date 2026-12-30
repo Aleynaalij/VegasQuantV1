@@ -31,9 +31,6 @@ export default async function Page({
           active="home"
           sport="nhl"
           deskSearch={framed && <div id="nhl-search" className={desk.search} />}
-          deskContext={
-            framed && <span id="nhl-date" className={shared.context} />
-          }
         >
           <SportDesk
             sport="nhl"

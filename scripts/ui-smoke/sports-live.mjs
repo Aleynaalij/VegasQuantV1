@@ -310,13 +310,9 @@ for (const width of [390, 1280])
         2,
         `finished games hidden ${label}`,
       );
-      assert.equal(
-        await p
-          .getByRole("navigation", { name: "Sport selection" })
-          .locator(`a[data-sport=${sport}]`)
-          .getAttribute("aria-current"),
-        "page",
-      );
+      // Mike, Dec 30: no sport chip row on desks; the shell names the desk instead.
+      assert.equal(await p.getByRole("navigation", { name: "Sport selection" }).count(), 0, `no sport chip row ${label}`);
+      assert.equal(await p.locator(`.shell[data-vq-sport-desk="${sport}"]`).count(), 1, `${sport} desk ${label}`);
       if (sport === "ncaab")
         assert.match(
           await p.locator(".vq-game-row").nth(1).innerText(),

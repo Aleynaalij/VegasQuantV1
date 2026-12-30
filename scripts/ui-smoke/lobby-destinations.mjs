@@ -113,8 +113,9 @@ async function verifyCombinedRoutes() {
         : null;
       await page.locator(`.vq-lobby-desks a[data-sport="${sport}"]`).click();
       await page.waitForURL(new RegExp("/" + sport + "(?:[?#]|$)"));
+      // Mike, Dec 30: no sport chip row; the desk's own header names the sport.
       await page
-        .locator(`.sport-switch a[data-sport="${sport}"][aria-current="page"]`)
+        .locator(".breadcrumb b", { hasText: `${sport.toUpperCase()} desk` })
         .waitFor();
       if (deskRefresh) {
         const desk = await (await deskRefresh).json();

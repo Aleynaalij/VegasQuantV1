@@ -9,7 +9,6 @@ import SwipeTabs from "./swipe-tabs";
 import TabScrub from "./tab-scrub";
 import AdminOnly from "./admin-only";
 import FrankAnniversaryGate, { NhlChipHold } from "./frank-anniversary-gate";
-import OutlineSportIcon from "./sport-icon";
 import ColorSportIcon from "./home3/home-sport-mark";
 import SportsDeskMenu from "./sports-desk-menu";
 import { ChevronRight } from "lucide-react";
@@ -94,7 +93,6 @@ export function Stat({
 }
 export function Shell({
   deskSearch,
-  deskContext,
   children,
   active = "home",
   sport: requested,
@@ -103,7 +101,6 @@ export function Shell({
   boxing = false,
 }: {
   deskSearch?: ReactNode;
-  deskContext?: ReactNode;
   children: ReactNode;
   active?: string;
   sport?: Sport;
@@ -122,58 +119,12 @@ export function Shell({
   const sport = pageSport ?? "nfl";
   const deskKey=active==="home"?(pageSport??(soccer?"soccer":ufc?"ufc":boxing?"boxing":undefined)):undefined;
   const deskName=deskKey?(deskKey==="soccer"?"Soccer Desk":deskKey==="boxing"?"Boxing Desk":deskKey==="ufc"?"UFC Desk":`${SPORTS[deskKey].label} Desk`):null;
-  const SportIcon =
-    boxing || ufc || (active === "home" && sport === "ncaab")
-      ? ColorSportIcon
-      : OutlineSportIcon;
   // The neutral lobby (/) belongs to no sport: no chip is selected and no sport-only claims show.
   const lobby = active === "lobby";
   const community =
     sport === "nfl" ? "/community" : `/community?sport=${sport}`;
   const records =
     sport === "nfl" ? "/history" : `${SPORTS[sport].home}/records`;
-  const sportSection = [
-    "game",
-    "feed",
-    "history",
-    "performance",
-    "community",
-  ].includes(active)
-    ? active
-    : "home";
-  const nflHref = (
-    {
-      // The Zone's default view is every sport, so the NFL chip has to name its sport: a bare
-      // /community link from the Zone points at the page you are already on and does nothing.
-      community: "/community?sport=nfl",
-      home: SPORTS.nfl.home,
-      game: "/nfl",
-      feed: "/feed",
-      history: "/history",
-      performance: "/history",
-    } as Record<string, string>
-  )[sportSection];
-  const nbaHref = (
-    {
-      community: "/community?sport=nba",
-      home: "/nba",
-      game: "/nba?tab=trends",
-      feed: "/community?sport=nba",
-      history: "/nba?tab=record",
-      performance: "/nba?tab=record",
-    } as Record<string, string>
-  )[sportSection];
-  // Each sport's chip keeps you in the same section where that sport has one.
-  const chipHref = (key: Sport) =>
-    key === "nfl"
-      ? nflHref
-      : key === "nba"
-        ? nbaHref
-        : sportSection === "community"
-          ? `/community?sport=${key}`
-          : ["history", "performance"].includes(sportSection)
-            ? `${SPORTS[key].home}/records`
-            : SPORTS[key].home;
   return (
     <div className={`shell screen-${active}`} data-vq-sport-desk={deskKey}>
       <SwipeTabs />
@@ -255,79 +206,8 @@ export function Shell({
             <AccountLink />
           </div>
         </header>
-        {/* The Zone filters by sport inside its own feed, so it carries no second sport row. */}
-        {!lobby && active !== "community" && (
-          <nav
-            className="sport-switch sports-rail"
-            aria-label="Sport selection"
-            data-swipe-tabs
-            data-no-tab-swipe={deskSearch ? true : undefined}
-          >
-            {liveSports().map((key) => {
-              const chip = (
-                <Link
-                  key={key}
-                  href={chipHref(key)}
-                  aria-current={pageSport === key ? "page" : undefined}
-                  aria-label={SPORTS[key].name}
-                  className={pageSport === key ? "selected" : ""}
-                  data-sport={key}
-                >
-                  <SportIcon
-                    sport={
-                      key === "ncaab" && SportIcon === ColorSportIcon
-                        ? "nba"
-                        : key
-                    }
-                    className="sports-rail-icon"
-                  />
-                  {SPORTS[key].label}
-                </Link>
-              );
-              // Frank's surprise is NHL itself: its chip waits for his invitation status.
-              return key === "nhl" && pageSport !== "nhl" ? (
-                <NhlChipHold key={key}>{chip}</NhlChipHold>
-              ) : (
-                chip
-              );
-            })}
-            {/* Soccer sits beside the sports on every desk, as it does on Home (Mike, Dec 9). */}
-            <Link
-              href="/soccer"
-              aria-current={soccer ? "page" : undefined}
-              aria-label="Soccer"
-              className={soccer ? "selected" : ""}
-              data-sport="soccer"
-            >
-              <SportIcon sport="soccer" className="sports-rail-icon" />
-              Soccer
-            </Link>
-            <Link
-              href="/ufc"
-              aria-current={ufc ? "page" : undefined}
-              aria-label="UFC"
-              className={ufc ? "selected" : ""}
-              data-sport="ufc"
-            >
-              <SportIcon sport="ufc" className="sports-rail-icon" />
-              UFC
-            </Link>
-            <Link
-              href="/boxing"
-              aria-current={boxing ? "page" : undefined}
-              aria-label="Boxing"
-              className={boxing ? "selected" : ""}
-              data-sport="boxing"
-            >
-              <SportIcon sport="boxing" className="sports-rail-icon" />
-              Boxing
-            </Link>
-            {deskContext}
-            {sport === "nba" && active !== "home" ? (
-              <span>{active === "feed" ? "Legs we like" : "NBA research"}</span>
-            ) : null}
-          </nav>
-        )}
+        {/* Mike, Dec 30: no row of sport chips under the header on any desk, phone or desktop; the
+            Sports Desk menu is the way between sports. */}
         <main id="main-content" tabIndex={-1}>
           {children}
           <footer className="vq-footer">
