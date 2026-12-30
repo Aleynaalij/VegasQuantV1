@@ -5,12 +5,11 @@
  * used. Nothing unapproved ever reaches it, and it renders nothing when the feed is empty or
  * fails. Each story opens its in-app page.
  *
- * Motion: a steady scroll that pauses on hover, on keyboard focus and with the pause button
- * (moving content needs a way to stop it). With reduced motion it does not move; the strip
+ * Motion: a steady scroll that pauses on hover, on keyboard focus and while a finger rests on it
+ * (Mike, Dec 30: compact, no pause button). With reduced motion it does not move; the strip
  * scrolls sideways by hand instead.
  */
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { parseHeadlines, tickerTag, type Headline } from "@/lib/home-headlines";
@@ -22,7 +21,6 @@ const PX_PER_SECOND = 42;
 
 export default function NewsTicker() {
   const [items, setItems] = useState<Headline[]>([]);
-  const [paused, setPaused] = useState(false);
   const [duration, setDuration] = useState(0);
   /** Passes of the stories in each set: enough that one set is at least as wide as the strip,
    * so a short feed still loops without a gap. */
@@ -97,7 +95,7 @@ export default function NewsTicker() {
       );
     });
   return (
-    <section className="news-ticker" aria-label="News" data-paused={paused || undefined}>
+    <section className="news-ticker" aria-label="News">
       <span className="nt-label" aria-hidden="true">
         NEWS
       </span>
@@ -115,15 +113,6 @@ export default function NewsTicker() {
           </div>
         </div>
       </div>
-      <button
-        type="button"
-        className="nt-pause"
-        aria-label={paused ? "Play news ticker" : "Pause news ticker"}
-        aria-pressed={paused}
-        onClick={() => setPaused((p) => !p)}
-      >
-        {paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-      </button>
     </section>
   );
 }
