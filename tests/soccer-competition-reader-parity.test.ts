@@ -69,3 +69,11 @@ test("auth change aborts old account read, next read can succeed, cleanup cancel
   assert.equal(c.current(),false);
   assert.equal(gate.begin().current(),false);
 });
+
+import { refreshingCompetitionReportStatus } from "../src/lib/competition-report-identity";
+test("ordinary same-key refresh does not flicker; auth reset and changed fixture remain loading",()=>{
+  const ready={key:"old",state:"ready"};
+  assert.equal(refreshingCompetitionReportStatus(ready,"old"),ready);
+  assert.deepEqual(refreshingCompetitionReportStatus(ready,"new"),{key:"new",state:"loading"});
+  assert.deepEqual(refreshingCompetitionReportStatus({key:"old",state:"loading"},"old"),{key:"old",state:"loading"});
+});
