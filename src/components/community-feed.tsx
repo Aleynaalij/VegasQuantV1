@@ -1673,7 +1673,7 @@ zoneSports.length > 1 ? (
         {zone2 && uid ? (
           <>
             <LiveFeedPill readAt={feedReadAt} />
-            <HeaderSearch query={feedQuery} onQuery={setFeedQuery} label="Search the feed" placeholder="Search the feed…" />
+            <HeaderSearch query={feedQuery} onQuery={setFeedQuery} label="Search the feed" placeholder="Search posts…" />
           </>
         ) : null}
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
