@@ -10,6 +10,7 @@ import type { SportGame } from "./sport-contract";
 import type { SoccerMatchPage } from "./soccer-match";
 
 export type CompetitionDeskReport = CompetitionReport & { match?: SoccerMatchPage | null };
+import { competitionReportKey, exactCompetitionReport, exactCompetitionMatch } from "./competition-report-identity";
 export type CompetitionReportState = "idle" | "loading" | "ready" | "locked" | "error";
 
 export function useCompetitionReport(league: Competition) {
@@ -38,7 +39,7 @@ export function useCompetitionReport(league: Competition) {
     const canonical = league + ":" + event;
     let control: AbortController | undefined;
     let alive = true;
-    const key = `${canonical}:${start}`;
+    const key = competitionReportKey(league, shown!);
     const setState = (state: CompetitionReportState) => setStatus({ key, state });
     async function load() {
       control?.abort();
@@ -66,9 +67,9 @@ export function useCompetitionReport(league: Competition) {
         const response = await res.json();
         const r: CompetitionReport | undefined = response?.report;
         if (!alive || c.signal.aborted) return;
-        if (!r || r.id !== canonical || !Number.isFinite(Date.parse(start!)) || Date.parse(r.start) !== Date.parse(start!)) throw Error("Report identity mismatch");
+        if (!exactCompetitionReport(r, canonical, start!)) throw Error("Report identity mismatch");
         const m: SoccerMatchPage | null = response?.match ?? null;
-        const exactMatch = m && m.league === league && m.event === event && Date.parse(m.kickoff ?? "") === Date.parse(start!) && m.home.teamId === shown?.home.provider_id && m.away.teamId === shown?.away.provider_id ? m : null;
+        const exactMatch = exactCompetitionMatch(m, league, shown!) ? m : null;
         const report = { ...r, id: id!, match: exactMatch };
         setReports((all) => [...all.filter((x) => x.id !== id), report]);
         setMatch(exactMatch);
@@ -94,7 +95,8 @@ export function useCompetitionReport(league: Competition) {
       clearInterval(timer);
     };
   }, [league, id, event, start, shown?.home.provider_id, shown?.away.provider_id]);
-  const activeKey = event && start ? `${league}:${event}:${start}` : "";
+  const activeKey = shown ? competitionReportKey(league, shown) : "";
   const state: CompetitionReportState = !activeKey ? "idle" : status.key === activeKey ? status.state : "loading";
-  return { reports, show, state, access: state === "ready", match: state === "ready" ? match : null };
+  const visible = state === "ready" ? reports.filter((r) => r.id === id && Date.parse(r.start) === Date.parse(start!)) : [];
+  return { reports: visible, show, state, access: state === "ready", match: state === "ready" ? match : null };
 }
