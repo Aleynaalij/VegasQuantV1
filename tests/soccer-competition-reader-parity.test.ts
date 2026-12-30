@@ -21,3 +21,32 @@ test("competition price binding allows equivalent ISO kickoff only, not a differ
   assert.equal(boundPrices("por.1", game, [{...binding,game:{...binding.game,away:game.home}}], now), null);
   assert.equal(boundPrices("por.1", game, [binding,binding], now), null);
 });
+
+import { competitionReportKey, exactCompetitionMatch, exactCompetitionReport } from "../src/lib/competition-report-identity";
+import type { CompetitionReport } from "../src/lib/competition-research";
+import type { SoccerMatchPage } from "../src/lib/soccer-match";
+import { readStats } from "../supabase/functions/competition-sync/stats";
+
+test("report identity rejects a previous fixture, competition, team or kickoff; equivalent UTC accepted", () => {
+  const game = {id:"por.1:401885356",provider_id:"401885356",start_time:"2026-12-30T20:15:00Z",home:{provider_id:"12216"},away:{provider_id:"21613"}} as SportGame;
+  const report = {id:game.id,start:"2026-12-30T20:15:00.000Z"} as CompetitionReport;
+  const match = {league:"por.1",event:game.provider_id,kickoff:report.start,home:{teamId:"12216"},away:{teamId:"21613"}} as SoccerMatchPage;
+  assert.equal(exactCompetitionReport(report, game.id, game.start_time), true);
+  assert.equal(exactCompetitionReport({...report,id:"por.1:401885357"}, game.id, game.start_time), false);
+  assert.equal(exactCompetitionReport({...report,start:"bad"}, game.id, game.start_time), false);
+  assert.equal(exactCompetitionMatch(match,"por.1",game), true);
+  assert.equal(exactCompetitionMatch(match,"sco.1",game), false);
+  assert.equal(exactCompetitionMatch({...match,home:{...match.home,teamId:"999"}}, "por.1",game),false);
+  assert.equal(exactCompetitionMatch({...match,kickoff:null}, "por.1",game),false);
+  assert.notEqual(competitionReportKey("por.1",game),competitionReportKey("por.1",{...game,away:{...game.away,provider_id:"999"}}));
+  assert.notEqual(competitionReportKey("por.1",game),competitionReportKey("sco.1",game));
+});
+test("goals model shot input rejects null, malformed, contradictory counts; recorded zero on target remains known", () => {
+  const complete = {hs:4,as:7,hst:0,ast:2,red:false};
+  assert.deepEqual(readStats(complete), complete);
+  for (const invalid of [{...complete,hst:null},{...complete,hst:-1},{...complete,hst:5}, {...complete,hst:"0"}, null]) {
+    const result=readStats(invalid);
+    assert.equal(result.hs,null);
+    assert.equal(result.hst,null);
+  }
+});
