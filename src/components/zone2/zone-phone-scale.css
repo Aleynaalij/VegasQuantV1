@@ -7,7 +7,6 @@
    directly. Desktop (>=1100px) is untouched. Edit the source rules, then regenerate this file. */
 @media (max-width: 1099px) {
 /* @generated-start */
-  :root .ticket-destinations { display: grid; gap: 14.52px; width: 100%; min-width: 0px; }
   :root .zone-feed .zone-composer { border: 1px solid var(--zf-line); background: var(--zf-card); border-radius: 24.2px; padding: 16.94px 16.94px 12.1px; }
   :root .zone-feed .zone-composer fieldset { border: 0px; margin: 0px; padding: 0px; display: grid; gap: 12.1px; min-width: 0px; }
   :root .zone-feed .zone-composer-row { display: flex; gap: 14.52px; align-items: flex-start; }
@@ -212,8 +211,6 @@
   :root .zone2-experience .zd-burst i { position: absolute; top: 55%; left: 50%; width: 12.1px; height: 12.1px; border-radius: 3.63px; background: rgb(52, 211, 153); box-shadow: rgba(52, 211, 153, 0.9) 0px 0px 12.1px; opacity: 0; }
   :root .zone2-experience .zd-burst i:nth-child(3n) { background: rgb(245, 201, 106); box-shadow: rgba(245, 201, 106, 0.9) 0px 0px 12.1px; }
   :root .zone2-experience .zd-burst i:nth-child(4n) { width: 7.26px; height: 16.94px; background: rgb(167, 243, 208); }
-  :root .publication-controls .ticket-destinations { display: flex; flex-wrap: wrap; gap: 12.1px; }
-  :root .lay-gambly .ticket-destinations > .btn { width: 100%; min-height: 58.07px; }
   html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer { margin: 0px -19.36px !important; padding: 14.52px 19.36px 7.26px !important; border-top: 0px !important; border-right: 0px !important; border-left: 0px !important; border-image: none !important; border-bottom: 1px solid var(--zx-line) !important; border-radius: 0px !important; background: none !important; box-shadow: none !important; }
   html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer fieldset { border: 0px !important; margin: 0px !important; padding: 0px !important; display: grid !important; gap: 7.26px !important; }
   html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-row { background: none !important; border: 0px !important; box-shadow: none !important; }
@@ -223,7 +220,7 @@
   html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer-bar .zone-icon-button span { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0px, 0px, 0px, 0px) !important; white-space: nowrap !important; }
   html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post-button { margin-left: auto !important; min-height: 45.97px !important; padding: 0px 24.2px !important; border-radius: 1208.63px !important; border: 0px !important; background: var(--zx-gold) !important; color: rgb(43, 25, 34) !important; font-weight: 800 !important; }
   @media (min-width: 700px) {
-    html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zx-top, html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer, html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post, html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post:not(.zone-lay) { margin-inline: 0px !important; border-inline: 1px solid var(--zx-line) !important; }
+    html:root[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer { margin-inline: 0px !important; border-inline: 1px solid var(--zx-line) !important; }
   }
   html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zd-card, .zone-composer) { position: relative; gap: 0px !important; padding: 0px !important; border: 1px solid var(--zq-line) !important; border-radius: 7.26px !important; background: linear-gradient(180deg, var(--zq-card-2), var(--zq-card)) !important; box-shadow: rgba(0, 0, 0, 0.35) 0px 12.1px 29.04px !important; overflow: visible !important; }
   html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zd-card::before { content: ""; position: absolute; inset: -3.63px; pointer-events: none; border-radius: 8.47px; --c: 12.1px; background-image: ; background-position-x: ; background-position-y: ; background-size: ; background-attachment: ; background-origin: ; background-clip: ; background-color: ; background-repeat: no-repeat; }
