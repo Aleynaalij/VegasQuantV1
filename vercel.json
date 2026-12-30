@@ -172,6 +172,7 @@
       "claude/zone-nfl-polls": false,
       "claude/home-board-only": false,
       "claude/zone-exact": false,
+      "claude/account-simple": false,
       "claude/phone-fit": false,
       "claude/lotd-always": false,
       "claude/zone-mid-width": false,

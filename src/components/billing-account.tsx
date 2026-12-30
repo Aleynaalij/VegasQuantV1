@@ -7,7 +7,13 @@ type Subscription = {
   paid_until: string | null;
   blocked: boolean;
 };
-export default function BillingAccount({ token }: { token: string }) {
+export default function BillingAccount({
+  token,
+  compact = false,
+}: {
+  token: string;
+  compact?: boolean;
+}) {
   const [sub, setSub] = useState<Subscription | null>(null),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false);
@@ -44,6 +50,31 @@ export default function BillingAccount({ token }: { token: string }) {
     }
   }
   if (!sub) return null;
+  const paid = sub.paid_until
+    ? new Date(sub.paid_until).toLocaleString("en-US", {
+        timeZone: "America/New_York",
+        dateStyle: "medium",
+        timeStyle: "short",
+      }) + " ET"
+    : "";
+  if (compact)
+    return (
+      <div className="acct-billing">
+        <p>
+          Monthly subscription ·{" "}
+          {sub.blocked
+            ? "Payment needs review"
+            : sub.cancel_at_period_end
+              ? "Canceled · no further renewals"
+              : sub.status}
+          {paid ? ` · Paid through ${paid}` : ""}
+        </p>
+        <button className="secondary" onClick={manage} disabled={busy}>
+          Manage payment / cancel subscription
+        </button>
+        {notice && <p role="alert">{notice}</p>}
+      </div>
+    );
   return (
     <Panel title="Your monthly subscription">
       <div className="notebook">
