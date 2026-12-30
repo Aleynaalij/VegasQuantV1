@@ -109,7 +109,18 @@ test("only markets that beat the league's base rate are published; the rest stay
       },
     },
   };
-  const stored = rows.map((x) => ({ ...x, stats: { hs: null, as: null, hst: null, ast: null, red: false } }));
+  const stored = rows.map((x) => ({
+    ...x,
+    stats: { hs: 12, as: 9, hst: 4, ast: 3, red: false },
+  }));
+  // An existing stats object is not coverage when the four shot inputs are null.
+  const nullStats = rows.map((x) => ({
+    ...x,
+    stats: { hs: null, as: null, hst: null, ast: null, red: false },
+  }));
+  const missingShots = competitionReport("esp.1", g, nullStats, now, 0, passing);
+  assert.equal(missingShots.model?.btts, null);
+  assert.equal(missingShots.model?.p.length, 3);
   const cleared = competitionReport("esp.1", g, stored, now, 0, passing);
   assert.equal(typeof cleared.model?.btts, "number");
   assert.equal(cleared.model?.over, null);

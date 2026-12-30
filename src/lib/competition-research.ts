@@ -110,7 +110,10 @@ export function competitionReport(
   // The goals markets were validated on shot-based history: until every match in the year before
   // kickoff has its stats stored (the backfill), they stay held. Home/draw/away is unaffected.
   const year = rows.filter((g) => cutoff - Date.parse(g.start_time) <= 365 * DAY);
-  const withStats = year.every((g) => "stats" in g);
+  const withStats = year.length > 0 && year.every((g) => {
+    const { hs, as, hst, ast } = readStats((g as SportGame & { stats?: unknown }).stats);
+    return hs !== null && as !== null && hst !== null && ast !== null;
+  });
   const model =
     gated && !withStats
       ? { ...gated, over: null, over15: null, btts: null }

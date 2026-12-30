@@ -25,8 +25,8 @@ export default function ResearchMembersNote({ sport }: { sport: keyof typeof nam
     >
       <h2 id={id + "-title"}>{names[sport]} player research</h2>
       <p>
-        Player research is part of membership. Tonight’s games, lines and reports on this desk stay
-        open to everyone.
+        {sport === "soccer" ? "Player research is part of membership. Fixtures, live scores and available match pages are public; model reports and sportsbook prices require membership." :
+          "Player research is part of membership. Tonight’s games, lines and reports on this desk stay open to everyone."}
       </p>
       <Link prefetch={false} className="vq-btn ghost" href="/membership">
         See membership
