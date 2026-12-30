@@ -60,8 +60,14 @@ export function todaysSheetPins(
     .map(({ id, matchup, tip }) => ({ id, matchup, tip }));
 }
 
+const NBA_BUILDER: ResearchPin = { label: "NBA Cheat Sheet", detail: "Build your own", href: "/nba?tab=cheat-sheet" };
+
 export type ZonePinSport = "all" | "nba" | "nhl";
-export type ResearchPin = { label: string; detail: string; href: string };
+/**
+ * `pdf`: the card as a PDF (Daily Cards open these, Mike Dec 29); `members`: that PDF needs the
+ * member's sign-in, so it is fetched with their token rather than linked.
+ */
+export type ResearchPin = { label: string; detail: string; href: string; pdf?: string; members?: boolean };
 
 function postHref(sport: "nba" | "nhl", id: string) {
   const key = encodeURIComponent(id);
@@ -88,6 +94,7 @@ export function todaysResearchPins(
   const sheets = sport === "nhl" ? [] : todaysSheetPins(nba.filter(postedToday), now).map((p) => ({
     label: p.matchup, detail: p.tip ? `NBA · ${p.tip}` : "NBA matchup",
     href: `/nba/matchup-sheet/${encodeURIComponent(p.id)}`,
+    pdf: `/api/zone/card-pdf/sheet/${encodeURIComponent(p.id)}`, members: true,
   }));
   const charts: ResearchPin[] = [];
   if (sport !== "nba") {
@@ -97,11 +104,15 @@ export function todaysResearchPins(
       const matchup = /^NHL Charts · (.{1,80})$/.exec(p.title)?.[1];
       if (!ref || seen.has(ref)) continue;
       seen.add(ref);
-      charts.push({ label: matchup ?? "NHL matchup", detail: "Dealer chart", href: postHref("nhl", p.id) });
+      charts.push({ label: matchup ?? "NHL matchup", detail: "Dealer chart", href: postHref("nhl", p.id),
+        pdf: `/api/zone/card-pdf/nhl/${ref}` });
     }
   }
   return [
-    ...(volume ? [{ label: "3PT Volume", detail: "NBA · TheDealer", href: postHref("nba", volume.id) }] : []),
+    ...(volume ? [{ label: "3PT Volume", detail: "NBA · TheDealer", href: postHref("nba", volume.id),
+      pdf: `/api/zone/card-pdf/threes/${today}` }] : []),
+    // Both builders sit side by side in The Zone's Daily Cards (Mike, Dec 29).
+    ...(sport === "all" ? [NBA_BUILDER] : []),
     ...(sport !== "nba" ? [{ label: "NHL Cheat Sheet", detail: "Build your own", href: "/nhl?tab=cheat-sheet" }] : []),
     ...sheets.flatMap((p, i) => charts[i] ? [p, charts[i]] : [p]),
     ...charts.slice(sheets.length),
@@ -125,7 +136,8 @@ export function researchPinsReadState(
   const nbaAvailable = sport !== "nhl" && !nbaFailed;
   const nhlAvailable = sport !== "nba" && !nhlFailed;
   const pins = nbaAvailable && nhlAvailable ? todaysResearchPins(nba!, nhl!, "all", now) :
-    nbaAvailable ? todaysResearchPins(nba!, [], "nba", now) :
+    // The Zone (all sports) keeps the NBA builder when only the NHL read failed, as it keeps NHL's.
+    nbaAvailable ? [...todaysResearchPins(nba!, [], "nba", now), ...(sport === "all" ? [NBA_BUILDER] : [])] :
     nhlAvailable ? todaysResearchPins([], nhl!, "nhl", now) : [];
   return { status: nbaFailed || nhlFailed ? "unavailable" : "ready", pins };
 }

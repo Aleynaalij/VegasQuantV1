@@ -107,9 +107,9 @@ export function notificationConnectionLabel(
 ): string {
   if (combined)
     return failed
-      ? "Notification refresh unavailable · retry Refresh"
+      ? "Notification refresh unavailable · use Retry"
       : connected
-        ? "Automatic refresh about every 30 seconds · Refresh for latest"
+        ? "Automatic refresh about every 30 seconds"
         : "Checking notifications · automatic refresh enabled";
   return connected
     ? "Live updates connected"
@@ -117,3 +117,4 @@ export function notificationConnectionLabel(
       ? "Reconnecting · your notification history is saved"
       : "Live connection pending · refresh fallback enabled";
 }
+

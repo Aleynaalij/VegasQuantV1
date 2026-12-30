@@ -18,13 +18,20 @@ import { boxIsFinal, parseLiveBox, type LiveBox } from "./live-sweat";
 export async function fetchLiveGames(sport: ScoreSport): Promise<LiveGame[]> {
   const boards = await Promise.all(
     scoreboardDays().map(async (day) => {
-      const r = await fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/${SCORE_PATHS[sport]}/scoreboard?dates=${day}&limit=500${sport === "ncaab" ? "&groups=50" : ""}`,
-        { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) },
-      );
+      const url = `https://site.api.espn.com/apis/site/v2/sports/${SCORE_PATHS[sport]}/scoreboard?dates=${day}&limit=500${sport === "ncaab" ? "&groups=50" : ""}`;
+      const fresh = (r: Response) => freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now());
+      let r = await fetch(url, { next: { revalidate: 20 }, signal: AbortSignal.timeout(8000) });
+      // After a quiet spell the data cache can hand back a copy hours old while it refreshes in the
+      // background. Games that had not started then would read as not started now (Dec 30: six NHL
+      // games in the 2nd period showed as upcoming). An old receipt is read once more, uncached; the
+      // CDN still shares that read across visitors.
+      if (r.ok && !fresh(r)) {
+        const again = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
+        if (again?.ok) r = again;
+      }
       if (!r.ok) throw Error(`Scores ${r.status}`);
       const games = parseScoreboard(await r.json());
-      const receiptFresh = freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now());
+      const receiptFresh = fresh(r);
       return { games, staleLiveIds: receiptFresh ? [] : games.filter(g => g.state === "in").map(g => g.id) };
     }),
   );

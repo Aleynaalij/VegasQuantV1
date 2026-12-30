@@ -57,10 +57,12 @@ import { nbaMatchupSheetReference } from "@/lib/nba-matchup-sheet";
 import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import { useResearchPinsState } from "./zone-sheet-pins";
 import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader, type BetOfDay, type ThisOrThat, type Trivia } from "./zone2/zone-daily";
+import { useZoneDailyCards } from "./zone2/use-zone-daily-cards";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard, type DealerPost } from "@/lib/dealer-post";
-import { betOfTheDay } from "@/lib/zone-bet-of-day";
+import { researchSpotlight, SPOTLIGHT_LIMIT, type SpotlightRead } from "@/lib/zone-research-spotlight";
+import ResearchSpotlightCard from "./zone2/research-spotlight-card";
 import { useLaySlip } from "./lay-slip";
 import ZonePublicationCard from "./zone-publication-card";
 import ReactionPicker, {
@@ -71,6 +73,9 @@ import { nextReaction } from "@/lib/community-reaction-contracts";
 import "@/app/reaction-picker.css";
 import "@/app/zone-entry.css";
 import "./zone2/zone-x.css";
+import "./home3/home-terminal.css";
+import "./zone2/zone-quantum.css";
+import { HeaderSearch, LiveFeedPill } from "./home3/quantum-desks";
 import { PollComposer, ZonePoll, useZonePolls } from "./zone-poll";
 import {
   emptyPoll,
@@ -978,37 +983,14 @@ export default function CommunityFeed({
   }, [uid, routePost, targetComment]);
   const [publisher, setPublisher] = useState<string>();
   const dealerPicks = useDealerPicks(rows, publisher);
-  const [dealerToday, setDealerToday] = useState<DealerPost[]>([]);
-  const botdPicks = useDealerPicks(zone2 ? dealerToday : [], publisher);
-  const botd = useMemo(
-    () => (zone2 ? betOfTheDay(dealerToday, publisher, botdPicks) : null),
-    [zone2, dealerToday, publisher, botdPicks],
-  );
-  // Today's trivia and This or That from the server (zone_daily_cards); null hides a card.
-  const [daily, setDaily] = useState<{ trivia: Trivia | null; poll: ThisOrThat | null }>({
-    trivia: null,
-    poll: null,
-  });
-  useEffect(() => {
-    if (!zone2 || !uid || fixtureDaily) return;
-    let live = true;
-    void supabase.rpc("zone_daily_cards").then(({ data, error }) => {
-      if (live && !error && data) setDaily(data as { trivia: Trivia | null; poll: ThisOrThat | null });
-    });
-    return () => {
-      live = false;
-    };
-  }, [zone2, uid, fixtureDaily]);
-  const answerTrivia = useCallback(async (id: string, choice: number) => {
-    const { data, error } = await supabase.rpc("zone_trivia_answer", { p_day: id, p_choice: choice });
-    if (error || !data) throw error || new Error("No answer state");
-    return data as Trivia;
-  }, []);
-  const votePoll = useCallback(async (id: string, option: string) => {
-    const { data, error } = await supabase.rpc("zone_poll_vote", { p_poll: id, p_option: option });
-    if (error || !data) throw error || new Error("No poll state");
-    return data as ThisOrThat;
-  }, []);
+  const [spotlightRead, setSpotlightRead] = useState<SpotlightRead | null>(null);
+  // When the feed was last read successfully: the header's LIVE FEED clock counts up from it.
+  const [feedReadAt, setFeedReadAt] = useState<number | null>(null);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [feedQuery, setFeedQuery] = useState("");
+  // Auth and ET day scope is part of every read, write and mounted card identity.
+  const [dailyAuthEpoch, advanceDailyAuthEpoch] = useState(0);
+  const daily = useZoneDailyCards(zone2 && authReady && socialReady && !fixtureDaily ? uid : null, dailyAuthEpoch);
   const slip = useLaySlip();
   const epoch = useRef(0);
   const sessionUid = useRef<string | null | undefined>(undefined);
@@ -1017,6 +999,7 @@ export default function CommunityFeed({
     const update = (id: string | null) => {
       if (!live || sessionUid.current === id) return;
       sessionUid.current = id;
+      advanceDailyAuthEpoch(value => value + 1);
       epoch.current++;
       mutationEpoch.current++;
       if (photoInput.current) photoInput.current.value = "";
@@ -1025,6 +1008,7 @@ export default function CommunityFeed({
       setBusy(false);
       setUid(id);
       setPublisher(undefined);
+      setSpotlightRead(null);
       setRows([]);
       // Nothing from the previous account survives a switch: its lays (an admin also sees hidden
       // ones), author photos and profile.
@@ -1057,7 +1041,7 @@ export default function CommunityFeed({
     if (!uid) return;
     const n = ++epoch.current;
     setLoading(true);
-    const [r, a, target, identity, tonight] = await Promise.all([
+    const [r, a, target, identity, researchFeed] = await Promise.all([
       dealerOnly
         ? supabase.rpc("community_dealer_feed", {
             p_sport: sport,
@@ -1076,15 +1060,16 @@ export default function CommunityFeed({
       !dealerOnly
         ? supabase.rpc("zone_dealer_identity")
         : Promise.resolve({ data: null, error: null }),
-      // Tonight's NBA plays, the Bet of the Day pool; separate from the identity lookup above.
+      // All-sport authorized published research; no market/availability qualification is inferred.
       zone2
-        ? supabase.rpc("community_dealer_feed", { p_sport: "nba", p_limit: 30 })
+        ? supabase.rpc("community_dealer_feed", { p_sport: "all", p_limit: SPOTLIGHT_LIMIT })
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (n !== epoch.current) return;
     setLoading(false);
     setAdmin(a.data === true);
     if (r.error) {
+      if (zone2) setSpotlightRead({ uid, publisher: "", checkedAt: Date.now(), posts: null });
       setFeedError(
         dealerOnly
           ? "Dealer posts could not refresh. Please retry."
@@ -1094,15 +1079,17 @@ export default function CommunityFeed({
     }
     const dealerIdentity =
       !identity.error && typeof identity.data === "string" && identity.data ? (identity.data as string) : undefined;
+    if (zone2) setSpotlightRead({ uid, publisher: dealerIdentity ?? "", checkedAt: Date.now(),
+      posts: researchFeed.error || !Array.isArray(researchFeed.data) ? null : researchFeed.data as DealerPost[] });
     // Members view fails closed when the Dealer cannot be identified: it never shows unfiltered rows.
     if (membersOnly && !dealerIdentity) {
       setFeedError("Member posts could not refresh. Please retry.");
       return;
     }
     setFeedError("");
+    setFeedReadAt(Date.now());
     setFetched(((r.data || []) as Post[]).length);
     setPublisher(dealerOnly ? (r.data as { user_id?: string }[] | null)?.[0]?.user_id : dealerIdentity);
-    if (zone2) setDealerToday(tonight.error ? [] : ((tonight.data || []) as DealerPost[]));
     const posts: Post[] = ((r.data || []) as Post[]).filter(
       (p) => !membersOnly || p.user_id !== dealerIdentity,
     );
@@ -1573,7 +1560,15 @@ export default function CommunityFeed({
     rows,
     dealerOnly ? [] : lays.filter((lay) => lay.id !== targetLay),
   );
-  const visibleFeed = feed;
+  const feedNeedle = zone2 ? feedQuery.trim().toLowerCase() : "";
+  // Filters over the posts already loaded: no new queries (verified = staff authors).
+  const visibleFeed = feed.filter((item) => {
+    if (!zone2 || (!verifiedOnly && !feedNeedle)) return true;
+    if (item.kind === "lay") return false;
+    const p = item.post;
+    if (verifiedOnly && !avatars[p.user_id]?.staff) return false;
+    return !feedNeedle || `${p.author_name} ${p.title} ${p.body} ${p.sport}`.toLowerCase().includes(feedNeedle);
+  });
   // Zone2 uses native toggle filters, not a tab widget: refresh is an independent action and
   // every filter remains keyboard reachable. Zone2 leads with them (Mike, Dec 9: no search box).
   const feedTabs = (
@@ -1671,9 +1666,16 @@ zoneSports.length > 1 ? (
   // The Zone's Daily Cards sheet lists every research card published today, whatever the filter.
   const dailyUid = zone2 && authReady && socialReady ? uid : null;
   const dailyCards = useResearchPinsState(dailyUid, "all");
+  const spotlight = researchSpotlight(dailyUid, publisher, spotlightRead);
   return (
     <Shell active="community" sport={isSport(sport) ? sport : undefined}>
       <div className={`community-feed zone-feed${zone2 ? " zone2-experience" : ""}`}>
+        {zone2 && uid ? (
+          <>
+            <LiveFeedPill readAt={feedReadAt} />
+            <HeaderSearch query={feedQuery} onQuery={setFeedQuery} label="Search the feed" placeholder="Search posts…" />
+          </>
+        ) : null}
         {combinedViewer && !socialReady && <p className="zone-status" role="status">ISOLATED STAGING · Social interactions and full publication downloads need verified backend contracts. They are unavailable here; no production content or permissions are substituted.</p>}
         {contributorError && <p role="status">Contributor cards could not load. Existing contributor records are preserved; retry to check their availability.</p>}
         {zone2 ? (
@@ -1747,25 +1749,36 @@ zoneSports.length > 1 ? (
           </section>
         ) : (
           <>
-            {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, Trivia, This or That, the
+            {/* Zone order (Mike's final mockup, Dec 28): Bet of the Day, This or That, Trivia (poll first, Mike Dec 30), the
                 composer, then the community discussion (no categories or filters). Daily Cards moved into the header sheet, so
                 the inline pinned-research strip is not repeated here. Each daily card renders
-                server state only; until it is bound, Bet of the Day reads PASS and the others
-                are absent. */}
+                server state only. The live Line of the Day uses only an independently reviewed,
+                exact current server publication; the compact fallback has no side or transfer. */}
             {zone2 && (
               <div className="zd-daily">
-                <BetOfDayCard pick={fixtureDaily?.pick ?? botd} />
-                <TriviaCard
-                  trivia={fixtureDaily?.trivia ?? daily.trivia}
-                  onAnswer={fixtureDaily ? undefined : answerTrivia}
-                />
+                {fixtureDaily ? <BetOfDayCard pick={fixtureDaily.pick} /> : <ResearchSpotlightCard spotlight={spotlight} uid={combinedViewer ? null : dailyUid} />}
                 <ThisOrThatCard
-                  poll={fixtureDaily?.poll ?? daily.poll}
-                  onVote={fixtureDaily ? undefined : votePoll}
+                  key={`poll:${daily.scope ?? "fixture-or-guest"}`}
+                  poll={fixtureDaily ? fixtureDaily.poll : daily.value.poll}
+                  now={daily.now}
+                  onVote={fixtureDaily || !daily.scope ? undefined : daily.vote}
+                />
+                <TriviaCard
+                  key={`trivia:${daily.scope ?? "fixture-or-guest"}`}
+                  trivia={fixtureDaily ? fixtureDaily.trivia : daily.value.trivia}
+                  now={daily.now}
+                  onAnswer={fixtureDaily || !daily.scope ? undefined : daily.answer}
                 />
               </div>
             )}
-            <form className="zone-composer" onSubmit={post}>
+            {/* The feed column. display: contents on phones; beside the daily cards from 1100px. */}
+            <div className="zd-main">
+            <form className="zone-composer" onSubmit={post} aria-labelledby={zone2 ? "zq-composer-title" : undefined}>
+              {zone2 ? (
+                <p className="zq-card-head" id="zq-composer-title">
+                  The Feed <span>// What&rsquo;s your take?</span>
+                </p>
+              ) : null}
               <fieldset disabled={busy}>
                 <div className="zone-composer-row">
                   {face(me.username || "You", me.avatar)}
@@ -1777,7 +1790,7 @@ zoneSports.length > 1 ? (
                     maxLength={2000}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder={zone2 ? "What’s your take?" : "Share a take, a lay or a photo…"}
+                    placeholder={zone2 ? "What’s your take? Share your picks, questions, or reactions…" : "Share a take, a lay or a photo…"}
                     rows={body ? 3 : 1}
                   />
                 </div>
@@ -1869,6 +1882,11 @@ zoneSports.length > 1 ? (
                       Profile
                     </Link>
                   )}
+                  {zone2 ? (
+                    <small className="zq-count" aria-live="off">
+                      {body.length.toLocaleString("en-US")} / 2,000
+                    </small>
+                  ) : null}
                   <button
                     className="zone-post-button"
                     disabled={busy || (!body.trim() && !photo && !poll)}
@@ -1893,9 +1911,31 @@ zoneSports.length > 1 ? (
               </p>
             )}
             {zone2 ? (
-              <h2 className="zd-feed-label">
-                <MessageSquare size={15} aria-hidden="true" /> The Feed · Community discussion
-              </h2>
+              <>
+                <h2 className="zd-feed-label">
+                  <MessageSquare size={15} aria-hidden="true" /> The Feed · Community discussion
+                </h2>
+                {/* Quantum Zone filters (Mike, Dec 30): staff-verified authors among the posts
+                    already loaded. No new queries. No following tab: Follow left The Zone. */}
+                <div className="zq-tabs" role="group" aria-label="Feed filter">
+                  {(
+                    [
+                      ["All Activity", !verifiedOnly, "all"],
+                      ["Verified Only", verifiedOnly, "verified"],
+                    ] as const
+                  ).map(([label, on, view]) => (
+                    <button
+                      key={view}
+                      type="button"
+                      aria-pressed={on}
+                      className={on ? "is-active" : ""}
+                      onClick={() => setVerifiedOnly(view === "verified")}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
             ) : (
               <>
                 {feedTabs}
@@ -1947,7 +1987,7 @@ zoneSports.length > 1 ? (
                 </p>
               </section>
             ) : null}
-            {zone2 && !loading && !feedError && feed.length > 0 && visibleFeed.length === 0 ? <p role="status" className="zone-status">No matching content in the loaded feed. Clear your search, switch to all content, or load more posts below.</p> : null}
+            {zone2 && !loading && !feedError && feed.length > 0 && visibleFeed.length === 0 ? <p role="status" className="zone-status">No matching posts in the loaded feed. Clear your search, switch to All Activity, or load more posts below.</p> : null}
             {visibleFeed.map((item) =>
               item.kind === "lay" ? (
                 <ZoneLay
@@ -2020,8 +2060,9 @@ zoneSports.length > 1 ? (
                               ) : null}
                             </b>
                             {/* zone2: the time sits at the card's top right, as in the owner's mockup. */}
-                            <small className={zone2 ? "zone-post-time" : undefined}>
-                              {zone2 ? "" : `@${p.author_name} · `}
+                            {/* Quantum Zone (Dec 30 mockup): the handle and time under the name. */}
+                            <small>
+                              {`@${p.author_name} · `}
                               <time
                                 dateTime={p.created_at}
                                 title={time(p.created_at)}
@@ -2032,8 +2073,9 @@ zoneSports.length > 1 ? (
                           </span>
                         </AuthorTag>
                       </header>
-                      {p.kind !== "talk" || p.sport !== "nfl" ? (
+                      {p.kind !== "talk" || p.sport !== "nfl" || (zone2 && avatars[p.user_id]?.staff) ? (
                         <div className="zone-post-tags">
+                          {zone2 && avatars[p.user_id]?.staff ? <span className="zq-staff-tag">Vegas Quant</span> : null}
                           {p.kind !== "talk" ? (
                             <span>{kinds[p.kind]}</span>
                           ) : null}
@@ -2242,6 +2284,7 @@ zoneSports.length > 1 ? (
                           onClick={() => void sharePost(p)}
                         >
                           <Share2 size={20} aria-hidden="true" />
+                          {zone2 ? <span aria-hidden="true">Share</span> : null}
                         </button>
                         {card && uid && <DealerBookmark title={p.title} key={uid} uid={uid} postId={p.id} />}
                         <details className="post-options zone-more">
@@ -2383,6 +2426,7 @@ zoneSports.length > 1 ? (
                 ))}
               </details>
             ) : null}
+            </div>
           </>
         )}
       </div>

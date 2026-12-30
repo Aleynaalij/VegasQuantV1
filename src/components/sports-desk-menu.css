@@ -1,0 +1,244 @@
+/* The short "Desk" label is only for Home's terminal header (home-terminal.css shows it there). */
+html[data-theme] body .topbar .sdm-toggle span.sdm-short { display: none; }
+/* Sports Desk menu (Mike, Dec 29): glowing gold button, top-left of the header; a panel of every
+   sport we track. */
+html[data-theme] body .topbar .sdm-toggle {
+  /* Phones (Mike, Dec 29: "didn't look good"): a round 44px button beside the wordmark, the same
+     size as the bell, with a gold glowing ring instead of a boxy two-line label. */
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 10px 0 0;
+  padding: 0;
+  border: 1px solid rgb(243 201 105 / 55%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, rgb(243 201 105 / 14%), rgb(243 201 105 / 4%) 70%);
+  color: #f3c969;
+  font: 800 12px/1 var(--font-body, system-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 0 12px rgb(243 201 105 / 24%);
+  cursor: pointer;
+  order: -1;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+html[data-theme] body .topbar .sdm-toggle svg {
+  filter: drop-shadow(0 0 4px rgb(243 201 105 / 70%));
+}
+/* The words stay for screen readers (aria-label) and come back on wider screens. */
+html[data-theme] body .topbar .sdm-toggle span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html[data-theme] body .topbar .sdm-toggle:hover,
+html[data-theme] body .topbar .sdm-toggle[aria-expanded="true"] {
+  background: rgb(243 201 105 / 16%);
+  box-shadow: 0 0 18px rgb(243 201 105 / 40%);
+}
+html[data-theme] body .topbar .sdm-toggle:focus-visible {
+  outline: 2px solid #f3c969;
+  outline-offset: 2px;
+}
+@media (min-width: 700px) {
+  html[data-theme] body .topbar .sdm-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: 40px;
+    margin: 0 12px 0 0;
+    padding: 0 16px 0 12px;
+    border-radius: 999px;
+    text-shadow: 0 0 8px rgb(243 201 105 / 55%);
+  }
+  html[data-theme] body .topbar .sdm-toggle span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body .topbar .sdm-toggle { transition: none; }
+}
+
+/* Native modal dialog in the top layer: fills the viewport (clicks on it, around the panel, close
+   it); the page behind is inert and dimmed by ::backdrop. Closed, the UA hides it (display:none). */
+html[data-theme] body .sdm-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+html[data-theme] body .sdm-dialog:not([open]) { display: none; }
+html:has(.sdm-dialog[open]) { overflow: hidden; }
+.sdm-dialog::backdrop {
+  background: rgb(8 4 6 / 62%);
+  backdrop-filter: blur(2px);
+}
+html[data-theme] body .sdm-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 86vw);
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid rgb(243 201 105 / 30%);
+  background: linear-gradient(180deg, #2a1119, #160a0e);
+  box-shadow: 12px 0 40px rgb(0 0 0 / 50%);
+  animation: sdm-in 180ms ease-out;
+}
+@keyframes sdm-in {
+  from { transform: translateX(-24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body .sdm-panel { animation: none; }
+}
+.sdm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2px 2px 12px;
+}
+html[data-theme] body .sdm-head h2 {
+  margin: 0;
+  color: #f3c969;
+  font: 800 15px/1.2 var(--font-body, system-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgb(243 201 105 / 65%);
+}
+.sdm-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 6%);
+  color: #f4ece6;
+  cursor: pointer;
+}
+.sdm-panel nav {
+  display: grid;
+  gap: 6px;
+}
+html[data-theme] body .sdm-panel nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 7%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 3%);
+  color: #f4ece6;
+  font: 700 16px/1.2 var(--font-body, system-ui);
+  text-decoration: none;
+}
+html[data-theme] body .sdm-panel nav a small {
+  display: block;
+  margin-top: 2px;
+  color: rgb(244 236 230 / 60%);
+  font-size: 12px;
+  font-weight: 500;
+}
+html[data-theme] body .sdm-panel nav a[aria-current="page"] {
+  border-color: rgb(243 201 105 / 55%);
+  background: rgb(243 201 105 / 10%);
+}
+html[data-theme] body .sdm-panel nav a:hover {
+  background: rgb(255 255 255 / 7%);
+}
+.sdm-panel nav a .sdm-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.sdm-panel nav a .sdm-go {
+  margin-left: auto;
+  color: rgb(243 201 105 / 80%);
+}
+.sdm-panel nav a .sdm-icon svg {
+  width: 28px;
+  height: 28px;
+}
+/* The header spreads its items evenly; auto margins keep the button and logo together on the left
+   and the account controls on the right, clear of the centred navigation. */
+@media (min-width: 700px) {
+  html[data-theme] body .topbar:has(> .sdm-toggle) > :is(.top-actions, .breadcrumb) {
+    margin-left: auto;
+  }
+}
+/* Between tablet and wide desktop the navigation is centred in the header and the label would push
+   the logo under it: show the glowing icon alone there (the name stays for screen readers). */
+@media (min-width: 1025px) and (max-width: 1199px) {
+  html[data-theme] body .topbar .sdm-toggle {
+    min-width: 48px;
+    padding: 8px 12px;
+  }
+  html[data-theme] body .topbar .sdm-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Signed-out phones (live check, Dec 29): with the Sports Desk button at the left, the header's
+   "Install app" text link landed on the VEGAS QUANT wordmark on The Zone and the desks (360-430px).
+   Home already hides it on phones; the header does the same wherever the Sports Desk button is. */
+@media (max-width: 480px) {
+  html[data-theme] body .topbar:has(> .sdm-toggle) .top-actions .install-trigger { display: none; }
+}
+
+/* A slimmer top bar on phones (Mike, Dec 29: "trim that top bar"): 48px tall with 38px round
+   controls (Sports Desk, bell, avatar), on every page. Each control keeps a 44px tap area. */
+@media (max-width: 599px) {
+  /* Outranks the burgundy theme's 56px phone header (.shell:is(.screen-lobby, .screen-community)). */
+  html[data-theme] body .shell .topbar.topbar.topbar.topbar {
+    height: 48px !important;
+    min-height: 48px !important;
+  }
+  html[data-theme] body .topbar .sdm-toggle { width: 38px; height: 38px; min-height: 38px; margin-right: 10px; }
+  html[data-theme] body .topbar .sdm-toggle svg { width: 18px; height: 18px; }
+  html[data-theme] body .topbar .top-actions :is(.update-bell, .top-profile) {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+  html[data-theme] body .topbar :is(.sdm-toggle, .update-bell, .top-profile) { position: relative; }
+  /* The avatar link clips to a circle (premium.css); round the photo instead, so the link's
+     44px tap area below is not clipped to 38px. */
+  html[data-theme] body .topbar .top-actions .top-profile { overflow: visible; }
+  html[data-theme] body .topbar .top-actions .top-profile img { border-radius: 50%; }
+  html[data-theme] body .topbar :is(.sdm-toggle, .update-bell, .top-profile)::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+  /* ::after is placed inside the border, so bordered controls reach out by their border too. */
+  html[data-theme] body .topbar .sdm-toggle::after { inset: -4px; }
+  html[data-theme] body .topbar .top-actions .top-profile::after { inset: -5px; }
+}

@@ -238,18 +238,9 @@ for (const width of [390, 1280]) {
     );
     await rooms.locator('a[data-sport="nba"]').click();
     await p.waitForURL(`${base}/nba`);
-    const chips = p.getByRole("navigation", { name: "Sport selection" });
-    // Auth/status may re-hold NHL after an initially visible render. Sample readiness
-    // and the exact list atomically, not in two browser calls separated by a render.
-    // This is a bounded web-first assertion: missing, extra or reordered chips fail.
-    const readySports = await p.waitForFunction(() => {
-      const links = [...document.querySelectorAll('nav[aria-label="Sport selection"] a[data-sport]')];
-      const sports = links.map((link) => link.dataset.sport);
-      return JSON.stringify(sports) === JSON.stringify(["nfl", "nba", "nhl", "ncaab", "soccer", "ufc", "boxing"])
-        && links.every((link) => link.getClientRects().length > 0) ? sports : false;
-    }, undefined, { timeout: 10000 });
-    assert.deepEqual(await readySports.jsonValue(), ["nfl", "nba", "nhl", "ncaab", "soccer", "ufc", "boxing"]);
-    assert.equal(await chips.locator('a[aria-current="page"]').getAttribute('data-sport'), 'nba');
+    // Mike, Dec 30: desks carry no sport chip row; the Sports Desk menu moves between sports.
+    assert.equal(await p.getByRole("navigation", { name: "Sport selection" }).count(), 0, `no sport chip row ${label}`);
+    assert.equal(await p.locator('.shell[data-vq-sport-desk="nba"]').count(), 1, `NBA desk ${label}`);
     await p.locator(".home-brief[data-sport=nba] .vq-matchup").waitFor();
     assert.match(await p.locator(".home-brief").innerText(), /NEXT TIP-OFF/i);
     assert.match(await p.locator(".home-brief").innerText(), /Trail Blazers/);
@@ -259,10 +250,6 @@ for (const width of [390, 1280]) {
     assert.match(
       await p.locator(".vq-game-row[data-game=g3]").innerText(),
       /TBD/,
-    );
-    assert.equal(
-      await chips.locator('a[data-sport="nba"]').getAttribute("aria-current"),
-      "page",
     );
     if (signedIn) {
       await p.locator(".vq-game-row .vq-ml-face").first().waitFor();
@@ -383,5 +370,5 @@ for (const width of [390, 1280]) {
 }
 await browser.close();
 console.log(
-  "NBA live: chips, NFL-layout NBA Home with lines and selections, redirects and one-Zone sport chips passed at phone and desktop width.",
+  "NBA live: no chip row, NFL-layout NBA Home with lines and selections, redirects and one-Zone sport chips passed at phone and desktop width.",
 );

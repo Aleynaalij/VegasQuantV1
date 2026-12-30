@@ -5,7 +5,7 @@
 import { recentBurgundyScore } from "./burgundy-preview";
 import type { LiveGame, LiveSport } from "./live-scores";
 import { sameGame } from "./live-scores";
-import { statusLabel } from "./vq-tonight";
+import { startLabel, statusLabel } from "./vq-tonight";
 import { lean, type PropRow } from "./nba-props";
 import type { Sport } from "./sports";
 import type { TonightGame } from "./vq-tonight";
@@ -97,6 +97,8 @@ export type BoardRow = TonightGame & {
   live: LiveGame | null;
   /** "off": the schedule reports it postponed, cancelled or suspended. */
   phase: "live" | "upcoming" | "final" | "off";
+  scoreSource?: "live" | "schedule";
+  scoreObservedAt?: number;
 };
 
 const nameKey = (s: string) =>
@@ -112,6 +114,29 @@ const sameTeam = (full: string, ours: string) => {
   return !!b && (a === b || a.endsWith(b) || b.endsWith(a));
 };
 
+/** The same provider event can still carry contradictory directional team metadata.
+ * Prefer exact full-name or abbreviation identity; a short-name alias is allowed if
+ * there is no known contradictory side. Missing labels alone never invent a conflict.
+ */
+function directionMatches(g: TonightGame, l: LiveGame, side: "away" | "home") {
+  const other = side === "away" ? "home" : "away";
+  const full = side === "away" ? g.awayName : g.homeName;
+  const otherFull = other === "away" ? g.awayName : g.homeName;
+  const abbr = side === "away" ? g.awayAbbr : g.homeAbbr;
+  const otherAbbr = other === "away" ? g.awayAbbr : g.homeAbbr;
+  const name = nameKey(l[side].name || ""), code = nameKey(l[side].abbreviation || "");
+  const ownName = nameKey(full || g[side] || ""), oppositeName = nameKey(otherFull || g[other] || "");
+  const ownCode = nameKey(abbr || ""), oppositeCode = nameKey(otherAbbr || "");
+  if ((name && oppositeName && name === oppositeName && name !== ownName) ||
+      (code && oppositeCode && code === oppositeCode && code !== ownCode)) return false;
+  if (name && ownName && name === ownName) return true;
+  if (code && ownCode && code === ownCode) return true;
+  // When both full labels are available from ESPN, do not guess by shared nicknames.
+  if (full && name && ownName) return false;
+  if (name && ownName) return sameTeam(l[side].name, g[side]);
+  return !(code && ownCode && code !== ownCode);
+}
+
 /**
  * A live game for one of ours, always within six hours of our start: the same provider id, else
  * the exact team pair, else team names where one is the end of the other.
@@ -120,6 +145,8 @@ export function liveMatch(g: TonightGame, live: LiveGame[]) {
   const near = live.filter(
     (l) => Math.abs(Date.parse(l.start) - Date.parse(g.start)) <= 6 * 3600000,
   );
+  if (g.providerIdInvalid) return null;
+  if (g.providerId) return near.find(l => l.id === g.providerId && directionMatches(g,l,"away") && directionMatches(g,l,"home")) ?? null;
   return (
     near.find((l) => l.id === g.id) ||
     near.find((l) => sameGame(l, g)) ||
@@ -134,23 +161,30 @@ export function liveMatch(g: TonightGame, live: LiveGame[]) {
 export function board(
   games: TonightGame[],
   live: Partial<Record<LiveSport, LiveGame[]>>,
+  clock?: { now: number; retrievedAt: Partial<Record<LiveSport, number>> },
 ): BoardRow[] {
   const rank = { live: 0, upcoming: 1, final: 2, off: 3 } as const;
   return games
     .map((g) => {
-      const match = liveMatch(g, live[g.sport as LiveSport] || []);
+      const matched = liveMatch(g, live[g.sport as LiveSport] || []);
+      const observedAt = clock?.retrievedAt[g.sport as LiveSport];
+      const fresh = !clock || recentBurgundyScore(observedAt, clock.now);
+      // A stale scoreboard must not override an authoritative final or scheduled status.
+      const match = fresh ? matched : null;
       const label = statusLabel(g.status);
       const phase: BoardRow["phase"] =
-        match?.state === "in"
-          ? "live"
-          : match?.state === "post" || label === "Final"
-            ? "final"
-            : label === "Postponed" ||
-                label === "Cancelled" ||
-                label === "Suspended"
-              ? "off"
-              : "upcoming";
-      return { ...g, live: match, phase };
+        label === "Postponed" || label === "Cancelled" || label === "Suspended" || label === "Delayed" ? "off"
+        : label === "Final" || match?.state === "post" ? "final"
+        : match?.state === "in" || label === "In progress" ? "live"
+        : "upcoming";
+      const usable = !!match && ((phase === "live" && match.state === "in") || (phase === "final" && match.state === "post"));
+      const snapshot = g.scheduleScore;
+      const stored = !g.providerIdInvalid && !!snapshot && (!clock || snapshot.observedAt <= clock.now) && snapshot.observedAt >= Date.parse(g.start) &&
+        ((phase === "live" && label === "In progress") || (phase === "final" && label === "Final"));
+      return { ...g, live: usable ? match : null, phase,
+        ...(usable && { scoreSource: "live" as const, scoreObservedAt: observedAt }),
+        ...(!usable && stored && { scoreSource: "schedule" as const, scoreObservedAt: snapshot!.observedAt }),
+      };
     })
     .sort(
       (a, b) =>
@@ -158,6 +192,67 @@ export function board(
         Date.parse(a.start) - Date.parse(b.start) ||
         a.away.localeCompare(b.away),
     );
+}
+
+/** Stored scores are explicitly last-reported, never a synthetic live feed. */
+export function boardScore(g: BoardRow, side: "away" | "home") {
+  if (g.phase !== "live" && g.phase !== "final") return null;
+  const value = g.live?.[side].score ?? (g.scoreSource === "schedule" ? g.scheduleScore?.[side] : null);
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+export function boardStatus(g: BoardRow, now: number) {
+  if (g.phase === "off") return statusLabel(g.status) || "Unavailable";
+  if (g.phase === "final") return g.live?.detail || "Final";
+  if (g.phase === "live") {
+    if (g.live?.detail) return g.live.detail;
+    if (g.scoreSource === "schedule" && g.scoreObservedAt != null)
+      return `${/HALFTIME/i.test(g.status || "") ? "Halftime" : "In progress"} · Last reported ${new Date(g.scoreObservedAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET`;
+    return "Score update pending";
+  }
+  return !g.tbd && (Date.parse(g.start) <= now || (g.status !== "STATUS_SCHEDULED" && !(g.sport === "nfl" && g.status === null))) ? "Status update pending" : startLabel(g);
+}
+/**
+ * The period for a live row's LIVE pill, read only from what the feed reports: ESPN's short
+ * detail ("Q3 4:12", "12:34 - 2nd Half", "2nd Period", "Halftime") or a halftime status.
+ * Null when the feed gives no period, so the pill then reads just LIVE (nothing is guessed).
+ */
+export function livePeriod(g: BoardRow): string | null {
+  if (g.phase !== "live") return null;
+  const d = (g.live?.detail || "").trim();
+  if (/halftime/i.test(d) || (!d && /HALFTIME/i.test(g.status || ""))) return "HT";
+  if (/intermission/i.test(d)) return "INT";
+  if (/\b(\d?)OT\b/i.test(d)) return d.match(/\b(\d?OT)\b/i)![1].toUpperCase();
+  let m = d.match(/\bQ([1-4])\b/i);
+  if (m) return `Q${m[1]}`;
+  m = d.match(/\b([1-4])(?:st|nd|rd|th)\s*(half|quarter|qtr|period|per)?\b/i);
+  if (m) {
+    const unit = (m[2] || "").toLowerCase();
+    if (unit === "half") return `${m[1]}H`;
+    if (unit === "quarter" || unit === "qtr") return `Q${m[1]}`;
+    if (unit === "period" || unit === "per") return `P${m[1]}`;
+    if (g.sport === "nhl") return `P${m[1]}`;
+    if (g.sport === "ncaab") return `${m[1]}H`;
+    return `Q${m[1]}`;
+  }
+  return null;
+}
+
+export function boardPregame(g: BoardRow, now: number) {
+  return g.phase === "upcoming" && !g.providerIdInvalid && !g.tbd && Date.parse(g.start) > now &&
+    (g.status === "STATUS_SCHEDULED" || (g.sport === "nfl" && g.status === null));
+}
+
+
+/** Compact Eastern source timestamp: a retained observation is not a new offer. */
+export function boardPriceLastSeen(observed: number, now: number) {
+  const day = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",month:"numeric",day:"numeric",year:"numeric"});
+  const clock = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
+  const date = new Intl.DateTimeFormat("en-US", {timeZone:"America/New_York",month:"numeric",day:"numeric"});
+  return `FD · Last seen ${day.format(observed)===day.format(now) ? "" : date.format(observed)+" "}${clock.format(observed)} ET`;
+}
+export function boardPriceCurrent(g: BoardRow, price: { observed: number; expiresAt: number }, now: number) {
+  return boardPregame(g, now) && Number.isFinite(price.observed) && Number.isFinite(price.expiresAt) &&
+    price.observed <= now && price.expiresAt > now && price.expiresAt > price.observed;
 }
 
 /** Dated pregame observations only: these are not projections, current odds, or Add candidates. */

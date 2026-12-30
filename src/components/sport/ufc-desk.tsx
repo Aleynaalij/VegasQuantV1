@@ -3,9 +3,7 @@
 import { foldName } from "@/lib/boxing-fighters";
 import MembersOnly from "../members-only";
 import { CombatUpdates, fightTime } from "./combat-updates";
-import { gameStartLabel } from "@/components/game-start-label";
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { DeskHero } from "./desk-frame";
 import { useUfc, type LinesState } from "@/lib/use-ufc";
 import {
@@ -13,16 +11,13 @@ import {
   type Bout,
   type Fighter,
   type Method,
-  type Segment,
 } from "@/lib/ufc-card";
 import {
   american,
-  fightBoard,
-  moneylineFor,
-  type FightQuoteRow,
   type LineRow,
   type MarketBoard,
 } from "@/lib/ufc-odds";
+import { Octagon } from "./ufc-octagon";
 import "./ufc-desk.css";
 import "./live-board.css";
 import "./ringside.css";
@@ -45,11 +40,6 @@ const clock = new Intl.DateTimeFormat("en-US", {
 });
 const pct = (p: number | null) =>
   p === null ? "–" : `${Math.round(p * 100)}%`;
-const SEGMENTS: { id: Segment; label: string }[] = [
-  { id: "main", label: "Main card" },
-  { id: "prelims", label: "Prelims" },
-  { id: "early", label: "Early prelims" },
-];
 const METHODS: { id: Method; label: string }[] = [
   { id: "ko", label: "KO/TKO" },
   { id: "sub", label: "Sub" },
@@ -63,7 +53,6 @@ export default function UfcDesk() {
     () => new Set(quotes.map((q) => q.book)).size,
     [quotes],
   );
-  const main = card?.bouts.find((b) => b.mainEvent) ?? card?.bouts[0];
   const mainStart = card?.bouts
     .filter((b) => b.segment === "main")
     .map((b) => b.start)
@@ -72,8 +61,9 @@ export default function UfcDesk() {
     <section className="ufc-desk" aria-labelledby="ufc-desk-title">
       <DeskHero
         sport="ufc"
+        deskName="UFC Desk"
         headingId="ufc-desk-title"
-        title={card?.name ?? "UFC"}
+        title={card?.name}
         cue={card ? "" : "Fight card"}
         stats={[
           {
@@ -116,6 +106,42 @@ export default function UfcDesk() {
           </p>
         )}
       </DeskHero>
+      {cardState === "loading" ? (
+        <p role="status" className="ufc-note desk-loading desk-loading-fight">
+          Loading the card…
+        </p>
+      ) : cardState === "error" ? (
+        <p role="status" className="ufc-note">
+          The fight card is unavailable right now.{" "}
+          <button type="button" className="ufc-retry" onClick={retry}>
+            Try again
+          </button>
+        </p>
+      ) : !card ? (
+        <p role="status" className="ufc-note">
+          No detailed UFC card is available yet. Check Calendar for upcoming
+          events.
+        </p>
+      ) : (
+        <>
+          <UfcLive bouts={card.bouts} />
+          <Octagon
+            card={card}
+            quotes={quotes}
+            lines={lines}
+            now={now}
+            gate={<LinesNote state={lines} />}
+            markets={(boards) => <Markets boards={boards} />}
+          />
+          <p className="ufc-fine">
+            Fighter data from ESPN. Prices are what each sportsbook posted, not
+            picks. “Fair” is the books’ average no-vig chance; a price above it
+            shows as “above market”. 21+.
+          </p>
+        </>
+      )}
+      {/* Mike, Dec 29: the bouts come first; news, calendar, results and fighter search follow,
+          so the card's matchups sit above the fold on a phone. */}
       <CombatUpdates sport="ufc">
         {(q) => {
           const fighters = (card?.bouts ?? [])
@@ -167,65 +193,6 @@ export default function UfcDesk() {
           );
         }}
       </CombatUpdates>
-      {cardState === "loading" ? (
-        <p role="status" className="ufc-note desk-loading desk-loading-fight">
-          Loading the card…
-        </p>
-      ) : cardState === "error" ? (
-        <p role="status" className="ufc-note">
-          The fight card is unavailable right now.{" "}
-          <button type="button" className="ufc-retry" onClick={retry}>
-            Try again
-          </button>
-        </p>
-      ) : !card ? (
-        <p role="status" className="ufc-note">
-          No detailed UFC card is available yet. Check Calendar for upcoming
-          events.
-        </p>
-      ) : (
-        <>
-          <UfcLive bouts={card.bouts} />
-          <LinesNote state={lines} />
-          {main ? (
-            <Headliner bout={main} quotes={quotes} now={now} lines={lines} />
-          ) : null}
-          {SEGMENTS.map((s) => {
-            const bouts = card.bouts.filter(
-              (b) => b.segment === s.id && b !== main,
-            );
-            if (!bouts.length) return null;
-            const start = bouts.map((b) => b.start).sort()[0];
-            return (
-              <section key={s.id} className="ufc-segment" aria-label={s.label}>
-                <h2>
-                  {s.label}
-                  <small>
-                    {bouts.length} bout{bouts.length === 1 ? "" : "s"} ·{" "}
-                    <span className="game-phase">{gameStartLabel(start)}</span>
-                  </small>
-                </h2>
-                <ul>
-                  {bouts.map((b) => (
-                    <BoutCard
-                      key={b.id}
-                      bout={b}
-                      quotes={quotes}
-                      now={now}
-                      lines={lines}
-                    />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-          <p className="ufc-fine">
-            Fighter data from ESPN. Prices are what each sportsbook posted, not
-            picks. “Fair” is the books’ average no-vig chance; a price above it
-            shows as “above market”. 21+.
-          </p>
-        </>
-      )}
     </section>
   );
 }
@@ -469,158 +436,6 @@ function UfcLive({ bouts }: { bouts: Bout[] }) {
         .
       </p>
     </section>
-  );
-}
-
-function Headliner({
-  bout,
-  quotes,
-  now,
-  lines,
-}: {
-  bout: Bout;
-  quotes: FightQuoteRow[];
-  now: number;
-  lines: LinesState;
-}) {
-  const boards = useMemo(
-    () => fightBoard(quotes, bout.id, now),
-    [quotes, bout.id, now],
-  );
-  const [a, b] = bout.fighters;
-  return (
-    <article
-      className="ufc-headliner"
-      data-state={bout.state}
-      aria-label={`Main event: ${a.name} vs ${b.name}`}
-    >
-      <h2 className="sr-only">Main event</h2>
-      <p className="ufc-kicker">
-        Main event · {bout.weightClass} · {bout.rounds} rounds
-        {bout.state === "in" ? <span className="ufc-live">Live</span> : null}
-      </p>
-      <div className="ufc-faceoff">
-        {[a, b].map((f, i) => (
-          <div
-            key={f.id}
-            className="ufc-corner"
-            data-corner={i ? "blue" : "red"}
-          >
-            <Face f={f} size="lg" won={bout.winner === f.id} />
-            <h3>
-              {f.name}
-              {f.nickname ? <small>“{f.nickname}”</small> : null}
-            </h3>
-            <p className="ufc-record">{f.record}</p>
-            {lines === "ready" && !finished(bout) && boards.length > 0 ? (
-              <Price
-                row={moneylineFor(boards, f.name)}
-                fallback="No line yet"
-              />
-            ) : null}
-            <Form f={f} />
-          </div>
-        ))}
-        <span className="ufc-vs" aria-hidden="true">
-          VS
-        </span>
-      </div>
-      {bout.result ? <p className="ufc-result">{resultLine(bout)}</p> : null}
-      <Tape
-        a={a}
-        b={b}
-        pending={lines === "ready" && !finished(bout) && !boards.length}
-      />
-      <HowItEnds a={a} b={b} />
-      {lines === "ready" && !finished(bout) ? (
-        <Markets boards={boards} open />
-      ) : null}
-    </article>
-  );
-}
-
-function resultLine(b: Bout) {
-  const w = b.fighters.find((f) => f.id === b.winner);
-  return w ? `${w.name} wins · ${b.result}` : `Final · ${b.result}`;
-}
-
-function BoutCard({
-  bout,
-  quotes,
-  now,
-  lines,
-}: {
-  bout: Bout;
-  quotes: FightQuoteRow[];
-  now: number;
-  lines: LinesState;
-}) {
-  const [open, setOpen] = useState(false);
-  const boards = useMemo(
-    () => fightBoard(quotes, bout.id, now),
-    [quotes, bout.id, now],
-  );
-  const [a, b] = bout.fighters;
-  const priced = lines === "ready" && !finished(bout);
-  const count = boards.length;
-  // Coverage and capture time on the closed card, so a price is never shown without its time.
-  const books = new Set(boards.flatMap((m) => m.books)).size;
-  const newest = boards.reduce<string | null>(
-    (t, m) =>
-      !t || Date.parse(m.observedAt) > Date.parse(t) ? m.observedAt : t,
-    null,
-  );
-  return (
-    <li className="ufc-bout" data-state={bout.state}>
-      <button
-        type="button"
-        className="ufc-bout-head"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="ufc-bout-class">
-          {bout.weightClass} · {bout.rounds} rds
-          {bout.state === "in" ? <span className="ufc-live">Live</span> : null}
-        </span>
-        {[a, b].map((f) => (
-          <span
-            key={f.id}
-            className="ufc-bout-side"
-            data-won={bout.winner === f.id ? "true" : undefined}
-          >
-            <Face f={f} won={bout.winner === f.id} />
-            <span className="ufc-bout-name">
-              <b>{f.name}</b>
-              <small>{f.record}</small>
-            </span>
-            {priced ? (
-              <Price row={moneylineFor(boards, f.name)} fallback="–" />
-            ) : null}
-          </span>
-        ))}
-        <span className="ufc-bout-more">
-          {bout.result
-            ? resultLine(bout)
-            : priced && count
-              ? `${count} market${count === 1 ? "" : "s"} · ${books} book${books === 1 ? "" : "s"}${newest ? ` · ${clock.format(new Date(newest))} ET` : ""}`
-              : priced
-                ? "Odds pending"
-                : "Tale of the tape"}
-          <ChevronDown aria-hidden="true" size={16} />
-        </span>
-      </button>
-      {open ? (
-        <div className="ufc-bout-body">
-          <Tape
-            a={a}
-            b={b}
-            pending={lines === "ready" && !finished(bout) && !boards.length}
-          />
-          <HowItEnds a={a} b={b} />
-          {priced ? <Markets boards={boards} /> : null}
-        </div>
-      ) : null}
-    </li>
   );
 }
 

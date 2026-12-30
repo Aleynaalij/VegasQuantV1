@@ -1,0 +1,93 @@
+/* Home news ticker (Mike, Dec 29 mockup; Dec 30: much smaller, no pause button). Phone: 28px under
+   the header; desktop: 32px, full width above the clip and Tonight's Board. */
+html[data-theme] body .shell.screen-lobby main .home3.hp .news-ticker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  /* In line with the clip card below it: 8px from the screen edges on a phone, as in the mockup,
+     so the rounded corners show. */
+  margin: 4px 0 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid #4a3638;
+  border-radius: 8px;
+  background: #22141a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.home3.hp .news-ticker .nt-label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 8px;
+  background: #e6b955;
+  color: #1c1013;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.home3.hp .news-ticker .nt-window {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.home3.hp .news-ticker .nt-run {
+  display: flex;
+  width: max-content;
+  animation: nt-marquee 50s linear infinite;
+}
+.home3.hp .news-ticker:is(:hover, :focus-within, :active) .nt-run {
+  animation-play-state: paused;
+}
+.home3.hp .news-ticker .nt-set {
+  display: flex;
+  flex: none;
+}
+html[data-theme] body .shell.screen-lobby main .home3.hp .news-ticker .nt-item {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 16px;
+  border-right: 1px solid #5d4648;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+  &:hover, &:focus-visible { color: #e6b955; }
+  &:focus-visible { outline: 2px solid #e6b955; outline-offset: -3px; }
+  b {
+    margin-right: 7px;
+    color: #e6b955;
+    font-size: 0.78em;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+}
+@keyframes nt-marquee {
+  to { transform: translateX(-50%); }
+}
+/* Reduced motion: no scroll; the strip pans by hand and the copy goes. */
+@media (prefers-reduced-motion: reduce) {
+  .home3.hp .news-ticker .nt-run { animation: none; }
+  .home3.hp .news-ticker .nt-window { overflow-x: auto; scrollbar-width: none; }
+  .home3.hp .news-ticker .nt-set[aria-hidden] { display: none; }
+}
+@media (min-width: 1100px) {
+  html[data-theme][data-theme] body .shell.screen-lobby main .home3.hr.hp.hp:has(> .news-ticker) {
+    padding-top: 24px;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp > .news-ticker {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    height: 32px;
+    margin: 0 0 -10px;
+    font-size: 13px;
+    .nt-label { padding: 0 12px; font-size: 10.5px; }
+    .nt-item { min-height: 30px; padding: 0 20px; }
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp:has(> .news-ticker) .hp-hero { grid-row: 2; }
+  html[data-theme][data-theme] body .shell .home3.hp.hp:has(> .news-ticker) .hp-hero ~ .hr-board { grid-row: 2; }
+}

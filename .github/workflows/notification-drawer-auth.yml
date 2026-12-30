@@ -1,0 +1,57 @@
+name: Notification drawer local Supabase Auth
+on:
+  pull_request:
+    paths:
+      - 'scripts/proposals/notification-drawer.sql'
+      - 'tests/sql/notification-drawer-auth-fixture.sql'
+      - 'tests/sql/notification-drawer-auth.mjs'
+      - '.github/workflows/notification-drawer-auth.yml'
+permissions:
+  contents: read
+jobs:
+  local-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VQ_LOCAL_AUTH_TEST: "1"
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      SUPABASE_EXPERIMENTAL_STACK: "0"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify disposable local GoTrue and PostgREST
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          # Never inherit cloud credentials or project configuration.
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID SUPABASE_PROJECT_REF NEXT_PUBLIC_SUPABASE_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY SUPABASE_SECRET_KEY
+          command -v docker >/dev/null
+          command -v psql >/dev/null
+          docker info >/dev/null 2>&1
+          repo="$PWD"
+          scratch="$(mktemp -d "$RUNNER_TEMP/vq-notification-auth-XXXXXXXX")"
+          export SUPABASE_HOME="$scratch/cli-home"
+          mkdir -p "$SUPABASE_HOME"
+          # Pin the official CLI release; its local Docker service image versions are versioned by the CLI.
+          cli() { npm exec --yes --package=supabase@2.121.0 -- supabase "$@"; }
+          cleanup() {
+            if [ -f "$scratch/.vq-disposable-local" ]; then
+              (cd "$scratch" && cli stop --no-backup >"$scratch/stop.log" 2>&1) || true
+            fi
+            rm -rf -- "$scratch"
+          }
+          trap cleanup EXIT
+          cd "$scratch"
+          cli init >"$scratch/init.log" 2>&1 || { echo "Local Supabase init failed"; exit 1; }
+          touch "$scratch/.vq-disposable-local"
+          # GoTrue, PostgREST, gateway, database and local Mailpit only. No external services.
+          cli start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >"$scratch/start.log" 2>&1 || { echo "Local Supabase start failed"; exit 1; }
+          docker ps --format '{{.Image}}' # version evidence only; no environment or token dumps
+          cli status -o json >"$scratch/local-status.json" 2>"$scratch/status.log" || { echo "Local Supabase status failed"; exit 1; }
+          node "$repo/tests/sql/notification-drawer-auth.mjs" "$scratch/local-status.json"

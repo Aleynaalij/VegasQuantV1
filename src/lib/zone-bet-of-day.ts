@@ -6,7 +6,9 @@ const easternDay = (t: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(t);
 
 /**
- * Bet of the Day (Mike, Dec 28: "the best pick from 1 of the games tonight").
+ * @deprecated Historical publication comparator only. It does not certify current player availability
+ * or quotes, so do not wire this into a live Line of the Day recommendation.
+ * Legacy Bet of the Day comparison (Mike, Dec 28: "the best pick from 1 of the games tonight").
  *
  * Chosen only from TheDealer's single plays already published today, for games that have not
  * started and whose price is still open (the card's own slip leg, which exists only while the

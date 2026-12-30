@@ -38,10 +38,14 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
 .home3.hp .hp-frame {
   position: relative;
   overflow: hidden;
+  width: 100%;
+  min-height: 0;
   aspect-ratio: 16 / 9;
   background: radial-gradient(ellipse at 50% 30%, #3a1b27, #140a0e 72%);
 }
 .home3.hp .hp-frame video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -55,9 +59,10 @@ html[data-theme] body .shell.screen-lobby main .home3.hr.hp {
   line-height: 1.35;
 }
 .home3.hp .hp-fallback {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  height: 100%;
   padding: 16px;
   text-align: center;
   p { margin: 0; color: var(--hp-muted); font-size: 14px; }
@@ -216,10 +221,17 @@ html[data-theme] .home3.hp .hp-meta small {
 }
 .home3.hp .hp-next small { font-weight: 500; }
 .home3.hp .hp-note {
+  box-sizing: border-box;
+  height: 22px;
+  min-height: 22px;
+  overflow: hidden;
   margin: 0;
-  padding: 8px 14px 0;
+  padding: 2px 12px 3px;
   color: var(--hp-muted);
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Tonight's Board ---------- */
@@ -350,10 +362,11 @@ html[data-theme] .home3.hp .hp-game-main small {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
 }
 
-/* Phones: keep the last board row clear of the fixed bottom nav. */
+/* Phones: keep the page clear of the fixed bottom nav (67px tall, safe area inside it) and no more;
+   the footer ends just above it (Mike, Dec 29: no empty space before the tab bar). */
 @media (max-width: 1099px) {
   html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 
@@ -423,4 +436,94 @@ html[data-theme] body .shell.screen-lobby main .home3.hp {
   .hr-board .h3-chips > button small { font-size: 10.5px; }
   .hr-board .h3-search input::placeholder { color: var(--hp-muted); opacity: 1; }
   .hp-game .h3-live { padding-block: 0; }
+}
+
+/* Sleeker phone Home (Mike, Dec 29: "trim that top bar", "tonight's board columns are really
+   big"). Less space above the video and the board, 46px rows with 28px emblems, 32px chips and a
+   36px search. Chips keep a 44px tap area through ::after. */
+@media (max-width: 599px) {
+  html[data-theme] body .shell.screen-lobby:has(.home3.hp) main { padding-top: 4px !important; }
+  html[data-theme] body .shell.screen-lobby main .home3.hp {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    .hp-hero { margin-bottom: 16px; }
+    .hp-board-head h2 { font-size: 17px !important; }
+    .hp-board-head p { font-size: 12px !important; }
+    .hr-board .h3-section { gap: 9px; }
+    .hr-board .h3-chips { gap: 6px; }
+    .hr-board .h3-chips > button {
+      min-height: 32px !important;
+      height: 32px;
+      padding-inline: 10px !important;
+      font-size: 11.5px !important;
+    }
+    .hr-board .h3-chips > button::after { inset: -6px 0; }
+    .hr-board .h3-chips > button svg { width: 14px; height: 14px; }
+    .hr-board .h3-search { min-height: 36px !important; height: 36px; }
+    /* 16px text: smaller makes iPhone Safari zoom the page when the search is tapped. */
+    .hr-board .h3-search input { min-height: 34px !important; height: 34px; font-size: 16px !important; }
+    .hp-game { min-height: 46px; padding-block: 6px; gap: 10px; }
+    .hp-matchup { font-size: 13.5px !important; }
+    .hp-game-main small { font-size: 11px !important; line-height: 1.3; }
+    .hp-price b { font-size: 12.5px; padding: 1px 5px; }
+    .hp-price small, .hp-state { font-size: 10.5px; }
+  }
+}
+
+/* Minimal polish pass (Mike, Dec 29). No outer screen border. */
+html[data-theme] body .shell.screen-lobby main .home3.hp {
+  /* Hairline rhythm: a 1px divider above the first row too, so the slate reads as one board. */
+  .hr-board .h3-board > li:first-child .hp-game { border-top: 1px solid var(--hp-hairline); }
+  /* In-progress rows: a compact emerald LIVE pill on the right, balancing the price pills. */
+  .hp-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border: 1px solid rgb(229 184 92 / 30%);
+    border-radius: 999px;
+    background: rgb(229 184 92 / 6%);
+    color: #34d399;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 6px rgb(52 211 153 / 70%);
+    }
+  }
+  /* "Show all N games": a slim gold-tinted pill; ::after keeps a 44px tap area. */
+  .hr-board .h3-more {
+    position: relative;
+    min-height: 34px;
+    height: 34px;
+    margin-top: 6px;
+    padding: 0 18px;
+    border: 1px solid rgb(229 184 92 / 45%);
+    border-radius: 999px;
+    background: rgb(229 184 92 / 9%);
+    color: var(--hp-gold);
+    font-size: 13.5px;
+    font-weight: 700;
+    &::after { content: ""; position: absolute; inset: -5px 0; }
+    &:hover, &:focus-visible { background: rgb(229 184 92 / 15%); }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme] body .shell.screen-lobby main .home3.hp .hp-live-pill i {
+    animation: hp-live-pulse 1.8s ease-in-out infinite;
+  }
+}
+@keyframes hp-live-pulse { 50% { opacity: 0.45; } }
+/* Phones: room under the shell disclaimer so it never sits behind the 3-tab bar. */
+@media (max-width: 1099px) {
+  html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
 }

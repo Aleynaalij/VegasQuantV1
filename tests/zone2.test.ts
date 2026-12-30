@@ -85,12 +85,13 @@ test("publication source mounts the research only near the screen and keeps the 
   assert.match(source, /Publication time is not source freshness/);
 });
 
-test("stories are retired and the Zone carries no second sport row", () => {
+test("stories are retired and no page carries a sport chip row", () => {
   // Mike, Dec 9: remove stories altogether; the Zone filters by sport inside its feed.
   for (const file of ["src/components/community-feed.tsx", "src/components/ui.tsx", "src/components/home2/home2.tsx", "src/components/vq-lobby.tsx"])
     assert.doesNotMatch(readFileSync(file, "utf8"), /CommunityStories|community-stories/, file);
   const shell = readFileSync("src/components/ui.tsx", "utf8");
-  assert.match(shell, /\{!lobby && active !== "community" && \(\s*<nav\s+className="sport-switch sports-rail"/);
+  // Mike, Dec 30: the chip row left every desk too; the Sports Desk menu moves between sports.
+  assert.doesNotMatch(shell, /sports-rail|aria-label="Sport selection"/);
 });
 
 test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an action", () => {
@@ -105,7 +106,7 @@ test("Zone2 exposes feed filters as native grouped toggles and keeps refresh an 
   );
 });
 
-test("Zone2 is one community discussion feed: no categories, filters, search box or Follow", () => {
+test("Zone2 is one community discussion feed: no categories, Dealer tabs, in-feed search box or Follow", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
   assert.doesNotMatch(source, /Zone2Tools|researchQuery|Search loaded content/);
   // Mike, Dec 28: "the zone should ONLY be community discussion, no categories or filters".
@@ -116,23 +117,30 @@ test("Zone2 is one community discussion feed: no categories, filters, search box
   assert.match(source, /const routeDealer =\s*!zone2 &&/);
   assert.match(
     source,
-    /\{zone2 \? \(\s*<h2 className="zd-feed-label">\s*<MessageSquare[^>]*\/> The Feed · Community discussion\s*<\/h2>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/,
+    /\{zone2 \? \(\s*<>\s*<h2 className="zd-feed-label">\s*<MessageSquare[^>]*\/> The Feed · Community discussion\s*<\/h2>[\s\S]*?<div className="zq-tabs" role="group" aria-label="Feed filter">[\s\S]*?<\/>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/,
   );
+  // Quantum Zone (Mike, Dec 30 spec): two filters over the same discussion feed, All Activity and
+  // Verified Only (staff authors, client-side). My Follows was dropped with Follow (Mike, Dec 30).
+  // No sport categories, no Dealer/Members tabs, and no Follow button.
+  assert.match(source, /\["All Activity", !verifiedOnly, "all"\],\s*\["Verified Only", verifiedOnly, "verified"\]/);
+  assert.doesNotMatch(source, /"My Follows"/);
   // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
   assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
   assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);
   assert.match(source, /const routeFollowing = false;/);
   assert.doesNotMatch(source, /memberProfileLink\(/);
-  // Mockup order: Bet of the Day, This or That, Trivia, then the composer, then the feed.
-  assert.match(source, /<div className="zd-daily">\s*<BetOfDayCard pick=\{fixtureDaily\?\.pick \?\? botd\} \/>\s*<TriviaCard\s+trivia=\{fixtureDaily\?\.trivia \?\? daily\.trivia\}\s+onAnswer=\{fixtureDaily \? undefined : answerTrivia\}\s+\/>\s*<ThisOrThatCard\s+poll=\{fixtureDaily\?\.poll \?\? daily\.poll\}\s+onVote=\{fixtureDaily \? undefined : votePoll\}\s+\/>\s*<\/div>\s*\)\}\s*<form className="zone-composer"/);
+  // Same order and authorization, now via account/day-scoped state and mounted keys (Elo #615).
+  assert.match(source, /const daily = useZoneDailyCards\(zone2 && authReady && socialReady && !fixtureDaily \? uid : null, dailyAuthEpoch\)/);
+  assert.match(source, /sessionUid\.current = id;\s*advanceDailyAuthEpoch\(value => value \+ 1\);/);
+  assert.match(source, /<div className="zd-daily">\s*\{fixtureDaily \? <BetOfDayCard pick=\{fixtureDaily\.pick\} \/> : <ResearchSpotlightCard spotlight=\{spotlight\} uid=\{combinedViewer \? null : dailyUid\} \/>\}\s*<ThisOrThatCard\s+key=\{\x60poll:\$\{daily\.scope \?\? "fixture-or-guest"\}\x60\}\s+poll=\{fixtureDaily \? fixtureDaily\.poll : daily\.value\.poll\}\s+now=\{daily\.now\}\s+onVote=\{fixtureDaily \|\| !daily\.scope \? undefined : daily\.vote\}\s+\/>\s*<TriviaCard\s+key=\{\x60trivia:\$\{daily\.scope \?\? "fixture-or-guest"\}\x60\}\s+trivia=\{fixtureDaily \? fixtureDaily\.trivia : daily\.value\.trivia\}\s+now=\{daily\.now\}\s+onAnswer=\{fixtureDaily \|\| !daily\.scope \? undefined : daily\.answer\}\s+\/>\s*<\/div>\s*\)\}\s*(?:\{\/\*[^*]*\*\/\}\s*)?<div className="zd-main">\s*<form className="zone-composer"/);
   assert.ok(source.indexOf('className="zone-composer"') < source.indexOf('className="zd-feed-label"'));
   // Dealer research lives in the Daily Cards sheet; no pinned strip, bookmarks or lays in the feed.
   assert.doesNotMatch(source, /<ZoneSheetPins/);
   assert.match(source, /\{uid && !zone2 && <DealerBookmarks/);
   assert.match(source, /zone2 \|\| followingOnly \|\| dealerOnly \|\|/);
   // The Dealer is identified by the server registry (zone_dealer_identity), not by posts; the
-  // NBA pool for Line of the Day is a separate read. Members view fails closed without an identity.
-  assert.match(source, /supabase\.rpc\("zone_dealer_identity"\)[\s\S]*community_dealer_feed", \{ p_sport: "nba", p_limit: 30 \}/);
+  // All-sport publication Spotlight remains separate from identity; members view fails closed without it.
+  assert.match(source, /supabase\.rpc\("zone_dealer_identity"\)[\s\S]*community_dealer_feed", \{ p_sport: "all", p_limit: SPOTLIGHT_LIMIT \}/);
   assert.match(source, /if \(membersOnly && !dealerIdentity\) \{\s*setFeedError\("Member posts could not refresh\. Please retry\."\);\s*return;/);
   assert.match(source, /!membersOnly \|\| p\.user_id !== dealerIdentity/);
   assert.match(source, /setPublisher\(dealerOnly \? [^;]*: dealerIdentity\)/);
@@ -159,9 +167,16 @@ test("Zone2 reads like a feed: sticky filters, avatar gutter, next page loads on
 
 test("Zone2 daily cards come only from the server's zone_daily_cards, answer and vote RPCs", () => {
   const feed = readFileSync("src/components/community-feed.tsx", "utf8");
-  assert.match(feed, /supabase\.rpc\("zone_daily_cards"\)/);
-  assert.match(feed, /supabase\.rpc\("zone_trivia_answer", \{ p_day: id, p_choice: choice \}\)/);
-  assert.match(feed, /supabase\.rpc\("zone_poll_vote", \{ p_poll: id, p_option: option \}\)/);
+  const hook = readFileSync("src/components/zone2/use-zone-daily-cards.ts", "utf8");
+  // Same exact server RPCs now centralized behind the scoped hook, not called directly by the feed.
+  assert.doesNotMatch(feed, /supabase\.rpc\("zone_(daily_cards|trivia_answer|poll_vote)"/);
+  assert.match(hook, /supabase\.rpc\("zone_daily_cards"\)/);
+  assert.match(hook, /supabase\.rpc\("zone_trivia_answer", \{ p_day: id, p_choice: choice \}\)/);
+  assert.match(hook, /supabase\.rpc\("zone_poll_vote", \{ p_poll: id, p_option: option \}\)/);
+  assert.match(hook, /const scope = dailyScope\(uid, accountEpoch, day\)/);
+  assert.match(hook, /value: scopedDaily\(scope, snapshot, empty\)/);
+  assert.match(hook, /const accepts = gate\.beginRead\(\)[\s\S]*viewerAuth\.getSession\(\)[\s\S]*supabase\.rpc\("zone_daily_cards"\)[\s\S]*const verified = await viewerAuth\.getSession\(\)[\s\S]*verified\.data\.session\?\.user\.id !== uid/);
+  assert.match(hook, /const write = owner\.gate\.beginWrite\(\)[\s\S]*viewerAuth\.getSession\(\)[\s\S]*const \{ data, error \} = await operation\(\)[\s\S]*const verified = await viewerAuth\.getSession\(\)[\s\S]*verified\.data\.session\?\.user\.id !== owner\.uid/);
   const sql = readFileSync("supabase/migrations/20261229002150_zone_daily_trivia_polls.sql", "utf8");
   // Imports always land pending; members never read the tables directly.
   assert.match(sql, /r->>'external_key', 'pending'/);

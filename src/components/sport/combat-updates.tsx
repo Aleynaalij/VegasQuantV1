@@ -43,9 +43,12 @@ const tabs = ["News", "Calendar", "Results", "Fighters"] as const;
 export function CombatUpdates({
   sport,
   children,
+  title,
 }: {
   sport: "boxing" | "ufc";
   children?: (query: string) => ReactNode;
+  /** A visible heading for the coverage panel, e.g. "Boxing Night Wire". */
+  title?: string;
 }) {
   const [data, set] = useState<Coverage>();
   const [tab, select] = useState<(typeof tabs)[number]>("News");
@@ -114,7 +117,8 @@ export function CombatUpdates({
     ? "https://www.boxingscene.com/"
     : "https://www.ufc.com/";
   return (
-    <section className="combat-updates" aria-label="Fight coverage">
+    <section className="combat-updates" aria-label={title ?? "Fight coverage"}>
+      {title ? <h2 className="combat-title">{title}</h2> : null}
       <div className="combat-switch">
         {tabs
           .filter((t) => t !== "Fighters" || children)

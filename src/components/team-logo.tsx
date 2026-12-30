@@ -1,6 +1,10 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import TeamBadge from "./team-badge";
 import { nflTeamCode } from "@/lib/nfl-teams";
+/**
+ * NFL team mark: the original Vegas Quant emblem (team-badge), never a league or club logo
+ * (Mike, Dec 29: emblems on every desk). Keeps the "team-logo" class the desk layouts size.
+ */
 export default function TeamLogo({
   team,
   size = 40,
@@ -8,33 +12,5 @@ export default function TeamLogo({
   team: string;
   size?: number;
 }) {
-  const [failedCode, setFailedCode] = useState<string | null>(null);
-  const code = nflTeamCode(team);
-  const img = useRef<HTMLImageElement>(null);
-  // An image that failed before hydration never fires onError; catch it here.
-  useEffect(() => {
-    const el = img.current;
-    if (code && el?.complete && el.naturalWidth === 0) setFailedCode(code);
-  }, [code]);
-  return code && failedCode !== code ? (
-    <img
-      ref={img}
-      className="team-logo"
-      src={`https://a.espncdn.com/i/teamlogos/nfl/500/${code}.png`}
-      alt=""
-      aria-hidden="true"
-      width={size}
-      height={size}
-      loading="lazy"
-      onError={() => setFailedCode(code)}
-    />
-  ) : (
-    <span
-      className="team-logo team-logo-fallback"
-      aria-hidden="true"
-      style={{ width: size, height: size }}
-    >
-      {team.split(" ").at(-1)?.slice(0, 3).toUpperCase()}
-    </span>
-  );
+  return <TeamBadge name={team} abbr={nflTeamCode(team)} sport="nfl" size={size} className="team-logo" />;
 }

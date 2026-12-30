@@ -295,8 +295,14 @@ try {
       "The feed must not open behind a focus-trapping modal",
     );
     // Zone (Mike, Dec 28): daily cards, the composer, then "The Feed · Community discussion"
-    // directly above the posts: no search box, no feed categories, no sport filters.
-    assert.equal(await page.getByRole("searchbox").count(), 0);
+    // directly above the posts: no search box in the page, no feed categories, no sport filters.
+    // Quantum Zone (Mike, Dec 30 mockup): a header search (desktop only) and the All Activity /
+    // Verified Only filter group are part of the design.
+    assert.equal(await page.locator("main").getByRole("searchbox").count(), 0);
+    assert.ok(await page.getByRole("searchbox").count() <= 1, "at most the header search");
+    if (await page.getByRole("searchbox").count()) {
+      assert.equal(await page.locator(".topbar").getByRole("searchbox", { name: "Search the feed" }).count(), 1, "the one search is the header's");
+    }
     assert.equal(await page.getByRole("group", { name: "Feed", exact: true }).count(), 0);
     assert.equal(await page.getByRole("group", { name: "Sport", exact: true }).count(), 0);
     assert(

@@ -59,8 +59,8 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
           .from("nba_games")
           .select(
             showPrices
-              ? "id,slug,away_team,home_team,away_abbreviation,tipoff,tipoff_tbd,status"
-              : "id,slug,away_team,home_team,tipoff,tipoff_tbd,status",
+              ? "id,provider_id,slug,away_team,home_team,away_abbreviation,home_abbreviation,tipoff,tipoff_tbd,status"
+              : "id,provider_id,slug,away_team,home_team,tipoff,tipoff_tbd,status",
           )
           .gte("tipoff", new Date(w.start).toISOString())
           .lt("tipoff", new Date(w.end).toISOString())
@@ -88,7 +88,7 @@ export function useTonightSchedules(nflGames: Game[], nflUnavailable = false, en
       // A failed refresh keeps the earlier games, marked stale; a failed first load is an error.
       setLoads((l) => {
         const prev = l[sport];
-        return { ...l, [sport]: prev.state === "ok" ? { ...prev, moneylines: undefined, stale: true } : { state: "error" } };
+        return { ...l, [sport]: prev.state === "ok" ? { ...prev, stale: true } : { state: "error" } };
       });
     }
   }, [day, enabled, showPrices]);

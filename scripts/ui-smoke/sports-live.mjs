@@ -310,13 +310,9 @@ for (const width of [390, 1280])
         2,
         `finished games hidden ${label}`,
       );
-      assert.equal(
-        await p
-          .getByRole("navigation", { name: "Sport selection" })
-          .locator(`a[data-sport=${sport}]`)
-          .getAttribute("aria-current"),
-        "page",
-      );
+      // Mike, Dec 30: no sport chip row on desks; the shell names the desk instead.
+      assert.equal(await p.getByRole("navigation", { name: "Sport selection" }).count(), 0, `no sport chip row ${label}`);
+      assert.equal(await p.locator(`.shell[data-vq-sport-desk="${sport}"]`).count(), 1, `${sport} desk ${label}`);
       if (sport === "ncaab")
         assert.match(
           await p.locator(".vq-game-row").nth(1).innerText(),
@@ -419,7 +415,8 @@ for (const width of [390, 1280])
       assert.deepEqual(errors, [], label);
       await ctx.close();
     }
-// An aging quote stays visibly labelled as an older snapshot, including during a feed outage.
+// A pre-game quote holds until tip-off (Mike, Dec 29), including during a feed outage: still the
+// observed price with its own time, never relabelled as an older snapshot by a 30-minute expiry.
 for (const width of [390, 1280])
   for (const sport of ["nhl", "ncaab"]) {
     const ctx = await browser.newContext({
@@ -447,7 +444,8 @@ for (const width of [390, 1280])
     await p.locator(".vq-ml-face").waitFor();
     unavailable = true;
     await p.clock.fastForward(120001);
-    await p.getByText(/Older quote; price may have moved/).waitFor();
+    await p.getByText(/Observed price/).first().waitFor();
+    assert.equal(await p.getByText(/Older quote; price may have moved/).count(), 0);
     assert.equal(await p.locator(".vq-ml-face").count(), 1);
     await p
       .getByText(
@@ -483,15 +481,19 @@ for (const width of [390, 1280]) {
   const p = await ctx.newPage();
   await p.goto(base + "/ncaab", { waitUntil: "networkidle" });
   await readyForSports(p, needsUpdate);
-  assert.equal(await p.locator(".vq-game-row").count(), 32);
+  // Five games first, so a member can reach the rest of the page (Mike, Dec 29).
+  assert.equal(await p.locator(".vq-game-row").count(), 5);
+  await p.getByRole("button", { name: "Show more games (375 remaining)" }).waitFor();
   assert.equal(await p.locator(".sport-market-group").count(), 0);
   assert.equal(calls, 1, "no duplicate INITIAL_SESSION load");
   await p.locator(".vq-game-row summary").first().click();
   await p.locator(".sport-market-group").first().waitFor();
   await p.locator(".vq-game-row summary").first().click();
   await p.waitForFunction(() => !document.querySelector(".sport-market-group"));
-  for (let i = 0; i < 11; i++)
+  // Ten more per tap: 5 + 38 × 10 reaches all 380, then the button is gone.
+  for (let i = 0; i < 38; i++)
     await p.getByRole("button", { name: /Show more games/ }).click();
+  assert.equal(await p.getByRole("button", { name: /Show more games/ }).count(), 0);
   assert.equal(await p.locator(".vq-game-row").count(), 380);
   await p.getByText("Home 379", { exact: true }).waitFor();
   assert.equal(await p.locator("dialog[open]").count(), 0,

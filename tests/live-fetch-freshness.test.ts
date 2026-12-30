@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fetchLiveGames, fetchGameSummary } from "../src/lib/live-fetch";
+import { scoreboardDays } from "../src/lib/live-scores";
 
 const id = "401873147";
 const tip = "2026-12-27T01:00:00.000Z";
@@ -31,7 +32,9 @@ test("mixed dates preserve unrelated verified lives and finals; withhold stale/c
   const original = globalThis.fetch;
   let turn = 0;
   try {
-    globalThis.fetch = async () => turn++ === 0
+    // Yesterday's board stays stale even when read again uncached; today's is fresh.
+    const [yesterday] = scoreboardDays();
+    globalThis.fetch = async (url) => (turn++, String(url).includes(`dates=${yesterday}`))
       ? reply({events:[event("in","3","1"),event("post","17","2"),event("in","4","3")]},3600000)
       : reply({events:[event("in","8","4"),event("post","17","3"),event("post","19","5")]},1000);
     const games=await fetchLiveGames("nba");
@@ -56,4 +59,30 @@ test("exact Room summary: stale nonterminal response rejected, final remains usa
     globalThis.fetch=async()=>reply(wrong,1000);
     assert.equal(await fetchGameSummary("nfl",{id}),null);
   }finally{globalThis.fetch=original;}
+});
+
+test("an old cached scoreboard is read once more uncached, so games that started since show live", async () => {
+  const original = globalThis.fetch;
+  const calls: (RequestInit | undefined)[] = [];
+  try {
+    // The cached copy predates tip-off (game upcoming); ESPN now has it in progress.
+    const status = { type: { state: "pre", name: "STATUS_SCHEDULED", completed: false, shortDetail: "7:00 PM" } };
+    const base = event("in", "0");
+    const pre = { ...base, status, competitions: [{ ...base.competitions[0], status }] };
+    globalThis.fetch = async (_url, init) => {
+      calls.push(init);
+      return init?.cache === "no-store" ? reply({ events: [event("in", "3")] }, 1000) : reply({ events: [pre] }, 3 * 3600000);
+    };
+    const games = await fetchLiveGames("nhl");
+    assert.deepEqual(games.map((g) => [g.id, g.state]), [[id, "in"]]);
+    assert.equal(calls.filter((c) => c?.cache === "no-store").length, 2, "each stale day is re-read once");
+    // A fresh cached copy is used as is: no extra upstream read.
+    calls.length = 0;
+    globalThis.fetch = async (_url, init) => (calls.push(init), reply({ events: [event("in", "3")] }, 1000));
+    await fetchLiveGames("nhl");
+    assert.equal(calls.length, 2);
+    // If the uncached read fails, the cached copy is kept and the old rules still apply.
+    globalThis.fetch = async (_url, init) => init?.cache === "no-store" ? new Response("", { status: 502 }) : reply({ events: [event("post", "17")] }, 3600000);
+    assert.equal((await fetchLiveGames("nhl"))[0].state, "post");
+  } finally { globalThis.fetch = original; }
 });

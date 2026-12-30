@@ -104,12 +104,23 @@ test("PASS (null) when nothing qualifies: not the Dealer, yesterday, started, st
   assert.equal(betOfTheDay([a.post], "dealer", [], now), null);
 });
 
-test("the Zone renders the selected pick, never an invented one", () => {
+test("live Zone renders a side only from qualified server line; a synthetic owner preview is separate", () => {
   const source = readFileSync("src/components/community-feed.tsx", "utf8");
-  assert.match(source, /betOfTheDay\(dealerToday, publisher, botdPicks\)/);
-  assert.match(source, /<BetOfDayCard pick=\{fixtureDaily\?\.pick \?\? botd\} \/>/);
-  const lib = readFileSync("src/lib/zone-bet-of-day.ts", "utf8");
+  assert.doesNotMatch(source, /betOfTheDay\(/);
+  assert.match(source, /researchSpotlight\(dailyUid, publisher, spotlightRead\)/);
+  assert.match(source, /\{fixtureDaily \? <BetOfDayCard pick=\{fixtureDaily\.pick\} \/> : <ResearchSpotlightCard spotlight=\{spotlight\} uid=\{combinedViewer \? null : dailyUid\} \/>\}/);
+  assert.match(source, /setSpotlightRead\(null\)/);
+  assert.match(source, /community_dealer_feed", \{ p_sport: "all", p_limit: SPOTLIGHT_LIMIT \}/);
+  const lib = readFileSync("src/lib/zone-research-spotlight.ts", "utf8");
   assert.doesNotMatch(lib, /\.rpc\(|fetch\(|insert|upsert/);
+  const card = readFileSync("src/components/zone2/research-spotlight-card.tsx", "utf8");
+  assert.match(card, /const readPath="\/api\/zone\/line-of-day"/);
+  assert.match(card, /Authorization:"Bearer "\+token/);
+  assert.match(card, /candidate=parseQualifiedLine\(body\.line\);verifiedNull=body\.line===null/);
+  assert.match(card, /\{candidate\?<\>[\s\S]*className="zd-price"[\s\S]*<GamblyLink[\s\S]*showKalshi=\{false\}[\s\S]*beforeOpen=\{recheck\} allowTransfer=\{current\}[\s\S]*<\/>\s*:\s*<\>[\s\S]*Today’s line is being reviewed\./);
+  assert.doesNotMatch(card, /Open matchup|Add leg|betOfTheDay\(|entry\.label|spotlight\?\.publication/);
+  assert.match(card, /return !candidate&&uid&&line\?\.uid===uid&&line\.line===null \? <OwnerLineDemo/);
+  assert.match(card, /publish\(candidate,verifiedNull\)/);
 });
 
 test("a stale quote is never Bet of the Day, even while its slip leg is open", () => {

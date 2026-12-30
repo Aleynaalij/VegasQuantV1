@@ -46,8 +46,11 @@ html[data-theme] .zone2-experience .zd-head {
     letter-spacing: inherit;
   }
 }
+/* A slim pill on The Zone's title line (Mike, Dec 29: it was "huge"). The button keeps a 44px
+   touch target; the visible pill is 32px, drawn by ::before. */
 html[data-theme] .zone2-experience .zd-cards-trigger {
   position: relative;
+  z-index: 0;
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -55,24 +58,40 @@ html[data-theme] .zone2-experience .zd-cards-trigger {
   min-height: 44px !important;
   height: 44px;
   padding: 0 12px;
-  border: 1.5px solid rgb(229 184 92 / 80%);
-  border-radius: 999px;
-  background: rgb(229 184 92 / 8%);
+  border: 0;
+  background: transparent;
   color: var(--zd-gold) !important;
-  font-size: 13px;
-  font-weight: 700;
+  font: 700 12px / 1 var(--font-body);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
   cursor: pointer;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border: 1px solid rgb(229 184 92 / 55%);
+    border-radius: 999px;
+    background: rgb(229 184 92 / 7%);
+    transition: background-color 160ms ease;
+  }
+  &:hover::before { background: rgb(229 184 92 / 15%); }
+  svg { width: 14px; height: 14px; }
   small {
-    min-width: 18px;
-    padding: 0 5px;
+    min-width: 17px;
+    padding: 1px 5px;
     border-radius: 999px;
     background: var(--zd-gold) !important;
     color: #140a0e !important;
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 800;
     text-align: center;
   }
-  &:focus-visible { outline: 3px solid var(--zd-gold); outline-offset: 2px; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::before { outline: 3px solid var(--zd-gold); outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .zone2-experience .zd-cards-trigger::before { transition: none; }
 }
 
 /* ---------- Daily Cards sheet ---------- */
@@ -135,6 +154,16 @@ html[data-theme] .zd-sheet h2 {
   }
   a:focus-visible { outline: 3px solid #e5b85c; outline-offset: 1px; }
   small { color: #a998a0; font-size: 12px; }
+  /* Cards open as PDFs in a new tab; the tag says so before the tap. */
+  .zd-pdf-tag {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border: 1px solid rgb(229 184 92 / 45%);
+    border-radius: 999px;
+    color: #e5b85c;
+    font: 700 10px / 1.4 var(--font-body);
+    letter-spacing: 0.06em;
+  }
 }
 html[data-theme] .zd-sheet h3 {
   margin: 8px 0 6px;
@@ -145,33 +174,6 @@ html[data-theme] .zd-sheet h3 {
 }
 .zd-sheet-body .zd-desk-shortcut { margin-bottom: 8px; border-style: dashed; background: transparent; }
 .zd-quiet { margin: 12px 0; color: #a998a0; font-size: 14px; }
-
-/* Always-present desk links are visually distinct from publication cards. */
-html[data-theme] .zd-sheet .zd-sheet-body h3 .zd-desk-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid rgb(229 184 92 / 36%);
-  border-radius: 10px;
-  background: rgb(229 184 92 / 7%);
-  color: #f3d58d !important;
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-shadow: 0 0 10px rgb(229 184 92 / 45%);
-  box-shadow: inset 0 0 12px rgb(229 184 92 / 8%);
-}
-html[data-theme] .zd-sheet .zd-sheet-body h3 .zd-desk-link:hover {
-  background: rgb(229 184 92 / 15%);
-  border-color: #e5b85c;
-}
-html[data-theme] .zd-sheet .zd-sheet-body h3 .zd-desk-link:focus-visible {
-  outline: 3px solid #e5b85c;
-  outline-offset: 1px;
-}
 
 /* ---------- Cards (sizes from the owner's mockup at phone scale) ---------- */
 html[data-theme] .zone2-experience .zd-card {
@@ -444,7 +446,6 @@ html[data-theme] body .zone-feed.zone2-experience {
   .zd-choices button { min-height: 42px; font-size: 13px !important; }
   .zd-choices button::after { content: none; }
   .zd-tot-name b { color: var(--zd-ivory) !important; font-size: 13.5px; }
-  .zd-cards-trigger { font-size: 12.5px; }
 }
 
 /* ---------- Composer, filters and posts at the mockup's scale (owner review, Dec 28) ----------
@@ -680,36 +681,6 @@ html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-
   .zone-post-button { min-height: 28px !important; margin-left: auto; padding: 0 12px !important; font-size: 12.5px !important; }
 }
 html[data-theme] body .zone-feed.zone2-experience .zd-feed-label { font-size: 11px; }
-/* Daily Cards keeps its portal in a separate row below the shell header. */
-html[data-theme] body .zone-topbar-slot:empty { display: none; }
-html[data-theme] body .zone-topbar-slot {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 6px clamp(16px, 4vw, 36px) 0;
-}
-html[data-theme] body .zone-topbar-slot .zd-cards-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px !important;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid rgb(212 162 76 / 60%);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--vq-gold, #e3b25c) !important;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  &:focus-visible { outline: 3px solid #e5b85c; outline-offset: 2px; }
-  small { min-width: 16px; padding: 0 4px; border-radius: 999px; background: var(--vq-gold, #e3b25c); color: #1a0a10; font-size: 10px; }
-}
-@media (max-width: 520px) {
-  html[data-theme] body .shell.screen-community:has(.zone-topbar-slot .zd-cards-trigger) .install-trigger { display: none; }
-}
 html[data-theme] body .zone-feed.zone2-experience .zd-eyebrow { white-space: normal; overflow: visible; font-size: 11px; }
 /* Feed posts at the mockup's density. */
 html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-post {
@@ -752,3 +723,103 @@ html[data-theme] .zone2-experience .zd-tot-basis {
   font-style: italic;
   line-height: 1.35;
 }
+
+/* Phones (Mike, Dec 29): with the vote pill, the action row was wider than a 360-390px card and
+   pushed the post's ⋯ menu outside it. On phones the row may not overflow: the action buttons
+   share the width (never under 34px), the vote pill tightens, and ⋯ stays at the row's end. Only
+   while the menu is closed: an open ⋯ keeps zone-feed.css's wrap onto its own full-width row. */
+@media (max-width: 480px) {
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) {
+    gap: 0 !important;
+    min-width: 0 !important;
+    max-width: calc(100% + 8px) !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > button,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > .reaction-picker,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > .zone-more {
+    flex: 0 1 auto !important;
+    min-width: 34px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) > button,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) .zone-more > summary,
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) .reaction-picker > button {
+    min-width: 34px !important;
+    padding: 0 5px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-actions:not(:has(.zone-more[open])) .zone-more {
+    margin-left: auto !important;
+  }
+  html[data-theme] body .zone-feed .zone-actions .zone-vote button {
+    width: 32px;
+  }
+}
+
+/* Zone-only: keep the useful feed and compact legal footer adjacent, reserving the
+   fixed mobile nav exactly once inside main (same clearance as Home). */
+html[data-theme] body .shell.screen-community:has(.zone2-experience) #main-content {
+  margin-block: 0 !important;
+  padding-bottom: 12px !important;
+}
+html[data-theme] body .shell.screen-community:has(.zone2-experience) #main-content > .zone-feed {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  min-height: 0 !important;
+}
+html[data-theme] body .shell.screen-community:has(.zone2-experience) main > footer.vq-footer {
+  margin: 6px auto 0;
+  max-width: 640px;
+  padding: 12px 0 8px !important;
+}
+html[data-theme] body .shell.screen-community:has(.zone2-experience) main > footer.vq-footer > p,
+html[data-theme] body .shell.screen-community:has(.zone2-experience) main > footer.vq-footer > small {
+  font-size: 11.5px; line-height: 1.45;
+}
+html[data-theme] body .shell.screen-community:has(.zone2-experience) main > footer.vq-footer .vq-footer-links {
+  margin: 8px 0 6px; gap: 0 14px;
+}
+html[data-theme] body .shell.screen-community:has(.zone2-experience) main > footer.vq-footer .vq-footer-links a {
+  min-height: 32px; font-size: 12.5px;
+}
+html[data-theme] .zone2-experience .zd-research-spotlight .zd-bet-foot { justify-content: space-between; }
+html[data-theme] .zone2-experience .zd-spotlight-archive {
+  display: block; font-size: 11.5px; line-height: 1.4; color: var(--zd-muted); text-decoration: underline;
+}
+@media (max-width:1099px) {
+  html[data-theme] body .shell.screen-community:has(.zone2-experience) #main-content {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom,0px)) !important;
+  }
+}
+
+/* Explicit synthetic owner proof, never the neutral live research card. */
+.zone2-experience .zd-owner-line-demo .zd-card-top { justify-content: space-between; flex-wrap: wrap; }
+.zone2-experience .zd-owner-line-demo .zd-demo-badge { margin-left: auto; }
+html[data-theme] body .zone2-experience .zd-owner-line-demo button.zd-gold-link { border:0; cursor:pointer; min-height:34px; }
+
+/* The real Line of the Day uses the same explicit Gambly age/copy handoff as existing cards. */
+html[data-theme] body .zone2-experience .zd-line-of-day .ticket-destinations { margin-left:auto; display:flex; flex:0 0 auto; }
+html[data-theme] body .zone2-experience .zd-line-of-day .ticket-destinations > :is(button.btn,a.zd-gambly-direct) { min-height:34px; background:var(--zd-gold); color:#140a0e; border:0; border-radius:8px; padding:0 12px; font-weight:700; font-size:13px; white-space:nowrap; }
+html[data-theme] .zone2-experience .zd-line-of-day .zd-card-top { justify-content:space-between; flex-wrap:wrap; }
+
+/* Keep the reviewed timestamp and gold handoff within the live line card, not the global ticket rail. */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,max-content); align-items:center; gap:6px 12px; min-width:0; max-width:100%;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .zd-meta {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.45;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations {
+  display:flex; width:auto; min-width:0; max-width:100%; margin:0; justify-self:end; box-sizing:border-box;
+}
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations > :is(button.btn,a.zd-gambly-direct) {
+  width:auto; min-width:0; max-width:100%; min-height:34px; white-space:normal; overflow-wrap:anywhere; box-sizing:border-box; text-align:center;
+}
+@media (max-width:600px) {
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot { grid-template-columns:minmax(0,1fr); }
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations { width:100%; justify-self:stretch; }
+  html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot > .ticket-destinations > :is(button.btn,a.zd-gambly-direct) { width:100%; }
+}
+
+/* Recorded editorial lines may link to the ordinary Gambly landing page, never transfer a pick. */
+html[data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zd-line-of-day .zd-bet-foot .zd-gambly-direct { display:inline-flex; align-items:center; justify-content:center; color:#140a0e !important; text-decoration:none; }

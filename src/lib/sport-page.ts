@@ -63,7 +63,7 @@ export function latestMarkets(markets: SportMarket[]) {
 export function sportFaceSnapshot(
   markets: SportMarket[],
   now = Date.now(),
-): { read: MoneylineRead; observedAt: string; stale: boolean } | null {
+): { read: MoneylineRead; observedAt: string; stale: boolean; expiresAt: string } | null {
   const h2h = markets.filter((m) => m.market === "h2h");
   const home = h2h.find((m) => m.side === "home"),
     away = h2h.find((m) => m.side === "away");
@@ -92,6 +92,7 @@ export function sportFaceSnapshot(
       Date.parse(home.observed_at) < Date.parse(away.observed_at)
         ? home.observed_at
         : away.observed_at,
+    expiresAt: Date.parse(home.expires_at) <= Date.parse(away.expires_at) ? home.expires_at : away.expires_at,
     stale: [home, away].some((m) => isStale(m, now)),
   };
 }
@@ -106,25 +107,35 @@ export function sportFace(
 }
 
 /** Sort the slate's markets once, then derive each game's face from its own small group. */
-export function homeMoneylines(markets: SportMarket[], now = Date.now()) {
+export function homeMoneylines(markets: SportMarket[], now = Date.now(), expected?: ReadonlyMap<string, { away: string; home: string }>) {
   const groups = new Map<string, SportMarket[]>();
-  for (const m of latestMarkets(markets))
+  // Existing sport desks retain their last-known display/deduplication semantics.
+  // Home passes the exact scheduled teams and requires a raw unambiguous snapshot.
+  for (const m of expected ? markets : latestMarkets(markets))
     if (m.market === "h2h") {
       const group = groups.get(m.game_id) || [];
       group.push(m);
       groups.set(m.game_id, group);
     }
   const faces: Record<string, MoneylineRead> = {},
-    quoteTimes: Record<string, { observedAt: string; stale: boolean }> = {};
+    quoteTimes: Record<string, { observedAt: string; stale: boolean; expiresAt: string }> = {};
   for (const [id, rows] of groups) {
     const latest = Math.max(...rows.map((m) => Date.parse(m.observed_at)));
-    const q = sportFaceSnapshot(
-      rows.filter((m) => Date.parse(m.observed_at) === latest),
-      now,
-    );
+    const pair = rows.filter((m) => Date.parse(m.observed_at) === latest);
+    // An ambiguous same-snapshot pair is not a current price account can use.
+    if (expected && (pair.length !== 2 || pair.filter(m => m.side === "home").length !== 1 || pair.filter(m => m.side === "away").length !== 1)) continue;
+    // sports-sync emits canonical scheduled team names for every directional quote.
+    // Unknown or contradictory labels are not the same current game-side contract.
+    if (expected) {
+      const teams = expected.get(id);
+      const name = (v: string) => v.normalize("NFKC").trim().toLowerCase();
+      if (!teams?.away || !teams.home || name(teams.away) === name(teams.home) || pair.some(m =>
+        typeof m.selection !== "string" || name(m.selection) !== name(m.side === "away" ? teams.away : teams.home))) continue;
+    }
+    const q = sportFaceSnapshot(pair, now);
     if (q) {
       faces[id] = q.read;
-      quoteTimes[id] = { observedAt: q.observedAt, stale: q.stale };
+      quoteTimes[id] = { observedAt: q.observedAt, stale: q.stale, expiresAt: q.expiresAt };
     }
   }
   return { faces, quoteTimes };
@@ -240,6 +251,22 @@ export function sportInjuries(facts: SportPage["facts"], gameId: string) {
   return { lines, notes: [...notes] };
 }
 
-/** A quote past its 30-minute freshness window: shown with its time, never as a current price. */
+/**
+ * Desk display: a FanDuel quote stands until the line changes or the game starts (Mike, Dec 29).
+ * The database keeps its 30-minute expiry, which still guards saving and publishing a pick; only
+ * the desk's reading of the page changes, so every price shows with its "as of" time until tip-off.
+ */
+export function holdUntilStart<P extends Pick<SportPage, "games" | "markets">>(page: P): P {
+  const starts = new Map(page.games.map((g) => [g.id, g.start_time]));
+  return {
+    ...page,
+    markets: page.markets.map((m) => {
+      const start = starts.get(m.game_id);
+      return start && Number.isFinite(Date.parse(start)) ? { ...m, expires_at: start } : m;
+    }),
+  };
+}
+
+/** A quote past its freshness window: shown with its time, never as a current price. */
 export const isStale = (m: Pick<SportMarket, "expires_at">, now = Date.now()) =>
   !Number.isFinite(Date.parse(m.expires_at)) || Date.parse(m.expires_at) <= now;

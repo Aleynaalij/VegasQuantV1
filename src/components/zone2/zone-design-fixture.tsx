@@ -108,6 +108,15 @@ function DailyFixture() {
       <ZoneDailyHeader canNavigate cards={{ status: "ready", pins: full ? PINS : [] }} />
       <div className="zd-daily">
         <BetOfDayCard pick={full ? PICK : null} />
+        <ThisOrThatCard
+          key={`p-${data}-${poll}-${fail}`}
+          poll={full ? polls[poll] : null}
+          onVote={async (_id, option) => {
+            await wait(150);
+            if (fail) throw new Error("fixture failure");
+            return { ...polls.open, mine: option, counts: { a: 7, b: 5 } };
+          }}
+        />
         <TriviaCard
           key={`t-${data}-${fail}`}
           trivia={full ? TRIVIA : null}
@@ -123,15 +132,6 @@ function DailyFixture() {
                 source: { label: "Sample source", href: "https://example.com/fixture" },
               },
             };
-          }}
-        />
-        <ThisOrThatCard
-          key={`p-${data}-${poll}-${fail}`}
-          poll={full ? polls[poll] : null}
-          onVote={async (_id, option) => {
-            await wait(150);
-            if (fail) throw new Error("fixture failure");
-            return { ...polls.open, mine: option, counts: { a: 7, b: 5 } };
           }}
         />
       </div>
@@ -152,6 +152,7 @@ export default function ZoneDesignFixture() {
     <main className="community-feed zone-feed zone2-experience zone2-design-fixture">
       <p>Local design fixture · fictional publications · no data requests</p>
       <DailyFixture />
+      <div className="zd-main">
       <div className="zone-tabs" role="group" aria-label="Feed">
         {(
           [
@@ -189,6 +190,7 @@ export default function ZoneDesignFixture() {
         );
       })}
       <p><Link href="/design-preview/game-room">Preview the Game Room scoreboard</Link></p>
+      </div>
     </main>
   );
 }

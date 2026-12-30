@@ -2,11 +2,11 @@
 // Needs a dev server with VQ_BURGUNDY_PREVIEW=1 and VQ_DESIGN_FIXTURES=1, and the synthetic stub.
 //  1. The real entry point (/): no greeting, no sport/Fear pill row and no headline carousel above
 //     Tonight's Board; with no approved clip there is no hero and the board leads; no Lays tab.
-//  2. /design-preview/home: the synthetic 16:9 clip starts muted and inline with captions showing,
-//     credits its show, pauses for good when paused, unmutes only on request, keeps the board
+//  2. /design-preview/home: the synthetic 16:9 clip starts according to device preference with captions showing,
+//     credits its show, pauses for good when paused, falls back on denial, keeps the board
 //     still; reduced motion means no autoplay; denied playback is explained; media that fails to
 //     load keeps its card with an honest note; long names truncate; members without a price read
-//     "No price yet"; the last row clears the fixed bottom nav; nothing overflows the page.
+//     "Price unverified"; the last row clears the fixed bottom nav; nothing overflows the page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -17,6 +17,8 @@ const webm = fixture("podcast-synthetic.webm");
 const vtt = fixture("podcast-synthetic.vtt");
 const secondWebm = fixture("podcast-playlist-second.webm");
 
+// One synthetic upcoming NBA game with long names, so the real Home has a board row to check.
+// Home reads tonight's NBA list in the browser, so the list request is answered here.
 // Real-route Board smoke uses a deliberately late, fixed Eastern clock on the current
 // local day. The old wall-clock +2h fixture crossed into tomorrow after 10 PM ET,
 // so a correct Tonight's Board could be empty. Exercise both sides of midnight instead.
@@ -38,6 +40,14 @@ const nextDayGame = {
 assert.equal(etDay.format(new Date(boardClock)), etDay.format(new Date(nbaGame.tipoff)));
 assert.notEqual(etDay.format(new Date(boardClock)), etDay.format(new Date(nextDayGame.tipoff)));
 
+// Synthetic stored sports_home fixture, no provider calls.
+const nhlLive={id:"00000000-0000-4000-8000-000401893015",provider_id:"401893015",slug:"edm-wsh-401893015",sport:"nhl",start_time:iso(-0.1),status:"STATUS_IN_PROGRESS",away:{name:"Edmonton Oilers",short_name:"Oilers",abbreviation:"EDM",provider_id:"6"},home:{name:"Washington Capitals",short_name:"Capitals",abbreviation:"WSH",provider_id:"23"},away_score:2,home_score:2,source:{retrieved_at:iso(-0.01)}};
+const nhlFuture={...nhlLive,id:"00000000-0000-4000-8000-000401893016",provider_id:"401893016",slug:"tb-car-401893016",start_time:iso(0.5),status:"STATUS_SCHEDULED",away:{name:"Tampa Bay Lightning",short_name:"Lightning",abbreviation:"TB",provider_id:"20"},home:{name:"Carolina Hurricanes",short_name:"Hurricanes",abbreviation:"CAR",provider_id:"7"},away_score:null,home_score:null};
+const nhlFinal={...nhlLive,id:"00000000-0000-4000-8000-000401893017",provider_id:"401893017",slug:"nyr-bos-401893017",status:"STATUS_FINAL",away:{name:"New York Rangers",short_name:"Rangers",abbreviation:"NYR"},home:{name:"Boston Bruins",short_name:"Bruins",abbreviation:"BOS"},away_score:3,home_score:1};
+const nhlTbd={...nhlFuture,id:"00000000-0000-4000-8000-000401893018",provider_id:"401893018",slug:"tor-mtl-401893018",start_time_tbd:true,away:{name:"Maple Leafs",short_name:"Maple Leafs",abbreviation:"TOR"},home:{name:"Canadiens",short_name:"Canadiens",abbreviation:"MTL"}};
+const nhlBadQuote={...nhlFuture,id:"00000000-0000-4000-8000-000401893019",provider_id:"401893019",slug:"van-sea-401893019",away:{name:"Vancouver Canucks",short_name:"Canucks",abbreviation:"VAN"},home:{name:"Seattle Kraken",short_name:"Kraken",abbreviation:"SEA"}};
+const nhlOldQuote={...nhlFuture,id:"00000000-0000-4000-8000-000401893020",provider_id:"401893020",slug:"ana-lak-401893020",away:{name:"Anaheim Ducks",short_name:"Ducks",abbreviation:"ANA",provider_id:"25"},home:{name:"Los Angeles Kings",short_name:"Kings",abbreviation:"LAK",provider_id:"26"}};
+const nhlMarkets=[nhlFuture,nhlTbd,nhlFinal,nhlLive,nhlBadQuote,nhlOldQuote].flatMap(g=>["away","home"].map((side,i)=>({id:g.id+"-"+side,game_id:g.id,sport:"nhl",market:"h2h",period:"full_game",book:"FanDuel",side,selection:g.id===nhlBadQuote.id?g[side==="away"?"home":"away"].name:g[side].name,odds:i?-120:105,observed_at:g.id===nhlOldQuote.id?iso(-25):iso(-0.01),expires_at:g.id===nhlOldQuote.id?iso(-24.5):iso(0.02),line:null,player:null,athlete_id:null,direction:null})));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || process.env.PLAYWRIGHT_EXECUTABLE,
   headless: true,
@@ -54,9 +64,9 @@ const signIn = () => {
   }));
 };
 
-async function open(width, path, { media = "ok", denyPlay = false, holdPlay = false, role = "guest", motion = "reduce" } = {}) {
+async function open(width, path, { media = "ok", denyPlay = false, holdPlay = false, role = "guest", motion = "reduce", audioPref = "muted", denySound = false, delaySecond = 0, saveData = false, browserInstance = browser, observePlay = false } = {}) {
   const phone = width < 600;
-  const ctx = await browser.newContext({
+  const ctx = await browserInstance.newContext({
     viewport: { width, height: phone ? 860 : 1000 },
     isMobile: phone,
     hasTouch: phone,
@@ -64,6 +74,33 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
   });
   if (role === "guest") await ctx.addInitScript(() => sessionStorage.setItem("vq-prompt-shown", "fixture"));
   else await ctx.addInitScript(signIn);
+  if(audioPref)await ctx.addInitScript(pref=>localStorage.setItem("vq-home-podcast-audio-v1",pref),audioPref);
+  if(saveData)await ctx.addInitScript(()=>Object.defineProperty(navigator,"connection",{configurable:true,value:{saveData:true}}));
+  if(observePlay)await ctx.addInitScript(()=>{
+    const nativePlay=HTMLMediaElement.prototype.play;
+    const attempts=[],gestures=[];
+    for(const type of ["pointerdown","mousedown","touchstart","keydown","click"]){
+      document.addEventListener(type,event=>{if(event.isTrusted)gestures.push(type)},true);
+    }
+    HTMLMediaElement.prototype.play=function(){
+      attempts.push({muted:this.muted,active:navigator.userActivation.hasBeenActive,
+        transient:navigator.userActivation.isActive,trustedGestures:[...gestures]});
+      return nativePlay.call(this);
+    };
+    // Observe entirely inside the page before any Playwright locator or evaluate can
+    // manufacture CDP activation. Console observation never simulates a gesture.
+    const poll=setInterval(()=>{
+      const status=document.querySelector(".hp-note")?.textContent??"";
+      if(attempts.length&&/Playing with sound|Tap speaker for sound|Browser blocked playback/.test(status)){
+        clearInterval(poll);
+        console.log("VQ_COLD_PODCAST "+JSON.stringify({attempts,status,pref:localStorage.getItem("vq-home-podcast-audio-v1"),trustedGestures:gestures}));
+      }
+    },50);
+  });
+  if(denySound)await ctx.addInitScript(()=>{
+    const nativePlay=HTMLMediaElement.prototype.play;window.__podcastPlayModes=[];
+    HTMLMediaElement.prototype.play=function(){window.__podcastPlayModes.push(this.muted);if(!this.muted&&window.__podcastPlayModes.filter(v=>!v).length===1)return Promise.reject(new DOMException("sound denied","NotAllowedError"));return nativePlay.call(this)};
+  });
   if (denyPlay)
     await ctx.addInitScript(() => {
       HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -78,7 +115,7 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
   await ctx.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("podcast-playlist-second.webm"))
-      return route.fulfill({ body: secondWebm, contentType:"video/webm" });
+      return delaySecond ? new Promise(resolve=>setTimeout(resolve,delaySecond)).then(()=>route.fulfill({body:secondWebm,contentType:"video/webm"})) : route.fulfill({ body: secondWebm, contentType:"video/webm" });
     if (url.pathname.endsWith("podcast-replacement.webm"))
       return route.fulfill({ body: webm, contentType: "video/webm" });
     if (url.pathname.endsWith("podcast-synthetic.webm"))
@@ -87,33 +124,49 @@ async function open(width, path, { media = "ok", denyPlay = false, holdPlay = fa
         : route.fulfill({ status: 404, body: "" });
     if (url.pathname.endsWith("podcast-synthetic.vtt"))
       return route.fulfill({ body: vtt, contentType: "text/vtt" });
+    if (path === "/" && url.pathname === "/api/live" && url.searchParams.get("sport") === "nhl")
+      return route.fulfill({json:{games:[{id:"401893999",start:nhlLive.start_time,state:"in",detail:"Wrong fixture",away:{name:"Oilers",abbreviation:"EDM",score:9},home:{name:"Capitals",abbreviation:"WSH",score:0}},{id:"401893015",start:nhlLive.start_time,state:"in",detail:"Reversed same fixture",away:{name:"Washington Capitals",abbreviation:"WSH",score:8},home:{name:"Edmonton Oilers",abbreviation:"EDM",score:1}}],retrievedAt:iso(0)}});
+    if (path === "/" && url.pathname === "/rest/v1/rpc/sports_home" && route.request().postDataJSON()?.p_sport === "nhl")
+      return route.fulfill({json:{version:1,sport:"nhl",access:role!=="guest",games:[nhlLive,nhlFuture,nhlFinal,nhlTbd,nhlBadQuote,nhlOldQuote],markets:nhlMarkets}});
+    if (path === "/" && url.pathname === "/rest/v1/rpc/membership_status")
+      return route.fulfill({json:{allowed:role!=="guest"}});
     if (url.pathname === "/rest/v1/rpc/is_admin") return route.fulfill({ json: role === "owner" });
     if (url.pathname === "/rest/v1/nba_games" && url.searchParams.has("tipoff") && !url.searchParams.has("slug"))
       return route.fulfill({ json: [nbaGame, nextDayGame] });
+
     if (url.origin === new URL(base).origin || url.hostname === "127.0.0.1") return route.continue();
     if (route.request().resourceType() === "image") external.push(url.hostname);
     return route.abort();
   });
   const page = await ctx.newPage();
+  const coldReport=observePlay?page.waitForEvent("console",{predicate:m=>m.text().startsWith("VQ_COLD_PODCAST "),timeout:60000}):null;
   if (path === "/") await page.clock.setFixedTime(new Date(boardClock));
   const res = await page.goto(new URL(path, base).href, { waitUntil: "domcontentloaded", timeout: 180000 });
   assert.equal(res?.status(), 200, `${path} @${width}`);
+  const coldEvidence=coldReport?JSON.parse((await coldReport).text().slice("VQ_COLD_PODCAST ".length)):null;
   await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
   if (path === "/") {
     const search = page.getByRole("searchbox", { name: "Find a team" });
     await search.fill("Sample Northwestern");
-    await page.locator('.hp-game[href="/nba/games/home-podcast-first-fixture"]').waitFor({ timeout: 60000 });
-    assert.equal(await page.locator('.hp-game[href="/nba/games/home-podcast-first-tomorrow"]').count(), 0,
+    // Both synthetic games share names; only tonight's may show. Mike, Dec 29: a row opens its
+    // sport's desk, not the game page.
+    const sample = page.locator(".hp-game", { hasText: "Sample Northwestern" });
+    await sample.first().waitFor({ timeout: 60000 });
+    assert.equal(await sample.count(), 1,
       `Home @${width}: next Eastern day's synthetic game never enters Tonight's Board`);
+    assert.equal(await sample.getAttribute("href"), "/nba", `Home @${width}: a board game opens the NBA desk`);
+    assert.equal(await page.locator('[data-podcast-first] .hp-game[href*="/games/"]').count(), 0,
+      `Home @${width}: no board row links to a game page`);
     await search.fill("");
     await page.locator('[data-podcast-first] .hp-game').first().waitFor({ timeout: 60000 });
   }
+
   // Mike, Dec 28: Home is only the clip and Tonight's Board. Lines, streaks, The Dealer and goal
   // prices live on the sport desks; Let's Sweat left the header.
   const extra = await page.locator(".hr-lines, .hr-streaks, .hr-dealer, .hp-more, .h3-section:not(.hr-board *), .hl-section").evaluateAll((els) => els.map((e) => e.className));
   assert.deepEqual(extra, [], `${path} @${width}: Home is clip + board only`);
   assert.equal(await page.getByText(/Let.s Sweat/).count(), 0, `${path} @${width}: no Let's Sweat`);
-  return { ctx, page, external };
+  return { ctx, page, external, coldEvidence };
 }
 
 async function common(page, width, who) {
@@ -127,9 +180,21 @@ async function common(page, width, who) {
   for (const want of ["Home", "The Zone", "Account"])
     assert.ok(labels.some((t) => t.includes(want)), `${who}: ${want} tab`);
   assert.equal(await nav.locator('a[aria-current="page"]').innerText().then((t) => t.trim()), "Home");
-  // Equal columns for the visible tabs.
   const widths = await nav.locator(":scope > a").evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().width)));
-  assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, `${who}: equal tab columns ${widths}`);
+  if (width < 1100) {
+    // Equal columns for the visible tabs.
+    assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, `${who}: equal tab columns ${widths}`);
+  } else {
+    // Desktop (Mike's mockup, Dec 29): text links in the 80px header, video left, board right.
+    const lay = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+      const bar = r(".topbar"), hero = r(".hp-hero"), board = r(".hr-board");
+      return { bar: bar && Math.round(bar.height), hero: hero && [hero.left, hero.right, hero.top], board: board && [board.left, board.top] };
+    });
+    assert.equal(lay.bar, 80, `${who}: 80px desktop header`);
+    assert.ok(widths.every((w) => w > 0), `${who}: text tabs visible ${widths}`);
+    if (lay.hero) assert.ok(lay.board[0] > lay.hero[1] && Math.abs(lay.board[1] - lay.hero[2]) < 2, `${who}: board beside the clip ${JSON.stringify(lay)}`);
+  }
   assert.ok(
     (await page.evaluate(() => document.documentElement.scrollWidth)) <= width,
     `${who}: no horizontal page overflow`,
@@ -148,6 +213,25 @@ async function common(page, width, who) {
 }
 
 try {
+  // No autoplay-policy override and no click: native browser decision on a synthetic fixture
+  // (not an assertion of audible sound on real media or a physical device).
+  const nativeBrowser=await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH||process.env.PLAYWRIGHT_EXECUTABLE,
+    headless:true,args:["--no-sandbox","--disable-dev-shm-usage"],
+  });
+  try {
+    const {ctx,coldEvidence:actual}=await open(390,"/design-preview/home?fixture=audio-playlist",
+      {motion:"no-preference",audioPref:null,browserInstance:nativeBrowser,observePlay:true});
+    console.log("native first-play evidence:",JSON.stringify(actual));
+    assert.equal(actual.attempts[0].active,false,"first native play began without activation");
+    assert.equal(actual.attempts[0].transient,false);
+    assert.deepEqual(actual.trustedGestures,[]);
+    assert.equal(actual.pref,null);
+    const modes=actual.attempts.map(a=>a.muted);
+    assert.ok(JSON.stringify(modes)==="[false]"||JSON.stringify(modes)==="[false,true]",JSON.stringify(actual));
+    console.log("ok native default autoplay policy, zero user gesture:",JSON.stringify(actual));
+    await ctx.close();
+  } finally {await nativeBrowser.close();}
   for (const width of [390, 430, 1440]) {
     // 1. The real entry point, signed out, with no clip bound.
     {
@@ -158,12 +242,27 @@ try {
       const first = await page.locator(".home3.hp > *").first().getAttribute("class");
       assert.match(first || "", /hr-board/, `${who}: Tonight's Board leads when there is no clip`);
       assert.equal(await page.getByRole("link", { name: /Records/ }).count(), 0, `${who}: no Records for a guest`);
+      const boardSearch=page.getByRole("searchbox",{name:"Find a team"});
+      await boardSearch.fill("Oilers");
+      const live=page.locator(".hp-game",{hasText:"Oilers"}); await live.waitFor();
+      assert.match(await live.innerText(),/Oilers 2 – 2 Capitals/);
+      assert.match(await live.innerText(),/Last reported/i);
+      // In progress: the LIVE pill on the right (Mike, Dec 29), never a price. A schedule-only
+      // score carries no period, so the pill reads just LIVE rather than a guessed half.
+      assert.equal(await live.locator(".hp-side").innerText(),"LIVE");
+      assert.equal(await live.locator(".hp-side .hp-live-pill").count(),1);
+      assert.equal(await live.locator(".hp-price").count(),0);
+      await boardSearch.fill("Lightning");
+      const upcoming=page.locator(".hp-game",{hasText:"Lightning"});await upcoming.waitFor();
+      assert.equal(await upcoming.locator(".hp-price").count(),0,"guest rejects even leaked protected fixture");
+      assert.doesNotMatch(await upcoming.innerText(),/FD · Last seen|Price unverified/i);
+      await boardSearch.fill("");
       assert.deepEqual(external, [], `${who}: no third-party images requested`);
       console.log(`ok ${who}: board leads, no greeting/pills/carousel, no Lays tab`);
       await ctx.close();
     }
     // Roles: a member sees no Records; the owner sees Records with its Owner tag, still equal tabs.
-    for (const role of width === 430 ? [] : ["member", "owner"]) {
+    for (const role of width === 430 ? ["member"] : ["member", "owner"]) {
       const { ctx, page } = await open(width, "/", { role });
       const who = `/ ${role} @${width}`;
       await common(page, width, who);
@@ -178,7 +277,56 @@ try {
         await page.waitForTimeout(1500);
         assert.equal(await nav.getByRole("link", { name: /Records/ }).count(), 0, `${who}: no Records`);
       }
-      console.log(`ok ${who}: role-correct tabs, no Lays`);
+      const boardSearch=page.getByRole("searchbox",{name:"Find a team"});
+      await boardSearch.fill("Lightning");
+      const upcoming=page.locator(".hp-game",{hasText:"Lightning"});
+      await upcoming.locator(".hp-price").waitFor({timeout:20000});
+      assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/);
+      const priceGeometry=async(row, who)=>{
+        const g=await row.evaluate(e=>{
+          const box=e.getBoundingClientRect(),main=e.querySelector(".hp-game-main").getBoundingClientRect(),price=e.querySelector(".hp-side").getBoundingClientRect();
+          const text=e.querySelector(".hp-price");
+          return {left:box.left,right:box.right,mainLeft:main.left,mainRight:main.right,mainWidth:main.width,priceLeft:price.left,priceRight:price.right,priceScroll:text.scrollWidth,priceWidth:text.clientWidth,docScroll:document.documentElement.scrollWidth,viewport:innerWidth};
+        });
+        assert.ok(g.mainWidth>=90&&g.mainRight<=g.priceLeft+1&&g.priceRight<=g.right+1,`${who}: price/matchup geometry ${JSON.stringify(g)}`);
+        assert.ok(g.priceScroll<=g.priceWidth+1&&g.docScroll<=g.viewport+1,`${who}: price label does not overflow`);
+      };
+      assert.match(await upcoming.locator(".hp-price").innerText(),/FD · Last seen .+ ET/);
+      assert.match(await upcoming.locator(".hp-price").innerText(),/% implied/i);
+      await priceGeometry(upcoming,who);
+      await boardSearch.fill("Ducks");
+      const prior=page.locator(".hp-game",{hasText:"Ducks"});
+      await prior.locator(".hp-price").waitFor({timeout:20000});
+      assert.match(await prior.locator(".hp-price").innerText(),/FD · Last seen \d+\/\d+ .+ ET/,`${who}: prior ET date appears on retained observation`);
+      await priceGeometry(prior,who);
+
+      await boardSearch.fill("Canucks");
+      const wrongQuote=page.locator(".hp-game",{hasText:"Canucks"});await wrongQuote.waitFor();
+      assert.equal(await wrongQuote.locator(".hp-price").count(),0,"same game ID but reversed quote team is not current price");
+      assert.match(await wrongQuote.innerText(),/Price unverified/i);
+      await boardSearch.fill("Rangers");
+      const final=page.locator(".hp-game",{hasText:"Rangers"});await final.waitFor();
+      assert.match(await final.innerText(),/Rangers 3 – 1 Bruins/);
+      assert.equal(await final.locator(".hp-price").count(),0);
+      assert.doesNotMatch(await final.innerText(),/FD · Last seen|Price unverified/i);
+      await boardSearch.fill("Maple Leafs");
+      const tbd=page.locator(".hp-game",{hasText:"Maple Leafs"});await tbd.waitFor();
+      assert.equal(await tbd.locator(".hp-price").count(),0);
+      assert.match(await tbd.innerText(),/Time not confirmed/i);
+      assert.doesNotMatch(await tbd.innerText(),/FD · Last seen|Price unverified/i);
+      await boardSearch.fill("Lightning");
+      // Mike, Dec 29: a price never expires before tip-off; it changes when the line moves.
+      await page.clock.setFixedTime(new Date(boardClock+120000));
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(1500);
+      assert.match(await upcoming.locator(".hp-price").innerText(),/\+105/,`${who}: the last price stays after its quote window`);
+      // At tip-off (start is 30 minutes after the board clock) the pregame price leaves.
+      await page.clock.setFixedTime(new Date(boardClock+31*60000));
+      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      await upcoming.locator(".hp-price").waitFor({state:"hidden",timeout:20000});
+      assert.doesNotMatch(await upcoming.innerText(),/FD · Last seen/);
+      await boardSearch.fill("");
+      console.log(`ok ${who}: role-correct tabs, no Lays and exact current market/score guards`);
       await ctx.close();
     }
     // 2. Fixtures: the clip and its edge cases.
@@ -235,16 +383,20 @@ try {
 
       assert.equal(await boardTop(), top0, `${who}: board does not shift once media loads`);
       // The hero sits directly above the board, inside the column.
-      const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hp-board-head").boundingBox()]);
-      assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
-      assert.ok(h.width <= 431, `${who}: one mobile column (${h.width})`);
+      // Dec 30: the Quantum Desks row opens the board column, above Tonight's Board's heading.
+      const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hr-board").boundingBox()]);
+      // Desktop (Mike's mockup, Dec 29): the board panel sits beside the hero instead.
+      if (width >= 1100) assert.ok(b.x > h.x + h.width && b.y >= h.y && b.y - h.y <= 40, `${who}: board beside the hero`);
+      else assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
+      if (width < 1100) assert.ok(h.width <= 431, `${who}: one mobile column (${h.width})`);
+      else assert.ok(h.width >= 640, `${who}: large desktop player (${h.width})`);
       // Long names truncate; a member without a current price is told so.
       const long = page.locator(".hp-game", { hasText: "Western Illinois" });
       assert.equal(await long.locator(".hp-matchup").evaluate((e) => getComputedStyle(e).textOverflow), "ellipsis");
-      assert.match(await long.locator(".hp-side").innerText(), /No price yet/);
+      assert.match(await long.locator(".hp-side").innerText(), /Price unverified/i);
       // The last row scrolls clear of the fixed bottom nav (phones).
       if (width < 1100) {
-        await page.getByRole("button", { name: /Show all \d+ games/ }).click();
+        await page.getByRole("button", { name: /(Show|View) all \d+ games/i }).click();
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await page.waitForTimeout(300);
         const last = await page.locator(".hp-game").last();
@@ -288,17 +440,75 @@ try {
       await hero.getByRole("heading",{name:"Hazie Thoughts × High Codes · NFL"}).waitFor();
       await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && !v.paused && v.currentSrc.endsWith("podcast-playlist-second.webm") && v.currentTime>.1});
       assert.equal(await hero.locator("video").count(),1);
-      assert.equal(await hero.locator("video").evaluate(v=>v.muted && v.playsInline && v.duration<4.1),true);
+      assert.equal(await hero.locator("video").evaluate(v=>!v.muted && v.playsInline && v.duration<4.1),true,`${width}: explicit sound preference follows Next`);
       assert.match(await hero.locator(".hp-time").innerText(),/\/ 0:04$/);
       const prev=hero.getByRole("button",{name:"Previous clip, 2 of 2"});
       assert.equal(await prev.evaluate(e=>e===document.activeElement),true,`${width}: keyboard focus restored`);
       assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await hero.getByRole("button",{name:"Mute clip"}).click();
       await hero.getByRole("button",{name:"Pause clip"}).click();
       await prev.click();
       await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v && v.readyState>=1 && v.currentSrc.endsWith("podcast-synthetic.webm")});
       assert.equal(await hero.locator("video").evaluate(v=>v.paused && v.muted && v.currentTime<.15),true,`${width}: explicit pause carries across clip switch`);
       assert.match(await hero.locator(".hp-time").innerText(),/0:00 \/ 0:08$/);
       assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await ctx.close();
+    }
+    // Default audible autoplay when policy allows; explicit mute persists across reload and switches.
+    {
+      const {ctx,page,coldEvidence}=await open(width,"/design-preview/home?fixture=audio-playlist",{motion:"no-preference",audioPref:null,delaySecond:1200,observePlay:true});
+      const hero=page.locator(".hp-hero");
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&!v.muted&&v.currentTime>.1});
+      assert.equal(await hero.getByText("Playing with sound",{exact:true}).count(),1);
+      assert.equal(coldEvidence.attempts[0].active,false,"fresh fixture starts without a user gesture");
+      assert.deepEqual(coldEvidence.trustedGestures,[]);
+      assert.deepEqual(coldEvidence.attempts.map(a=>a.muted),[false]);
+      assert.equal(coldEvidence.pref,null);
+      const geometry=()=>page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
+      const top=await geometry(),frame=await hero.locator(".hp-frame").boundingBox();
+      await hero.getByRole("button",{name:"Mute clip"}).click();
+      assert.equal(await page.evaluate(()=>localStorage.getItem("vq-home-podcast-audio-v1")),"muted");
+      await hero.getByRole("button",{name:"Next clip, 1 of 2"}).click();
+      await hero.getByText("Loading clip…",{exact:true}).waitFor();
+      assert.equal(await geometry(),top,`${width}: Board stays fixed during delayed metadata`);
+      const loadingFrame=await hero.locator(".hp-frame").boundingBox();
+      assert.equal(Math.round(loadingFrame.height),Math.round(frame.height));
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&v.muted&&v.currentSrc.endsWith("podcast-playlist-second.webm")});
+      assert.equal(await geometry(),top,`${width}: Board stays fixed after metadata`);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&v.muted});
+      await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});document.dispatchEvent(new Event("visibilitychange"))});
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.paused);
+      await page.evaluate(()=>{Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"});document.dispatchEvent(new Event("visibilitychange"))});
+      await page.getByRole("button",{name:"Next clip, 1 of 2"}).click();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&v.readyState>=1&&v.currentSrc.endsWith("podcast-playlist-second.webm")});
+      assert.equal(await hero.locator("video").evaluate(v=>v.paused&&v.muted),true,`${width}: hidden-page pause stays paused after visibility and Next`);
+      await ctx.close();
+    }
+    // Browser policy denial tries sound once then muted, without persisting a mute choice.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home?fixture=audio-playlist",{motion:"no-preference",audioPref:null,denySound:true});
+      const hero=page.locator(".hp-hero");
+      await hero.getByText("Tap speaker for sound",{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.__podcastPlayModes),[false,true]);
+      assert.equal(await hero.locator("video").evaluate(v=>!v.paused&&v.muted),true);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("vq-home-podcast-audio-v1")),null);
+      const top=await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY));
+      await hero.getByRole("button",{name:"Unmute clip"}).click();
+      assert.equal(await hero.locator("video").evaluate(v=>!v.muted),true);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("vq-home-podcast-audio-v1")),"sound");
+      assert.equal(await page.locator(".hp-board-head").evaluate(e=>Math.round(e.getBoundingClientRect().top+scrollY)),top);
+      await ctx.close();
+    }
+    // Data saver blocks automatic playback even with default sound; explicit play remains available.
+    {
+      const {ctx,page}=await open(width,"/design-preview/home",{motion:"no-preference",audioPref:null,saveData:true});
+      await page.getByRole("button",{name:"playlist fixture"}).click();
+      const hero=page.locator(".hp-hero");
+      await page.waitForFunction(()=>document.querySelector(".hp-hero video")?.readyState>=1);
+      assert.equal(await hero.locator("video").evaluate(v=>v.paused),true);
+      await hero.getByRole("button",{name:"Play clip",exact:true}).click();
+      await page.waitForFunction(()=>{const v=document.querySelector(".hp-hero video");return v&&!v.paused&&!v.muted});
       await ctx.close();
     }
     // User switch under reduced motion does not force playback.

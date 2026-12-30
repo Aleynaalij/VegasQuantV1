@@ -1,4 +1,5 @@
 "use client";
+import { DESK_GAMES_FIRST, DESK_GAMES_MORE } from "@/lib/desk-page-size";
 import { gameStartLabel } from "@/components/game-start-label";
 import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -33,7 +34,7 @@ export default function SportSlate({
   empty?: string;
 }) {
   const slate = upcomingSlate(games);
-  const [visible, setVisible] = useState(32);
+  const [visible, setVisible] = useState(DESK_GAMES_FIRST);
   return (
     <section
       id="sport-games"
@@ -61,7 +62,7 @@ export default function SportSlate({
         <button
           type="button"
           className="vq-btn ghost"
-          onClick={() => setVisible((n) => n + 32)}
+          onClick={() => setVisible((n) => n + DESK_GAMES_MORE)}
         >
           Show more games ({slate.length - visible} remaining)
         </button>

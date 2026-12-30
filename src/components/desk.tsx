@@ -417,13 +417,6 @@ export default function DeskApp({
       <Shell
         active={page}
         sport="nfl"
-        deskContext={
-          framedHome ? (
-            <span className={nflStyles.context}>
-              {slateDate} · NFL slate · {nflStats.today} today
-            </span>
-          ) : undefined
-        }
         deskSearch={
           framedHome ? (
             <input
@@ -497,7 +490,7 @@ export default function DeskApp({
         )}
         {framedHome && (
           <>
-            <div className={nflStyles.title}>
+            <div className={`${nflStyles.title} vq-desk-title-row`} data-vq-desk-title="nfl">
               <h1>NFL Desk</h1>
               <span>
                 {slateDate} · {nflStats.today} today

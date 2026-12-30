@@ -32,14 +32,8 @@ for (const width of [390, 1280]) {
     assert.equal(await p.locator(".community-stories, .lobby-community-stories, .story-ring, dialog.story-viewer").count(), 0, `no stories ${label}`);
     assert.equal(await p.getByRole("region", { name: "Recent member stories" }).count(), 0, `no story strip ${label}`);
     if (path === "/community") assert.equal(await p.locator(sportRow).count(), 0, `the Zone has no second sport row ${label}`);
-    if (path === "/nhl") assert.equal(await p.locator(sportRow).count(), 1, `sport desks keep their sport row ${label}`);
-    // Soccer rides in every desk's sport row, and selects itself on its own desk (Mike, Dec 9).
-    if (path === "/nhl" || path === "/soccer") {
-      const soccerChip = p.locator(`${sportRow} a[data-sport="soccer"]`);
-      assert.equal(await soccerChip.count(), 1, `Soccer chip in the sport row ${label}`);
-      assert.equal(await soccerChip.getAttribute("aria-current"), path === "/soccer" ? "page" : null, `Soccer chip selection ${label}`);
-      if (path === "/soccer") assert.equal(await p.locator(`${sportRow} a[aria-current="page"]`).count(), 1, `only Soccer is selected ${label}`);
-    }
+    // Mike, Dec 30: no sport chip row on any desk either; the Sports Desk menu moves between sports.
+    if (path === "/nhl" || path === "/soccer") assert.equal(await p.locator(sportRow).count(), 0, `desks carry no sport chip row ${label}`);
     // Measured with the html/body overflow clip lifted, so content the safety net would cut off still fails.
     const { sw, cw } = await p.evaluate(() => {
       const roots = [document.documentElement, document.body];
@@ -53,4 +47,4 @@ for (const width of [390, 1280]) {
   await ctx.close();
 }
 await browser.close();
-console.log("Stories retired: no story strip or viewer, the Zone has no second sport row, desks keep theirs, pages fit the screen at phone and desktop width.");
+console.log("Stories retired: no story strip or viewer, neither the Zone nor any desk has a sport chip row, pages fit the screen at phone and desktop width.");

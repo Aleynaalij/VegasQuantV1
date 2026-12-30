@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import { onUserChange } from "@/lib/auth-user";
 import { moneylineRead, type MoneylineRead } from "@/lib/home-props";
-import { NBA_QUOTE_MAX_AGE_MS } from "@/lib/nba-slate";
 import { supabase } from "@/lib/supabase";
 import type { TonightGame } from "@/lib/vq-tonight";
 
-export type Price = MoneylineRead["away"] & { observed: number };
+export type Price = MoneylineRead["away"] & { observed: number; expiresAt: number };
 type Quote = {
   game_id: string;
   observed_at: string;
@@ -21,9 +20,12 @@ type Quote = {
 
 // Use the same stored, member-visible card faces as the NFL and NBA desks.
 // Never fill in a missing side using a different snapshot or an older offer.
+// Mike, Dec 29: the latest FanDuel price stays up until tip-off and changes when the line does.
+// The window only bounds the query to this slate's snapshots.
+export const BOARD_PRICE_WINDOW_MS = 48 * 3600000;
 async function read(sport: "nfl" | "nba", games: TonightGame[]) {
   const now = Date.now();
-  const ttl = sport === "nba" ? NBA_QUOTE_MAX_AGE_MS : 6 * 3600000;
+  const ttl = BOARD_PRICE_WINDOW_MS;
   const ids = games
     .filter((g) => g.sport === sport && !g.tbd && Date.parse(g.start) > now)
     .map((g) => g.id);
@@ -61,7 +63,7 @@ async function read(sport: "nfl" | "nba", games: TonightGame[]) {
       if (!(observed <= now && observed >= now - ttl)) return [];
       const pair = moneylineRead(outcomes, g.home, g.away);
       return pair
-        ? [[sport + ":" + g.id, { ...pair.away, observed }] as const]
+        ? [[sport + ":" + g.id, { ...pair.away, observed, expiresAt: Date.parse(g.start) }] as const]
         : [];
     });
 }

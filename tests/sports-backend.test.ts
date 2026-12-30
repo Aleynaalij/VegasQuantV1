@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import {
   scoreboardGames,
   normalizeMarkets,
+  gameForEvent,
+  sameName,
   scoreboardUrl,
   bookSnapshots,
   BOOKMAKERS,
@@ -541,4 +543,74 @@ test("NHL shots on goal SQL: guarded patch, paired Save, 300 cap kept, rollback 
   execFileSync(process.execPath, ["tests/sql/nhl-shots-on-goal.mjs"], {
     stdio: "pipe",
   });
+});
+
+test("NCAAB exact observed roster aliases retain canonical side, reject ambiguity and stale/different games", () => {
+ const names = [
+  ["Oklahoma St Cowboys", "Oklahoma State Cowboys"],
+  ["Texas A&M-CC Islanders", "Texas A&M-Corpus Christi Islanders"],
+  ["Coppin St Eagles", "Coppin State Eagles"],
+  ["Delaware St Hornets", "Delaware State Hornets"],
+  ["LIU Sharks", "Long Island University Sharks"],
+  ["South Carolina St Bulldogs", "South Carolina State Bulldogs"],
+  ["Florida St Seminoles", "Florida State Seminoles"],
+  ["Albany Great Danes", "UAlbany Great Danes"],
+  ["Indiana St Sycamores", "Indiana State Sycamores"],
+  ["Mt. St. Mary's Mountaineers", "Mount St. Mary's Mountaineers"],
+  ["Miss Valley St Delta Devils", "Mississippi Valley State Delta Devils"],
+  ["Norfolk St Spartans", "Norfolk State Spartans"],
+  ["Seattle Redhawks", "Seattle U Redhawks"],
+  ["Northwestern St Demons", "Northwestern State Demons"],
+  ["Alcorn St Braves", "Alcorn State Braves"],
+  ["Chicago St Cougars", "Chicago State Cougars"],
+  ["Illinois St Redbirds", "Illinois State Redbirds"],
+  ["New Orleans Privateers", "LSU New Orleans Privateers"],
+  ["Kansas St Wildcats", "Kansas State Wildcats"],
+  ["Michigan St Spartans", "Michigan State Spartans"],
+  ["Prairie View Panthers", "Prairie View A&M Panthers"],
+  ["Murray St Racers", "Murray State Racers"],
+  ["Morgan St Bears", "Morgan State Bears"],
+  ["Fresno St Bulldogs", "Fresno State Bulldogs"],
+  ["Arizona St Sun Devils", "Arizona State Sun Devils"],
+  ["San Diego St Aztecs", "San Diego State Aztecs"],
+  ["South Dakota St Jackrabbits", "South Dakota State Jackrabbits"],
+ ];
+ for (const [bookName,espnName] of names) {
+  const g = {...game,sport:"ncaab",home:{...game.home,name:espnName,short_name:espnName},away:{...game.away,name:"Fixture Opponent",short_name:"Fixture Opponent"},neutral_site:false} as SportGame;
+  const incoming = {...e,sport_key:"basketball_ncaab",home_team:bookName,away_team:g.away.name,commence_time:g.start_time,bookmakers:[{key:"fanduel",last_update:source.retrieved_at,markets:[{key:"h2h",outcomes:[{name:bookName,price:-110},{name:g.away.name,price:100}]}]}]};
+  assert.equal(gameForEvent(incoming,[g])?.id,g.id,bookName);
+  const out=normalizeMarkets([incoming],"ncaab",[g],source,now);
+  assert.deepEqual(out.map(x=>[x.side,x.selection]),[["home",espnName],["away",g.away.name]],bookName);
+  assert.equal(gameForEvent({...incoming,home_team:bookName+" bogus"},[g]),null);
+  assert.equal(gameForEvent({...incoming,away_team:"Wrong opponent"},[g]),null);
+  assert.equal(gameForEvent({...incoming,commence_time:new Date(Date.parse(g.start_time)+16*60000).toISOString()},[g]),null);
+  assert.equal(gameForEvent({...incoming,away_team:bookName,home_team:g.away.name},[g]),null);
+  assert.equal(gameForEvent(incoming,[g,{...g,id:"duplicate"}]),null);
+  assert.equal(gameForEvent(incoming,[{...g,sport:"nhl"}]),null);
+  assert.equal(normalizeMarkets([incoming],"ncaab",[g],source,now+31*60000).length,0);
+ }
+ // No generic "St" substitution; different Saint/State schools must remain distinct.
+ const g={...game,sport:"ncaab",home:{...game.home,name:"Example State Saints",short_name:"Example State Saints"}} as SportGame;
+ assert.equal(gameForEvent({...e,home_team:"Example St Saints"},[g]),null);
+});
+
+
+test("NCAAB college aliases reject unobserved Saint/State and Mount rewrites", () => {
+  const unsafePairs = [
+    ["North St Angels", "North State Angels"],
+    ["Mt Fictional Falcons", "Mount Fictional Falcons"],
+    ["Example St Saints", "Example State Saints"],
+  ];
+  for (const [bookName, espnName] of unsafePairs) {
+    assert.equal(sameName(bookName, espnName, "ncaab"), false, bookName);
+    const g = {...game, sport:"ncaab", home:{...game.home,name:espnName,short_name:espnName}, neutral_site:false} as SportGame;
+    const incoming = {...e, sport_key:"basketball_ncaab", home_team:bookName, away_team:g.away.name, commence_time:g.start_time};
+    // The only in-window fixture is the wrong school. The intended school may
+    // exist outside the 15-minute window; neither absence nor uniqueness permits substitution.
+    const intended = {...g,id:"intended",home:{...g.home,name:bookName,short_name:bookName},start_time:new Date(Date.parse(g.start_time)+16*60000).toISOString()} as SportGame;
+    assert.equal(gameForEvent(incoming,[g]),null,bookName);
+    assert.equal(gameForEvent(incoming,[g,intended]),null,bookName);
+    assert.equal(gameForEvent(incoming,[g,{...intended,start_time:g.start_time}])?.id,"intended",bookName);
+  }
+  assert.equal(sameName("Mt. St. Mary's Mountaineers", "Mount St. Mary's Mountaineers", "ncaab"),true);
 });

@@ -1,0 +1,279 @@
+/* Desktop (≥1100px): Home and The Zone laid out from the owner's desktop mockups (Mike, Dec 29).
+   Phones and tablets keep the single column. Sizes are the mockups' measurements at 1440px.
+   Lays, Let's Sweat, My Follows and the mockups' placeholder stats (+EV, views) stay out: only
+   real data renders (Mike's choice, Dec 29). Loaded last so it wins over the phone-first rules. */
+
+@media (min-width: 1100px) {
+  /* ---------- Header: Desk pill, wordmark, text navigation, bell, avatar ---------- */
+  html[data-theme] body .shell .topbar.topbar.topbar.topbar {
+    height: 80px !important;
+    min-height: 80px !important;
+    padding-inline: 36px !important;
+    border-bottom: 1px solid rgb(255 224 232 / 9%) !important;
+  }
+  html[data-theme] body .shell .topbar .sdm-toggle {
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 18px 0 14px !important;
+    border-radius: 999px !important;
+    font-size: 15px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+  }
+  html[data-theme] body .shell .topbar .mobile-brand {
+    margin-left: 14px !important;
+  }
+  html[data-theme] body .shell .topbar .mobile-brand-name {
+    font-size: 19px !important;
+    letter-spacing: 0.16em !important;
+  }
+  /* The tabs become plain text links in the header; the active one is emerald, underlined. */
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav {
+    top: 0 !important;
+    width: auto !important;
+    height: 80px !important;
+    min-height: 80px !important;
+    padding: 0 !important;
+    gap: 34px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    align-items: stretch !important;
+  }
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a {
+    position: relative;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    height: 80px !important;
+    min-height: 80px !important;
+    padding: 0 4px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #d9cfd4 !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a :is(svg, .vq-zone-nav-icon) {
+    display: none !important;
+  }
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a::before {
+    display: none !important;
+  }
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a:hover {
+    color: #f5f1f3 !important;
+  }
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a.active {
+    color: #34d399 !important;
+    background: transparent !important;
+  }
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a.active::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    inset: auto -4px 0 !important;
+    width: auto !important;
+    height: 2px !important;
+    border-radius: 2px !important;
+    background: #34d399 !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  /* Owner-only Records carries a small OWNER tag above it, as in the mockup. */
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a[data-owner]::before {
+    content: "OWNER" !important;
+    display: block !important;
+    position: absolute !important;
+    top: 12px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    padding: 1px 5px !important;
+    border-radius: 4px !important;
+    background: #3a2a1a !important;
+    color: #e5b85c !important;
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    line-height: 1.3 !important;
+    width: auto !important;
+    height: auto !important;
+    opacity: 1 !important;
+  }
+  html[data-theme] body .shell .topbar :is(.update-bell, .top-profile) {
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  /* ---------- Home: the clip on the left, Tonight's Board as a panel on the right ---------- */
+  html[data-theme][data-theme] body .shell.screen-lobby main .home3.hr.hp.hp {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1031fr) minmax(380px, 828fr);
+    align-items: start;
+    column-gap: 27px;
+    row-gap: 24px;
+    width: 100% !important;
+    max-width: 1440px !important;
+    padding: 42px 0 32px;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-hero {
+    grid-column: 1;
+    margin-bottom: 0 !important;
+    border-radius: 14px;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-hero ~ .hr-board {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hr-board {
+    grid-column: 1 / -1;
+    padding: 20px 21px 22px;
+    border: 1px solid rgb(255 224 232 / 9%);
+    border-radius: 18px;
+    background: #1c1117;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .h3-foot {
+    grid-column: 1 / -1;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-board-head h2 {
+    font-size: 24px !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-board-head p {
+    font-size: 14px !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .h3-chips {
+    flex-wrap: wrap;
+    gap: 8px !important;
+    overflow: visible !important;
+    mask-image: none !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .h3-chips button {
+    min-height: 33px !important;
+    height: 33px !important;
+    font-size: 13px !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .h3-search {
+    min-height: 39px !important;
+    height: 39px !important;
+    border-radius: 8px !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .h3-board {
+    display: grid;
+    gap: 9px;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .h3-board > li {
+    border: 0 !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-game {
+    min-height: 65px !important;
+    padding: 0 14px !important;
+    border: 1px solid rgb(255 224 232 / 9%) !important;
+    border-radius: 10px !important;
+    background: #22151c !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-game:hover {
+    border-color: rgb(229 184 92 / 35%) !important;
+  }
+  html[data-theme][data-theme] body .shell .home3.hp.hp .hp-matchup {
+    font-size: 15px !important;
+  }
+
+  /* ---------- The Zone: the feed on the left, today's daily cards on the right ---------- */
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience {
+    display: grid !important;
+    grid-template-columns: minmax(0, 775fr) minmax(360px, 476fr) !important;
+    align-items: start;
+    grid-auto-flow: row dense;
+    column-gap: 30px !important;
+    row-gap: 18px !important;
+    max-width: 1281px !important;
+    width: 100% !important;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience > .zd-daily {
+    grid-column: 2;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience > .zd-main {
+    display: block;
+    grid-column: 1;
+  }
+  /* The Zone's cards were sized for a 430px phone; desktop reads them at the mockup's scale. */
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience > :is(.zd-head, .zd-daily, .zd-main) {
+    zoom: 1.2;
+  }
+  html[data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience .zone-composer textarea {
+    min-height: 60px !important;
+  }
+}
+
+/* The Zone's feed wrapper is invisible to layout below the desktop width. */
+.zd-main {
+  display: contents;
+}
+
+/* Sport desks put a search field in the header. The tabs are fixed at the center from 1100px, so
+   the search gets its own lane between them and the actions instead of covering them. If the lane
+   is too narrow (small laptops, the owner's extra Records tab), the search hides rather than
+   overlap; each desk keeps its in-page search and filters. */
+.desk-search-slot {
+  display: contents;
+}
+@media (min-width: 1100px) {
+  html[data-theme] body .shell {
+    --vq-nav-half: 135px;
+  }
+  html[data-theme] body .shell:has(.mobile-nav a[data-owner]) {
+    --vq-nav-half: 190px;
+  }
+  /* Desk pages raise the header to z-index 42, above the fixed tabs (41), so it swallowed their
+     clicks. The tabs only occupy the header's empty center, so they sit above it. */
+  html[data-theme][data-theme] body .shell .mobile-nav.mobile-nav {
+    z-index: 45 !important;
+  }
+  html[data-theme] body .shell .topbar .desk-search-slot {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% + var(--vq-nav-half) + 24px);
+    right: 236px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+  html[data-theme][data-theme] body .shell .topbar .desk-search-slot > * {
+    width: min(100%, 400px) !important;
+    max-width: 400px !important;
+    margin: 0 !important;
+    pointer-events: auto;
+  }
+  @container (max-width: 150px) {
+    html[data-theme][data-theme] body .shell .topbar .desk-search-slot > * {
+      display: none !important;
+    }
+  }
+}
+
+/* Production Home: an older rule caps .screen-lobby main at 1120px; the mockup runs edge to edge
+   with 36px margins (Mike, Dec 29). Only the podcast-first Home on desktop. */
+@media (min-width: 1100px) {
+  html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
+    max-width: 1440px !important;
+  }
+  /* No approved clip today: the board alone stays a centered panel, not a full-width strip. */
+  html[data-theme][data-theme] body .shell .home3.hp.hp > .hr-board:first-child {
+    width: 100%;
+    max-width: 828px;
+    justify-self: center;
+  }
+}

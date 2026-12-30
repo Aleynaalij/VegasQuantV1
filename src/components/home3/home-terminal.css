@@ -1,0 +1,824 @@
+/* Quantum Terminal Home (Mike, Dec 30 mockups, phone + desktop). Loaded by Home only and scoped to
+   the podcast-first Home (.home3.hp) and its header, so no other page changes. Near-black canvas
+   with a faint grid, gold for identity and frames, emerald only for live, crimson for trim. */
+
+
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) {
+  --qt-bg: #0e0a0c;
+  --qt-panel: #171013;
+  --qt-panel-2: #1c1418;
+  --qt-gold: #e5b85c;
+  --qt-gold-soft: rgb(229 184 92 / 55%);
+  --qt-gold-line: rgb(229 184 92 / 28%);
+  --qt-ink: #f4eef0;
+  --qt-muted: #a39599;
+  --qt-line: rgb(255 255 255 / 10%);
+  --qt-green: #34d399;
+  --qt-crimson: #e11d48;
+  background:
+    linear-gradient(rgb(255 255 255 / 2.2%) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgb(255 255 255 / 2.2%) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(ellipse at 30% 0%, #1d1216, var(--qt-bg) 60%);
+  background-color: var(--qt-bg);
+}
+html[data-theme][data-theme] body:is(:has(.home3.hp), :has(.zone2-experience)) { background-color: #0e0a0c; }
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) :is(.main-wrap, main) {
+  background: transparent !important;
+}
+
+/* ---------- Header ---------- */
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
+  background: #110c0e !important;
+  border-bottom: 1px solid rgb(229 184 92 / 35%) !important;
+  box-shadow: 0 1px 0 rgb(229 184 92 / 8%), 0 6px 18px rgb(0 0 0 / 35%) !important;
+  backdrop-filter: none !important;
+  .sdm-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: 34px;
+    margin-right: 10px;
+    padding: 0 13px 0 11px;
+    border: 1.5px solid var(--qt-gold-soft);
+    border-radius: 999px;
+    background: rgb(229 184 92 / 9%);
+    box-shadow: 0 0 10px rgb(229 184 92 / 22%), inset 0 0 8px rgb(229 184 92 / 10%);
+    color: var(--qt-gold);
+    font: 700 13px/1 var(--font-body);
+    letter-spacing: 0.08em;
+    text-shadow: none;
+    svg { width: 17px; height: 17px; filter: none; }
+    .sdm-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .sdm-short { display: inline; position: static; width: auto; height: auto; overflow: visible; clip-path: none; clip: auto; }
+  }
+  .mobile-brand { gap: 7px; }
+  .mobile-brand-name {
+    color: var(--qt-gold) !important;
+    font-weight: 800;
+    letter-spacing: 0.06em !important;
+    text-shadow: 0 0 10px rgb(229 184 92 / 25%);
+  }
+  .vq-terminal-sub {
+    display: block !important;
+    color: #cbbcc1 !important;
+    font: 500 8px/1.2 var(--font-body) !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase;
+    text-shadow: none;
+  }
+}
+html[data-theme] body .shell .topbar .vq-feed-slot { display: contents; }
+html[data-theme][data-theme] body .shell .topbar .vq-live-feed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 1px solid rgb(52 211 153 / 55%);
+  border-radius: 4px;
+  background: rgb(52 211 153 / 9%);
+  box-shadow: 0 0 8px rgb(52 211 153 / 18%);
+  color: var(--qt-green, #34d399);
+  font: 600 9.5px/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 5px currentColor;
+  }
+}
+html[data-theme][data-theme] body .shell .topbar:has(.vq-live-feed) .top-actions { margin-left: 8px !important; }
+html[data-theme] body .shell .topbar .vq-home-search { display: none; }
+
+/* ---------- Page column ---------- */
+html[data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
+  --hp-ivory: #f4eef0;
+  --hp-muted: #a39599;
+  --hp-hairline: rgb(255 255 255 / 10%);
+
+  /* News wire: dotted gold rules above and below, a boxed NEWS // tag per story. */
+  .news-ticker {
+    height: 24px;
+    margin: 0 -16px 14px;
+    border: 0;
+    border-block: 1px dashed rgb(229 184 92 / 38%);
+    border-radius: 0;
+    background: rgb(14 10 12 / 85%);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .news-ticker .nt-item {
+    gap: 6px;
+    min-height: 22px;
+    padding: 0 14px 0 8px;
+    border-right: 0;
+    color: var(--qt-ink);
+    b {
+      padding: 1px 5px;
+      border: 1px solid var(--qt-gold-soft);
+      border-radius: 3px;
+      background: rgb(229 184 92 / 8%);
+      color: var(--qt-gold);
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    i { color: var(--qt-muted); font-style: normal; }
+  }
+
+  /* ---------- Featured broadcast ---------- */
+  .hp-hero {
+    position: relative;
+    overflow: visible;
+    gap: 0;
+    margin: 6px 0 20px;
+    padding: 9px 9px 0;
+    border: 1px solid var(--qt-gold-soft);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #1d1418, #150e11);
+    box-shadow:
+      0 0 0 4px rgb(14 10 12),
+      0 0 0 5px rgb(229 184 92 / 24%),
+      0 0 22px rgb(229 184 92 / 14%);
+  }
+  .hp-trim {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    pointer-events: none;
+    border-color: var(--qt-crimson);
+    border-style: solid;
+    border-width: 0;
+    filter: drop-shadow(0 0 3px rgb(225 29 72 / 60%));
+  }
+  .hp-trim-a { top: -6px; left: -6px; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 12px; }
+  .hp-trim-b { right: -6px; bottom: -6px; border-right-width: 1.5px; border-bottom-width: 1.5px; border-bottom-right-radius: 12px; }
+  .hp-hero::before, .hp-hero::after {
+    content: "";
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--qt-gold);
+    box-shadow: 0 0 6px var(--qt-gold);
+  }
+  .hp-hero::before { top: -7px; left: 30%; }
+  .hp-hero::after { bottom: -7px; right: 30%; }
+  .hp-broadcast {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 2px 3px 7px;
+  }
+  .hp-eyebrow {
+    margin: 0;
+    overflow: hidden;
+    color: var(--qt-gold) !important;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    span { color: var(--qt-muted); }
+  }
+  .hp-featured {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1px solid var(--qt-gold-soft);
+    border-radius: 3px;
+    background: rgb(229 184 92 / 9%);
+    color: var(--qt-gold);
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    svg { width: 9px; height: 9px; }
+  }
+  .hp-headline {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--qt-gold) !important;
+    font: 800 17px/1.1 var(--font-body);
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    text-shadow: 0 0 12px rgb(229 184 92 / 25%);
+  }
+  /* The released clip's frame already prints its title and our footer; the player shows the
+     speakers and the burned-in captions between them, and the card prints the title above. */
+  .hp-frame {
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--qt-line);
+    border-bottom: 0;
+    border-radius: 7px 7px 0 0;
+    background: #0b0709;
+  }
+  .hp-frame[data-crop] video {
+    inset: auto 0 auto 0;
+    top: 0;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    margin-top: -9.85%;
+    object-fit: cover;
+  }
+  .hp-controls {
+    gap: 0;
+    min-height: 44px;
+    padding: 0 8px 0 0;
+    border: 1px solid var(--qt-line);
+    border-top: 0;
+    border-radius: 0 0 7px 7px;
+    background: linear-gradient(180deg, #1b1317, #161013);
+  }
+  .hp-ctl {
+    position: relative;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: var(--qt-ink);
+    svg { width: 14px; height: 14px; }
+    &::after { content: ""; position: absolute; inset: -11px -5px; }
+  }
+  .hp-scrub input[type="range"] { --hp-track: rgb(255 255 255 / 14%); accent-color: var(--qt-gold); }
+  .hp-time { color: var(--qt-ink); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .hp-note {
+    margin: 0;
+    padding: 0;
+    color: var(--qt-muted);
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    &:not([data-act]) { display: none; }
+  }
+  .hp-meta { padding: 9px 3px 10px; }
+  .hp-meta h2 { color: var(--qt-ink) !important; font-size: 13px !important; font-weight: 600; }
+  .hp-meta-row {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid var(--qt-line);
+  }
+  .hp-next {
+    min-height: 0;
+    padding: 4px 10px;
+    border: 1px solid var(--qt-line);
+    border-radius: 5px;
+    background: rgb(255 255 255 / 3%);
+    color: var(--qt-ink);
+    font-size: 11px;
+    line-height: 1.2;
+    small { color: var(--qt-muted); font-size: 9.5px; }
+  }
+  .hp-full { color: var(--qt-gold); font-size: 12.5px; font-weight: 700; }
+  .hp-playlist { display: none; }
+
+  /* ---------- Quantum Desks ---------- */
+  .qd { display: grid; gap: 7px; margin-bottom: 18px; }
+  .qd-title {
+    margin: 0;
+    color: var(--qt-muted) !important;
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+  .qd-chips {
+    display: flex;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 2px 16px;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+  .qd-chip {
+    --qd: var(--qt-gold);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid color-mix(in srgb, var(--qd) 70%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--qd) 10%, transparent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--qd) 22%, transparent);
+    color: var(--qt-ink);
+    font-size: 9.5px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    b { font-weight: 500; }
+    span:not(.qd-icon) { color: var(--qd); }
+    &::after { content: ""; position: absolute; inset: -11px 0; }
+  }
+  .qd-chip[data-desk="nba"] { --qd: #34d399; }
+  .qd-chip[data-desk="nhl"] { --qd: #60a5fa; }
+  .qd-chip[data-desk="ufc"] { --qd: #f43f5e; }
+  .qd-chip[data-desk="boxing"] { --qd: #f59e0b; }
+  .qd-chip[data-desk="ncaab"] { --qd: #f59e0b; }
+  .qd-chip[data-desk="nfl"] { --qd: var(--qt-gold); }
+  .qd-chips li:first-child .qd-chip:has(.qd-dot) { margin-left: 4px; }
+  .qd-dot {
+    position: absolute;
+    left: -4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--qt-green);
+    box-shadow: 0 0 7px var(--qt-green);
+  }
+  .qd-icon { display: inline-grid; width: 12px; height: 12px; }
+  .qd-icon :is(svg, img) { width: 12px; height: 12px; }
+
+  /* ---------- Tonight's Board ---------- */
+  .hp-board-head h2 {
+    color: var(--qt-gold) !important;
+    font-size: 17px !important;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .hp-board-head p {
+    color: var(--qt-muted) !important;
+    font-size: 10px !important;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+  .hp-live-count { color: var(--qt-muted); font-weight: 400; letter-spacing: 0.01em; }
+  .hr-board .h3-section { gap: 9px; }
+  .hr-board .h3-chips { gap: 7px; }
+  .hr-board .h3-chips > button {
+    min-height: 23px !important;
+    height: 23px;
+    padding-inline: 7px !important;
+    border: 1px solid rgb(255 255 255 / 24%) !important;
+    border-radius: 4px !important;
+    background: rgb(255 255 255 / 3%) !important;
+    color: var(--qt-ink) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    text-transform: uppercase;
+    box-shadow: none !important;
+    small {
+      padding: 0;
+      background: none !important;
+      color: inherit !important;
+      font-size: inherit !important;
+      font-weight: inherit;
+      opacity: 1 !important;
+      &::before { content: "["; }
+      &::after { content: "]"; }
+    }
+  }
+  .hr-board .h3-chips > button[aria-pressed="true"] {
+    border-color: var(--qt-gold-soft) !important;
+    background: rgb(229 184 92 / 12%) !important;
+    color: var(--qt-gold) !important;
+    box-shadow: 0 0 8px rgb(229 184 92 / 18%) !important;
+  }
+  .hr-board .h3-search {
+    min-height: 32px !important;
+    height: 32px;
+    border: 1px solid rgb(255 255 255 / 16%) !important;
+    border-radius: 5px !important;
+    background: rgb(255 255 255 / 3%) !important;
+  }
+  .hr-board .h3-search input { min-height: 30px !important; height: 30px; }
+  .hr-board .h3-board { display: grid; gap: 6px !important; }
+  .hr-board .h3-board > li:first-child .hp-game { border-top: 1px solid var(--qt-line); }
+  .hp-game {
+    position: relative;
+    min-height: 43px;
+    padding: 5px 9px 5px 14px;
+    gap: 9px;
+    border: 1px solid var(--qt-line) !important;
+    border-radius: 5px;
+    background: #1a1316;
+    &::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      border-radius: 1px;
+      background: var(--qt-gold);
+      box-shadow: 0 0 6px rgb(229 184 92 / 50%);
+    }
+    &:hover, &:focus-visible { background: #211820; }
+  }
+  .hp-badges {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 29px;
+    height: 31px;
+    .vq-team-badge { position: relative; width: 19px !important; height: 19px !important; }
+  }
+  .hp-hex {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    path:first-child { fill: #241a12; stroke: var(--qt-gold); stroke-width: 2; }
+    path:last-child { stroke: rgb(229 184 92 / 35%); stroke-width: 1; }
+    filter: drop-shadow(0 0 3px rgb(229 184 92 / 35%));
+  }
+  .hp-matchup { font-size: 12.5px !important; font-weight: 500 !important; }
+  .hp-matchup .hp-vs { color: var(--qt-ink) !important; font-weight: 500; }
+  .hp-game-main small { font-size: 9.5px !important; }
+  .hp-side { align-self: center; }
+  .hp-price {
+    position: relative;
+    justify-items: center;
+    gap: 0;
+    min-width: 58px;
+    padding: 2px 6px 3px;
+    border: 1px solid var(--qt-gold-soft);
+    border-radius: 4px;
+    background: rgb(229 184 92 / 5%);
+    clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+    text-align: center;
+    b {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--qt-gold);
+      font-size: 11px !important;
+      font-weight: 600;
+    }
+    small { color: var(--qt-muted); font-size: 7px !important; line-height: 1.3; }
+    small:last-child { color: var(--qt-green); text-transform: uppercase; }
+  }
+  .hp-state.muted { color: var(--qt-muted); font-size: 8.5px !important; letter-spacing: 0.02em; text-transform: uppercase; }
+  .hp-live-pill { border-color: rgb(52 211 153 / 45%); background: rgb(52 211 153 / 8%); }
+  .hr-board .h3-more {
+    justify-self: center;
+    height: auto;
+    min-height: 0;
+    padding: 4px 8px;
+    border: 0;
+    background: none;
+    color: var(--qt-gold);
+    font-size: 13px;
+    &:hover, &:focus-visible { background: none; text-decoration: underline; }
+  }
+  .h3-foot { color: var(--qt-muted); }
+}
+
+/* Phone bottom nav: solid, with an emerald bar over the active tab. */
+html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .mobile-nav {
+  background: #120c0f !important;
+  border-top: 1px solid rgb(229 184 92 / 22%) !important;
+  a { position: relative; }
+  a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 22%;
+    right: 22%;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: #34d399;
+    box-shadow: 0 0 8px rgb(52 211 153 / 70%);
+  }
+}
+
+/* ---------- Desktop ---------- */
+@media (min-width: 1100px) {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
+    .sdm-toggle { height: 34px; padding: 0 15px 0 12px; font-size: 14px; }
+    .mobile-brand-name { font-size: 22px !important; }
+    .vq-terminal-sub { font-size: 10.5px !important; }
+    .vq-live-feed { height: 24px; margin-left: 26px; padding: 0 9px; font-size: 11.5px; }
+    .vq-home-search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      padding: 0 8px 0 12px;
+      border: 1px solid rgb(255 255 255 / 16%);
+      border-radius: 6px;
+      background: rgb(255 255 255 / 3%);
+      color: var(--qt-muted);
+      input {
+        flex: 1;
+        min-width: 0;
+        height: 30px;
+        border: 0;
+        background: none;
+        color: var(--qt-ink);
+        font-size: 13px;
+        outline: none;
+        &::placeholder { color: var(--qt-muted); }
+      }
+      kbd {
+        padding: 1px 5px;
+        border: 1px solid rgb(255 255 255 / 18%);
+        border-radius: 4px;
+        color: var(--qt-muted);
+        font: 500 10.5px/1.4 var(--font-body);
+      }
+      &:focus-within { border-color: var(--qt-gold-soft); }
+    }
+  }
+  html[data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
+    .news-ticker { height: 34px; margin: -26px -36px 26px; font-size: 13px; }
+    .news-ticker .nt-item { min-height: 32px; padding: 0 22px 0 14px; b { font-size: 11px; padding: 2px 6px; } }
+    .hp-hero { margin: 8px 0 0; padding: 14px 18px 0; }
+    .hp-broadcast { padding: 0 0 12px; gap: 6px 10px; }
+    .hp-eyebrow { font-size: 12.5px; }
+    .hp-featured { padding: 3px 9px; font-size: 11.5px; svg { width: 11px; height: 11px; } }
+    .hp-headline { font-size: 27px; }
+    .hp-controls { gap: 4px; min-height: 48px; padding: 2px 16px 2px 4px; }
+    .hp-ctl { width: 44px; min-width: 44px; height: 44px; min-height: 44px; svg { width: 17px; height: 17px; } &::after { display: none; } }
+    .hp-time { font-size: 12px; }
+    .hp-note { display: block !important; font-size: 10.5px; }
+    .hp-meta { padding: 13px 0 14px; }
+    .hp-meta h2 { font-size: 17px !important; }
+    .hp-meta-row { margin-top: 13px; padding-top: 14px; }
+    .hp-next { padding: 6px 14px; font-size: 13px; small { font-size: 12px; } }
+    .hp-full { font-size: 15px; }
+    .hp-playlist {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 0;
+      padding: 14px 0 16px;
+      border-top: 1px solid var(--qt-line);
+      list-style: none;
+      button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        height: 56px;
+        padding: 6px 10px 6px 6px;
+        border: 1px solid var(--qt-line);
+        border-radius: 6px;
+        background: rgb(255 255 255 / 3%);
+        color: var(--qt-ink);
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.25;
+        text-align: left;
+        cursor: pointer;
+      }
+      button[aria-current] {
+        border-color: var(--qt-gold-soft);
+        background: rgb(229 184 92 / 8%);
+        box-shadow: 0 0 10px rgb(229 184 92 / 15%);
+      }
+    }
+    .hp-thumb {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 76px;
+      height: 43px;
+      overflow: hidden;
+      border-radius: 4px;
+      background: radial-gradient(circle at 50% 35%, #3a2230, #150d11);
+      color: var(--qt-gold);
+      font-size: 11px;
+      img { width: 100%; height: 100%; object-fit: cover; }
+    }
+    .qd { gap: 10px; margin-bottom: 26px; }
+    .qd-title { font-size: 12.5px; }
+    .qd-chips { flex-wrap: wrap; gap: 10px 12px; margin: 0; padding: 2px 0 0 4px; overflow: visible; }
+    .qd-chip { height: 30px; padding: 0 12px; gap: 6px; font-size: 13.5px; }
+    .qd-icon, .qd-icon :is(svg, img) { width: 15px; height: 15px; }
+    .qd-dot { width: 9px; height: 9px; left: -5px; }
+    .hp-board-head h2 { font-size: 22px !important; color: var(--qt-ink) !important; }
+    .hp-board-head p { font-size: 11.5px !important; }
+    .hr-board .h3-section { gap: 13px; }
+    .hr-board .h3-chips > button { height: 28px; min-height: 28px !important; padding-inline: 10px !important; font-size: 14px !important; }
+    .hr-board .h3-search { height: 34px; min-height: 34px !important; }
+    .hr-board .h3-board { gap: 8px !important; }
+    .hp-game { min-height: 62px; padding: 7px 14px 7px 16px; gap: 14px; }
+    .hp-game::before { top: 10px; bottom: 10px; width: 3px; }
+    .hp-badges { width: 43px; height: 47px; .vq-team-badge { width: 27px !important; height: 27px !important; } }
+    .hp-matchup { font-size: 15px !important; }
+    .hp-game-main small { font-size: 12px !important; }
+    .hp-price { min-width: 96px; padding: 3px 9px 4px; b { font-size: 14.5px !important; } small { font-size: 9.5px !important; } }
+    .hp-state.muted { font-size: 10.5px !important; }
+    .hr-board .h3-more { font-size: 15px; margin-top: 6px; }
+  }
+}
+
+/* ---------- Phone scale (Mike, Dec 30 phone mockup, measured at 390px) ----------
+   The mockup is denser than the rest of the app: a 46px header, 21px news wire, 43px board rows
+   and a 45px tab bar. Every control keeps a 44px tap area through an invisible ::after. */
+@media (max-width: 1099px) {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) {
+    .topbar {
+      height: 46px !important;
+      min-height: 46px !important;
+      padding: 0 16px 0 18px !important;
+      gap: 0 !important;
+    }
+    .topbar .sdm-toggle {
+      position: relative;
+      height: 20px;
+      min-height: 20px !important;
+      margin-right: 9px;
+      padding: 0 7px 0 6px;
+      gap: 3px;
+      border-width: 1px;
+      font-size: 8.5px;
+      svg { width: 10px; height: 10px; }
+      &::after { content: ""; position: absolute; inset: -12px -4px; }
+    }
+    .topbar .mobile-brand { gap: 4px !important; }
+    .topbar .mobile-brand svg, .topbar .mobile-brand img { width: 25px !important; height: 21px !important; }
+    .topbar .mobile-brand-name { font-size: 14px !important; line-height: 1 !important; gap: 2px !important; }
+    .topbar .vq-terminal-sub { font-size: 7px !important; letter-spacing: 0.03em !important; }
+    .topbar .vq-live-feed { height: 14px; padding: 0 5px; gap: 3px; border-radius: 3px; font-size: 7px; i { width: 4px; height: 4px; } }
+    .topbar .top-actions { gap: 7px !important; }
+    .topbar .top-actions :is(a, button) { min-height: 0 !important; }
+    .topbar .top-actions > :is(a, button, div, span) { font-size: 10px !important; }
+    .topbar .top-actions :is(.inbox-toggle, [aria-label*="otification"], [aria-label*="pdates"]) {
+      width: 22px !important;
+      height: 22px !important;
+      min-width: 22px !important;
+      svg { width: 11px !important; height: 11px !important; }
+    }
+    .mobile-nav.mobile-nav a.active[aria-current] { background: none !important; box-shadow: none !important; }
+    .mobile-nav {
+      height: 45px !important;
+      min-height: 45px !important;
+      padding-top: 0 !important;
+      a { gap: 2px !important; font-size: 7.5px !important; font-weight: 500 !important; min-height: 45px !important; padding: 0 !important; background: none !important; }
+      a svg { width: 14px !important; height: 14px !important; }
+      a[aria-current="page"] { color: #34d399 !important; }
+      a[aria-current="page"]::before { left: 18%; right: 18%; }
+    }
+  }
+  html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) main { padding: 2px 18px calc(56px + env(safe-area-inset-bottom, 0px)) !important; }
+  html[data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
+    .news-ticker { height: 21px; margin: 0 -18px 12px; font-size: 10.5px; }
+    .news-ticker .nt-item { min-height: 19px; gap: 5px; padding: 0 12px 0 18px; b { font-size: 7px; padding: 0 4px; } }
+    .hp-hero { margin: 5px -1px 16px; padding: 5px 7px 0; border-radius: 8px; }
+    .hp-trim { width: 20px; height: 20px; }
+    .hp-broadcast { padding: 1px 1px 5px; gap: 1px 6px; }
+    .hp-eyebrow { font-size: 7.5px; }
+    .hp-featured { padding: 1px 5px; font-size: 6.5px; gap: 3px; svg { width: 7px; height: 7px; } }
+    .hp-headline { font-size: 15.5px; }
+    /* 44px controls: the accessibility gate outranks the mockup's 22px bar. */
+    .hp-controls { gap: 0; height: 44px; padding: 0 4px 0 0; }
+    .hp-ctl { width: 36px; min-width: 44px; height: 44px; min-height: 44px; svg { width: 11px; height: 11px; } &::after { display: none; } }
+    .hp-scrub input[type="range"] { height: 12px; }
+    .hp-time { font-size: 7.5px; }
+    .hp-note { font-size: 6.5px; }
+    .hp-meta { padding: 6px 1px 7px; }
+    .hp-meta h2 { font-size: 10.5px !important; }
+    .hp-meta-row { margin-top: 6px; padding-top: 6px; }
+    .hp-next { position: relative; padding: 2px 9px; font-size: 7.5px; border-radius: 4px; small { font-size: 6.5px; } &::after { content: ""; position: absolute; inset: -12px 0; } }
+    .hp-full { font-size: 9.5px; }
+    .qd { gap: 5px; margin-bottom: 15px; }
+    .qd-title { font-size: 7px; }
+    .qd-chips { gap: 6px; margin: 0 -18px; padding: 1px 18px; }
+    .qd-chip { height: 13px; padding: 0 5px; gap: 3px; border-radius: 3px; font-size: 6.5px; }
+    .qd-icon, .qd-icon :is(svg, img) { width: 8px; height: 8px; }
+    .qd-dot { width: 5px; height: 5px; left: -3px; }
+    .hp-board-head h2 { font-size: 15px !important; }
+    .hp-board-head p { font-size: 7.5px !important; }
+    .hr-board .h3-section { gap: 8px; }
+    .hr-board .h3-chips { gap: 6px; margin-inline: -18px; padding-inline: 18px !important; }
+    .hr-board .h3-chips > button { height: 17px; min-height: 17px !important; padding-inline: 6px !important; font-size: 8.5px !important; border-radius: 3px !important; }
+    .hr-board .h3-chips > button::after { inset: -14px 0; }
+    .hr-board .h3-search { height: 22px; min-height: 22px !important; padding-inline: 7px !important; gap: 5px; overflow: hidden; svg { width: 10px; height: 10px; } }
+    /* 16px text, drawn at 60%: smaller text makes iPhone Safari zoom the page on focus. */
+    .hr-board .h3-search input {
+      width: 166% !important;
+      min-width: 166%;
+      height: 30px;
+      min-height: 30px !important;
+      font-size: 16px !important;
+      transform: scale(0.6);
+      transform-origin: left center;
+      margin-right: -66%;
+    }
+    .hr-board .h3-board { gap: 5px !important; }
+    .hp-game { min-height: 43px; padding: 4px 9px 4px 11px; gap: 8px; border-radius: 4px; }
+    .hp-game::before { top: 7px; bottom: 7px; }
+    .hp-badges { width: 28px; height: 32px; .vq-team-badge { width: 18px !important; height: 18px !important; } }
+    .hp-matchup { font-size: 11px !important; }
+    .hp-game-main small { font-size: 8px !important; }
+    .hp-price { min-width: 57px; padding: 2px 4px; b { font-size: 9.5px !important; } small { font-size: 5.5px !important; } }
+    .hp-state.muted { font-size: 6.5px !important; }
+    .hr-board .h3-more { font-size: 10px; }
+    .h3-foot { font-size: 9px; }
+  }
+}
+
+/* The clip's own frame draws gold side rules: zoom 4% so the player shows only the speakers. */
+html[data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-frame[data-crop] video {
+  left: -2%;
+  right: auto;
+  width: 104%;
+  margin-top: -10.2%;
+}
+html[data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-frame[data-crop] { aspect-ratio: 2.35; }
+
+/* Older Home rules set these with !important; the terminal sizes win here. */
+html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
+  .hr-board .h3-chips > button small { color: inherit !important; background: none !important; }
+  .hp-meta .hp-next { min-width: 0 !important; width: auto; }
+  .hp-meta .hp-next small { font-size: inherit !important; color: var(--qt-muted) !important; }
+}
+@media (max-width: 1099px) {
+  html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
+    .hp-meta .hp-next { display: grid; padding: 2px 9px !important; min-height: 0 !important; height: auto; font-size: 7.5px !important; line-height: 1.25 !important; }
+    .hp-meta .hp-next small { font-size: 6.5px !important; }
+    .hp-meta-row { min-height: 0; }
+  }
+}
+html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hr-board .h3-chips > button[aria-pressed="true"] small { color: var(--qt-gold) !important; }
+html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hr-board .h3-chips > button[aria-pressed="true"] { color: var(--qt-gold) !important; }
+html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-meta .hp-next { flex: none !important; width: auto !important; max-width: max-content; }
+html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-meta .hp-full { position: relative; min-height: 0 !important; padding: 0 !important; margin: 0 !important; &::after { content: ""; position: absolute; inset: -14px 0; } }
+@media (min-width: 1100px) {
+  /* The wire runs edge to edge right under the header; the right column is open, not a panel. */
+  html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
+    padding-top: 24px !important;
+    .news-ticker { margin: -54px -36px 2px !important; width: auto; }
+    .hr-board { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+    .hp-hero, .hr-board { margin-top: -18px !important; }
+  }
+}
+@media (min-width: 1100px) {
+  /* Mockup columns at 1440: a 785px broadcast, 30px gutter, 573px board. */
+  html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hr.hp.hp {
+    grid-template-columns: minmax(0, 785fr) minmax(380px, 573fr);
+    column-gap: 30px;
+  }
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .sdm-toggle { text-transform: uppercase; }
+}
+html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-controls .hp-ctl { background: none !important; border: 0 !important; box-shadow: none !important; }
+html[data-theme] body .topbar .sdm-toggle .sdm-short { text-transform: uppercase; }
+/* Desktop: the header spreads its items apart, so the live-feed pill drifted under the centered
+   tabs and the header search. Keep it beside the wordmark; hide it where the tabs need the room. */
+@media (min-width: 1100px) {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
+    justify-content: flex-start !important;
+    .top-actions { margin-left: auto !important; }
+    .vq-live-feed { margin-left: 22px; margin-right: 0; }
+  }
+}
+@media (min-width: 1100px) and (max-width: 1439px) {
+  html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .vq-live-feed { display: none; }
+}
+/* The pill steps down when the header is crowded (see LiveFeedPill): the time alone, then nothing. */
+html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-fit="1"] .vq-live-feed-label { display: none; }
+html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-fit="2"] { display: none; }
+
+/* Phone: the 20px Desk pill and 22px bell keep their mockup size on screen, but their boxes grow (Desk 24px,
+   bell 36px) with a transparent border: WCAG 2.5.8 target size, which the Zone smoke checks. */
+@media (max-width: 1099px) {
+  html[data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
+    .sdm-toggle {
+      height: 24px;
+      min-height: 24px !important;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+      box-shadow: inset 0 0 0 1px rgb(229 184 92 / 55%), 0 0 10px rgb(229 184 92 / 22%), inset 0 0 8px rgb(229 184 92 / 10%);
+      margin-right: 7px;
+    }
+    .top-actions .update-bell.update-bell {
+      width: 36px !important;
+      height: 36px !important;
+      min-width: 36px !important;
+      margin-inline: -7px !important;
+      border: 7px solid transparent !important;
+      background-clip: padding-box !important;
+    }
+  }
+}
+
+/* Desktop header search: the global field chrome (border, fill, padding) drew a second box inside
+   the search pill on Home and The Zone. Only the pill's own outline shows. */
+@media (min-width: 1100px) {
+  html[data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .vq-home-search input[type="search"] {
+    height: 30px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+  }
+}

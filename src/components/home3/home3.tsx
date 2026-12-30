@@ -25,6 +25,7 @@ import SportLogo from "@/components/sport/sport-logo";
 import { useBoardPrices, type Price } from "./board-prices";
 import { homeMoneylines } from "@/lib/sport-page";
 import { useTonightSchedules } from "@/lib/use-tonight-schedules";
+import { divisionOneMatchup } from "@/lib/ncaab-division-one";
 import { startLabel, statusLabel } from "@/lib/vq-tonight";
 import { isLiveSport, type LiveGame, type LiveSport } from "@/lib/live-scores";
 import { loadSlate, type Slate } from "@/lib/nba-tonight";
@@ -43,6 +44,7 @@ import {
   tickerItems,
   topGaps,
   boardPreview,
+  boardScore, boardStatus, livePeriod, boardPregame, boardPriceCurrent, boardPriceLastSeen,
   type BoardRow,
 } from "@/lib/home3";
 import SectionBoundary from "@/components/section-boundary";
@@ -60,6 +62,9 @@ import { matchProps, matchState } from "@/lib/soccer-desk";
 import { soccerCards } from "@/lib/soccer-player-cards";
 import { sized } from "@/lib/home-headlines";
 import PodcastHero, { type PodcastClip } from "./podcast-hero";
+import NewsTicker from "./news-ticker";
+import { HeaderSearch, LiveFeedPill, QuantumDesks } from "./quantum-desks";
+import "./home-terminal.css";
 import TeamBadge, { badgeText as badgeTextFor } from "@/components/team-badge";
 import "./home3.css";
 import "./home-redesign.css";
@@ -917,8 +922,7 @@ function StreakRail({
 }
 
 function score(g: BoardRow, side: "away" | "home") {
-  const s = g.live?.[side]?.score;
-  return g.phase === "upcoming" || g.phase === "off" || s == null ? null : s;
+  return boardScore(g, side);
 }
 
 /** Live and next games as a swipe row of glass cards. */
@@ -944,7 +948,7 @@ function Ticker({ rows }: { rows: BoardRow[] }) {
               </span>
               {g.phase === "live" ? (
                 <span className="h3-live">
-                  <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                  <i aria-hidden="true" /> {boardStatus(g, Date.now())}
                 </span>
               ) : (
                 <span>{boardStart(g)}</span>
@@ -1041,7 +1045,7 @@ function ToolRail() {
 
 /**
  * One game on the podcast-first board: original badges, the matchup, its time and league, and on
- * the right a real current price for members, else an honest blank (live and final read on the left).
+ * the right a retained source-observed price for members, else neutral unverified state (live and final read on the left).
  * No EV or win chance is shown: none is verified for a whole game yet.
  */
 function PodcastFirstRow({
@@ -1055,25 +1059,20 @@ function PodcastFirstRow({
 }) {
   const a = score(g, "away"),
     h = score(g, "home");
-  const priced =
-    price != null &&
-    g.phase === "upcoming" &&
-    !g.tbd &&
-    Date.parse(g.start) > Date.now() &&
-    !statusLabel(g.status);
-  const when =
-    g.phase === "final"
-      ? "Final"
-      : g.phase === "off"
-        ? statusLabel(g.status)
-        : g.phase === "live"
-          ? null
-          : startLabel(g);
+  const pregame = boardPregame(g, Date.now());
+  const priced = member && price != null && boardPriceCurrent(g, price, Date.now());
+  const when = boardStatus(g, Date.now());
+  const period = livePeriod(g);
   return (
-    <Link href={g.href} className={`hp-game ${g.phase}`}>
+    // Mike, Dec 29: a game opens its sport's desk; the member picks the game from there.
+    <Link href={SPORTS[g.sport].home} className={`hp-game ${g.phase}`} aria-label={`${g.away} vs ${g.home} · open the ${SPORTS[g.sport].label} desk`}>
       {/* One emblem per row, as in the owner's mockup: the team the shown price is for. */}
       <span className="hp-badges">
-        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={32} />
+        <svg className="hp-hex" viewBox="0 0 48 52" aria-hidden="true">
+          <path d="M24 1.5 45.5 13.75v24.5L24 50.5 2.5 38.25v-24.5Z" />
+          <path d="M24 5.5 42 15.75v20.5L24 46.5 6 36.25v-20.5Z" />
+        </svg>
+        <TeamBadge name={g.away} abbr={g.awayAbbr} sport={g.sport} espnId={g.awayId} size={28} />
       </span>
       <span className="hp-game-main">
         <b className="hp-matchup">
@@ -1091,7 +1090,7 @@ function PodcastFirstRow({
         <small>
           {g.phase === "live" ? (
             <span className="h3-live">
-              <i aria-hidden="true" /> {g.live?.detail || "Live"}
+              <i aria-hidden="true" /> {boardStatus(g, Date.now())}
             </span>
           ) : (
             when
@@ -1100,31 +1099,42 @@ function PodcastFirstRow({
         </small>
       </span>
       <span className="hp-side">
-        {priced ? (
+        {g.phase === "live" ? (
+          // Mike, Dec 29: in-progress rows carry a compact LIVE pill on the right, balancing the
+          // price pills on upcoming rows.
+          <span className="hp-live-pill">
+            <i aria-hidden="true" />
+            LIVE{period ? ` · ${period}` : ""}
+          </span>
+        ) : priced ? (
           <span
             className="hp-price"
-            title={`FanDuel · ${g.away} moneyline · ${etClock(price.observed)} ET · Implied probability without vig`}
+            title={`FanDuel · ${g.away} moneyline · Last seen ${lineSeen(price.observed)} · ${Math.round(price.probability * 100)}% implied probability without vig · not a live offer`}
           >
             <b>
               {g.awayAbbr || badgeTextFor(g.away)} {odds(price.price)}
             </b>
-            <small>FD · {Math.round(price.probability * 100)}% implied</small>
+            <small>{boardPriceLastSeen(price.observed, Date.now())}</small>
+            <small>{Math.round(price.probability * 100)}% implied</small>
           </span>
-        ) : member && g.phase === "upcoming" ? (
-          <span className="hp-state muted">No price yet</span>
+        ) : member && pregame ? (
+          <span className="hp-state muted">Price unverified</span>
         ) : null}
       </span>
     </Link>
   );
 }
 
+/** Desktop header search (Mike, Dec 30 mockup): the same board filter, with Cmd/Ctrl+K to focus. */
 function Board({
+  member = false,
   prices,
   rows,
   loading,
   failed,
   podcastFirst,
 }: {
+  member?: boolean;
   prices?: Map<string, Price>;
   rows: BoardRow[];
   loading: string[];
@@ -1140,7 +1150,7 @@ function Board({
   const shown = rows.filter(
     (g) =>
       (sport === "all" || g.sport === sport) &&
-      (!q || `${g.away} ${g.home}`.toLowerCase().includes(q)),
+      (!q || `${g.away} ${g.home} ${g.awayAbbr ?? ""} ${g.homeAbbr ?? ""} ${SPORTS[g.sport].label}`.toLowerCase().includes(q)),
   );
   const visible = boardPreview(shown, all);
   const collapsed = boardPreview(shown, false);
@@ -1156,12 +1166,12 @@ function Board({
           <h2 id="h3-board-title">Tonight&rsquo;s Board</h2>
           <p>
             {podcastFirst.dayLabel} · {total.games}{" "}
-            {total.games === 1 ? "game" : "games"}
+            {total.games === 1 ? "game" : "games total"}
             {total.live > 0 && (
               <>
                 {" · "}
                 <span className="hp-live-count">
-                  {total.live} LIVE NOW
+                  {total.live} LIVE
                 </span>
               </>
             )}
@@ -1204,7 +1214,7 @@ function Board({
               setAll(false);
             }}
           >
-            <SportIcon sport={s === "ncaab" ? "nba" : s} /> {SPORTS[s].label}{" "}
+            {podcastFirst ? null : <SportIcon sport={s === "ncaab" ? "nba" : s} />} {SPORTS[s].label}{" "}
             <small>{counts[s] || 0}</small>
           </button>
         ))}
@@ -1215,10 +1225,11 @@ function Board({
         <input
           type="search"
           value={query}
-          placeholder="Find a team"
+          placeholder={podcastFirst ? "Search teams, leagues…" : "Find a team"}
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
+      {podcastFirst && <HeaderSearch query={query} onQuery={setQuery} />}
       {loading.length > 0 && (
         <p className="h3-quiet" role="status">
           Loading {loading.join(", ")}…
@@ -1280,14 +1291,14 @@ function Board({
                   <small>
                     {g.phase === "live" ? (
                       <span className="h3-live">
-                        <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                        <i aria-hidden="true" /> {boardStatus(g, Date.now())}
                       </span>
                     ) : g.phase === "final" ? (
                       "Final"
                     ) : g.phase === "off" ? (
                       statusLabel(g.status)
                     ) : (
-                      startLabel(g)
+                      boardStatus(g, Date.now())
                     )}{" "}
                     · {SPORTS[g.sport].label}
                   </small>
@@ -1295,32 +1306,31 @@ function Board({
                 <span className="h3-when">
                   {g.phase === "live" ? (
                     <span className="h3-live">
-                      <i aria-hidden="true" /> {g.live?.detail || "Live"}
+                      <i aria-hidden="true" /> {boardStatus(g, Date.now())}
                     </span>
                   ) : g.phase === "final" ? (
                     "Final"
                   ) : g.phase === "off" ? (
                     <span className="h3-off">{statusLabel(g.status)}</span>
                   ) : (
-                    startLabel(g)
+                    boardStatus(g, Date.now())
                   )}
                   <small>{SPORTS[g.sport].label}</small>
                 </span>
-                {price != null &&
-                  g.phase === "upcoming" &&
-                  !g.tbd &&
-                  Date.parse(g.start) > Date.now() &&
-                  !statusLabel(g.status) && (
+                {member && price != null && boardPriceCurrent(g, price, Date.now()) ? (
                     <span
                       className="hr-price"
-                      title={`FanDuel · ${g.away} moneyline · ${etClock(price.observed)} ET · Implied probability without vig`}
+                      title={`FanDuel · ${g.away} moneyline · Last seen ${lineSeen(price.observed)} · ${Math.round(price.probability * 100)}% implied probability without vig · not a live offer`}
                     >
                       {g.awayAbbr || "Away"} {odds(price.price)}
                       <small>
-                        FD implied {Math.round(price.probability * 100)}%
+                        {boardPriceLastSeen(price.observed, Date.now())}
                       </small>
+                      <small>{Math.round(price.probability * 100)}% implied</small>
                     </span>
-                  )}
+                  ) : member && boardPregame(g, Date.now()) ? (
+                    <span className="hr-price-unverified">Price unverified</span>
+                  ) : null}
               </Link>
             </li>
           );
@@ -1335,7 +1345,7 @@ function Board({
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
-          {all ? "Show fewer" : `Show all ${shown.length} games`}
+          {all ? "Show fewer" : podcastFirst ? <>View all {shown.length} games <span aria-hidden="true">→</span></> : `Show all ${shown.length} games`}
         </button>
       )}
     </section>
@@ -1829,9 +1839,13 @@ export function Home3View({
     return (
       <div className="h3-layout hp-layout">
         <div className="home3 hr hp">
+          <NewsTicker />
           <PodcastHero clip={clip} clips={clips} />
           <div className="hr-board">
+            <LiveFeedPill readAt={Object.values(scoreTimes).length ? Math.max(...Object.values(scoreTimes)) : null} />
+            <QuantumDesks rows={rows} />
             <Board
+              member={edges.member}
               prices={prices}
               rows={rows}
               loading={loading}
@@ -1883,7 +1897,7 @@ export function Home3View({
             {dealerSection}
           </div>
           <div className="h3-workspace-board">
-            <Board rows={rows} loading={loading} failed={failed} />
+            <Board member={edges.member} rows={rows} loading={loading} failed={failed} />
           </div>
         </div>
         {burgundyPreview && <Ticker rows={rows} />}
@@ -1921,9 +1935,15 @@ export default function Home3({
   const {
     now,
     day,
-    rows: tonight,
+    rows: allTonight,
     loads,
   } = useTonightSchedules(nfl.games, nfl.failed, true, burgundyPreview);
+  // Mike, Dec 29: a college game against a non-Division I school (sportsbooks don't list them)
+  // stays on the NCAAB desk but is left off Tonight's Board.
+  const tonight = useMemo(
+    () => allTonight.filter((g) => g.sport !== "ncaab" || divisionOneMatchup(g.awayId, g.homeId)),
+    [allTonight],
+  );
   const { live, retrievedAt } = useLiveScores();
   const edges = useEdges();
   const name = useName();
@@ -1931,29 +1951,32 @@ export default function Home3({
     tonight,
     !!burgundyPreview && edges.member,
   );
-  // Only paired, current sportsbook prices qualify.
-  // An implied probability alone cannot establish a model edge.
+  // Only a paired FanDuel snapshot qualifies. Mike, Dec 29: the latest price holds until tip-off and
+  // changes when the line moves; it never blanks out because a refresh is late.
   const prices = useMemo(() => {
     if (!edges.member) return new Map<string, Price>();
     const result = new Map(facesByGame);
     for (const sport of ["nhl", "ncaab"] as const) {
       const load = loads[sport];
-      if (load.state !== "ok" || load.stale || !load.moneylines) continue;
+      if (load.state !== "ok" || !load.moneylines) continue;
       const { faces, quoteTimes } = homeMoneylines(
         load.moneylines,
         Math.max(edges.now, Date.now()),
+        new Map(load.games.map(g => [g.id, { away: g.awayName || g.away, home: g.homeName || g.home }])),
       );
+      const starts = new Map(load.games.map((g) => [g.id, Date.parse(g.start)]));
       for (const [id, face] of Object.entries(faces)) {
-        if (quoteTimes[id]?.stale === false)
+        if (quoteTimes[id] && Number.isFinite(starts.get(id)))
           result.set(`${sport}:${id}`, {
             ...face.away,
             observed: Date.parse(quoteTimes[id].observedAt),
+            expiresAt: starts.get(id)!,
           });
       }
     }
     return result;
   }, [loads, edges.member, edges.now, facesByGame]);
-  const rows = useMemo(() => board(tonight, live), [tonight, live]);
+  const rows = useMemo(() => board(tonight, live, { now: Date.now(), retrievedAt }), [tonight, live, retrievedAt, edges.now]);
   const clientSports = ["nba", "nhl", "ncaab"] as const;
   return (
     <Home3View

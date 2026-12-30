@@ -43,3 +43,24 @@ Mike assigned Codex the reported contract refresh. The protected merge commit re
 Regular-season totals use the individual NFL log links on the cards. Week 15 gamebooks cover [Wilson](https://static.www.nfl.com/image/upload/v1797728427/gamecenter/ac414151-4feb-11f1-abca-2c54536568a9.pdf), [Likely](https://static.www.nfl.com/image/upload/v1797800871/gamecenter/ac6051b9-4feb-11f1-abca-2c54536568a9.pdf), [Watson](https://static.www.nfl.com/image/upload/v1797800031/gamecenter/ac604a6e-4feb-11f1-abca-2c54536568a9.pdf), [Olave](https://static.www.nfl.com/image/upload/v1797841524/gamecenter/ac60584b-4feb-11f1-abca-2c54536568a9.pdf), [Martin](https://static.www.nfl.com/image/upload/v1797801471/gamecenter/ac605b63-4feb-11f1-abca-2c54536568a9.pdf), [Allgeier](https://static.www.nfl.com/image/upload/v1797812274/gamecenter/ac60617b-4feb-11f1-abca-2c54536568a9.pdf), [Flournoy](https://static.www.nfl.com/image/upload/v1797841524/gamecenter/ac7f5336-4feb-11f1-abca-2c54536568a9.pdf), [Hockenson](https://static.www.nfl.com/image/upload/v1797826919/gamecenter/ac7f6703-4feb-11f1-abca-2c54536568a9.pdf), [Henry](https://static.www.nfl.com/image/upload/v1797914128/gamecenter/ac7f6aff-4feb-11f1-abca-2c54536568a9.pdf).
 
 The 15 open thresholds include 14 live baselines and a dated Martin snapshot (NFL slug jake-martin, no verified live binding). Freeze five Week 15 crossings. Collapse repeated Hockenson tiers. Exclude combined touchdown and playing-time measures. Keep Dallas playoff eligibility separate from its stat thresholds, and distinguish Arizona's playoff uplift from its base yardage tier. No payout determination.
+
+## Week 17 NFL Desk • December 30, 2026
+
+Mike assigned Codex the NFL-only weekly refresh. The merge commit binds the release. At 12:02:33 UTC on Dec 30 the [Action Network Dec 29 report](https://www.actionnetwork.com/nfl/2026-nfl-contract-incentives-milestones-tracker-player-props-odds) and its [Week 17 terms](https://images.actionnetwork.com/blog/2026/12/nfl_incentives_records_wk17.html?v=a1) had been reviewed alongside the individual NFL season logs linked from each card. The 2026 season continues across New Year. All 16 [scheduled matchups](https://www.nfl.com/schedules/2026/REG17/) from Dec 31 through Jan 4 were matched to stored IDs, slugs, teams and kickoff times. The batch expires Jan 6, 2027 at 7 a.m. ET. No Week 16 record milestones renewed.
+
+All 28 previous contract rows reconciled. Nine new crossings plus five previous ones stay dated with current Week 16 season totals and no further credit. Five next tiers join 12 remaining open targets. Of these, 16 have roster IDs. Tennessee's Jacob Martin (listed as Jake) recorded no additional sacks. His 9.5 is a Dec 27 snapshot without a verified live ID. Collapse duplicate Minnesota tiers. [NFL playoff eliminations](https://www.nfl.com/standings/playoff-picture) exclude both Dallas alternatives (Flournoy finished Week 16 at 48 catches and 542 yards), Arizona's uplift and Indianapolis's extra tier. Base yardage terms still apply. No payment determination.
+
+Week 16 official gamebooks by matchup
+
+- [New England Patriots New York Jets 12/27](https://static.www.nfl.com/image/upload/v1798405451/gamecenter/ac9e4134-4feb-11f1-abca-2c54536568a9.pdf)
+- [Green Bay Packers Chicago Bears 12/25](https://static.www.nfl.com/image/upload/v1798284323/gamecenter/ac7f71a4-4feb-11f1-abca-2c54536568a9.pdf)
+- [New York Giants Detroit Lions 12/28](https://static.www.nfl.com/image/upload/v1798518528/gamecenter/ac9e4d51-4feb-11f1-abca-2c54536568a9.pdf)
+- [Jacksonville Jaguars Dallas Cowboys 12/27](https://static.www.nfl.com/image/upload/v1798457124/gamecenter/ac9e4a3a-4feb-11f1-abca-2c54536568a9.pdf)
+- [Tennessee Titans Las Vegas Raiders 12/27](https://static.www.nfl.com/image/upload/v1798446328/gamecenter/ac9e442c-4feb-11f1-abca-2c54536568a9.pdf)
+- [Washington Commanders Minnesota Vikings 12/26](https://static.www.nfl.com/image/upload/v1798344651/gamecenter/ac9e2a00-4feb-11f1-abca-2c54536568a9.pdf)
+- [Arizona Cardinals New Orleans Saints 12/27](https://static.www.nfl.com/image/upload/v1798406351/gamecenter/ac9e3e14-4feb-11f1-abca-2c54536568a9.pdf)
+- [Los Angeles Rams Seattle Seahawks 12/25](https://static.www.nfl.com/image/upload/v1798273524/gamecenter/ac7f77ed-4feb-11f1-abca-2c54536568a9.pdf)
+- [San Francisco 49ers Kansas City Chiefs 12/27](https://static.www.nfl.com/image/upload/v1798421124/gamecenter/ac9e473f-4feb-11f1-abca-2c54536568a9.pdf)
+- [Cincinnati Bengals Indianapolis Colts 12/26](https://static.www.nfl.com/image/upload/v1798359923/gamecenter/ac7f7ddf-4feb-11f1-abca-2c54536568a9.pdf)
+- [Buffalo Bills Denver Broncos 12/25](https://static.www.nfl.com/image/upload/v1798246518/gamecenter/ac7f74ca-4feb-11f1-abca-2c54536568a9.pdf)
+- [Carolina Panthers Pittsburgh Steelers 12/27](https://static.www.nfl.com/image/upload/v1798406351/gamecenter/ac9e330f-4feb-11f1-abca-2c54536568a9.pdf)
