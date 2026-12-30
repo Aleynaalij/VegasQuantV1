@@ -42,7 +42,7 @@ async function desk(name, bouts, check, fixedTime, calendar = []) {
 await desk("stale", [bout("101", 5 * H, -3 * H), bout("102", 30 * H, -3 * H)], async (page) => {
   await page.locator('[data-boxing-state="stale"]').waitFor({ timeout: 15000 });
   assert.match(await page.locator('[data-boxing-state="stale"]').innerText(), /Schedule last checked .* ET/);
-  await page.getByText("Fixture Away 101", { exact: false }).first().waitFor();
+  await page.getByText("Fixture Away 101", { exact: false }).filter({ visible: true }).first().waitFor();
 });
 await desk("stale live flag", [{ ...bout("103", -4 * H, -3 * H), live: true }], async (page) => {
   await page.locator('[data-boxing-state="stale"]').waitFor();
@@ -74,33 +74,35 @@ await desk("Dubai replacement and bout classes", [
   dubai("880004", "Craig Morgan", "Jahmal Harvey"),
   dubai("880005", "Mikaela Mayer", "Chantelle Cameron"),
 ], async (page) => {
-  await page.getByRole("tab", { name: /Schedule/ }).waitFor({ timeout: 15000 });
-  await page.getByRole("tab", { name: /Schedule/ }).click();
-  // DeskTabs retains previously visited panels in the DOM with the hidden attribute.
-  // Verify both views, but count only the active schedule (not its hidden duplicates).
-  const schedule = page.locator("#desk-panel-boxing-schedule");
-  await schedule.waitFor({ state: "visible" });
-  const cards = schedule.locator("li.ufc-bout");
-  assert.equal(await cards.count(), 4);
-  assert.doesNotMatch(await schedule.innerText(), /Seun Salami/);
-  const night = page.locator("#desk-panel-boxing-tonight");
-  if (await night.count()) {
-    assert.doesNotMatch(await night.textContent(), /Seun Salami/);
-    assert.match(await night.textContent(), /Sergio Sarabia/);
-  }
+  // Mike, Dec 30: no tabs; a bout strip picks the featured fight and the rest of the card
+  // follows as Schedule & odds rows. Four verified bouts, never the replaced identity.
+  const board = page.locator(".bx");
+  await board.waitFor({ timeout: 15000 });
+  const strip = board.locator(".bx-strip button.bx-bout");
+  assert.equal(await strip.count(), 4);
+  assert.doesNotMatch(await board.innerText(), /Seun Salami/);
+  assert.match(await strip.allInnerTexts().then((t) => t.join(" ")), /Sarabia/);
+  const featured = board.locator(".bx-feature");
+  const cards = board.locator(".bx-slate li.ufc-bout");
+  assert.equal(await cards.count(), 3, "every verified bout but the featured one is a schedule row");
   const held = cards.filter({ hasText: "Sergio Sarabia" });
   assert.match(await held.innerText(), /Prices unavailable/);
   await held.locator("button.ufc-bout-head").click();
   assert.match(await held.innerText(), /Prices unavailable while we verify the matchup/);
+  await strip.filter({ hasText: "Sarabia" }).click();
+  assert.match(await featured.innerText(), /Sergio Sarabia/);
+  assert.match(await featured.innerText(), /Prices unavailable while we verify the matchup/);
   for (const [name, division] of [
     ["Yokasta Valle", "Minimumweight"],
     ["Craig Morgan", "Lightweight"],
     ["Mikaela Mayer", "Super welterweight"],
   ]) {
-    const card = cards.filter({ hasText: name });
-    assert.match(await card.innerText(), new RegExp(division));
-    await card.locator("button.ufc-bout-head").click();
-    assert.match(await card.getByRole("link", { name: "Bout division: promoter source" }).getAttribute("href"), /^https:\/\/www\.mostvaluablepromotions\.com\//);
+    await strip.filter({ hasText: name.split(" ").at(-1) }).click();
+    assert.match(await featured.innerText(), new RegExp(name));
+    assert.match(await featured.innerText(), new RegExp(division, "i"));
+    assert.match(await featured.getByRole("link", { name: "Promoter source" }).getAttribute("href"), /^https:\/\/www\.mostvaluablepromotions\.com\//);
+    const row = cards.filter({ hasText: "Sergio Sarabia" });
+    assert.equal(await row.count(), 1, "the held bout stays a schedule row while another is featured");
   }
 }, dubaiTime);
 
