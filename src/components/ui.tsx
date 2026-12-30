@@ -210,7 +210,7 @@ export function Shell({
             <span className="mobile-brand-name">
               VEGAS QUANT
               {/* The owner's mockups put a place line under the wordmark (burgundy only). */}
-              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : deskName ? <small className="mobile-brand-sub">{deskName}</small> : null}
+              {active === "community" ? <small className="mobile-brand-sub">The Zone</small> : deskName ? <small className="mobile-brand-sub">{deskKey === "ufc" ? "UFC Desk · Octagon Quant" : deskName}</small> : null}
             </span>
           </Link>
           <div className="breadcrumb">
