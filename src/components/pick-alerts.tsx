@@ -9,7 +9,7 @@ import {
   supportsPush,
   testDevice,
 } from "@/lib/push-client";
-export default function PickAlerts() {
+export default function PickAlerts({ compact = false }: { compact?: boolean } = {}) {
   const [supported, setSupported] = useState(false),
     [wanted, setWanted] = useState(true),
     [enabled, setEnabled] = useState(false),
@@ -117,6 +117,43 @@ export default function PickAlerts() {
       setBusy(false);
     }
   }
+  if (compact)
+    return (
+      <div className="acct-alerts">
+        {supported ? (
+          <label className="alert-preference">
+            <span>
+              {!wanted
+                ? "Off"
+                : enabled
+                  ? "On"
+                  : permission === "denied"
+                    ? "On · blocked by your browser"
+                    : "On · allow notifications to finish"}
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Notifications on this device"
+              checked={wanted}
+              disabled={busy}
+              onChange={(e) => void change(e.target.checked)}
+            />
+          </label>
+        ) : (
+          <p className="muted">Add Vegas Quant to your Home Screen and open it there to get notifications.</p>
+        )}
+        {supported && wanted && !enabled && permission !== "denied" && (
+          <button className="primary" disabled={busy} onClick={() => void allow()}>
+            {busy ? "Connecting…" : "Allow notifications"}
+          </button>
+        )}
+        {supported && wanted && permission === "denied" && (
+          <p className="muted">Allow notifications for vegasquant.app in your browser’s site settings, then come back.</p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+      </div>
+    );
   return (
     <div className="notebook">
       <h3>Publication & research alerts</h3>

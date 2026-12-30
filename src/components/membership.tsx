@@ -1,7 +1,6 @@
 "use client";
 import { combinedViewer } from "@/lib/viewer-auth";
 import { CombinedAccountContent } from "./combined-viewer";
-import FollowTopics from "./follow-topics";
 import AdminMembers from "./admin-members";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -18,12 +17,11 @@ import {
 import { noAccess, type Access } from "@/lib/membership";
 import { Shell, Panel } from "./ui";
 import FriendPass from "./friend-pass";
-import CommunitySettings from "./community-settings";
-import PickAlerts from "./pick-alerts";
 import AccountDeletion from "./account-deletion";
 import AgeVerificationPanel from "./age-verification-panel";
 import type { AgeStatus } from "@/lib/age-verification";
 import BillingAccount from "./billing-account";
+import AccountTable from "./account-table";
 import type { Session } from "@supabase/supabase-js";
 type Quote = {
   plan: "full" | "monthly";
@@ -364,7 +362,10 @@ function OrdinaryMembership() {
   const supportLink = (
     <p className="muted">
       For account access, billing or refund questions,{" "}
-      <Link className="text-link" href="/support">contact support</Link>.
+      <Link className="text-link" href="/support">
+        contact support
+      </Link>
+      .
     </p>
   );
   if (session && !age)
@@ -438,392 +439,93 @@ function OrdinaryMembership() {
         <AccountDeletion uid={session.user.id} />
       </Shell>
     );
-  return (
-    <Shell active="account">
-      <div className="heading">
-        <div>
-          <div className="eyebrow">VEGAS QUANT ACCOUNT</div>
-          <h1>{session ? "Your account." : "Join the desk."}</h1>
-          <p>
-            {session
-              ? "Private to you: membership, billing, alerts and the public profile members see."
-              : "Create your profile. Explore the research. Follow at your pace."}
-          </p>
-          <button
-            type="button"
-            className="vq-welcome-about"
-            onClick={() => window.dispatchEvent(new Event("vq:welcome"))}
-          >
-            What is Vegas Quant?
-          </button>
-        </div>
-      </div>
-      {session && (
-        <nav className="account-wayfinding" aria-label="Account sections">
-          <Link href="#community-settings">
-            Public profile<small>What members see</small>
-          </Link>
-          <Link href="#access-settings">
-            Access<small>Trial & membership</small>
-          </Link>
-          <Link href="#notification-settings">
-            Alerts<small>Update preferences</small>
-          </Link>
-          {/* Lays left the bottom tabs (Mike, Dec 28); saved and tailed slips stay one tap away here. */}
-          <Link href="/parlays">
-            Your lays<small>Saved, built &amp; tailed</small>
-          </Link>
-        </nav>
-      )}
-      {notice && (
-        <p className="member-notice" role="status">
-          {notice}
+  const adminSecurity = access.admin_account && !access.admin && (
+    <Panel title="Admin security · Two-step verification">
+      <div className="notebook">
+        <p>
+          Your admin account is recognized. Two-step verification protects your
+          research and publishing tools. Complete it below to open the board.
         </p>
-      )}
-      {supportLink}
-      {access.admin && <AdminMembers />}
-      {session ? (
-        <Panel
-          id="access-settings"
-          title="Your account"
-          className="access-settings"
-        >
-          <div className="notebook">
-            <p>{session.user.email}</p>
-            {accessError ? (
-              <p role="alert">
-                We couldn&rsquo;t check your membership right now. Your access
-                hasn&rsquo;t changed.{" "}
-                <button className="text-link" onClick={() => void refresh()}>
-                  Retry
-                </button>
-              </p>
-            ) : (
-              <p>
-                {access.admin_account
-                  ? access.admin
-                    ? "Administrator · Full access"
-                    : "Administrator · Complete verification to open your board. No paid pass needed."
-                  : access.allowed
-                    ? access.complimentary_premium
-                      ? "Complimentary Premium active · Existing member"
-                      : access.trial_active
-                        ? "Premium research active · 14-day signup trial included"
-                        : "Premium research active"
-                    : "Free Community · Published picks and personal tracking included"}
-                {access.expires_at
-                  ? ` · Expires ${new Date(access.expires_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET`
-                  : ""}
-              </p>
-            )}
-            {access.admin && (
-              <nav className="account-tools">
-                <Link href="/admin">Publishing desk →</Link>
-                <Link href="/admin/accounts">Accounts & tail activity →</Link>
-                <Link href="/admin/intelligence">
-                  Private Data Intelligence →
-                </Link>
-              </nav>
-            )}
-            <Link className="primary" href="/">
-              Open the sports desk →
-            </Link>{" "}
-            <button
-              className="research-more"
-              onClick={() => void supabase.auth.signOut()}
-            >
-              Sign out
-            </button>
-          </div>
-        </Panel>
-      ) : (
-        <Panel title={signup ? "Create your account" : "Sign in"}>
-          <form className="member-form" onSubmit={auth}>
+        {!factor && (
+          <button className="primary" disabled={busy} onClick={prepareMfa}>
+            Continue with authenticator
+          </button>
+        )}
+        {setupKey && (
+          <div className="mfa-setup">
+            <h3>Setting up on this phone?</h3>
+            <p>
+              Copy the setup key. In your authenticator app, add an account
+              using a setup key (manual entry), choose Time-based, and name it
+              Vegas Quant. Return here and enter its six-digit code.
+            </p>
             <label>
-              Email
-              <input name="email" type="email" autoComplete="email" required />
-              {signup && (
-                <small>
-                  We’ll email you a confirmation link. It can land in spam or
-                  junk, so check there if you don’t see it within a few minutes.
-                </small>
-              )}
-            </label>
-            <label>
-              Password
+              Setup key
               <input
-                name="password"
-                type="password"
-                minLength={8}
-                autoComplete={signup ? "new-password" : "current-password"}
+                aria-label="Authenticator setup key"
+                readOnly
+                value={setupKey}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+            <button
+              type="button"
+              className="primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(setupKey);
+                  setNotice(
+                    "Setup key copied. Add it in your authenticator app, then return here.",
+                  );
+                } catch {
+                  setNotice(
+                    "Press and hold the setup key to copy it manually.",
+                  );
+                }
+              }}
+            >
+              Copy setup key
+            </button>
+            <p className="muted">
+              Keep this key private. It is shown only during setup.
+            </p>
+          </div>
+        )}
+        {qr && (
+          <details className="mfa-alternative">
+            <summary>Using another device? Show QR code</summary>
+            <img
+              className="mfa-qr"
+              src={qr}
+              alt="Scan with your authenticator app"
+            />
+          </details>
+        )}
+        {factor && (
+          <form className="member-form" onSubmit={verifyMfa}>
+            <label>
+              Authenticator code
+              <input
+                name="code"
+                aria-label="Authenticator code"
+                maxLength={6}
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                autoComplete="one-time-code"
                 required
               />
             </label>
-            {signup && (
-              <label>
-                Friends promo code (optional)
-                <input
-                  name="friends_code"
-                  maxLength={100}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                />
-                <small>
-                  Confirm your email, then activate your code after signing in.
-                  A place is used only after successful redemption.
-                </small>
-              </label>
-            )}
-            {signup ? (
-              <label className="vq-legal-consent">
-                <input type="checkbox" name="legal_consent" required />
-                <span>
-                  I am 21 or older and agree to the{" "}
-                  <Link href="/terms" target="_blank">
-                    Terms of Use
-                  </Link>
-                  . I have read the{" "}
-                  <Link href="/privacy" target="_blank">
-                    Privacy Notice
-                  </Link>{" "}
-                  and understand that selections can lose. This is a
-                  self-declaration. Independent ID-and-selfie age verification
-                  is being introduced for new and existing accounts; this
-                  checkbox does not complete it.
-                </span>
-              </label>
-            ) : null}
             <button className="primary" disabled={busy}>
-              {signup ? "Register" : "Sign in"}
+              Verify & open board
             </button>
-            <button
-              type="button"
-              className="research-more"
-              onClick={() => setSignup(!signup)}
-            >
-              {signup
-                ? "Already registered? Sign in"
-                : "New here? Create an account"}
-            </button>
-            {pendingEmail && (
-              <button
-                type="button"
-                className="research-more"
-                disabled={busy || resendWait > 0}
-                onClick={() => void resendConfirmation()}
-              >
-                {resendWait > 0
-                  ? `Resend confirmation email (${resendWait}s)`
-                  : "Resend confirmation email"}
-              </button>
-            )}
-            {!signup && (
-              <button
-                type="button"
-                className="text-link"
-                disabled={busy}
-                onClick={(e) => {
-                  const form = e.currentTarget.closest("form");
-                  if (form) void recover(form);
-                }}
-              >
-                Forgot password?
-              </button>
-            )}
           </form>
-        </Panel>
-      )}
-      {session && (
-        <AgeVerificationPanel
-          key={`age-${session.user.id}`}
-          uid={session.user.id}
-        />
-      )}
-      {session && (
-        <Panel title="Settings · Community profile">
-          <CommunitySettings
-            key={`profile-${session.user.id}`}
-            uid={session.user.id}
-          />
-        </Panel>
-      )}
-      {session && (
-        <Panel
-          id="notification-settings"
-          title="App notifications"
-          className="notification-settings"
-        >
-          <PickAlerts />
-          <FollowTopics />
-          <Link className="text-link" href="/saved">
-            Your saved legs →
-          </Link>
-          <button
-            className="text-link"
-            onClick={() => window.dispatchEvent(new Event("vq:phone-settings"))}
-          >
-            Mobile number &amp; future text alerts →
-          </button>
-        </Panel>
-      )}
-      {session && !access.allowed && !access.admin_account && <FriendPass />}
-      {access.admin_account && !access.admin && (
-        <Panel title="Admin security · Two-step verification">
-          <div className="notebook">
-            <p>
-              Your admin account is recognized. Two-step verification protects
-              your research and publishing tools. Complete it below to open the
-              board.
-            </p>
-            {!factor && (
-              <button className="primary" disabled={busy} onClick={prepareMfa}>
-                Continue with authenticator
-              </button>
-            )}
-            {setupKey && (
-              <div className="mfa-setup">
-                <h3>Setting up on this phone?</h3>
-                <p>
-                  Copy the setup key. In your authenticator app, add an account
-                  using a setup key (manual entry), choose Time-based, and name
-                  it Vegas Quant. Return here and enter its six-digit code.
-                </p>
-                <label>
-                  Setup key
-                  <input
-                    aria-label="Authenticator setup key"
-                    readOnly
-                    value={setupKey}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(setupKey);
-                      setNotice(
-                        "Setup key copied. Add it in your authenticator app, then return here.",
-                      );
-                    } catch {
-                      setNotice(
-                        "Press and hold the setup key to copy it manually.",
-                      );
-                    }
-                  }}
-                >
-                  Copy setup key
-                </button>
-                <p className="muted">
-                  Keep this key private. It is shown only during setup.
-                </p>
-              </div>
-            )}
-            {qr && (
-              <details className="mfa-alternative">
-                <summary>Using another device? Show QR code</summary>
-                <img
-                  className="mfa-qr"
-                  src={qr}
-                  alt="Scan with your authenticator app"
-                />
-              </details>
-            )}
-            {factor && (
-              <form className="member-form" onSubmit={verifyMfa}>
-                <label>
-                  Authenticator code
-                  <input
-                    name="code"
-                    aria-label="Authenticator code"
-                    maxLength={6}
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    autoComplete="one-time-code"
-                    required
-                  />
-                </label>
-                <button className="primary" disabled={busy}>
-                  Verify & open board
-                </button>
-              </form>
-            )}
-          </div>
-        </Panel>
-      )}
-      {access.admin && (
-        <p>
-          <Link className="text-link" href="/admin">
-            Open private publishing desk →
-          </Link>
-          {" · "}
-          <Link className="text-link" href="/admin/accounts">
-            Accounts & friends passes →
-          </Link>
-        </p>
-      )}
-      {session && <BillingAccount token={session.access_token} />}
-      {session && (
-        <AccountDeletion
-          key={`delete-${session.user.id}`}
-          uid={session.user.id}
-        />
-      )}
-      {session && access.allowed ? (
-        <Panel
-          title={
-            access.complimentary_premium
-              ? "Your complimentary Premium access"
-              : "Your Premium research access"
-          }
-        >
-          <div className="notebook">
-            <p>
-              {access.complimentary_premium
-                ? "You’re an existing Vegas Quant member. Your account has complimentary Premium access with no trial expiration or paid pass required."
-                : "Premium research is active on your account."}
-            </p>
-            <p>
-              Full matchup analysis, injury and weather research, target boards,
-              market history and research exports are included. Official
-              history, performance and tailed-pick records are currently
-              restricted to administrators. Administrator tools remain
-              restricted to administrators.
-            </p>
-          </div>
-        </Panel>
-      ) : (
-        <Panel title="Free to follow. Premium to go deeper.">
-          <div className="notebook">
-            <h3>14 days of Premium, on us</h3>
-            <p>
-              Every new account gets a free Premium trial for 14 days from
-              signup. No card required and no automatic charge. After the trial,
-              keep using Free Community or choose a paid Premium plan.
-            </p>
-            <h3>Free Community</h3>
-            <p>
-              Published picks and research cards, decision alerts, Community
-              profiles and share cards. Official history, performance and
-              tailed-pick records are currently restricted to administrators.
-            </p>
-            <h3>Premium research · $5/month or $20 for the 2026 season</h3>
-            <p>
-              Full every-game matchup analysis, potential target boards, injury
-              and weather research, market history, timestamped analysis
-              versions and research exports.
-            </p>
-            <p>
-              No daily pick is promised. If no qualifying edge exists, the
-              decision is WAIT/PASS. Admin intelligence and other members’
-              financial details remain private.
-            </p>
-          </div>
-        </Panel>
-      )}
+        )}
+      </div>
+    </Panel>
+  );
+  const plans = (
+    <>
       {!access.allowed && !access.admin_account && (
         <>
           <div className="pass-grid">
@@ -894,6 +596,238 @@ function OrdinaryMembership() {
           </div>
         </Panel>
       )}
+    </>
+  );
+  if (session)
+    return (
+      <Shell active="account">
+        <div className="heading acct-heading">
+          <div>
+            <div className="eyebrow">VEGAS QUANT ACCOUNT</div>
+            <h1>Your account.</h1>
+          </div>
+        </div>
+        {notice && (
+          <p className="member-notice" role="status">
+            {notice}
+          </p>
+        )}
+        {adminSecurity}
+        <AccountTable
+          key={session.user.id}
+          session={session}
+          membership={
+            <div className="acct-membership">
+              {accessError ? (
+                <p role="alert">
+                  We couldn&rsquo;t check your membership right now. Your access
+                  hasn&rsquo;t changed.{" "}
+                  <button className="text-link" onClick={() => void refresh()}>
+                    Retry
+                  </button>
+                </p>
+              ) : (
+                <p>
+                  {access.admin_account
+                    ? access.admin
+                      ? "Administrator · Full access"
+                      : "Administrator · Complete verification to open your board. No paid pass needed."
+                    : access.allowed
+                      ? access.complimentary_premium
+                        ? "Complimentary Premium active · Existing member"
+                        : access.trial_active
+                          ? "Premium research active · 14-day signup trial included"
+                          : "Premium research active"
+                      : "Free Community · Published picks and personal tracking included"}
+                  {access.expires_at
+                    ? ` · Expires ${new Date(access.expires_at).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET`
+                    : ""}
+                </p>
+              )}
+              <p className="muted">
+                Official history, performance and tailed-pick records are
+                currently restricted to administrators.
+              </p>
+              {!access.allowed && !access.admin_account && (
+                <details className="acct-more">
+                  <summary>See Premium plans</summary>
+                  <FriendPass />
+                  {plans}
+                </details>
+              )}
+            </div>
+          }
+        />
+        {access.admin && (
+          <section className="acct-admin" aria-label="Administrator tools">
+            <nav className="account-tools">
+              <Link href="/admin">Publishing desk →</Link>
+              <Link href="/admin/accounts">Accounts & tail activity →</Link>
+              <Link href="/admin/intelligence">
+                Private Data Intelligence →
+              </Link>
+            </nav>
+            <AdminMembers />
+          </section>
+        )}
+        {/* Age verification stays visible to every signed-in member (21+ control). */}
+        <AgeVerificationPanel
+          key={`age-${session.user.id}`}
+          uid={session.user.id}
+        />
+        <AccountDeletion
+          key={`delete-${session.user.id}`}
+          uid={session.user.id}
+        />
+        {supportLink}
+      </Shell>
+    );
+  return (
+    <Shell active="account">
+      <div className="heading">
+        <div>
+          <div className="eyebrow">VEGAS QUANT ACCOUNT</div>
+          <h1>Join the desk.</h1>
+          <p>Create your profile. Explore the research. Follow at your pace.</p>
+          <button
+            type="button"
+            className="vq-welcome-about"
+            onClick={() => window.dispatchEvent(new Event("vq:welcome"))}
+          >
+            What is Vegas Quant?
+          </button>
+        </div>
+      </div>
+      {notice && (
+        <p className="member-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {supportLink}
+      <Panel title={signup ? "Create your account" : "Sign in"}>
+        <form className="member-form" onSubmit={auth}>
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="email" required />
+            {signup && (
+              <small>
+                We’ll email you a confirmation link. It can land in spam or
+                junk, so check there if you don’t see it within a few minutes.
+              </small>
+            )}
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              minLength={8}
+              autoComplete={signup ? "new-password" : "current-password"}
+              required
+            />
+          </label>
+          {signup && (
+            <label>
+              Friends promo code (optional)
+              <input
+                name="friends_code"
+                maxLength={100}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+              />
+              <small>
+                Confirm your email, then activate your code after signing in. A
+                place is used only after successful redemption.
+              </small>
+            </label>
+          )}
+          {signup ? (
+            <label className="vq-legal-consent">
+              <input type="checkbox" name="legal_consent" required />
+              <span>
+                I am 21 or older and agree to the{" "}
+                <Link href="/terms" target="_blank">
+                  Terms of Use
+                </Link>
+                . I have read the{" "}
+                <Link href="/privacy" target="_blank">
+                  Privacy Notice
+                </Link>{" "}
+                and understand that selections can lose. This is a
+                self-declaration. Independent ID-and-selfie age verification is
+                being introduced for new and existing accounts; this checkbox
+                does not complete it.
+              </span>
+            </label>
+          ) : null}
+          <button className="primary" disabled={busy}>
+            {signup ? "Register" : "Sign in"}
+          </button>
+          <button
+            type="button"
+            className="research-more"
+            onClick={() => setSignup(!signup)}
+          >
+            {signup
+              ? "Already registered? Sign in"
+              : "New here? Create an account"}
+          </button>
+          {pendingEmail && (
+            <button
+              type="button"
+              className="research-more"
+              disabled={busy || resendWait > 0}
+              onClick={() => void resendConfirmation()}
+            >
+              {resendWait > 0
+                ? `Resend confirmation email (${resendWait}s)`
+                : "Resend confirmation email"}
+            </button>
+          )}
+          {!signup && (
+            <button
+              type="button"
+              className="text-link"
+              disabled={busy}
+              onClick={(e) => {
+                const form = e.currentTarget.closest("form");
+                if (form) void recover(form);
+              }}
+            >
+              Forgot password?
+            </button>
+          )}
+        </form>
+      </Panel>
+      <Panel title="Free to follow. Premium to go deeper.">
+        <div className="notebook">
+          <h3>14 days of Premium, on us</h3>
+          <p>
+            Every new account gets a free Premium trial for 14 days from signup.
+            No card required and no automatic charge. After the trial, keep
+            using Free Community or choose a paid Premium plan.
+          </p>
+          <h3>Free Community</h3>
+          <p>
+            Published picks and research cards, decision alerts, Community
+            profiles and share cards. Official history, performance and
+            tailed-pick records are currently restricted to administrators.
+          </p>
+          <h3>Premium research · $5/month or $20 for the 2026 season</h3>
+          <p>
+            Full every-game matchup analysis, potential target boards, injury
+            and weather research, market history, timestamped analysis versions
+            and research exports.
+          </p>
+          <p>
+            No daily pick is promised. If no qualifying edge exists, the
+            decision is WAIT/PASS. Admin intelligence and other members’
+            financial details remain private.
+          </p>
+        </div>
+      </Panel>
+      {plans}
     </Shell>
   );
 }

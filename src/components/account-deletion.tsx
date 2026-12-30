@@ -59,27 +59,44 @@ export default function AccountDeletion({ uid }: { uid: string }) {
     }
   }
   return (
-    <Panel title="Privacy · Delete account">
+    <Panel title="Danger zone" id="delete-account" className="danger-zone">
       <div className="notebook">
-        <p>
-          Permanently remove your login, profile and photo, posts, comments,
-          follows, saved selections, phone contact, notification subscriptions,
-          personal tracking and in-app membership records.
-        </p>
-        <p>
-          Deletion ends paid access and cancels linked recurring memberships
-          immediately. It does not issue a refund or delete receipts held by
-          Stripe. Published Vegas Quant research and official results remain. If
-          you used age verification, deletion requests Stripe Identity redaction
-          first; completion may take up to four days. A processing verification
-          must finish before deletion can continue. Provider security logs and
-          backups follow their own retention policies.
-        </p>
-        {!open ? (
-          <button className="secondary" onClick={() => setOpen(true)}>
-            Delete my account…
-          </button>
-        ) : (
+        <div className="acct-row-main">
+          <span className="acct-label">
+            Delete account
+            <small>
+              Permanently removes your account and personal data. This can’t be
+              undone.
+            </small>
+          </span>
+          {!open && (
+            <span className="acct-action">
+              <button className="danger" onClick={() => setOpen(true)}>
+                Delete account…
+              </button>
+            </span>
+          )}
+        </div>
+        {open && (
+          <div className="danger-details">
+            <p>
+              Permanently remove your login, profile and photo, posts, comments,
+              follows, saved selections, phone contact, notification
+              subscriptions, personal tracking and in-app membership records.
+            </p>
+            <p>
+              Deletion ends paid access and cancels linked recurring memberships
+              immediately. It does not issue a refund or delete receipts held by
+              Stripe. Published Vegas Quant research and official results
+              remain. If you used age verification, deletion requests Stripe
+              Identity redaction first; completion may take up to four days. A
+              processing verification must finish before deletion can continue.
+              Provider security logs and backups follow their own retention
+              policies.
+            </p>
+          </div>
+        )}
+        {open && (
           <form onSubmit={submit} className="member-form">
             <p>
               <strong>This cannot be undone.</strong> Save any personal records
@@ -108,7 +125,7 @@ export default function AccountDeletion({ uid }: { uid: string }) {
               />
             </label>
             <button
-              className="primary"
+              className="danger"
               disabled={busy || confirm !== "DELETE" || !password}
             >
               {busy

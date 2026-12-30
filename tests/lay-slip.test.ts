@@ -151,7 +151,7 @@ test("Lays is not a primary tab, and saved lays stay one tap away from Account (
   const tabs = nav.slice(0, nav.indexOf("</nav>"));
   assert.doesNotMatch(tabs, /href="\/parlays"/);
   assert.doesNotMatch(tabs, />\s*Lays\s*</);
-  const account = readFileSync("src/components/membership.tsx", "utf8");
+  const account = readFileSync("src/components/account-table.tsx", "utf8");
   assert.match(account, /<Link href="\/parlays">\s*Your lays/);
   // The routes themselves are untouched.
   assert.ok(existsSync("src/app/parlays/page.tsx") && existsSync("src/app/parlays/tailed/page.tsx"));
