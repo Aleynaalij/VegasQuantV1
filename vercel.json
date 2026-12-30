@@ -170,6 +170,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/home-board-only": false,
       "claude/no-sport-rail": false,
+      "claude/ufc-octagon": false,
       "claude/news-ticker-compact": false,
       "claude/live-scores-stale-cache": false,
       "claude/news-ticker-inset": false,
