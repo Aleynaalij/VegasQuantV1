@@ -25,3 +25,10 @@ export function competitionQuoteAudit(event: unknown, snapshots: Snapshot[], mar
       normalizerRejected: Math.max(0, eligible.length - accepted) };
   }));
 }
+
+/** Explicit non-secret UTC deadline. Unset, expired, invalid or >24 hours means no diagnostics. */
+export function competitionAuditEnabled(until: string | undefined, now: number) {
+  if (!until || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(until)) return false;
+  const stop = Date.parse(until);
+  return Number.isFinite(now) && Number.isFinite(stop) && stop > now && stop <= now + 86400000;
+}
