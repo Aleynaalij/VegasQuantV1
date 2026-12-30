@@ -119,12 +119,11 @@ test("Zone2 is one community discussion feed: no categories, Dealer tabs, in-fee
     source,
     /\{zone2 \? \(\s*<>\s*<h2 className="zd-feed-label">\s*<MessageSquare[^>]*\/> The Feed · Community discussion\s*<\/h2>[\s\S]*?<div className="zq-tabs" role="group" aria-label="Feed filter">[\s\S]*?<\/>\s*\) : \(\s*<>\s*\{feedTabs\}\s*\{sportChips\}\s*<\/>\s*\)\}/,
   );
-  // Quantum Zone (Mike, Dec 30 spec) brings back three filters over the same discussion feed: All
-  // Activity, My Follows (the existing following feed) and Verified Only (staff authors, client-side).
+  // Quantum Zone (Mike, Dec 30 spec): two filters over the same discussion feed, All Activity and
+  // Verified Only (staff authors, client-side). My Follows was dropped with Follow (Mike, Dec 30).
   // No sport categories, no Dealer/Members tabs, and no Follow button.
-  // Route sync must not reset the tab back to All Activity (Codex, #660).
-  assert.match(source, /const nextFollowing = zone2 \? followingOnly : routeFollowing;/);
-  assert.match(source, /\["All Activity", !followingOnly && !verifiedOnly, "all"\],\s*\["My Follows", followingOnly, "follows"\],\s*\["Verified Only", verifiedOnly, "verified"\]/);
+  assert.match(source, /\["All Activity", !verifiedOnly, "all"\],\s*\["Verified Only", verifiedOnly, "verified"\]/);
+  assert.doesNotMatch(source, /"My Follows"/);
   // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
   assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);
   assert.doesNotMatch(source, /zone-follow|member_follows|void follow\(/);

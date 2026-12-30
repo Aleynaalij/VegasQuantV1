@@ -297,7 +297,7 @@ try {
     // Zone (Mike, Dec 28): daily cards, the composer, then "The Feed · Community discussion"
     // directly above the posts: no search box in the page, no feed categories, no sport filters.
     // Quantum Zone (Mike, Dec 30 mockup): a header search (desktop only) and the All Activity /
-    // My Follows / Verified Only filter group are part of the design.
+    // Verified Only filter group are part of the design.
     assert.equal(await page.locator("main").getByRole("searchbox").count(), 0);
     assert.ok(await page.getByRole("searchbox").count() <= 1, "at most the header search");
     if (await page.getByRole("searchbox").count()) {

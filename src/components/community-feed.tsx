@@ -952,8 +952,7 @@ export default function CommunityFeed({
   }, [routeSport, routePost, routeView]);
   useEffect(() => {
     const nextDealer = routeDealer;
-    // The Quantum Zone's My Follows tab is page state, not a route: keep the member's choice.
-    const nextFollowing = zone2 ? followingOnly : routeFollowing;
+    const nextFollowing = routeFollowing;
     const nextMembers = routeMembers;
     if (
       nextDealer === dealerOnly &&
@@ -1916,13 +1915,12 @@ zoneSports.length > 1 ? (
                 <h2 className="zd-feed-label">
                   <MessageSquare size={15} aria-hidden="true" /> The Feed · Community discussion
                 </h2>
-                {/* Quantum Zone filters (Mike, Dec 30): the existing following feed and the
-                    staff-verified authors already loaded. No new queries. */}
+                {/* Quantum Zone filters (Mike, Dec 30): staff-verified authors among the posts
+                    already loaded. No new queries. No following tab: Follow left The Zone. */}
                 <div className="zq-tabs" role="group" aria-label="Feed filter">
                   {(
                     [
-                      ["All Activity", !followingOnly && !verifiedOnly, "all"],
-                      ["My Follows", followingOnly, "follows"],
+                      ["All Activity", !verifiedOnly, "all"],
                       ["Verified Only", verifiedOnly, "verified"],
                     ] as const
                   ).map(([label, on, view]) => (
@@ -1931,16 +1929,7 @@ zoneSports.length > 1 ? (
                       type="button"
                       aria-pressed={on}
                       className={on ? "is-active" : ""}
-                      onClick={() => {
-                        setVerifiedOnly(view === "verified");
-                        if ((view === "follows") !== followingOnly) {
-                          epoch.current++;
-                          setRows([]);
-                          setFeedError("");
-                          setLimit(20);
-                          setFollowingOnly(view === "follows");
-                        }
-                      }}
+                      onClick={() => setVerifiedOnly(view === "verified")}
                     >
                       {label}
                     </button>
