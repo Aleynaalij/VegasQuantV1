@@ -613,12 +613,6 @@ function OrdinaryMembership() {
           </p>
         )}
         {adminSecurity}
-        {age && !age.verified && (
-          <AgeVerificationPanel
-            key={`age-${session.user.id}`}
-            uid={session.user.id}
-          />
-        )}
         <AccountTable
           key={session.user.id}
           session={session}
@@ -676,6 +670,11 @@ function OrdinaryMembership() {
             <AdminMembers />
           </section>
         )}
+        {/* Age verification stays visible to every signed-in member (21+ control). */}
+        <AgeVerificationPanel
+          key={`age-${session.user.id}`}
+          uid={session.user.id}
+        />
         <AccountDeletion
           key={`delete-${session.user.id}`}
           uid={session.user.id}

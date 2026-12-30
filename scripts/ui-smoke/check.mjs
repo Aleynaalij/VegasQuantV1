@@ -9,14 +9,23 @@ const { chromium } = await import(
 const BASE = process.env.UI_SMOKE_URL || "http://127.0.0.1:3100";
 const pages = [
   // "/" is the neutral lobby; the NFL desk (next kickoff, game rows) is /nfl.
-  { path: "/", expect: ["Your sports research starts here.", "VQ Tonight", "21+"] },
+  {
+    path: "/",
+    expect: ["Your sports research starts here.", "VQ Tonight", "21+"],
+  },
   { path: "/nfl", expect: ["Next kickoff", "21+"] },
   { path: "/feed", expect: ["The Zone", "Join the conversation"] },
   { path: "/feed?view=injury", expect: ["The Zone"] },
-  { path: "/feed?view=parlays", expect: ["Sample Sunday sleeper parlay", "3-leg parlay"] },
+  {
+    path: "/feed?view=parlays",
+    expect: ["Sample Sunday sleeper parlay", "3-leg parlay"],
+  },
   { path: "/feed?view=wins", expect: ["Five legs. One $218 win."] },
   { path: "/matchups", expect: ["Seahawks"] },
-  { path: "/matchups/sample-sea-den-2026-10-15", expect: ["Follow Seahawks", "Follow Broncos"] },
+  {
+    path: "/matchups/sample-sea-den-2026-10-15",
+    expect: ["Follow Seahawks", "Follow Broncos"],
+  },
   // Records are admin-only; anyone else following an old link lands on Home, not a dead end.
   { path: "/history", expect: ["Your sports research starts here."] },
   { path: "/performance", expect: ["Your sports research starts here."] },
@@ -26,15 +35,36 @@ const pages = [
   { path: "/no-such-page", expect: [] },
 ];
 const signedIn = [
-  { path: "/membership", expect: ["Your account", "Privacy · Delete account"] },
+  { path: "/membership", expect: ["Your account", "Danger zone"] },
   { path: "/", expect: ["Your sports research starts here."] },
   { path: "/nfl", expect: ["Next kickoff"] },
-  { path: "/community", expect: ["The Zone", "For you", "Dealer only", "SampleMember", "Sample post body."] },
+  {
+    path: "/community",
+    expect: [
+      "The Zone",
+      "For you",
+      "Dealer only",
+      "SampleMember",
+      "Sample post body.",
+    ],
+  },
   { path: "/history", expect: ["Your sports research starts here."] },
 ];
 const admin = [
-  { path: "/history", expect: ["Vegas Quant published record", "Profit at published prices", "1 graded pick was published without a price", "Beat the close", "1–1–1"] },
-  { path: "/performance", expect: ["By sport", "Research model vs the market", "Too close to call"] },
+  {
+    path: "/history",
+    expect: [
+      "Vegas Quant published record",
+      "Profit at published prices",
+      "1 graded pick was published without a price",
+      "Beat the close",
+      "1–1–1",
+    ],
+  },
+  {
+    path: "/performance",
+    expect: ["By sport", "Research model vs the market", "Too close to call"],
+  },
 ];
 const session = (returning = false) => {
   if (returning) sessionStorage.setItem("vq-prompt-shown", "profile");
@@ -102,7 +132,9 @@ for (const [list, auth, isAdmin] of [
       // Long lists use content-visibility: auto, so cards below the fold are skipped from rendering
       // and from innerText until scrolled to. Render everything before reading the page's text.
       await page
-        .addStyleTag({ content: "* { content-visibility: visible !important; }" })
+        .addStyleTag({
+          content: "* { content-visibility: visible !important; }",
+        })
         .catch(() => {});
       const status = res?.status() ?? 0;
       if (auth && path === "/membership") {
@@ -126,31 +158,68 @@ for (const [list, auth, isAdmin] of [
           const all = document.body.innerText;
           const intel = document.querySelector(".vq-intel")?.innerText || "";
           return {
-            selected: document.querySelectorAll("nav.sport-switch a[aria-current=page]").length,
+            selected: document.querySelectorAll(
+              "nav.sport-switch a[aria-current=page]",
+            ).length,
             edge: all.includes("MINIMUM EDGE"),
-            teaser: /Swipe left for Simulator/.test(all) || /Simulator\s*Coming soon/.test(all.replace(intel, "")),
+            teaser:
+              /Swipe left for Simulator/.test(all) ||
+              /Simulator\s*Coming soon/.test(all.replace(intel, "")),
           };
         });
-        if (lobby.selected) failures.push(`${label}: a sport chip is selected on the lobby`);
-        if (lobby.edge) failures.push(`${label}: NFL-only MINIMUM EDGE claim on the lobby`);
-        if (lobby.teaser) failures.push(`${label}: lobby shows the simulator teaser`);
+        if (lobby.selected)
+          failures.push(`${label}: a sport chip is selected on the lobby`);
+        if (lobby.edge)
+          failures.push(`${label}: NFL-only MINIMUM EDGE claim on the lobby`);
+        if (lobby.teaser)
+          failures.push(`${label}: lobby shows the simulator teaser`);
       }
       if (path === "/nfl") {
         // The next-kickoff card leads the NFL desk, open and visible; the simulator stays off until it ships.
         const kickoff = await page.evaluate(() => {
           const card = document.querySelector(".home-brief");
-          return !!card && !card.closest("details") && card.getBoundingClientRect().height > 0;
+          return (
+            !!card &&
+            !card.closest("details") &&
+            card.getBoundingClientRect().height > 0
+          );
         });
-        if (!kickoff) failures.push(`${label}: next-kickoff card not shown on the NFL desk`);
-        const teaser = await page.evaluate(() => /Swipe left for Simulator|Simulator\s*Coming soon/.test(document.body.innerText));
-        if (teaser) failures.push(`${label}: the NFL desk still shows the simulator teaser`);
+        if (!kickoff)
+          failures.push(
+            `${label}: next-kickoff card not shown on the NFL desk`,
+          );
+        const teaser = await page.evaluate(() =>
+          /Swipe left for Simulator|Simulator\s*Coming soon/.test(
+            document.body.innerText,
+          ),
+        );
+        if (teaser)
+          failures.push(
+            `${label}: the NFL desk still shows the simulator teaser`,
+          );
         // Game rows open with a chevron, not a "Tap to expand" label.
-        const rows = await page.evaluate(() => [...document.querySelectorAll(".vq-game-row > summary")].map((s) => ({ chevron: !!s.querySelector(".vq-expand-chevron"), label: /tap to expand/i.test(s.innerText) })));
-        if (rows.some((r) => !r.chevron || r.label)) failures.push(`${label}: game rows lack the chevron or still say "Tap to expand"`);
-        await page.locator(".ruby-home-details").evaluateAll(nodes => nodes.forEach(node => node.open = true));
+        const rows = await page.evaluate(() =>
+          [...document.querySelectorAll(".vq-game-row > summary")].map((s) => ({
+            chevron: !!s.querySelector(".vq-expand-chevron"),
+            label: /tap to expand/i.test(s.innerText),
+          })),
+        );
+        if (rows.some((r) => !r.chevron || r.label))
+          failures.push(
+            `${label}: game rows lack the chevron or still say "Tap to expand"`,
+          );
+        await page
+          .locator(".ruby-home-details")
+          .evaluateAll((nodes) => nodes.forEach((node) => (node.open = true)));
       }
       const state = await page.evaluate(() => ({
-        overflow: ((r) => { r.forEach((e) => (e.style.overflowX = "visible")); const w = document.documentElement.scrollWidth; r.forEach((e) => (e.style.overflowX = "")); return w; })([document.documentElement, document.body]) - window.innerWidth,
+        overflow:
+          ((r) => {
+            r.forEach((e) => (e.style.overflowX = "visible"));
+            const w = document.documentElement.scrollWidth;
+            r.forEach((e) => (e.style.overflowX = ""));
+            return w;
+          })([document.documentElement, document.body]) - window.innerWidth,
         text: document.body.innerText,
         fatal: document.body.innerText.includes("The desk hit a snag"),
       }));
@@ -164,7 +233,12 @@ for (const [list, auth, isAdmin] of [
       if (recordsTabs !== (isAdmin ? 1 : 0))
         failures.push(`${label}: ${recordsTabs} Records tab(s) in the menu`);
       for (const t of expect)
-        if (!state.text.replace(/\s+/g, " ").toLowerCase().includes(t.toLowerCase()))
+        if (
+          !state.text
+            .replace(/\s+/g, " ")
+            .toLowerCase()
+            .includes(t.toLowerCase())
+        )
           failures.push(`${label}: missing "${t}"`);
       console.log(`${failures.length > before ? "FAIL" : "ok  "} ${label}`);
     }

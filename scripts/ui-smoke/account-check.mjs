@@ -89,15 +89,11 @@ for (const next of [false, true, false]) {
     1,
   );
   if (!required) {
-    assert.equal(
-      await page
-        .getByRole("heading", {
-          name: "Your complimentary Premium access",
-          exact: true,
-        })
-        .count(),
-      1,
-    );
+    // Membership is a row in the one Account table (Mike, Dec 30).
+    await page
+      .getByText("Complimentary Premium active", { exact: false })
+      .first()
+      .waitFor();
     assert.equal(
       await page
         .getByRole("heading", {
@@ -109,7 +105,7 @@ for (const next of [false, true, false]) {
     );
     assert.equal(
       await page
-        .getByRole("heading", { name: "Privacy · Delete account", exact: true })
+        .getByRole("heading", { name: "Danger zone", exact: true })
         .count(),
       1,
     );
@@ -142,18 +138,14 @@ assert.equal(
 );
 // Renewals and deletion stay reachable during an age-status outage.
 assert.equal(
-  await page
-    .getByRole("heading", { name: "Privacy · Delete account", exact: true })
-    .count(),
+  await page.getByRole("heading", { name: "Danger zone", exact: true }).count(),
   1,
 );
 ageReadFails = false;
 await page.getByRole("button", { name: "Try again", exact: true }).click();
+// The full Account page (one settings table) loads once the age read recovers.
 await page
-  .getByRole("heading", {
-    name: "Your complimentary Premium access",
-    exact: true,
-  })
+  .getByRole("heading", { name: "Your account.", exact: true })
   .waitFor();
 assert.deepEqual(errors, []);
 await browser.close();
