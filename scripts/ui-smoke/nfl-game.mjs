@@ -48,6 +48,45 @@ for (const width of weatherOnly ? [390, 1440] : [390, 1280]) {
     );
   };
   await ctx.addInitScript(initMember);
+  if (!weatherOnly && new URL(base).hostname === "127.0.0.1") {
+    const { require: loadTS } = await import("tsx/cjs/api");
+    const { reports } = loadTS("../../src/lib/nfl-report-batch.ts", import.meta.url);
+    const at = new Date("2026-12-30T15:00:00Z");
+    const week = await browser.newContext({ viewport: { width, height: 950 } });
+    await week.addInitScript(initMember);
+    const page = await week.newPage();
+    await page.clock.setFixedTime(at);
+    await page.route("**/api/nfl/incentives*", route =>
+      route.fulfill({ json: reports(at.getTime()) }));
+    await page.route("**/rest/v1/contract_incentives*", route =>
+      route.fulfill({ json: [] }));
+    await page.route("**/rest/v1/rpc/desk_data*", async route => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.games = [{ ...firstGame, season: 2026, week: 17,
+        kickoff: "2027-01-03T21:05:00.000Z", away_team: "Las Vegas Raiders",
+        home_team: "Arizona Cardinals", slug: "lv-ari-2026-2-17",
+        id: "a9a2a60f-1865-4b3a-b34e-8f3baf83c3aa" }];
+      await route.fulfill({ response, json: data });
+    });
+    await page.goto(base + "/nfl?tab=games");
+    const expand = page.locator("#nfl-incentives:visible").first()
+      .getByRole("button", { name: "View all 31 incentives" });
+    await expand.waitFor({ state: "visible" });
+    await expand.evaluate(button => button.click());
+    const sheet = page.getByRole("dialog", { name: "All incentives" });
+    await sheet.waitFor({ state: "visible" });
+    assert.equal(await sheet.locator("progress").count(), 31);
+    const body = await sheet.textContent();
+    assert.match(body, /749 \/ 750/);
+    assert.match(body, /Reached Dec 28/);
+    assert.doesNotMatch(body, /Flournoy/);
+    const labels = await sheet.locator("article summary strong").allTextContents();
+    assert.equal(labels.filter(t => t.includes("Cleared")).length, 14);
+    assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await week.close();
+    console.log("NFL Week 17 incentives passed @" + width);
+  }
   // Synthetic guest and member projections differ: only members get provider_id
   // and stored receipts. This scope runs on both Burgundy widths.
   if (weatherOnly) {
