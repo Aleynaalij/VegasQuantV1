@@ -2,7 +2,6 @@
    the podcast-first Home (.home3.hp) and its header, so no other page changes. Near-black canvas
    with a faint grid, gold for identity and frames, emerald only for live, crimson for trim. */
 
-.sdm-short { display: none; }
 
 html[data-theme][data-theme] body .shell.screen-lobby:has(.home3.hp) {
   --qt-bg: #0e0a0c;

@@ -1,3 +1,5 @@
+/* The short "Desk" label is only for Home's terminal header (home-terminal.css shows it there). */
+html[data-theme] body .topbar .sdm-toggle span.sdm-short { display: none; }
 /* Sports Desk menu (Mike, Dec 29): glowing gold button, top-left of the header; a panel of every
    sport we track. */
 html[data-theme] body .topbar .sdm-toggle {

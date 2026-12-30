@@ -201,8 +201,9 @@ function PodcastPlayer({ clip, allowAutoplay, onPlaybackIntent, switcher, getPre
         </span>
         {clip.headline ? <p className="hp-headline">{clip.headline}</p> : null}
       </header>
-      {/* Co-branded renders print their title and footer in the frame: crop to the speakers and captions. */}
-      <div className="hp-frame" data-crop={clip.burnedInCaptions && !failed ? true : undefined}>
+      {/* Co-branded renders print their title and footer in the frame: crop to the speakers and captions.
+          The crop stays on a media failure so the card never changes height under the reader. */}
+      <div className="hp-frame" data-crop={clip.burnedInCaptions ? true : undefined}>
         {failed ? (
           // An approved clip that will not load keeps its card, so the board never jumps.
           <div className="hp-fallback" role="status">

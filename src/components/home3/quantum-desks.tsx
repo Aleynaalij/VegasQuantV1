@@ -76,11 +76,16 @@ function useFightDesks() {
         const r = await fetch("/api/ufc/card", { cache: "no-store" });
         const body = r.ok ? await r.json() : null;
         const card = body?.card;
-        if (live && card && typeof card.date === "string" && Number.isFinite(Date.parse(card.date)))
-          setUfc({
-            date: card.date,
-            live: Array.isArray(card.bouts) && card.bouts.some((b: { state?: string }) => b?.state === "in"),
-          });
+        if (!live || !r.ok) return;
+        // A successful read with no card clears the chip, so an ended event never lingers.
+        setUfc(
+          card && typeof card.date === "string" && Number.isFinite(Date.parse(card.date))
+            ? {
+                date: card.date,
+                live: Array.isArray(card.bouts) && card.bouts.some((b: { state?: string }) => b?.state === "in"),
+              }
+            : null,
+        );
       } catch {
         /* chip stays off */
       }
