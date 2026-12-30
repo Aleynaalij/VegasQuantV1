@@ -50,3 +50,22 @@ test("goals model shot input rejects null, malformed, contradictory counts; reco
     assert.equal(result.hst,null);
   }
 });
+
+import { createCompetitionReportReadGate } from "../src/lib/competition-report-identity";
+test("auth change aborts old account read, next read can succeed, cleanup cancels delayed refresh", () => {
+  const gate = createCompetitionReportReadGate();
+  const a = gate.begin();
+  assert.equal(a.current(),true);
+  gate.invalidate();
+  assert.equal(a.current(),false);
+  assert.equal(a.request.signal.aborted,true);
+  const b = gate.begin();
+  assert.equal(b.current(),true);
+  assert.equal(a.current(),false);
+  const c = gate.begin();
+  assert.equal(b.current(),false);
+  assert.equal(c.current(),true);
+  gate.stop();
+  assert.equal(c.current(),false);
+  assert.equal(gate.begin().current(),false);
+});
