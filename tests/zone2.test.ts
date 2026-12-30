@@ -122,6 +122,8 @@ test("Zone2 is one community discussion feed: no categories, Dealer tabs, in-fee
   // Quantum Zone (Mike, Dec 30 spec) brings back three filters over the same discussion feed: All
   // Activity, My Follows (the existing following feed) and Verified Only (staff authors, client-side).
   // No sport categories, no Dealer/Members tabs, and no Follow button.
+  // Route sync must not reset the tab back to All Activity (Codex, #660).
+  assert.match(source, /const nextFollowing = zone2 \? followingOnly : routeFollowing;/);
   assert.match(source, /\["All Activity", !followingOnly && !verifiedOnly, "all"\],\s*\["My Follows", followingOnly, "follows"\],\s*\["Verified Only", verifiedOnly, "verified"\]/);
   // Follow and other members' profile links left The Zone (Mike, Dec 28), in both modes.
   assert.doesNotMatch(source, /\["Following", followingOnly, "following"\]/);

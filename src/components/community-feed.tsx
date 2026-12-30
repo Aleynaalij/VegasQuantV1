@@ -952,7 +952,8 @@ export default function CommunityFeed({
   }, [routeSport, routePost, routeView]);
   useEffect(() => {
     const nextDealer = routeDealer;
-    const nextFollowing = routeFollowing;
+    // The Quantum Zone's My Follows tab is page state, not a route: keep the member's choice.
+    const nextFollowing = zone2 ? followingOnly : routeFollowing;
     const nextMembers = routeMembers;
     if (
       nextDealer === dealerOnly &&
