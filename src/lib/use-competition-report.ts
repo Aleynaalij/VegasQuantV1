@@ -10,7 +10,7 @@ import type { SportGame } from "./sport-contract";
 import type { SoccerMatchPage } from "./soccer-match";
 
 export type CompetitionDeskReport = CompetitionReport & { match?: SoccerMatchPage | null };
-import { competitionReportKey, exactCompetitionReport, exactCompetitionMatch } from "./competition-report-identity";
+import { competitionReportKey, exactCompetitionReport, exactCompetitionMatch, createCompetitionReportReadGate } from "./competition-report-identity";
 export type CompetitionReportState = "idle" | "loading" | "ready" | "locked" | "error";
 
 export function useCompetitionReport(league: Competition) {
@@ -37,18 +37,17 @@ export function useCompetitionReport(league: Competition) {
     if (!id || !event || !start || !/^\d+$/.test(event)) return;
     // A priced match carries its price binding's id; the report is keyed by league and event.
     const canonical = league + ":" + event;
-    let control: AbortController | undefined;
+    const gate = createCompetitionReportReadGate();
     let alive = true;
     const key = competitionReportKey(league, shown!);
     const setState = (state: CompetitionReportState) => setStatus({ key, state });
     async function load() {
-      control?.abort();
-      const c = (control = new AbortController());
+      const { request: c, current } = gate.begin();
       setState("loading");
       try {
         const token = (await supabase.auth.getSession()).data.session
           ?.access_token;
-        if (!alive || c.signal.aborted) return;
+        if (!current()) return;
         if (!token) { setReports([]); setMatch(null); setState("locked"); return; }
         const q = new URLSearchParams({
           league,
@@ -61,12 +60,12 @@ export function useCompetitionReport(league: Competition) {
           signal: AbortSignal.any([c.signal, AbortSignal.timeout(18000)]),
           headers: { Authorization: "Bearer " + token },
         });
-        if (!alive || c.signal.aborted) return;
+        if (!current()) return;
         if (res.status === 401 || res.status === 403) { setReports([]); setMatch(null); setState("locked"); return; }
         if (!res.ok) throw Error("Report unavailable");
         const response = await res.json();
         const r: CompetitionReport | undefined = response?.report;
-        if (!alive || c.signal.aborted) return;
+        if (!current()) return;
         if (!exactCompetitionReport(r, canonical, start!)) throw Error("Report identity mismatch");
         const m: SoccerMatchPage | null = response?.match ?? null;
         const exactMatch = exactCompetitionMatch(m, league, shown!) ? m : null;
@@ -75,11 +74,11 @@ export function useCompetitionReport(league: Competition) {
         setMatch(exactMatch);
         setState("ready");
       } catch {
-        if (alive && !c.signal.aborted) { setReports((all) => all.filter((x) => x.id !== id)); setMatch(null); setState("error"); }
+        if (current()) { setReports((all) => all.filter((x) => x.id !== id)); setMatch(null); setState("error"); }
       }
     }
     const stop = onUserChange(() => {
-      control?.abort();
+      gate.invalidate();
       setReports([]);
       setMatch(null);
       setState("loading");
@@ -91,7 +90,7 @@ export function useCompetitionReport(league: Competition) {
     return () => {
       alive = false;
       stop();
-      control?.abort();
+      gate.stop();
       clearInterval(timer);
     };
   }, [league, id, event, start, shown?.home.provider_id, shown?.away.provider_id]);
