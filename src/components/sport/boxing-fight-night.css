@@ -343,7 +343,7 @@ html body .shell main#main-content .boxing-desk:has(> .bx) > section.desk-hero[d
 }
 html body .shell main#main-content section.boxing-desk[aria-labelledby]:has(> .bx) { background: transparent; }
 
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html body .shell main#main-content section.boxing-desk[aria-labelledby]:has(> .bx) {
     max-width: 1360px;
     width: 100%;

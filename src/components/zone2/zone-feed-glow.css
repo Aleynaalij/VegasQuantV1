@@ -1,0 +1,71 @@
+/* The Feed in gold (Mike, Dec 31: "add that gold shiny lighting to the feed as well as what's your
+   take so they stand out, the feed is kinda greyed out"). The composer and every post card get the
+   Line of the Day's gold edge, glow and corner brackets, a step softer so the Quantum Pick still
+   leads. Loaded after zone-phone-scale.css; phone and desktop alike. */
+html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zone-composer, .zone-post) {
+  position: relative;
+  overflow: visible !important;
+  border: 1px solid rgb(229 184 92 / 55%) !important;
+  border-radius: 6px !important;
+  box-shadow:
+    0 0 0 1px rgb(229 184 92 / 8%),
+    0 0 18px rgb(229 184 92 / 15%),
+    0 10px 24px rgb(0 0 0 / 38%) !important;
+}
+/* Corner brackets, as on the Daily cards. Decorative: never takes a tap. */
+html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zone-composer, .zone-post)::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 7px;
+  --c: 10px;
+  --b: rgb(229 184 92 / 80%);
+  background:
+    linear-gradient(var(--b), var(--b)) top left / var(--c) 2px,
+    linear-gradient(var(--b), var(--b)) top left / 2px var(--c),
+    linear-gradient(var(--b), var(--b)) top right / var(--c) 2px,
+    linear-gradient(var(--b), var(--b)) top right / 2px var(--c),
+    linear-gradient(var(--b), var(--b)) bottom left / var(--c) 2px,
+    linear-gradient(var(--b), var(--b)) bottom left / 2px var(--c),
+    linear-gradient(var(--b), var(--b)) bottom right / var(--c) 2px,
+    linear-gradient(var(--b), var(--b)) bottom right / 2px var(--c);
+  background-repeat: no-repeat;
+}
+/* The composer's title band in gold, like the Daily cards' headers. */
+html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zone-composer .zq-card-head {
+  border-bottom-color: rgb(229 184 92 / 30%) !important;
+  background: linear-gradient(90deg, rgb(229 184 92 / 14%), rgb(229 184 92 / 4%)) !important;
+  color: var(--zq-gold) !important;
+}
+@media (prefers-contrast: more) {
+  html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zone-composer, .zone-post) {
+    box-shadow: none !important;
+  }
+}
+
+/* Bolder type so posts read at a glance (Mike, Dec 31: "maybe some bold letters"). Sizes unchanged:
+   weight and brightness only, so nothing reflows. */
+html:root[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
+  .zd-feed-label {
+    color: var(--zq-gold, #e5b85c) !important;
+    font-weight: 700 !important;
+    letter-spacing: .04em;
+  }
+  .zone-composer .zq-card-head { font-weight: 700 !important; }
+  .zone-post .zone-post-head .zone-author b {
+    color: #fff !important;
+    font-weight: 800 !important;
+  }
+  .zone-post .zone-post-head small { color: #b9abb0 !important; font-weight: 500 !important; }
+  .zone-post .zone-post-title {
+    color: #fff !important;
+    font-weight: 800 !important;
+  }
+  .zone-post .zone-post-body {
+    color: #f5f1f3 !important;
+    font-weight: 500 !important;
+  }
+  .zone-post .zone-post-tags span { font-weight: 700 !important; }
+}

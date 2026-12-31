@@ -501,7 +501,7 @@ html[data-theme][data-vq-burgundy] body .shell .mobile-brand-sub {
   text-transform: none;
 }
 /* Home: the live Let's Sweat marker sits under the wordmark on phones, where the mockup has it. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-vq-burgundy] body .shell.screen-lobby .topbar { position: relative; }
   html[data-theme][data-vq-burgundy] body .shell.screen-lobby .topbar .vq-lets-sweat {
     position: absolute;
