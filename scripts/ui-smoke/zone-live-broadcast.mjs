@@ -49,6 +49,12 @@ try {
       assert.ok(await watch.isVisible(),"external fallback remains visible during playback");
       await p.clock.fastForward(end-start+2000);
       await card.waitFor({state:"detached"});assert.equal(await p.locator(".zlive iframe").count(),0);
+      assert.ok(await p.locator(".zd-main > .zone-composer").evaluate(el=>el.parentElement.firstElementChild===el),"expiry restores composer as first feed child");
+      await p.goto(base+"/design-preview/zone-live",{waitUntil:"domcontentloaded"});
+      const composer=p.locator(".zd-main > .zone-composer");
+      await composer.waitFor({state:"visible",timeout:60000});
+      assert.equal(await p.locator(".zlive").count(),0,"disabled-default absent for signed-in member");
+      assert.ok(await composer.evaluate(el=>el.parentElement.firstElementChild===el && Boolean(document.querySelector(".zd-daily").compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)),"disabled-default daily cards still precede composer directly");
       console.log("ok live broadcast scheduled/active/click/embed/expiry @"+width);
     }finally{await ctx.close()}
   }
