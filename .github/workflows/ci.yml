@@ -111,6 +111,7 @@ jobs:
           node scripts/ui-smoke/zone-daily-state.mjs
           node scripts/ui-smoke/zone-live-broadcast.mjs
           node scripts/ui-smoke/duo-open.mjs
+          node scripts/ui-smoke/header-tap-area.mjs
           node scripts/ui-smoke/desk-title-touch.mjs
           node scripts/ui-smoke/soccer-league-parity.mjs
       - name: Verify production owner preview stays dark
