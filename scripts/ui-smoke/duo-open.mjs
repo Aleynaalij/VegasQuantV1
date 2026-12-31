@@ -3,7 +3,7 @@
 // Folded (466×678) and open upright (626×890) keep the phone layout: the tab bar sits at the bottom
 // edge, full width. Open sideways (951×589) uses the desktop layout: the tabs dock in the header and
 // fit between the logo and the header actions. At every size the page never scrolls sideways, and the
-// layout follows a fold or unfold without a reload.
+// layout follows a fold or unfold without a reload. The owner's extra Records tab fits too.
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 const BASE = process.env.UI_SMOKE_URL || "http://127.0.0.1:3102";
@@ -108,6 +108,28 @@ try {
         await page.setViewportSize({ width: s.width, height: s.height });
         await page.waitForTimeout(800);
         judge(`${path} unfold to ${s.name} ${signedIn ? "signed in" : "signed out"}`, await measure(page, s.phone));
+      }
+    }
+    await ctx.close();
+  }
+
+  // The owner's view adds the Records tab: the four tabs must still clear the Zone's Daily Cards,
+  // Install app, bell and avatar at the narrowest open-sideways widths. The stub says "not admin",
+  // so this context answers is_admin itself.
+  {
+    const ctx = await browser.newContext({ isMobile: true, hasTouch: true, viewport: { width: 900, height: 640 } });
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+    await ctx.route("**/rest/v1/rpc/is_admin*", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "true" }));
+    await ctx.addInitScript(session);
+    const page = await ctx.newPage();
+    for (const path of ["/community", "/", "/soccer"]) {
+      for (const [width, height] of [[900, 640], [951, 589], [1199, 800]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180000 });
+        await ready(page);
+        await page.waitForSelector(".mobile-nav a[data-owner]", { timeout: 30000 })
+          .catch(() => failures.push(`${path} owner ${width}: Records tab never appeared`));
+        judge(`${path} owner ${width}x${height}`, await measure(page, false));
       }
     }
     await ctx.close();

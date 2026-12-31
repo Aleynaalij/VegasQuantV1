@@ -29,6 +29,17 @@
   html[data-theme][data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a {
     font-size: 15px !important;
   }
+  /* The owner-only Records tab adds a fourth link (≈90px): tighter gaps, and the Zone's Daily Cards
+     shows its icon and count only. font-size 0 keeps "Daily Cards" as the button's accessible name. */
+  html[data-theme][data-theme][data-theme] body .shell .mobile-nav.mobile-nav:has(> a[data-owner]) {
+    gap: 14px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .shell:has(.mobile-nav a[data-owner]) .topbar .zq-cards-header {
+    gap: 5px !important;
+    padding: 0 10px !important;
+    font-size: 0 !important;
+    small { font-size: 12px !important; }
+  }
 
   /* ---------- The Zone: a more even split so the rail cards keep their desktop type ---------- */
   html[data-theme][data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
