@@ -58,6 +58,8 @@ import NbaMatchupSheetPreview from "./nba-matchup-sheet-preview";
 import { useResearchPinsState } from "./zone-sheet-pins";
 import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader, type BetOfDay, type ThisOrThat, type Trivia } from "./zone2/zone-daily";
 import { useZoneDailyCards } from "./zone2/use-zone-daily-cards";
+import ZoneLiveBroadcastCard from "./zone2/zone-live-broadcast";
+import type { ZoneLiveBroadcast } from "@/lib/zone-live-broadcast";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
 import { dealerCard, type DealerPost } from "@/lib/dealer-post";
@@ -849,9 +851,11 @@ export default function CommunityFeed({
   experience = "legacy",
   basePath = "/community",
   fixtureDaily,
+  broadcast,
 }: {
   experience?: "legacy" | "zone2";
   basePath?: string;
+  broadcast?: ZoneLiveBroadcast | null;
   /** Local design review only (/design-preview/zone-live): fictional daily cards. */
   fixtureDaily?: { pick: BetOfDay; trivia: Trivia; poll: ThisOrThat };
 } = {}) {
@@ -1706,6 +1710,7 @@ zoneSports.length > 1 ? (
             ))}
           </details>
         ) : null}
+        {zone2 && authReady && !uid && broadcast ? <ZoneLiveBroadcastCard key={broadcast.videoId} broadcast={broadcast} /> : null}
         {!authReady ? (
           <p className="zone-status">Checking your session…</p>
         ) : !uid ? (
@@ -1775,6 +1780,7 @@ zoneSports.length > 1 ? (
             )}
             {/* The feed column. display: contents on phones; beside the daily cards from 900px (open foldables, tablets, desktop). */}
             <div className="zd-main">
+            {zone2 && broadcast ? <ZoneLiveBroadcastCard key={broadcast.videoId} broadcast={broadcast} /> : null}
             <form className="zone-composer" onSubmit={post} aria-labelledby={zone2 ? "zq-composer-title" : undefined}>
               {zone2 ? (
                 <p className="zq-card-head" id="zq-composer-title">
