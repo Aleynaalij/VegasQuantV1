@@ -13,6 +13,26 @@
     display: inline-flex;
     align-items: center;
   }
+  /* Compact headers (home-terminal.css phone scale) zero the min-height above, which left "Login"
+     and "Install app" 16px-tall tap targets and the bell 28px. Keep the drawn size; reach 44px
+     tall through an invisible ::after, only 3px wider each side so neighbors' tap areas never
+     overlap. The avatar clips its photo, not the link, so its tap area is not cut to the circle
+     (as sports-desk-menu.css already does below 600px). */
+  html[data-theme][data-theme] body .topbar .top-actions :is(a.admin-link, .update-bell, .inbox-toggle, .install-trigger) {
+    position: relative;
+  }
+  html[data-theme][data-theme] body .topbar .top-actions .top-profile { overflow: visible; }
+  html[data-theme][data-theme] body .topbar .top-actions .top-profile img { border-radius: 50%; }
+  html[data-theme][data-theme] body .topbar .top-actions :is(a.admin-link, .update-bell, .inbox-toggle, .install-trigger)::after {
+    content: "";
+    position: absolute;
+    inset: auto;
+    left: -3px;
+    right: -3px;
+    top: 50%;
+    height: max(100%, 44px);
+    transform: translateY(-50%);
+  }
   html[data-theme] body .topbar .text-link {
     display: inline-flex;
     align-items: center;
