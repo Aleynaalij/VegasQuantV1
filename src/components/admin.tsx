@@ -743,6 +743,7 @@ export default function Admin() {
             <a href="/admin/headlines">Home headlines: approval queue →</a>
             <a href="/admin/boxing-fighters">Boxing fighters: approval queue →</a>
             <a href="/admin/trivia">Zone trivia: approval queue →</a>
+            <a href="/admin/live-broadcast">Hazie Thoughts live broadcast →</a>
             <a href="/admin/nhl-feedback">Frank’s NHL feedback →</a>
             <a href="/admin/soccer-paper">Soccer O/U paper trades (private) →</a>
             {/* Owner tools that live outside /admin, listed here so they read as owner-only. */}

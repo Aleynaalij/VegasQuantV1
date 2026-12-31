@@ -5,9 +5,11 @@ import type { ZoneLiveBroadcast } from "@/lib/zone-live-broadcast";
 export default function Zone2Experience({
   basePath = "/community",
   broadcast,
+  runtimeBroadcast = false,
 }: {
   basePath?: string;
   broadcast?: ZoneLiveBroadcast | null;
+  runtimeBroadcast?: boolean;
 }) {
-  return <CommunityFeed experience="zone2" basePath={basePath} broadcast={broadcast} />;
+  return <CommunityFeed experience="zone2" basePath={basePath} broadcast={broadcast} runtimeBroadcast={runtimeBroadcast} />;
 }
