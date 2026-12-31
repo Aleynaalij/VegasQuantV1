@@ -111,7 +111,7 @@ export function ZoneDailyHeader({ canNavigate, cards }: { canNavigate: boolean; 
   const trigger = useRef<HTMLButtonElement>(null);
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
-    const mq = matchMedia("(min-width: 1100px)");
+    const mq = matchMedia("(min-width: 900px)");
     // Only where the shell has the header slot (The Zone); previews keep the inline button.
     const on = () => setDesktop(mq.matches && !!document.getElementById("vq-zone-cards-slot"));
     on();

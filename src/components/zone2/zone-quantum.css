@@ -348,8 +348,8 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
 html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zone-post-tags span { border: 1px solid rgb(52 211 153 / 45%) !important; border-radius: 999px !important; background: rgb(52 211 153 / 9%) !important; color: var(--zq-green) !important; }
 html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zone-post-tags span.zq-staff-tag { border-color: rgb(229 184 92 / 55%) !important; background: rgb(229 184 92 / 10%) !important; color: var(--zq-gold) !important; }
 
-/* ---------- Phone (≤1099px): measured on the 390px mockup ---------- */
-@media (max-width: 1099px) {
+/* ---------- Phone (≤899px): measured on the 390px mockup ---------- */
+@media (max-width: 899px) {
   /* Full phone width (Mike, Dec 30 4:06 PM): the 43px gutters left the cards 307px wide on a 393px phone. */
   html[data-theme][data-theme][data-theme] body .shell:has(.zone2-experience) main { padding-inline: 12px !important; }
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zd-head { display: flex !important; align-items: center !important; justify-content: space-between !important; min-height: 20px; margin: 12px 0 13px !important; }
@@ -379,15 +379,15 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
 }
 
 /* Bottom nav: The Zone active in emerald, a glowing band over a dark cell. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme] body .shell:has(.zone2-experience) .mobile-nav.mobile-nav a[aria-current="page"] {
     background: linear-gradient(180deg, rgb(52 211 153 / 14%), transparent) !important;
     color: var(--zq-green) !important;
   }
 }
 
-/* ---------- Desktop (≥1100px): feed left (~60%), rail right ---------- */
-@media (min-width: 1100px) {
+/* ---------- Desktop (≥900px): feed left (~60%), rail right ---------- */
+@media (min-width: 900px) {
   /* The title row moves into the header on desktop: the heading stays for screen readers and the
      Daily Cards sheet (a modal inside this row) still renders. */
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zd-head { display: contents !important; }
@@ -480,11 +480,11 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
   background: none !important;
   box-shadow: none !important;
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zq-count { display: none; }
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   /* Edge to edge with 28px margins: feed 782px, rail 573px at 1440 (mockup). */
   html[data-theme][data-theme] body .shell:has(.zone2-experience) main { max-width: none !important; padding: 31px 28px 40px !important; }
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
@@ -509,7 +509,7 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
   html[data-theme][data-theme][data-theme] body .shell:has(.zone2-experience) .topbar .desk-search-slot { right: var(--zq-actions-w, 297px) !important; }
   html[data-theme][data-theme][data-theme] body .shell:has(.zone2-experience) .topbar .desk-search-slot > * { width: min(100%, 280px) !important; }
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme][data-theme] body .shell:has(.zone2-experience):has(.topbar .install-trigger) .topbar .desk-search-slot { right: 376px !important; }
 }
 html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
@@ -523,14 +523,14 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
   .zd-tot-option[data-side="b"] { padding-left: 18px !important; }
   .zd-tot-foot { padding-block: 6px 7px !important; }
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
     .zone-post-button { margin-left: auto !important; }
     .zone-composer textarea { min-height: 22px !important; height: 22px; padding: 3px 8px !important; line-height: 14px; }
     .zone-composer textarea:not(:placeholder-shown) { height: auto; min-height: 60px !important; }
   }
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
     .zd-tot-options { margin-inline: 0 !important; }
     .zd-prompt { padding-top: 13px !important; font-size: 17px !important; }
@@ -562,7 +562,7 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
     small::after { content: "]"; }
   }
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zd-head { margin: 8px 0 6px !important; }
 }
 /* Posts: name on the first line, "@handle · time" under it (mockup). */
@@ -572,7 +572,7 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
   min-width: 0;
   > small { display: block !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .shell:has(.zone2-experience) .mobile-nav.mobile-nav.mobile-nav a.vq-zone-nav.active {
     background: linear-gradient(180deg, rgb(52 211 153 / 16%), rgb(52 211 153 / 3%)) !important;
     color: #34d399 !important;
@@ -581,7 +581,7 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
 }
 
 /* Post action row (desktop). Phones keep zone-daily.css's row that never overflows at 360px. */
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
 html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zone-actions {
   justify-content: flex-start !important;
   gap: 14px !important;
@@ -601,11 +601,11 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
   > details.zone-more { margin-left: auto; }
 }
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zone-actions button > span[aria-hidden="true"]:only-of-type:not(:empty) { display: none; }
 }
 /* Phone Daily Cards: a 20px gold outline on screen inside a 44px tap box (the smoke checks 44). */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
     .zd-head { min-height: 20px; margin: 15px 0 13px !important; }
     .zd-head .zd-cards-trigger {
@@ -631,21 +631,21 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
 }
 /* Phones: the action row spans the whole card (not only the text column beside the avatar), so the
    vote pill, Like, react, Comments, Share and ⋯ fit inside a 304px card. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zone-post .zone-actions:not(:has(.zone-more[open])) {
     margin-left: -42px !important;
     max-width: calc(100% + 42px) !important;
   }
 }
 /* The Quantum nav is 45px (was ~65px): keep the copyright just above it. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme] body .shell.screen-community:has(.zone2-experience) #main-content {
     padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 /* Live Line of the Day with a Gambly ticket on phones: the review timestamp keeps its own full row
    and the Gambly button stays a 34px tap target under it (zone-daily-first contract). */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zd-line-of-day, .zd-bet) .zd-bet-foot:has(.ticket-destinations) {
     flex-direction: column !important;
     align-items: stretch !important;
@@ -666,7 +666,7 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
     .ticket-destinations :is(button, a.zd-gambly-direct) { width: 100% !important; height: 34px !important; min-height: 34px !important; font-size: 11px !important; }
   }
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zd-line-of-day, .zd-bet) .zd-bet-foot:has(.ticket-destinations) > .zd-meta {
     flex: 1 1 auto;
     min-width: 0;
@@ -681,7 +681,7 @@ html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-exper
 
 /* Mike, Dec 30 (iPhone, 375px): the composer is its own card, 10px under Trivia like the Daily cards
    above it; on desktop it heads the feed column, so no change there. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zd-main > .zone-composer {
     margin-top: 10px !important;
   }

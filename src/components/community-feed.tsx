@@ -1772,7 +1772,7 @@ zoneSports.length > 1 ? (
                 />
               </div>
             )}
-            {/* The feed column. display: contents on phones; beside the daily cards from 1100px. */}
+            {/* The feed column. display: contents on phones; beside the daily cards from 900px (open foldables, tablets, desktop). */}
             <div className="zd-main">
             <form className="zone-composer" onSubmit={post} aria-labelledby={zone2 ? "zq-composer-title" : undefined}>
               {zone2 ? (

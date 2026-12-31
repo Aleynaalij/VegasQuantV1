@@ -75,7 +75,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hp .news-ticker .nt-item {
   .home3.hp .news-ticker .nt-window { overflow-x: auto; scrollbar-width: none; }
   .home3.hp .news-ticker .nt-set[aria-hidden] { display: none; }
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme] body .shell.screen-lobby main .home3.hr.hp.hp:has(> .news-ticker) {
     padding-top: 24px;
   }

@@ -364,7 +364,7 @@ html[data-theme] .home3.hp .hp-game-main small {
 
 /* Phones: keep the page clear of the fixed bottom nav (67px tall, safe area inside it) and no more;
    the footer ends just above it (Mike, Dec 29: no empty space before the tab bar). */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
   }
@@ -522,7 +522,7 @@ html[data-theme] body .shell.screen-lobby main .home3.hp {
 }
 @keyframes hp-live-pulse { 50% { opacity: 0.45; } }
 /* Phones: room under the shell disclaimer so it never sits behind the 3-tab bar. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
     padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }

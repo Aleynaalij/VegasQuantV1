@@ -1,0 +1,58 @@
+/* Open foldables and small landscape tablets (900–1199px): the desktop two-pane layouts, fitted.
+   The iPhone Duo's inner screen reports about 951px wide when open sideways (Mike, Dec 30:
+   "base it on the desktop designs"). Folded (≈466px) and open upright (≈626px) keep the phone
+   layout. Safari exposes no fold position, so nothing here depends on one; the two-pane split
+   naturally leaves the gutter near the middle of the screen. Loaded after desktop.css. */
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  /* ---------- Header: the centered tab links need the room the wordmark took ---------- */
+  /* Visually hidden, not display:none, so the logo link keeps its "VEGAS QUANT" name. */
+  html[data-theme][data-theme][data-theme] body .shell .topbar .mobile-brand .mobile-brand-name {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+  }
+  html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed {
+    display: none !important;
+  }
+  /* Tabs start after the logo instead of centering, so the Zone's Daily Cards, Install app, bell
+     and avatar (and the desks' search) keep their room on the right. The Sports Desk pill and logo
+     end by 246px. */
+  html[data-theme][data-theme][data-theme] body .shell .mobile-nav.mobile-nav {
+    left: 276px !important;
+    transform: none !important;
+    gap: 22px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .shell .mobile-nav.mobile-nav > a {
+    font-size: 15px !important;
+  }
+
+  /* ---------- The Zone: a more even split so the rail cards keep their desktop type ---------- */
+  html[data-theme][data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr) !important;
+    column-gap: 20px !important;
+  }
+  html[data-theme][data-theme][data-theme] body .shell:has(.zone2-experience) main {
+    padding: 24px 20px 40px !important;
+  }
+  /* Card titles stay on one line; the long half trims with … before the row wraps. */
+  html[data-theme][data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience .zd-card-top {
+    min-width: 0;
+    h2 {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12.5px !important;
+      span { white-space: nowrap; }
+    }
+    :is(.zq-votes-cast, .zd-verified, .zd-chip, svg) { flex: none; white-space: nowrap; }
+  }
+  html[data-theme][data-theme][data-theme][data-theme][data-theme] body .zone-feed.zone2-experience.zone2-experience.zone2-experience :is(.zd-daily, .zd-card) {
+    min-width: 0;
+  }
+}

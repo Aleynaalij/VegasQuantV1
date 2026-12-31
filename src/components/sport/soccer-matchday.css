@@ -991,7 +991,10 @@ html[data-theme] body .sd2 .soccer-counts button[aria-pressed="true"] {
   .sd2 .sd-strip {
     margin-inline: -16px;
   }
+  /* The strip already bleeds to the screen edge; glass.css's .g-rail bleed would add 16px more
+     each side and push the page 16px wide (iPhone Duo 466/626). */
   .sd2 .sd-strip-rail {
+    margin-inline: 0;
     padding-inline: 16px;
   }
 }

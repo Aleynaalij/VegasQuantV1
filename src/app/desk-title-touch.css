@@ -71,7 +71,7 @@ html[data-theme][data-theme] body .shell[data-vq-sport-desk] [data-vq-desk-title
 @media (max-width:599px) {
   html[data-theme][data-theme] body .shell[data-vq-sport-desk] { --nv-bar:48px; --desk-header:48px; }
 }
-@media (min-width:1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme] body .shell[data-vq-sport-desk] { --nv-bar:80px; --desk-header:80px; }
 }
 /* Desktop soccer previously clipped its title to one pixel and omitted its grid row.
