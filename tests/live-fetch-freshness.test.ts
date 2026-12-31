@@ -86,3 +86,20 @@ test("an old cached scoreboard is read once more uncached, so games that started
     assert.equal((await fetchLiveGames("nhl"))[0].state, "post");
   } finally { globalThis.fetch = original; }
 });
+test("exact Room summary: a stale cached in-progress copy is read once more uncached; a stale final is not", async () => {
+  const original = globalThis.fetch;
+  const raw = (state: "in" | "post", score: string) => ({ header: { id, competitions: event(state, score).competitions } });
+  const calls: (RequestInit | undefined)[] = [];
+  try {
+    globalThis.fetch = async (_url, init) => (calls.push(init), init?.cache === "no-store" ? reply(raw("in", "5"), 1000) : reply(raw("in", "3"), 3600000));
+    const fresh = await fetchGameSummary("nhl", { id });
+    assert.equal(fresh?.away.score, 5, "the uncached read replaces the old copy");
+    assert.equal(calls.filter((c) => c?.cache === "no-store").length, 1);
+    calls.length = 0;
+    globalThis.fetch = async (_url, init) => (calls.push(init), reply(raw("post", "17"), 3600000));
+    assert.equal((await fetchGameSummary("nhl", { id }))?.state, "post");
+    assert.equal(calls.length, 1, "a final is never re-read");
+    globalThis.fetch = async (_url, init) => init?.cache === "no-store" ? new Response("", { status: 502 }) : reply(raw("in", "3"), 3600000);
+    await assert.rejects(fetchGameSummary("nhl", { id }), /Stale live game summary/, "a failed re-read still refuses the old copy");
+  } finally { globalThis.fetch = original; }
+});

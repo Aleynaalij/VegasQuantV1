@@ -96,12 +96,23 @@ export async function fetchGameSummary(
     id = matches.length === 1 ? matches[0].id : null;
   }
   if (!id) return null;
-  const r = await fetch(
-    `https://site.api.espn.com/apis/site/v2/sports/${LIVE_PATHS[sport]}/summary?event=${id}`,
-    { next: { revalidate: 15 }, signal: AbortSignal.timeout(8000) },
-  );
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${LIVE_PATHS[sport]}/summary?event=${id}`;
+  let r = await fetch(url, { next: { revalidate: 15 }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw Error(`Summary ${r.status}`);
-  const raw = await r.json();
+  let raw = await r.json();
+  // As with the scoreboard: after a quiet spell the data cache can return a copy hours old. A
+  // final cannot change, but an old in-progress or not-started copy is read once more, uncached
+  // (Dec 31: an NHL game page fell back to a 15-minute-old score when this answered 503).
+  if (!freshLiveReceipt(Date.parse(r.headers.get("date") || ""), Date.now()) && parseGameSummary(sport, raw)?.state !== "post") {
+    const again = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (again?.ok) {
+      const body = await again.json().catch(() => null);
+      if (body) {
+        r = again;
+        raw = body;
+      }
+    }
+  }
   // A successful HTTP response can still carry the wrong event or no identity.
   const identities = [raw?.header?.id, raw?.header?.competitions?.[0]?.id]
     .filter((value) => value != null)

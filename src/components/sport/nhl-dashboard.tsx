@@ -6,7 +6,10 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Search, ChevronLeft, ChevronRight, Plus, Check } from "lucide-react";
 import type { SportGame, SportPage, SportTeam } from "@/lib/sport-contract";
-import { isLiveStatus, isDoneStatus } from "@/lib/desk-stats";
+import { isLiveStatus } from "@/lib/desk-stats";
+import type { LiveGame } from "@/lib/live-scores";
+import { nhlDeskPhase } from "@/lib/nhl-desk-phase";
+import { useLiveFeed } from "@/lib/use-live-feed";
 import { gameMarkets, marketLine, sportFace, isStale } from "@/lib/sport-page";
 import { useNhlProjection } from "@/lib/use-nhl-projection";
 import { useNhlScorerBoard } from "@/lib/use-nhl-scorer-board";
@@ -41,20 +44,8 @@ const time = (iso: string) =>
   }) + " ET";
 const recorded = (iso: string) =>
   "Recorded " + easternDay(iso) + " · " + time(iso);
-function status(g: SportGame) {
-  const live = isLiveStatus(g.status) && !g.completed;
-  const score =
-    g.away_score != null && g.home_score != null
-      ? g.away_score + " – " + g.home_score
-      : "";
-  if (live || g.completed || /FINAL/i.test(g.status))
-    return (live ? "Live " : "Final ") + score;
-  return isDoneStatus(g.status)
-    ? g.status.replace("STATUS_", "")
-    : g.start_time_tbd
-      ? "Time TBD"
-      : gameStartLabel(g.start_time);
-}
+/** Live and final scores from the live feed when it has the game (see nhl-desk-phase.ts). */
+const phase = (g: SportGame, feed: readonly LiveGame[] | null) => nhlDeskPhase(g, feed, gameStartLabel);
 function Logo({ team, size = 26 }: { team: SportTeam; size?: number }) {
   return (
     <SportLogo
@@ -69,10 +60,12 @@ function Strip({
   games,
   current,
   select,
+  feed,
 }: {
   games: SportGame[];
   current: SportGame;
   select: (id: string) => void;
+  feed: readonly LiveGame[] | null;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const move = (n: number) =>
@@ -90,11 +83,13 @@ function Strip({
         <ChevronLeft />
       </button>
       <div ref={track}>
-        {games.map((g) => (
+        {games.map((g) => {
+          const p = phase(g, feed);
+          return (
           <button
             key={g.id}
-            aria-label={title(g) + " " + status(g)}
-            data-finished={g.completed || /FINAL/i.test(g.status)}
+            aria-label={title(g) + " " + p.text}
+            data-finished={p.finished}
             aria-pressed={current.id === g.id}
             onClick={() => select(g.id)}
           >
@@ -103,11 +98,12 @@ function Strip({
               {short(g.away)} @ {short(g.home)}
               <Logo team={g.home} />
             </strong>
-            <small className="game-phase" data-live={isLiveStatus(g.status) && !g.completed}>
-              {status(g)}
+            <small className="game-phase" data-live={p.live}>
+              {p.text}
             </small>
           </button>
-        ))}
+          );
+        })}
       </div>
       <button aria-label="Next games" onClick={() => move(1)}>
         <ChevronRight />
@@ -321,10 +317,12 @@ function Match({
   game: g,
   page,
   now,
+  feed,
 }: {
   game: SportGame;
   page: SportPage | null;
   now: number;
+  feed: readonly LiveGame[] | null;
 }) {
   const groups =
     page?.access && openGame(g, now)
@@ -343,7 +341,7 @@ function Match({
           <h2>Game matchup · {title(g)}</h2>
           <div className={s.duel}>
             <Logo team={g.away} size={68} />
-            <b>{status(g)}</b>
+            <b>{phase(g, feed).text}</b>
             <Logo team={g.home} size={68} />
           </div>
           {face && (
@@ -467,6 +465,7 @@ export default function NhlDashboard({
   const slip = useLaySlip();
   const [dismissed, dismiss] = useState<SlipLeg[]>([]);
   const board = useNhlScorerBoard();
+  const feed = useLiveFeed("nhl");
   const { rows: scorers, failed } = board;
   const model = useNhlProjection(!!page?.access && !error);
   const clock = Math.max(now, board.now);
@@ -545,7 +544,7 @@ export default function NhlDashboard({
       {!page && !error && (
         <div className={s.pendingStrip + " desk-loading"} aria-hidden="true" />
       )}
-      {game && <Strip games={games} current={game} select={select} />}
+      {game && <Strip games={games} current={game} select={select} feed={feed} />}
       {!!active.length && !visible && (
         <button className={d.restore} onClick={() => dismiss([])}>
           Show slip ({active.length})
@@ -573,7 +572,7 @@ export default function NhlDashboard({
                     : ""
           }
         />
-        {game && <Match game={game} page={allowed} now={clock} />}
+        {game && <Match game={game} page={allowed} now={clock} feed={feed} />}
         {visible && (
           <Builder
             active={active}
