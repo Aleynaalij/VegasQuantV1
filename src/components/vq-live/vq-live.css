@@ -154,3 +154,12 @@ html[data-theme] body .vql .vql-links a:last-child { border-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html[data-theme] body .vql * { transition: none !important; } }
 @media (prefers-contrast: more) { html[data-theme] body .vql .vql-card { box-shadow: none; } }
+
+/* ---------- v2 states: checking, unavailable, closed player ---------- */
+html[data-theme] body .vql .vql-checking { min-height: 140px; display: grid; place-items: center; color: var(--vql-muted); }
+html[data-theme] body .vql .vql-empty[data-kind="unavailable"] svg { color: #e0a84a; }
+html[data-theme] body .vql .vql-retry {
+  justify-self: center; margin-top: 8px; min-height: 44px; padding: 0 18px; border: 1px solid rgb(229 184 92 / 55%); border-radius: 999px;
+  background: transparent; color: var(--vql-gold) !important; font: 700 14px/1 var(--font-body); cursor: pointer;
+}
+html[data-theme] body .vql .vql-retry:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

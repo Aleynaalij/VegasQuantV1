@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, LineChart, MessagesSquare } from "lucide-react";
 import LivePlayer from "./live-player";
-import { useLiveClock } from "./use-live-clock";
-import { DISPLAY_LABEL, channelLink, currentOccurrence, displayState, etWhen, isoUtc, type LiveShow } from "./view-model";
+import { GuideChecking, GuideUnavailable } from "./live-directory";
+import type { DirectoryLoad, LeaseSource } from "./requests";
+import { useLiveDirectory, useMonoNow } from "./use-live";
+import { DISPLAY_LABEL, displayFor, etWhen, isoUtc, showItems } from "./view-model";
 import "./vq-live.css";
 
 const DESKS: Record<string, { href: string; label: string }> = {
@@ -16,38 +18,52 @@ const DESKS: Record<string, { href: string; label: string }> = {
   boxing: { href: "/boxing", label: "Boxing Desk" },
 };
 
-/** One show: the official player with channel credit, then its schedule and related links. */
-export default function LiveShowView({ show, checkedAt, guideHref = "/live" }: { show: LiveShow; checkedAt: number; guideHref?: string }) {
-  const now = useLiveClock(checkedAt);
-  const current = currentOccurrence(show, now);
-  const channel = channelLink(show.creator.channelUrl);
-  const desk = show.sport ? DESKS[show.sport] : undefined;
-  const upcoming = show.occurrences
-    .filter((o) => o.id !== current?.occurrence.id && o.endsAt > now)
-    .sort((a, b) => a.startsAt - b.startsAt);
+/** One show by its stable slug: the official player with channel credit, its schedule and related links. */
+export default function LiveShowView({ load, slug, guideHref = "/live", leaseSource, refreshMs }: {
+  load: DirectoryLoad; slug: string; guideHref?: string; leaseSource?: LeaseSource; refreshMs?: number;
+}) {
+  const state = useLiveDirectory(load, refreshMs);
+  const now = useMonoNow(1000);
+  const back = <Link className="vql-back" href={guideHref}><ArrowLeft size={16} aria-hidden="true" /> Programming guide</Link>;
+  if (state.kind !== "ready") {
+    return <div className="vql" data-guide={state.kind}>{back}{state.kind === "loading" ? <GuideChecking /> : <GuideUnavailable title="This show can't be loaded right now" />}</div>;
+  }
+  const s = state.snapshot;
+  const { items, current } = showItems(s, slug, now);
+  if (!current) {
+    return (
+      <div className="vql" data-guide="empty">
+        {back}
+        <section className="vql-card vql-empty" data-kind="not-on-guide" aria-labelledby="vql-gone-title">
+          <h2 id="vql-gone-title">This show isn&apos;t on the guide right now</h2>
+          <p>It may have finished, or not be scheduled yet. The guide shows every show coming up.</p>
+          <Link className="vql-btn" href={guideHref}>See the guide</Link>
+        </section>
+      </div>
+    );
+  }
+  const display = displayFor(s, current, now);
+  const desk = current.sport ? DESKS[current.sport.toLowerCase()] : undefined;
+  const upcoming = items.filter((i) => i.occurrenceId !== current.occurrenceId);
   return (
-    <div className="vql">
-      <Link className="vql-back" href={guideHref}><ArrowLeft size={16} aria-hidden="true" /> Programming guide</Link>
+    <div className="vql" data-guide="ready">
+      {back}
       <article className="vql-show" aria-labelledby="vql-show-title">
-        <div className="vql-card vql-show-main" data-state={current?.display}>
+        <div className="vql-card vql-show-main" data-state={display}>
           <div className="vql-card-top">
             <span className="vql-label">Vegas Quant Live</span>
-            {current ? <span className="vql-chip" data-state={current.display}>{DISPLAY_LABEL[current.display]}</span> : null}
+            <span className="vql-chip" data-state={display}>{DISPLAY_LABEL[display]}</span>
           </div>
           <div className="vql-show-body">
-            <h1 id="vql-show-title">{show.title}</h1>
+            <h1 id="vql-show-title">{current.showTitle}</h1>
             <p className="vql-credit">
               with{" "}
-              {channel ? (
-                <a href={channel} target="_blank" rel="noopener noreferrer">{show.creator.name} <ExternalLink size={12} aria-hidden="true" /></a>
-              ) : show.creator.name}
+              {current.creatorChannelUrl ? (
+                <a href={current.creatorChannelUrl} target="_blank" rel="noopener noreferrer">{current.creatorName} <ExternalLink size={12} aria-hidden="true" /></a>
+              ) : current.creatorName}
             </p>
-            {current ? (
-              <LivePlayer show={show} occurrence={current.occurrence} display={current.display} />
-            ) : (
-              <p className="vql-sub">Nothing is scheduled for this show yet.</p>
-            )}
-            {show.description ? <p className="vql-desc">{show.description}</p> : null}
+            <LivePlayer item={current} display={display} leaseSource={leaseSource} />
+            {current.description ? <p className="vql-desc">{current.description}</p> : null}
           </div>
         </div>
 
@@ -56,11 +72,11 @@ export default function LiveShowView({ show, checkedAt, guideHref = "/live" }: {
             <section className="vql-card" aria-labelledby="vql-next-title">
               <div className="vql-card-top"><h2 id="vql-next-title" className="vql-label">Coming up</h2></div>
               <ul className="vql-list">
-                {upcoming.map((o) => {
-                  const d = displayState(o, now);
+                {upcoming.map((i) => {
+                  const d = displayFor(s, i, now);
                   return (
-                    <li key={o.id}>
-                      <time dateTime={isoUtc(o.startsAt)}>{etWhen(o.startsAt)}</time>
+                    <li key={i.occurrenceId}>
+                      <time dateTime={isoUtc(i.startsAtMs)}>{etWhen(i.startsAtMs)}</time>
                       <span className="vql-chip" data-state={d}>{DISPLAY_LABEL[d]}</span>
                     </li>
                   );
