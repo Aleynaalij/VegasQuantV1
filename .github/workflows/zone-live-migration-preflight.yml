@@ -1,0 +1,53 @@
+name: Isolated Zone broadcast migration preflight
+on:
+  push:
+    branches: [elo/zone-live-migration-preflight]
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16.11
+        env:
+          POSTGRES_USER: broadcast_test
+          POSTGRES_PASSWORD: synthetic-only-local
+          POSTGRES_DB: broadcast_test
+        ports:
+          - 54391:5432
+        options: >-
+          --health-cmd "pg_isready -U broadcast_test -d broadcast_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13e2
+        with:
+          version: "2.108.0"
+      - name: Generate migration (local filesystem only)
+        run: |
+          set -eu
+          supabase --version
+          supabase migration new --help
+          test "$(find supabase/migrations -maxdepth 1 -name '*_zone_live_broadcast_runtime.sql' | wc -l)" -eq 0
+          supabase migration new zone_live_broadcast_runtime
+          migration=$(find supabase/migrations -maxdepth 1 -name '*_zone_live_broadcast_runtime.sql')
+          test "$(printf '%s\n' "$migration" | wc -l)" -eq 1
+          test -f "$migration"
+          cp supabase/migration-drafts/zone_live_broadcast_runtime.sql "$migration"
+          cmp "$migration" supabase/migration-drafts/zone_live_broadcast_runtime.sql
+          sha256sum "$migration" supabase/migration-drafts/zone_live_broadcast_runtime.sql
+          echo "MIGRATION_FILE=$migration" >> "$GITHUB_ENV"
+          echo "GENERATED_MIGRATION=$migration"
+      - run: npm ci
+      - name: Check reviewed migration with real local Postgres and synthetic auth sessions
+        run: node tests/sql/zone-live-broadcast-postgres.mjs "$MIGRATION_FILE"
