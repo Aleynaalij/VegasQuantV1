@@ -3,8 +3,8 @@
 // - /live and /live/<slug> are 404 unless VQ_LIVE_DIRECTORY_ENABLED=1 (then: the honest empty guide).
 // - Every scenario at phone, Duo and desktop widths: no sideways scroll, no viewer counts.
 // - LIVE only with fresh evidence: the stale and unavailable scenarios never show Live or a player.
-// - The player box is 16:9 before and after loading (no jump), loads only on a keyboard-operable
-//   tap, embeds youtube-nocookie for the fixture ID, and every non-playable state links out.
+// - The player box is 16:9 before and after loading (no jump), loads only after the 21+
+//   acknowledgment and a keyboard-operable tap, embeds youtube-nocookie for the fixture ID, and every non-playable state links out.
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 const BASE = process.env.UI_SMOKE_URL || "http://127.0.0.1:3102";
@@ -124,8 +124,19 @@ try {
     // Live show: keyboard loads the player in the same 16:9 box, scroll position unchanged.
     errors.push(...await open(page, preview("scenario=guide&show=sample-late-line"), `live show ${at}`));
     const before = await page.locator(".vql-frame").boundingBox();
+    // 21+ acknowledgment first: the button stays disabled and nothing loads until it is ticked.
+    if (!(await page.locator(".vql-load").isDisabled())) fail(`live show ${at}`, "player loads without the 21+ acknowledgment");
+    await page.locator(".vql-load").click({ force: true, timeout: 2000 }).catch(() => {});
+    if (await page.locator(".vql-frame iframe").count()) fail(`live show ${at}`, "player mounted without the 21+ acknowledgment");
+    for (const el of await page.locator(".vql-age > *").all()) {
+      const b = await el.boundingBox(); const f = await page.locator(".vql-frame").boundingBox();
+      if (b && f && (b.y < f.y - 1 || b.y + b.height > f.y + f.height + 1)) fail(`live show ${at}`, "21+ prompt spills out of the player box");
+    }
+    await page.getByLabel("I confirm I am 21 or older.").focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Tab");
+    if (!(await page.locator(".vql-load").evaluate((b) => b === document.activeElement))) fail(`live show ${at}`, "Load is not the next keyboard stop after the 21+ box");
     const scrollBefore = await page.evaluate(() => scrollY);
-    await page.locator(".vql-load").focus();
     await page.keyboard.press("Enter");
     const iframe = page.locator('.vql-frame iframe[src="https://www.youtube-nocookie.com/embed/VQTEST00001?playsinline=1"]');
     await iframe.waitFor({ timeout: 10000 }).catch(() => fail(`live show ${at}`, "player did not load from the keyboard"));

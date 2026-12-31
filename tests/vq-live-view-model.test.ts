@@ -12,11 +12,12 @@ const end = start + 2 * 3600_000;
 const live = (over: Partial<LiveOccurrence> = {}): LiveOccurrence => ({ id: "o", startsAt: start, endsAt: end, state: "live", videoId: "VQTEST00001", evidenceAt: start + 60_000, ...over });
 
 test("Live only with fresh evidence, inside the window, with a valid video ID", () => {
-  assert.equal(displayState(live(), start + 120_000), "live");
+  assert.equal(displayState(live(), start + 70_000), "live");
   assert.equal(displayState(live(), start + 60_000 + LIVE_EVIDENCE_MAX_AGE_MS + 1), "unknown", "stale evidence");
-  assert.equal(displayState(live({ evidenceAt: undefined }), start + 120_000), "unknown", "no evidence");
-  assert.equal(displayState(live({ evidenceAt: start + 600_000 }), start + 120_000), "unknown", "evidence from the future");
-  assert.equal(displayState(live({ videoId: "bad video!" }), start + 120_000), "unknown", "bad video ID");
+  assert.equal(LIVE_EVIDENCE_MAX_AGE_MS, 30_000, "matches the VQL-001 contract (#670)");
+  assert.equal(displayState(live({ evidenceAt: undefined }), start + 70_000), "unknown", "no evidence");
+  assert.equal(displayState(live({ evidenceAt: start + 600_000 }), start + 70_000), "unknown", "evidence from the future");
+  assert.equal(displayState(live({ videoId: "bad video!" }), start + 70_000), "unknown", "bad video ID");
   assert.equal(displayState(live({ evidenceAt: start - 60_000 }), start - 30_000), "unknown", "claimed live before the start");
   assert.equal(displayState(live(), end), "ended", "window over");
 });
@@ -29,7 +30,7 @@ test("scheduled shows read Scheduled, then Starting soon, then Status unknown; n
 });
 
 test("operator states pass through; broken times fail closed", () => {
-  for (const state of ["canceled", "unavailable", "unknown", "ended"] as const) assert.equal(displayState(live({ state }), start + 120_000), state);
+  for (const state of ["canceled", "unavailable", "unknown", "ended"] as const) assert.equal(displayState(live({ state }), start + 70_000), state);
   assert.equal(displayState(live({ endsAt: start }), start), "unknown");
   assert.equal(displayState(live(), Number.NaN), "unknown");
 });

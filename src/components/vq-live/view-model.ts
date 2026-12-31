@@ -39,8 +39,8 @@ export type LiveDirectory = {
   shows: LiveShow[];
 };
 
-/** Evidence older than this no longer supports a LIVE badge. */
-export const LIVE_EVIDENCE_MAX_AGE_MS = 5 * 60_000;
+/** Evidence older than this no longer supports a LIVE badge (30 s, as in the VQL-001 contract, #670). */
+export const LIVE_EVIDENCE_MAX_AGE_MS = 30_000;
 /** How long after the start a scheduled show reads "Starting" before it reads "Status unknown". */
 export const STARTING_GRACE_MS = 15 * 60_000;
 

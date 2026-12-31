@@ -16,7 +16,7 @@ const lateLine: LiveShow = {
   sport: "nba",
   description: "Fictional preview show. A host walks through tonight's late slate and takes questions from chat.",
   occurrences: [
-    { id: "ll-1", startsAt: at(-40 * m), endsAt: at(80 * m), state: "live", videoId: "VQTEST00001", evidenceAt: at(-1 * m) },
+    { id: "ll-1", startsAt: at(-40 * m), endsAt: at(80 * m), state: "live", videoId: "VQTEST00001", evidenceAt: at(-5_000) },
     { id: "ll-2", startsAt: at(24 * h), endsAt: at(26 * h), state: "scheduled" },
   ],
 };
