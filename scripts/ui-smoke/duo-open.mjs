@@ -1,6 +1,6 @@
 // iPhone Duo (folding phone) sizes. Synthetic data only; needs the burgundy dev app (VQ_BURGUNDY_PREVIEW=1)
 // on UI_SMOKE_URL and scripts/ui-smoke/stub.mjs, like zone-daily-first.mjs.
-// Folded (466×678) and open upright (626×890) keep the phone layout: the tab bar sits at the bottom
+// Folded (466×678), open upright (626×890) and anything else under 900px keep the phone layout: the tab bar sits at the bottom
 // edge, full width. Open sideways (951×589) uses the desktop layout: the tabs dock in the header and
 // fit between the logo and the header actions. At every size the page never scrolls sideways, and the
 // layout follows a fold or unfold without a reload. The owner's extra Records tab fits too.
@@ -10,6 +10,10 @@ const BASE = process.env.UI_SMOKE_URL || "http://127.0.0.1:3102";
 const sizes = [
   { name: "folded", width: 466, height: 678, phone: true },
   { name: "open upright", width: 626, height: 890, phone: true },
+  // Between the phone and desktop layouts (760–899px) the tab bar once slid half off Home and
+  // floated mid-screen in the Zone (Mike, Dec 31); it must stay docked like a phone's.
+  { name: "open, 768 wide", width: 768, height: 600, phone: true },
+  { name: "open, 880 wide", width: 880, height: 589, phone: true },
   { name: "open sideways", width: 951, height: 589, phone: false },
 ];
 const routes = ["/", "/community", "/soccer", "/membership"];
@@ -104,7 +108,8 @@ try {
       await page.setViewportSize({ width: 466, height: 678 });
       await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180000 });
       await ready(page);
-      for (const s of [sizes[2], sizes[1], sizes[0], sizes[2]]) {
+      const size = (name) => sizes.find((s) => s.name === name);
+      for (const s of [size("open sideways"), size("open, 880 wide"), size("open upright"), size("folded"), size("open sideways")]) {
         await page.setViewportSize({ width: s.width, height: s.height });
         await page.waitForTimeout(800);
         judge(`${path} unfold to ${s.name} ${signedIn ? "signed in" : "signed out"}`, await measure(page, s.phone));

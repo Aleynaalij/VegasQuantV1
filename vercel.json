@@ -171,6 +171,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/zone-nfl-polls": false,
       "claude/home-board-only": false,
+      "claude/duo-tab-bar": false,
       "claude/header-tap-area": false,
       "claude/duo-open": false,
       "claude/zone-exact": false,
