@@ -172,6 +172,7 @@
       "claude/zone-nfl-polls": false,
       "claude/home-board-only": false,
       "claude/vq-live-viewer": false,
+      "claude/header-tap-area": false,
       "claude/duo-open": false,
       "claude/zone-exact": false,
       "claude/account-simple": false,
