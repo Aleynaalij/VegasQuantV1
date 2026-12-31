@@ -33,6 +33,8 @@ jobs:
           supabase init > "$local_dir/init.log" 2>&1
           test -f supabase/config.toml
           grep -Eq '^enable_confirmations *= *false' supabase/config.toml
+          sed -i '/^\[auth\.mfa\.totp\]/,/^\[/{s/^enroll_enabled = false$/enroll_enabled = true/;s/^verify_enabled = false$/verify_enabled = true/;}' supabase/config.toml
+          python3 -c 'import tomllib; c=tomllib.load(open("supabase/config.toml","rb")); assert c["auth"]["mfa"]["totp"]["enroll_enabled"] is True and c["auth"]["mfa"]["totp"]["verify_enabled"] is True'
           trap 'cd "$local_dir"; supabase stop > "$local_dir/stop.log" 2>&1 || true; rm -f "$local_dir/status.env"' EXIT
           # This directory is a newly generated local stack, never linked to a remote project.
           # Keep DB, auth, PostgREST, Kong and local mail catcher; no other services.
