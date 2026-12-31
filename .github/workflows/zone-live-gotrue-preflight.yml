@@ -1,0 +1,49 @@
+name: Local Zone GoTrue and PostgREST acceptance
+on:
+  push:
+    branches: [elo/zone-live-gotrue-preflight]
+permissions:
+  contents: read
+jobs:
+  gotrue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13e2
+        with:
+          version: "2.108.0"
+      - run: npm ci
+      - name: Local-only Auth/API stack and real signed MFA acceptance
+        run: |
+          set -eu
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID SUPABASE_PROJECT_REF
+          local_dir=$(mktemp -d "$RUNNER_TEMP/vq-zone-gotrue.XXXXXX")
+          repo_dir="$PWD"
+          cd "$local_dir"
+          supabase --version
+          supabase init --help >/dev/null
+          supabase start --help >/dev/null
+          supabase init > "$local_dir/init.log" 2>&1
+          test -f supabase/config.toml
+          grep -Eq '^enable_confirmations *= *false' supabase/config.toml
+          trap 'cd "$local_dir"; supabase stop > "$local_dir/stop.log" 2>&1 || true; rm -f "$local_dir/status.env"' EXIT
+          # This directory is a newly generated local stack, never linked to a remote project.
+          # Keep DB, auth, PostgREST, Kong and local mail catcher; no other services.
+          if ! supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > "$local_dir/start.log" 2>&1; then
+            echo "Local Supabase startup failed. No auth material printed."
+            grep -Ei 'error|failed|could not|not found|unhealthy|unknown' "$local_dir/start.log" | sed -E 's/((key|token|secret|password)[[:space:]]*[:=]).*/\1 [redacted]/I' | tail -n 10 || true
+            exit 1
+          fi
+          chmod 700 "$local_dir"
+          supabase status -o env > "$local_dir/status.env" 2>"$local_dir/status.log"
+          chmod 600 "$local_dir/status.env"
+          cd "$repo_dir"
+          printf '%s  %s\n' '8e7dd650baa670579d91d82f18a8870c4a83493744d63658bf8136455e590e7f' 'supabase/migrations/20261231035510_zone_live_broadcast_runtime.sql' | sha256sum -c -
+          node tests/sql/zone-live-gotrue.mjs "$local_dir/status.env"
