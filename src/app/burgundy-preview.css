@@ -164,7 +164,9 @@ html[data-vq-burgundy] .home3 > :not(.h3-workspace),
 html[data-vq-burgundy] .h3-workspace :is(.h3-headliner, .h3-section) {
   animation: none;
 }
-@media (max-width: 759px) {
+/* The phone tab bar docks to the bottom edge at every width below the desktop header (900px),
+   including the iPhone Duo open (Dec 31: it floated or slid half off screen from 760px). */
+@media (max-width: 899px) {
   html[data-theme][data-vq-burgundy] body .shell .mobile-nav {
     left: 0 !important;
     right: 0 !important;
@@ -181,6 +183,8 @@ html[data-vq-burgundy] .h3-workspace :is(.h3-headliner, .h3-section) {
   html[data-theme][data-vq-burgundy] body .shell main {
     padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important;
   }
+}
+@media (max-width: 759px) {
   html[data-vq-burgundy] .h3-headliner {
     padding: 14px;
   }

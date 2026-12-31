@@ -340,19 +340,16 @@ html[data-theme] body .shell .mobile-nav a {
   gap: 4px;
   min-width: 0 !important;
 }
-@media (max-width: 759px) {
+/* Every width below the desktop header (900px) keeps the phone tab bar across the bottom. A
+   centered 560px pill from 760px used translateX(-50%): Home docks the bar to both edges, so the
+   shift pushed half of it off screen, and the Zone got a floating pill (iPhone Duo open, Dec 31).
+   No transform here; the 900px+ header pill sets its own. */
+@media (max-width: 899px) {
   html[data-theme] body .shell .mobile-nav {
     left: 12px !important;
     right: 12px !important;
     width: auto !important;
-  }
-}
-@media (min-width: 760px) {
-  html[data-theme] body .shell .mobile-nav {
-    left: 50% !important;
-    right: auto !important;
-    width: min(560px, calc(100% - 48px)) !important;
-    transform: translateX(-50%);
+    transform: none;
   }
 }
 @media (min-width: 0px) {
