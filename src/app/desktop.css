@@ -1,9 +1,9 @@
-/* Desktop (≥1100px): Home and The Zone laid out from the owner's desktop mockups (Mike, Dec 29).
+/* Desktop (≥900px, which includes an open iPhone Duo held sideways; fitted below 1200px in fold-open.css): Home and The Zone laid out from the owner's desktop mockups (Mike, Dec 29).
    Phones and tablets keep the single column. Sizes are the mockups' measurements at 1440px.
    Lays, Let's Sweat, My Follows and the mockups' placeholder stats (+EV, views) stay out: only
    real data renders (Mike's choice, Dec 29). Loaded last so it wins over the phone-first rules. */
 
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   /* ---------- Header: Desk pill, wordmark, text navigation, bell, avatar ---------- */
   html[data-theme] body .shell .topbar.topbar.topbar.topbar {
     height: 80px !important;
@@ -220,14 +220,14 @@
   display: contents;
 }
 
-/* Sport desks put a search field in the header. The tabs are fixed at the center from 1100px, so
+/* Sport desks put a search field in the header. The tabs are fixed at the center from 900px, so
    the search gets its own lane between them and the actions instead of covering them. If the lane
    is too narrow (small laptops, the owner's extra Records tab), the search hides rather than
    overlap; each desk keeps its in-page search and filters. */
 .desk-search-slot {
   display: contents;
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme] body .shell {
     --vq-nav-half: 135px;
   }
@@ -266,7 +266,7 @@
 
 /* Production Home: an older rule caps .screen-lobby main at 1120px; the mockup runs edge to edge
    with 36px margins (Mike, Dec 29). Only the podcast-first Home on desktop. */
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme] body .shell.screen-lobby:has(.home3.hp) main {
     max-width: 1440px !important;
   }

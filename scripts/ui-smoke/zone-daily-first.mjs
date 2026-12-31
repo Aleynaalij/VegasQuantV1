@@ -245,7 +245,7 @@ try {
         const y = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1;
         return [y(".zd-head"), y(".zd-bet"), y(".zone-composer"), y(".zd-feed-label"), y(".zone-post")];
       });
-      if (width < 1100) {
+      if (width < 900) {
         assert.ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), `${who}: header, bet, composer, feed label, posts (${order})`);
       } else {
         // Desktop (Mike's mockup, Dec 29): the feed on the left, the daily cards beside it.
@@ -278,7 +278,7 @@ try {
       const [headBox, brandBox, bellBox, acctBox, buttonBox, betBox] = await Promise.all(
         [header, brand, bell, account, trigger, bet].map(el => el.boundingBox()));
       assert.equal(await trigger.count(), 1, `${who}: one Daily Cards button`);
-      if (width < 1100) {
+      if (width < 900) {
         assert.ok(buttonBox.y >= headBox.y + headBox.height - 1, `${who}: Daily Cards below shell header`);
         const titleBox=await page.locator(".zd-head .zd-eyebrow").boundingBox();
         assert.ok(titleBox&&Math.min(titleBox.y+titleBox.height,buttonBox.y+buttonBox.height)>Math.max(titleBox.y,buttonBox.y)&&titleBox.x+titleBox.width<=buttonBox.x+1, `${who}: Daily Cards inline with Zone title`);

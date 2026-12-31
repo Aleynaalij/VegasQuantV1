@@ -78,6 +78,7 @@ import "./zone2/zone-x.css";
 import "./home3/home-terminal.css";
 import "./zone2/zone-quantum.css";
 import "./zone2/zone-phone-scale.css";
+import "./zone2/zone-feed-glow.css";
 import { HeaderSearch, LiveFeedPill } from "./home3/quantum-desks";
 import { PollComposer, ZonePoll, useZonePolls } from "./zone-poll";
 import {
@@ -1777,7 +1778,7 @@ zoneSports.length > 1 ? (
                 />
               </div>
             )}
-            {/* The feed column. display: contents on phones; beside the daily cards from 1100px. */}
+            {/* The feed column. display: contents on phones; beside the daily cards from 900px (open foldables, tablets, desktop). */}
             <div className="zd-main">
             {zone2 && broadcast ? <ZoneLiveBroadcastCard key={broadcast.videoId} broadcast={broadcast} /> : null}
             <form className="zone-composer" onSubmit={post} aria-labelledby={zone2 ? "zq-composer-title" : undefined}>

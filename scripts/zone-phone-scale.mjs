@@ -65,7 +65,7 @@ const out = await p.evaluate((S) => {
   };
   const ser = (rule, top, ind, matched = false, chain = "") => {
     if (rule instanceof CSSMediaRule) {
-      if (/min-width:\s*1100px/.test(rule.conditionText)) return "";
+      if (/min-width:\s*900px/.test(rule.conditionText)) return "";
       const inner = [...rule.cssRules]
         .map((r) => ser(r, top, ind + "  ", matched, chain))
         .filter(Boolean)

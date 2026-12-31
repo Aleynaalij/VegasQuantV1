@@ -12,7 +12,7 @@
   --desk-header: var(--nv-bar, 64px);
   --desk-sticky: calc(var(--desk-header) + var(--desk-rail));
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   .shell { --desk-header: var(--nv-bar, 68px); }
 }
 

@@ -326,7 +326,7 @@ span.lay-side {
   border-color: rgb(240 110 110 / 45%);
   color: #ffb3b3;
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   .lay-dock {
     bottom: 20px;
   }
@@ -456,7 +456,7 @@ html[data-theme] body .lay-builder .pf-search input {
   background: var(--gold-hi);
   border-radius: var(--desk-control);
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme] body .shell.screen-lays .lay-dock {
     bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
     font-size: 14px;

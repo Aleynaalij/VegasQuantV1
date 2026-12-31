@@ -786,7 +786,7 @@ html[data-theme] .zone2-experience .zd-research-spotlight .zd-bet-foot { justify
 html[data-theme] .zone2-experience .zd-spotlight-archive {
   display: block; font-size: 11.5px; line-height: 1.4; color: var(--zd-muted); text-decoration: underline;
 }
-@media (max-width:1099px) {
+@media (max-width: 899px) {
   html[data-theme] body .shell.screen-community:has(.zone2-experience) #main-content {
     padding-bottom: calc(72px + env(safe-area-inset-bottom,0px)) !important;
   }

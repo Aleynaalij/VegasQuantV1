@@ -6,7 +6,7 @@ assert.equal(new URL(base).hostname,"127.0.0.1");
 const id="VQTEST00001",start=Date.parse("2026-12-31T01:15:00Z"),end=Date.parse("2026-12-31T03:15:00Z");
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||process.env.PLAYWRIGHT_EXECUTABLE,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try {
-  for(const width of [390,430,1440]){
+  for(const width of [390,430,951,1440]){
     const phone=width<600,ctx=await browser.newContext({viewport:{width,height:900},isMobile:phone,hasTouch:phone,reducedMotion:"reduce",serviceWorkers:"block"});
     let embeds=0;
     try {

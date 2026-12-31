@@ -181,7 +181,7 @@ async function common(page, width, who) {
     assert.ok(labels.some((t) => t.includes(want)), `${who}: ${want} tab`);
   assert.equal(await nav.locator('a[aria-current="page"]').innerText().then((t) => t.trim()), "Home");
   const widths = await nav.locator(":scope > a").evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().width)));
-  if (width < 1100) {
+  if (width < 900) {
     // Equal columns for the visible tabs.
     assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, `${who}: equal tab columns ${widths}`);
   } else {
@@ -386,16 +386,16 @@ try {
       // Dec 30: the Quantum Desks row opens the board column, above Tonight's Board's heading.
       const [h, b] = await Promise.all([hero.boundingBox(), page.locator(".hr-board").boundingBox()]);
       // Desktop (Mike's mockup, Dec 29): the board panel sits beside the hero instead.
-      if (width >= 1100) assert.ok(b.x > h.x + h.width && b.y >= h.y && b.y - h.y <= 40, `${who}: board beside the hero`);
+      if (width >= 900) assert.ok(b.x > h.x + h.width && b.y >= h.y && b.y - h.y <= 40, `${who}: board beside the hero`);
       else assert.ok(h.y + h.height <= b.y && b.y - (h.y + h.height) <= 40, `${who}: board follows the hero`);
-      if (width < 1100) assert.ok(h.width <= 431, `${who}: one mobile column (${h.width})`);
+      if (width < 900) assert.ok(h.width <= 431, `${who}: one mobile column (${h.width})`);
       else assert.ok(h.width >= 640, `${who}: large desktop player (${h.width})`);
       // Long names truncate; a member without a current price is told so.
       const long = page.locator(".hp-game", { hasText: "Western Illinois" });
       assert.equal(await long.locator(".hp-matchup").evaluate((e) => getComputedStyle(e).textOverflow), "ellipsis");
       assert.match(await long.locator(".hp-side").innerText(), /Price unverified/i);
       // The last row scrolls clear of the fixed bottom nav (phones).
-      if (width < 1100) {
+      if (width < 900) {
         await page.getByRole("button", { name: /(Show|View) all \d+ games/i }).click();
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await page.waitForTimeout(300);

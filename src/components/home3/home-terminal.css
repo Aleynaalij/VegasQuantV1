@@ -497,7 +497,7 @@ html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell
 }
 
 /* ---------- Desktop ---------- */
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
     .sdm-toggle { height: 34px; padding: 0 15px 0 12px; font-size: 14px; }
     .mobile-brand-name { font-size: 22px !important; }
@@ -621,7 +621,7 @@ html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell
 /* ---------- Phone scale (Mike, Dec 30 phone mockup, measured at 390px) ----------
    The mockup is denser than the rest of the app: a 46px header, 21px news wire, 43px board rows
    and a 45px tab bar. Every control keeps a 44px tap area through an invisible ::after. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) {
     .topbar {
       height: 46px !important;
@@ -739,7 +739,7 @@ html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp
   .hp-meta .hp-next { min-width: 0 !important; width: auto; }
   .hp-meta .hp-next small { font-size: inherit !important; color: var(--qt-muted) !important; }
 }
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
     .hp-meta .hp-next { display: grid; padding: 2px 9px !important; min-height: 0 !important; height: auto; font-size: 7.5px !important; line-height: 1.25 !important; }
     .hp-meta .hp-next small { font-size: 6.5px !important; }
@@ -750,7 +750,7 @@ html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp
 html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hr-board .h3-chips > button[aria-pressed="true"] { color: var(--qt-gold) !important; }
 html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-meta .hp-next { flex: none !important; width: auto !important; max-width: max-content; }
 html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp .hp-meta .hp-full { position: relative; min-height: 0 !important; padding: 0 !important; margin: 0 !important; &::after { content: ""; position: absolute; inset: -14px 0; } }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   /* The wire runs edge to edge right under the header; the right column is open, not a panel. */
   html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp {
     padding-top: 24px !important;
@@ -759,7 +759,7 @@ html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp
     .hp-hero, .hr-board { margin-top: -18px !important; }
   }
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   /* Mockup columns at 1440: a 785px broadcast, 30px gutter, 573px board. */
   html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hr.hp.hp {
     grid-template-columns: minmax(0, 785fr) minmax(380px, 573fr);
@@ -771,14 +771,14 @@ html[data-theme][data-theme][data-theme] body .shell.screen-lobby main .home3.hp
 html[data-theme] body .topbar .sdm-toggle .sdm-short { text-transform: uppercase; }
 /* Desktop: the header spreads its items apart, so the live-feed pill drifted under the centered
    tabs and the header search. Keep it beside the wordmark; hide it where the tabs need the room. */
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
     justify-content: flex-start !important;
     .top-actions { margin-left: auto !important; }
     .vq-live-feed { margin-left: 22px; margin-right: 0; }
   }
 }
-@media (min-width: 1100px) and (max-width: 1439px) {
+@media (min-width: 900px) and (max-width: 1439px) {
   html[data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .vq-live-feed { display: none; }
 }
 /* The pill steps down when the header is crowded (see LiveFeedPill): the time alone, then nothing. */
@@ -787,7 +787,7 @@ html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-
 
 /* Phone: the 20px Desk pill and 22px bell keep their mockup size on screen, but their boxes grow (Desk 24px,
    bell 36px) with a transparent border: WCAG 2.5.8 target size, which the Zone smoke checks. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
     .sdm-toggle {
       height: 24px;
@@ -810,7 +810,7 @@ html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-
 
 /* Desktop header search: the global field chrome (border, fill, padding) drew a second box inside
    the search pill on Home and The Zone. Only the pill's own outline shows. */
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   html[data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar .vq-home-search input[type="search"] {
     height: 30px !important;
     min-height: 0 !important;
@@ -826,7 +826,7 @@ html[data-theme][data-theme][data-theme] body .shell .topbar .vq-live-feed[data-
 /* ---------- Phone header and board chips (Mike, Dec 30 4:06 PM) ----------
    "You can't touch anything up there": the header's controls sat right under the iPhone status bar.
    Same header and sizes, moved 12px down. */
-@media (max-width: 1099px) {
+@media (max-width: 899px) {
   html[data-theme][data-theme][data-theme][data-theme] body :is(.shell.screen-lobby:has(.home3.hp), .shell:has(.zone2-experience)) .topbar {
     height: 58px !important;
     min-height: 58px !important;
