@@ -26,6 +26,8 @@ for (const sport of ["nhl", "ncaab"]) {
     });
     p.games = [g];
     p.markets = [];
+    // The results row opens as AWAITING_FINAL when the game starts; it must not cover the live status.
+    p.results = [{ game_id: g.id, status: "AWAITING_FINAL", reason: "", checked_at: new Date().toISOString() }];
     const ctx = await browser.newContext({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
