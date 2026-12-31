@@ -16,7 +16,7 @@ await db.exec(`
     select coalesce(auth.jwt()->>'aal','aal1')='aal2' and exists(select 1 from private.test_admins where uid=auth.uid() and age_allowed)
   $$;
 `);
-await db.exec(fs.readFileSync("supabase/migration-drafts/zone_live_broadcast_runtime.sql","utf8"));
+await db.exec(fs.readFileSync("supabase/migrations/20261231035510_zone_live_broadcast_runtime.sql","utf8"));
 const role=async(r,uid="",aal="aal1")=>{
   await db.exec("reset role; set role "+r+"; set request.jwt.claim.sub = '"+uid+"'; set request.jwt.claim.aal = '"+aal+"';");
 };

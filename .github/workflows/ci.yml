@@ -172,3 +172,35 @@ jobs:
           done
           test "$ready" = "1"
           node scripts/ui-smoke/zone-live-runtime.mjs
+
+  zone-live-runtime-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16.11
+        env:
+          POSTGRES_USER: broadcast_test
+          POSTGRES_PASSWORD: synthetic-only-local
+          POSTGRES_DB: broadcast_test
+        ports:
+          - 54391:5432
+        options: >-
+          --health-cmd "pg_isready -U broadcast_test -d broadcast_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify reviewed migration checksum
+        run: printf '%s  %s\n' '8e7dd650baa670579d91d82f18a8870c4a83493744d63658bf8136455e590e7f' 'supabase/migrations/20261231035510_zone_live_broadcast_runtime.sql' | sha256sum -c -
+      - run: npm ci
+      - name: Verify actual local PostgreSQL guard and migration semantics
+        run: node tests/sql/zone-live-broadcast-postgres.mjs 'supabase/migrations/20261231035510_zone_live_broadcast_runtime.sql'
