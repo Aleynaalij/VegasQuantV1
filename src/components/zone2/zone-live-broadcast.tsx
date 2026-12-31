@@ -8,7 +8,7 @@ const time = (ms: number) => new Intl.DateTimeFormat("en-US", { timeZone: "Ameri
 
 export default function ZoneLiveBroadcastCard({ broadcast }: { broadcast: ZoneLiveBroadcast }) {
   const [now, setNow] = useState(broadcast.checkedAt);
-  const [playing, setPlaying] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [fits, setFits] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const phase = zoneBroadcastPhase(broadcast, now);
@@ -26,7 +26,7 @@ export default function ZoneLiveBroadcastCard({ broadcast }: { broadcast: ZoneLi
     const measure = () => {
       const ok = el.clientWidth >= 200;
       setFits(ok);
-      if (!ok) setPlaying(false);
+      if (!ok) setLoaded(false);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -44,16 +44,17 @@ export default function ZoneLiveBroadcastCard({ broadcast }: { broadcast: ZoneLi
       <h2 id="zlive-title">Hazie Thoughts × High Codes</h2>
       <p>{scheduled ? `Starts ${time(broadcast.startsAt)}` : "Broadcast window · stream status on YouTube"}</p>
       <div ref={frame} className="zlive-frame">
-        {!scheduled && playing && fits ? (
+        {!scheduled && loaded && fits ? (
           <iframe title="Hazie Thoughts × High Codes on YouTube" src={links.embed}
-            referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen />
         ) : !scheduled && fits ? (
-          <button type="button" className="zlive-play" onClick={() => setPlaying(true)}>
-            <Play size={18} aria-hidden="true" /> Watch live here
+          <button type="button" className="zlive-play" onClick={() => setLoaded(true)}>
+            <Play size={18} aria-hidden="true" /> Load YouTube player
           </button>
         ) : null}
       </div>
+      {!scheduled && loaded && fits ? <p>Press Play in the YouTube player. YouTube controls playback and ads.</p> : null}
       <a className="zlive-watch" href={links.watch} target="_blank" rel="noopener noreferrer">
         Watch on YouTube <ExternalLink size={14} aria-hidden="true" />
       </a>

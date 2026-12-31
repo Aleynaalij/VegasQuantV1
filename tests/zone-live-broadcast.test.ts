@@ -22,5 +22,5 @@ test("only canonical 11-character ID and bounded UTC timestamps are accepted",()
   }
   for(const patch of [{VQ_ZONE_LIVE_START_AT:"2026-12-31T01:15:00-05:00"},{VQ_ZONE_LIVE_START_AT:"2026-02-31T01:15:00Z"},{VQ_ZONE_LIVE_END_AT:env.VQ_ZONE_LIVE_START_AT},{VQ_ZONE_LIVE_END_AT:"2027-01-01T03:15:00Z"}])
     assert.equal(currentZoneLiveBroadcast({...env,...patch},start),null);
-  assert.deepEqual(zoneBroadcastLinks(env.VQ_ZONE_YOUTUBE_VIDEO_ID),{watch:"https://www.youtube.com/watch?v=VQTEST00001",embed:"https://www.youtube-nocookie.com/embed/VQTEST00001?autoplay=1&playsinline=1"});
+  assert.deepEqual(zoneBroadcastLinks(env.VQ_ZONE_YOUTUBE_VIDEO_ID),{watch:"https://www.youtube.com/watch?v=VQTEST00001",embed:"https://www.youtube-nocookie.com/embed/VQTEST00001?playsinline=1"});
 });

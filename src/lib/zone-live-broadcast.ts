@@ -28,6 +28,6 @@ export function zoneBroadcastLinks(videoId: string) {
   if (!youtubeVideoId(videoId)) return null;
   return {
     watch: "https://www.youtube.com/watch?v=" + videoId,
-    embed: "https://www.youtube-nocookie.com/embed/" + videoId + "?autoplay=1&playsinline=1",
+    embed: "https://www.youtube-nocookie.com/embed/" + videoId + "?playsinline=1",
   };
 }

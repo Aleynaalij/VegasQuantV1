@@ -18,7 +18,7 @@ try {
       await ctx.route("https://www.youtube-nocookie.com/embed/**",r=>{
         const u=new URL(r.request().url());embeds++;
         assert.equal(u.pathname,"/embed/"+id);
-        assert.equal(u.searchParams.get("autoplay"),"1");assert.equal(u.searchParams.get("playsinline"),"1");
+        assert.equal(u.searchParams.has("autoplay"),false);assert.equal(u.searchParams.get("playsinline"),"1");
         return r.fulfill({contentType:"text/html",body:"<!doctype html><title>Mock official player</title><p>Synthetic embed only</p>"});
       });
       const p=await ctx.newPage();
@@ -34,14 +34,16 @@ try {
       const ordered=await p.evaluate(()=>{const daily=document.querySelector(".zd-daily"),live=document.querySelector(".zlive"),composer=document.querySelector(".zone-composer");return !!daily&&!!live&&!!composer&&Boolean(daily.compareDocumentPosition(live)&Node.DOCUMENT_POSITION_FOLLOWING)&&Boolean(live.compareDocumentPosition(composer)&Node.DOCUMENT_POSITION_FOLLOWING)});
       assert.ok(ordered,"daily cards preserve order, public broadcast above composer");
       await p.clock.fastForward(61000);
-      const play=card.getByRole("button",{name:"Watch live here"});
+      const play=card.getByRole("button",{name:"Load YouTube player"});
       await play.waitFor({state:"visible"});
       assert.equal(embeds,0,"no third-party iframe before explicit click");
       await play.click();
       const iframe=card.locator("iframe");await iframe.waitFor({state:"visible"});
       await p.frameLocator("iframe[title='Hazie Thoughts × High Codes on YouTube']").getByText("Synthetic embed only").waitFor();
       assert.equal(embeds,1);assert.equal(await iframe.getAttribute("referrerpolicy"),"strict-origin-when-cross-origin");
-      assert.equal(await iframe.getAttribute("src"),"https://www.youtube-nocookie.com/embed/"+id+"?autoplay=1&playsinline=1");
+      assert.equal((await iframe.getAttribute("allow")).split(";").map(x=>x.trim()).includes("autoplay"),false,"no autoplay permission");
+      await card.getByText("Press Play in the YouTube player. YouTube controls playback and ads.",{exact:true}).waitFor({state:"visible"});
+      assert.equal(await iframe.getAttribute("src"),"https://www.youtube-nocookie.com/embed/"+id+"?playsinline=1");
       const box=await iframe.evaluate(el=>{const r=el.getBoundingClientRect();return {w:r.width,h:r.height,left:r.left,right:r.right,viewport:innerWidth,documentWidth:document.documentElement.scrollWidth}});
       assert.ok(box.w>=200&&box.h>=200&&box.left>=-1&&box.right<=box.viewport+1&&box.documentWidth<=box.viewport+1,"iframe fits @"+width+" "+JSON.stringify(box));
       assert.ok(await watch.isVisible(),"external fallback remains visible during playback");
