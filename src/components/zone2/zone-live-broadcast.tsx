@@ -14,12 +14,13 @@ export default function ZoneLiveBroadcastCard({ broadcast }: { broadcast: ZoneLi
   const phase = zoneBroadcastPhase(broadcast, now);
   const links = zoneBroadcastLinks(broadcast.videoId);
   useEffect(() => {
-    const sync = () => setNow(Date.now());
+    const baseline = performance.now();
+    const sync = () => setNow(broadcast.serverClock ? broadcast.checkedAt + (performance.now()-baseline) : Date.now());
     sync();
     const timer = window.setInterval(sync, 1000);
     document.addEventListener("visibilitychange", sync);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", sync); };
-  }, []);
+  }, [broadcast.checkedAt,broadcast.serverClock]);
   useEffect(() => {
     const el = frame.current;
     if (!el) return;

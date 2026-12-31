@@ -59,6 +59,7 @@ import { useResearchPinsState } from "./zone-sheet-pins";
 import { BetOfDayCard, ThisOrThatCard, TriviaCard, ZoneDailyHeader, type BetOfDay, type ThisOrThat, type Trivia } from "./zone2/zone-daily";
 import { useZoneDailyCards } from "./zone2/use-zone-daily-cards";
 import ZoneLiveBroadcastCard from "./zone2/zone-live-broadcast";
+import { useZoneLiveRuntime } from "./zone2/use-zone-live-runtime";
 import type { ZoneLiveBroadcast } from "@/lib/zone-live-broadcast";
 import "./nba-matchup-sheet.css";
 import { DealerPostCard, DealerBookmark, DealerBookmarks, useDealerPicks } from "./dealer-post-card";
@@ -851,17 +852,23 @@ export default function CommunityFeed({
   experience = "legacy",
   basePath = "/community",
   fixtureDaily,
-  broadcast,
+  broadcast: pilotBroadcast,
+  runtimeBroadcast = false,
 }: {
   experience?: "legacy" | "zone2";
   basePath?: string;
   broadcast?: ZoneLiveBroadcast | null;
+  runtimeBroadcast?: boolean;
   /** Local design review only (/design-preview/zone-live): fictional daily cards. */
   fixtureDaily?: { pick: BetOfDay; trivia: Trivia; poll: ThisOrThat };
 } = {}) {
   const viewer = useViewerIdentity();
   const socialReady = !combinedViewer || viewer.capabilities.social;
   const zone2 = experience === "zone2";
+  const runtimeReceipt = useZoneLiveRuntime(runtimeBroadcast && zone2 && !combinedViewer);
+  // Exclusive mode: even a disabled/error runtime receipt must never resurrect the old env pilot.
+  const broadcast = runtimeBroadcast ? runtimeReceipt : pilotBroadcast;
+  const broadcastKey = broadcast ? [broadcast.videoId,broadcast.startsAt,broadcast.endsAt,broadcast.revision??"env"].join(":") : "";
   const [contributorError, setContributorError] = useState(false);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -1710,7 +1717,7 @@ zoneSports.length > 1 ? (
             ))}
           </details>
         ) : null}
-        {zone2 && authReady && !uid && broadcast ? <ZoneLiveBroadcastCard key={broadcast.videoId} broadcast={broadcast} /> : null}
+        {zone2 && authReady && !uid && broadcast ? <ZoneLiveBroadcastCard key={broadcastKey} broadcast={broadcast} /> : null}
         {!authReady ? (
           <p className="zone-status">Checking your session…</p>
         ) : !uid ? (
@@ -1780,7 +1787,7 @@ zoneSports.length > 1 ? (
             )}
             {/* The feed column. display: contents on phones; beside the daily cards from 900px (open foldables, tablets, desktop). */}
             <div className="zd-main">
-            {zone2 && broadcast ? <ZoneLiveBroadcastCard key={broadcast.videoId} broadcast={broadcast} /> : null}
+            {zone2 && broadcast ? <ZoneLiveBroadcastCard key={broadcastKey} broadcast={broadcast} /> : null}
             <form className="zone-composer" onSubmit={post} aria-labelledby={zone2 ? "zq-composer-title" : undefined}>
               {zone2 ? (
                 <p className="zq-card-head" id="zq-composer-title">

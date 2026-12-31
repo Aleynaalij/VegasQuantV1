@@ -16,6 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: node tests/sql/zone-live-broadcast-runtime.mjs
       - run: npm run typecheck
       - run: npm run build
   ui-smoke:
@@ -128,3 +129,78 @@ jobs:
           name: zone-daily-cards-previews
           path: artifacts/ui-smoke/zone-daily-*.png
           if-no-files-found: ignore
+
+  zone-live-runtime-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Prepare browser
+        run: |
+          npm install --no-save playwright@1.56.1
+          browser_path=$(command -v google-chrome || command -v chromium || true)
+          if [ -n "$browser_path" ]; then
+            echo "PLAYWRIGHT_EXECUTABLE=$browser_path" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Verify runtime admin and public lifecycle using synthetic data
+        env:
+          VQ_BURGUNDY_PREVIEW: "1"
+          VQ_DESIGN_FIXTURES: "1"
+          VQ_ZONE_LIVE_RUNTIME_ENABLED: "1"
+          LIVE_SCORES_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          UI_SMOKE_URL: http://127.0.0.1:3103
+        run: |
+          node scripts/ui-smoke/stub.mjs &
+          STUB_PID=$!
+          npx next dev --webpack -H 127.0.0.1 -p 3103 &
+          DEV_PID=$!
+          trap 'kill "$DEV_PID" "$STUB_PID" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 30); do
+            if curl --max-time 60 -fsS -o /dev/null "$UI_SMOKE_URL/community"; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = "1"
+          node scripts/ui-smoke/zone-live-runtime.mjs
+
+  zone-live-runtime-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16.11
+        env:
+          POSTGRES_USER: broadcast_test
+          POSTGRES_PASSWORD: synthetic-only-local
+          POSTGRES_DB: broadcast_test
+        ports:
+          - 54391:5432
+        options: >-
+          --health-cmd "pg_isready -U broadcast_test -d broadcast_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify reviewed migration checksum
+        run: printf '%s  %s\n' '8e7dd650baa670579d91d82f18a8870c4a83493744d63658bf8136455e590e7f' 'supabase/migrations/20261231035510_zone_live_broadcast_runtime.sql' | sha256sum -c -
+      - run: npm ci
+      - name: Verify actual local PostgreSQL guard and migration semantics
+        run: node tests/sql/zone-live-broadcast-postgres.mjs 'supabase/migrations/20261231035510_zone_live_broadcast_runtime.sql'

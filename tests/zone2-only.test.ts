@@ -9,9 +9,10 @@ test("production Zone renders the new Zone directly, with no client-side swap fr
   const gate = zone.indexOf("productionOwnerPreviewConfigured() ?");
   assert.ok(gate > 0);
   const branch = zone.slice(gate, zone.indexOf(") : (", gate));
-  assert.match(branch, /<Zone2Experience basePath="\/community" broadcast=\{broadcast\} \/>/);
+  assert.match(branch, /<Zone2Experience basePath="\/community" broadcast=\{broadcast\} runtimeBroadcast=\{runtimeBroadcast\} \/>/);
   // The optional broadcast comes from the same server render, not a browser query or a second feed.
-  assert.match(zone, /const broadcast = currentZoneLiveBroadcast\(process\.env\);/);
+  assert.match(zone, /const runtimeBroadcast = zoneLiveRuntimeEnabled\(process\.env\);/);
+  assert.match(zone, /const broadcast = runtimeBroadcast \? null : currentZoneLiveBroadcast\(process\.env\);/);
   assert.ok(zone.indexOf("currentZoneLiveBroadcast(process.env)") < gate);
   assert.doesNotMatch(zone, /ProductionOwnerExperience/);
   // Old ?build= / ?saved= links still redirect before any Zone renders.
