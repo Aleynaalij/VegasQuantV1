@@ -185,9 +185,12 @@ export function liveStrip(
   };
 }
 
+// "Los Angeles" and "LA" are one city: ESPN names the Clippers "LA Clippers" while our NBA slate
+// stores "Los Angeles Clippers" (Dec 31: their live game never matched, so the desk kept an old score).
 const key = (s: string) =>
   s
     .toLowerCase()
+    .replace(/^los angeles\s+/, "la ")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]/g, "");

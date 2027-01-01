@@ -174,3 +174,14 @@ test("live HTTP receipt age bounded; old, absent and future receipt cannot quali
   assert.equal(freshLiveReceipt(NaN,NOW),false);
   assert.equal(freshLiveReceipt(NOW+1,NOW),false);
 });
+
+test("ESPN's 'LA Clippers' is our slate's 'Los Angeles Clippers'; other teams stay distinct", () => {
+  const start = "2026-12-31T20:00:00Z";
+  const feed = { id: "1", start, state: "in" as const, detail: "6:27 - 3rd",
+    away: { name: "LA Clippers", abbreviation: "LAC", score: 67 }, home: { name: "Cleveland Cavaliers", abbreviation: "CLE", score: 76 } };
+  assert.ok(sameGame(feed, { away: "Los Angeles Clippers", home: "Cleveland Cavaliers", start }));
+  assert.ok(!sameGame(feed, { away: "Los Angeles Lakers", home: "Cleveland Cavaliers", start }));
+  const lakers = { ...feed, away: { name: "Los Angeles Lakers", abbreviation: "LAL", score: 1 } };
+  assert.ok(sameGame(lakers, { away: "Los Angeles Lakers", home: "Cleveland Cavaliers", start }));
+  assert.ok(!sameGame(lakers, { away: "LA Clippers", home: "Cleveland Cavaliers", start }));
+});

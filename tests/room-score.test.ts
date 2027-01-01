@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { roomScore } from "../src/lib/room-score";
+import { roomScore, roomStatus } from "../src/lib/room-score";
 
 const team = (abbreviation: string, score: number | null) => ({
   abbreviation,
@@ -72,4 +72,23 @@ test("when the live feed fails mid-game the header keeps the last live score but
     home: team("TB", 1),
   };
   assert.equal(roomScore({ away: 1, home: 0 }, final, true).status, "Final");
+});
+
+test("an open AWAITING_FINAL results row never speaks over the live status", () => {
+  const live = { status: "STATUS_IN_PROGRESS", completed: false };
+  const awaiting = { status: "AWAITING_FINAL" };
+  assert.equal(roomStatus(awaiting, "Live · 7:25 - 3rd", live), "Live · 7:25 - 3rd");
+  assert.equal(roomStatus(awaiting, null, live), "in progress", "no feed: the stored status, not 'Awaiting the final'");
+  assert.equal(roomStatus(awaiting, null, { status: "STATUS_FINAL", completed: true }), "Awaiting the final");
+  assert.equal(roomStatus(awaiting, "Final/OT", { status: "STATUS_FINAL", completed: true }), "Final/OT");
+});
+
+test("confirmation, conflict and no-result states still come from the results row", () => {
+  const done = { status: "STATUS_FINAL", completed: true };
+  assert.equal(roomStatus({ status: "FINAL" }, "Final", done), "Final confirmed");
+  assert.equal(roomStatus({ status: "CONFIRMING" }, "Final", done), "Final being confirmed");
+  assert.equal(roomStatus({ status: "CONFLICT" }, "Final", done), "Sources disagree; not graded");
+  assert.equal(roomStatus({ status: "NO_RESULT" }, null, { status: "STATUS_POSTPONED", completed: false }), "No result (postponed or cancelled)");
+  assert.equal(roomStatus(null, null, done), "Final");
+  assert.equal(roomStatus(null, null, { status: "STATUS_SCHEDULED", completed: false }), "scheduled");
 });

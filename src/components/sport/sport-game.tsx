@@ -15,15 +15,7 @@ import NhlGameReport from "./nhl-game-report";
 import GameZonePosts from "../game-zone-posts";
 import GameHub from "../game-hub/game-hub";
 import type { LiveSummary } from "@/lib/live-game";
-import { roomScore } from "@/lib/room-score";
-
-const RESULT: Record<string, string> = {
-  AWAITING_FINAL: "Awaiting the final",
-  CONFIRMING: "Final being confirmed",
-  FINAL: "Final confirmed",
-  CONFLICT: "Sources disagree; not graded",
-  NO_RESULT: "No result (postponed or cancelled)",
-};
+import { roomScore, roomStatus } from "@/lib/room-score";
 
 /** One NHL or college basketball game from sports_game: matchup, markets, injuries, result. */
 export default function SportGame({
@@ -182,16 +174,7 @@ export default function SportGame({
                     {g.neutral ? " · Neutral site" : ""}
                   </span>
                   <span className="sport-status">
-                    {result
-                      ? RESULT[result.status]
-                      : score?.status
-                        ? score.status
-                        : raw.completed
-                          ? "Final"
-                          : raw.status
-                              .replace(/^STATUS_/, "")
-                              .replace(/_/g, " ")
-                              .toLowerCase()}
+                    {roomStatus(result, score?.status, raw)}
                   </span>
                 </div>
               </div>
