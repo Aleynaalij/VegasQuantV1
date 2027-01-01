@@ -244,6 +244,42 @@ for (const [list, auth, isAdmin] of [
     }
     await ctx.close();
   }
+// A cached/static /membership document may have been built in a different Eastern year.
+// Use the same server artifact on both sides of New Year's midnight; without a stable
+// initial footer snapshot, at least one of these cold navigations hydrates a different
+// year than the pre-rendered HTML. Do not change the main smoke's existing frozen clock.
+for (const [instant, expected] of [
+  ["2027-01-01T04:59:00Z", 2026],
+  ["2027-01-01T05:01:00Z", 2027],
+]) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const before = failures.length;
+  try {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.clock.install({ time: new Date(instant) });
+    const response = await page.goto(BASE + "/membership", { waitUntil: "networkidle", timeout: 45_000 });
+    if (!response?.ok()) throw new Error("membership SSR response unavailable");
+    const preRendered = await page.evaluate(html => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return doc.querySelector(".vq-footer > small")?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    }, await response.text());
+    if (!preRendered.startsWith("© JourneyBuilt, LLC."))
+      failures.push(`footer SSR @${instant}: expected stable year-neutral text, got "${preRendered}"`);
+    await page.clock.runFor(1500);
+    const hydrated = await page.locator(".vq-footer > small").innerText();
+    if (!hydrated.replace(/\s+/g, " ").trim().startsWith(`© ${expected} JourneyBuilt, LLC.`))
+      failures.push(`footer year @${instant}: expected Eastern ${expected}, got "${hydrated}"`);
+    if (errors.length) failures.push(`footer hydration @${instant}: ${errors[0]}`);
+    if (failures.length === before) console.log(`ok footer static SSR → Eastern ${expected} @390 (${instant})`);
+  } catch (error) {
+    failures.push(`footer year @${instant}: ${error}`);
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
   await checkSoccerDesk(browser, BASE, session);
 } finally {
