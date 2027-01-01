@@ -916,6 +916,9 @@ function PropCard({
   league: Competition;
 }) {
   const { game } = c;
+  // Standard soccer prices carry the selected book's snapshot observation, not kickoff
+  // or the render clock. This is a checked time, not a live/executable price claim.
+  const observedAt = Date.parse(main.best.observedAt);
   const label =
     main === c.scorer
       ? "Anytime goal"
@@ -969,6 +972,14 @@ function PropCard({
           {main.quotes.length > 1
             ? ` · best of ${main.quotes.length} books`
             : ""}
+          {Number.isFinite(observedAt) ? (
+            <>
+              {" · Checked "}
+              <time dateTime={new Date(observedAt).toISOString()}>
+                {dayClock.format(new Date(observedAt))} ET
+              </time>
+            </>
+          ) : " · Check time unavailable"}
         </p>
         {HISTORY.has(league) ? (
           <CardHistory c={c} main={main} league={league} />
