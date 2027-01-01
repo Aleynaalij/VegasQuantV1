@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { easternYear } from "@/lib/eastern-year";
+import CopyrightYear from "./copyright-year";
 import "@/app/sports-switcher.css";
 import "@/app/zone-focus.css";
 import BrandMark from "./brand-mark";
@@ -244,7 +244,7 @@ export function Shell({
               player. Third-party trademarks belong to their respective owners.
             </p>
             <small>
-              © {easternYear()} JourneyBuilt, LLC. Vegas Quant is a
+              © <CopyrightYear />JourneyBuilt, LLC. Vegas Quant is a
               product of JourneyBuilt, LLC.
             </small>
           </footer>

@@ -10,5 +10,8 @@ test("the footer year is Eastern on the server and in the browser, whatever thei
   assert.equal(easternYear(Date.parse("2026-07-01T03:59:00Z")), 2026);
   const ui = readFileSync("src/components/ui.tsx", "utf8");
   assert.doesNotMatch(ui, /getFullYear\(\)/, "no zone-dependent year in the shared shell");
-  assert.match(ui, /© \{easternYear\(\)\} JourneyBuilt/);
+  assert.match(ui, /© <CopyrightYear \/>JourneyBuilt/);
+  const component = readFileSync("src/components/copyright-year.tsx", "utf8");
+  assert.match(component, /const serverYear = \(\) => null;/);
+  assert.match(component, /useSyncExternalStore<number \| null>\(subscribe, easternYear, serverYear\)/);
 });
