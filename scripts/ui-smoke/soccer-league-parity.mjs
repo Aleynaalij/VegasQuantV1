@@ -18,19 +18,26 @@ const days = week => Array.from({length:7},(_,i) => new Date(Date.parse(day(now)
 const club = (id,name) => ({id:"soccer:espn:"+id,provider_id:id,name,short_name:name,abbreviation:name.slice(0,3)});
 const fixture = (league, live = false) => {
   const n=ids.indexOf(league);
-  // The Serie A/Scotland pairs were observed in live guest UI; all figures below are synthetic.
-  const event=league==="ita.1"?"401875057":league==="sco.1"?"401878296":String(499000100+n);
-  const home=league==="ita.1"?club("2925","Cagliari"):league==="sco.1"?club("263","Aberdeen"):club(String(900+n),"Home "+league);
-  const away=league==="ita.1"?club("3263","Genoa"):league==="sco.1"?club("269","Motherwell"):club(String(990+n),"Away "+league);
+  // These three pairs have exact observed fixture IDs; times/quotes below remain synthetic.
+  const event=league==="ita.1"?"401875057":league==="sco.1"?"401878296":league==="fra.1"?"401876367":String(499000100+n);
+  const home=league==="ita.1"?club("2925","Cagliari"):league==="sco.1"?club("263","Aberdeen"):league==="fra.1"?club("6997","Brest"):club(String(900+n),"Home "+league);
+  const away=league==="ita.1"?club("3263","Genoa"):league==="sco.1"?club("269","Motherwell"):league==="fra.1"?club("176","Marseille"):club(String(990+n),"Away "+league);
   return {id:league+":"+(live?String(499000900+n):event),provider_id:live?String(499000900+n):event,sport:"soccer",slug:"synthetic-"+n+(live?"-live":""),home,away,start_time:iso(live?-0.5:2),start_time_tbd:false,status:live?"STATUS_SECOND_HALF":"STATUS_SCHEDULED",completed:false,home_score:live?1:null,away_score:live?0:null,season:2026,season_type:1,venue:"Synthetic ground",neutral_site:false,source:{url:"https://fixture.invalid",sha256:"0".repeat(64),retrieved_at:iso(-0.1)},updated_at:iso(-0.1),detail:live?"72'":""};
 };
 const binding = league => {
   const game=fixture(league), id="00000000-0000-4000-8000-"+String(ids.indexOf(league)).padStart(12,"0");
-  const q=(market,outcomes)=>({game_id:id,observed_at:iso(-0.1),payload:{book:"FanDuel",market,outcomes}});
+  const q=(market,outcomes,book="FanDuel",hours=-0.1)=>({game_id:id,observed_at:iso(hours),payload:{book,market,outcomes}});
   return {id,game,rows:[
     q("h2h",[{name:"home",price:123},{name:"draw",price:245},{name:"away",price:210}]),
     q("totals",[{name:"Over",price:-120,point:2.5},{name:"Under",price:110,point:2.5}]),
-    q("player_goal_scorer_anytime",[{name:"Yes",description:"Synthetic "+league+" Scorer",price:180}]),
+    q("player_goal_scorer_anytime",[{name:"Yes",description:"Synthetic "+league+" Scorer",price:180,provider_updated_at:iso(-1.5)}]),
+    // France control mirrors its positive scorer/SOT and empty-assists coverage, but uses
+    // strictly synthetic prices. A newer, worse book must not supply the best-book time.
+    ...(league==="fra.1"?[
+      q("player_goal_scorer_anytime",[{name:"Yes",description:"Synthetic "+league+" Scorer",price:160}],"DraftKings",-0.025),
+      q("player_shots_on_target",[{name:"Over",point:0.5,description:"Synthetic "+league+" Scorer",price:115,provider_updated_at:iso(-1.7)}],"FanDuel",-0.2),
+      q("player_assists",[]),
+    ]:[]),
   ]};
 };
 const report = (league,live) => {
@@ -83,6 +90,12 @@ async function context(width,member) {
   await ctx.route("**/api/soccer/lineups?*",r=>r.fulfill({json:{state:"pending"}}));
   await ctx.route("**/rest/v1/rpc/competition_player_form*",r=>{
     const {l,home,away}=r.request().postDataJSON();
+    if(l==="fra.1"){
+      // The synthetic fixture-row comparison below explicitly opens France player quotes.
+      assert.equal(home,fixture(l).home.provider_id);
+      assert.equal(away,fixture(l).away.provider_id);
+      return r.fulfill({json:[]});
+    }
     history.reads++;
     assert.equal(l,"sco.1","only the explicitly opened selected Scotland history is queried");
     assert.equal(home,fixture("sco.1").home.provider_id);
@@ -105,7 +118,7 @@ try {
       const picker=p.getByRole("combobox",{name:"Competition",exact:true});
       await picker.waitFor({timeout:60000});
       assert.equal(await picker.locator("option").count(),15);
-      const leagues=width===1440?ids.slice(1):["ita.1","sco.1","uefa.champions","bra.1"];
+      const leagues=width===1440?ids.slice(1):["ita.1","sco.1","uefa.champions","bra.1",...(width===390?["fra.1"]:[])];
       let previous="ita.1";
       for(const league of leagues){
         const expected=fixture(league),switching=league!==previous;
@@ -218,6 +231,49 @@ try {
           await fixtureRow.locator(".soccer-three").getByText("+123",{exact:true}).waitFor();
           await fixtureRow.locator(".soccer-total").getByText("Over 2.5",{exact:true}).waitFor();
           await p.locator(".sd-props").getByText("Synthetic "+league+" Scorer",{exact:false}).first().waitFor();
+          const card=matchday.locator(".sd-prop").filter({hasText:"Synthetic "+league+" Scorer"});
+          const quoteTime=card.locator(".sd-prop-meta time");
+          await quoteTime.waitFor({state:"visible"});
+          assert.equal(await quoteTime.getAttribute("datetime"),iso(-0.1),"best selected scorer snapshot time");
+          assert.equal(await quoteTime.innerText(),"Wed 8:54 AM ET");
+          assert.match(await quoteTime.locator("..").innerText(),/FanDuel.*Checked/);
+          if(league==="fra.1" && width===390){
+            // The very same fixture/player/market/book in the ordinary fixture-row disclosure.
+            const fixtureProps=fixtureRow.locator("details.soccer-props");
+            await fixtureProps.locator("summary").click();
+            const fixtureScorer=fixtureProps.locator(".soccer-prop-list").filter({has:p.getByRole("heading",{name:"Anytime goalscorer",exact:true})}).locator("li").filter({hasText:"Synthetic fra.1 Scorer"});
+            const scorerTime=fixtureScorer.locator(".soccer-prop-who time");
+            await scorerTime.waitFor({state:"visible"});
+            assert.equal(await scorerTime.getAttribute("datetime"),await quoteTime.getAttribute("datetime"));
+            assert.match(await fixtureScorer.innerText(),/FanDuel/);
+            assert.equal(await card.locator(".sd-prop-price b").innerText(),"+180");
+            assert.equal(await fixtureScorer.locator(".soccer-prop-price b").innerText(),"+180");
+            const filters=matchday.getByRole("group",{name:"Prop market",exact:true});
+            await filters.getByRole("button",{name:"1+ shots on target",exact:true}).click();
+            await card.getByText("Wed 8:48 AM ET",{exact:true}).waitFor({state:"visible"});
+            assert.equal(await quoteTime.getAttribute("datetime"),iso(-0.2),"changing the market changes the check time");
+            assert.equal(await quoteTime.innerText(),"Wed 8:48 AM ET");
+            const fixtureSot=fixtureProps.locator(".soccer-prop-list").filter({has:p.getByRole("heading",{name:"Shots on target",exact:true})}).locator("li").filter({hasText:"Synthetic fra.1 Scorer"});
+            assert.equal(await fixtureSot.locator(".soccer-prop-who time").getAttribute("datetime"),await quoteTime.getAttribute("datetime"));
+            await filters.getByRole("button",{name:"1+ assists",exact:true}).click();
+            await matchday.getByText("No recent prices for this player market in this competition.",{exact:true}).waitFor();
+            assert.equal(await matchday.locator(".sd-prop, .sd-add").count(),0,"no selectable assist or fake check time");
+            assert.equal(await fixtureProps.getByRole("heading",{name:"Player assists",exact:true}).count(),0);
+            await filters.getByRole("button",{name:"Anytime goal",exact:true}).click();
+            const add=card.locator(".sd-add");
+            await add.waitFor({state:"visible"});
+            assert.equal(await add.isEnabled(),true);
+            // Advance only the click's Date.now (not the component render or polling clock).
+            // The already-rendered control must reject a stale leg at kickoff.
+            const slipBefore=await p.evaluate(()=>localStorage.getItem("vq-lay-slip-v1:00000000-0000-4000-8000-000000000001"));
+            await add.evaluate((button,kickoff)=>{
+              const real=Date.now;
+              try{Date.now=()=>kickoff;button.click();}finally{Date.now=real;}
+            },Date.parse(expected.start_time));
+            assert.equal(await add.getAttribute("aria-pressed"),"false","stale-at-tap must not add to the synthetic slip");
+            assert.equal(await p.evaluate(()=>localStorage.getItem("vq-lay-slip-v1:00000000-0000-4000-8000-000000000001")),slipBefore);
+            await fixtureProps.locator("summary").click();
+          }
         }
         // Remove only the two document-level masks while measuring; intentional component rails
         // may scroll internally, but no content may force the whole page wider than the viewport.
