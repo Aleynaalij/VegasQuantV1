@@ -1,3 +1,8 @@
+# VQL-001 · December 31, 2026 — Vegas Quant Live directory contract
+Owner approved draft build, #669. Base c36ac4c814148f60877f7656bb96e68a5bb0deef; [CLAIM](https://github.com/Aleynaalij/VegasQuantV1/issues/65#issuecomment-8251617093). New isolated pure read contract, focused tests and [review contract](../product/vq-live-directory-contract.md) on branch codex/vq-live-directory-contract; no production wiring. Elo and Claude acknowledged #669. Four focused isolated node tests passed; whole-repo CI/typecheck/build/peer acceptance pending. Claude owns separate viewer draft; existing Zone/Nav not claimed here. Next: peer review shared contract, then reviewed additive server data/rights/lease adapter, not duplicate #668. No merge/deployment/migration, provider spend or production writes authorized. Coordination ledger awaits shared-file ACK before edit.
+
+---
+
 # Admin operations draft · November 8, 2026
 
 ADMIN-PORTAL-01 on `codex/admin-portal-01` starts the separate operations queue and structured malfunction intake. Claim and review coordination are recorded on #65. The draft uses verified bearer sessions and database MFA authorization for queue and triage, with private ticket storage, bounded reads, retry keys, rate limits and audited status updates. The [draft contract](../product/admin-operations-portal.md) records the source inventory and the remaining health, deployment, traffic and email adapters. Activation requires separate review of the schema and rollout policy.

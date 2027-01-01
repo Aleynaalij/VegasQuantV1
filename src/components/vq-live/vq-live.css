@@ -1,0 +1,165 @@
+/* Vegas Quant Live (#669): burgundy and gold, the Zone's gold card frame. Phone first; two
+   columns from 900px (the open iPhone Duo held sideways and up). */
+html[data-theme] body .vql {
+  --vql-gold: #e5b85c;
+  --vql-ivory: #f5f1f3;
+  --vql-muted: #b7a9ae;
+  --vql-card: #1a0f14;
+  --vql-card-2: #22131a;
+  --vql-line: rgb(255 255 255 / 10%);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 16px 12px 32px;
+  color: var(--vql-ivory);
+  overflow-wrap: anywhere;
+}
+html[data-theme] body .vql * { box-sizing: border-box; }
+html[data-theme] body .vql :is(a, button):focus-visible { outline: 2px solid var(--vql-gold); outline-offset: 2px; }
+
+/* ---------- Heading ---------- */
+html[data-theme] body .vql .vql-head { margin: 0 0 16px; }
+html[data-theme] body .vql .vql-eyebrow {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 6px;
+  color: var(--vql-gold) !important; font: 700 12px/1.3 var(--font-body); letter-spacing: .08em; text-transform: uppercase;
+  span { color: var(--vql-muted); font-weight: 500; }
+}
+html[data-theme] body .vql h1 { margin: 0 0 4px; color: #fff !important; font: 800 24px/1.2 var(--font-body) !important; letter-spacing: 0; text-transform: none; }
+html[data-theme] body .vql .vql-sub { margin: 0; color: var(--vql-muted) !important; font-size: 14px; line-height: 1.45; }
+html[data-theme] body .vql .vql-label { margin: 0; color: var(--vql-gold) !important; font: 700 12px/1.2 var(--font-body) !important; letter-spacing: .07em; text-transform: uppercase; }
+
+/* ---------- Cards: gold edge, glow and corner brackets ---------- */
+html[data-theme] body .vql .vql-card {
+  position: relative;
+  min-width: 0;
+  margin: 0 0 14px;
+  border: 1px solid rgb(229 184 92 / 55%);
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--vql-card-2), var(--vql-card));
+  box-shadow: 0 0 0 1px rgb(229 184 92 / 8%), 0 0 18px rgb(229 184 92 / 15%), 0 10px 24px rgb(0 0 0 / 38%);
+}
+html[data-theme] body .vql .vql-card::before {
+  content: ""; position: absolute; inset: -3px; z-index: 1; pointer-events: none; border-radius: 7px;
+  --c: 10px; --b: rgb(229 184 92 / 80%);
+  background:
+    linear-gradient(var(--b), var(--b)) top left / var(--c) 2px, linear-gradient(var(--b), var(--b)) top left / 2px var(--c),
+    linear-gradient(var(--b), var(--b)) top right / var(--c) 2px, linear-gradient(var(--b), var(--b)) top right / 2px var(--c),
+    linear-gradient(var(--b), var(--b)) bottom left / var(--c) 2px, linear-gradient(var(--b), var(--b)) bottom left / 2px var(--c),
+    linear-gradient(var(--b), var(--b)) bottom right / var(--c) 2px, linear-gradient(var(--b), var(--b)) bottom right / 2px var(--c);
+  background-repeat: no-repeat;
+}
+html[data-theme] body .vql .vql-card[data-state="live"] { border-color: rgb(229 184 92 / 85%); box-shadow: 0 0 0 1px rgb(229 184 92 / 14%), 0 0 24px rgb(229 184 92 / 24%), 0 10px 24px rgb(0 0 0 / 40%); }
+html[data-theme] body .vql .vql-card-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; padding: 0 14px;
+  border-bottom: 1px solid rgb(229 184 92 / 30%);
+  background: linear-gradient(90deg, rgb(229 184 92 / 14%), rgb(229 184 92 / 4%));
+  border-radius: 6px 6px 0 0;
+}
+
+/* ---------- State chip ---------- */
+html[data-theme] body .vql .vql-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px;
+  border: 1px solid rgb(229 184 92 / 50%); border-radius: 999px;
+  background: rgb(229 184 92 / 10%); color: var(--vql-gold);
+  font: 700 12px/1 var(--font-body); white-space: nowrap;
+}
+html[data-theme] body .vql .vql-chip[data-state="live"] { border-color: rgb(225 29 72 / 70%); background: rgb(225 29 72 / 16%); color: #fda4af; }
+html[data-theme] body .vql .vql-chip[data-state="live"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #e11d48; box-shadow: 0 0 6px rgb(225 29 72 / 80%); }
+html[data-theme] body .vql .vql-chip:is([data-state="ended"], [data-state="canceled"]) { border-color: var(--vql-line); background: rgb(255 255 255 / 5%); color: var(--vql-muted); }
+html[data-theme] body .vql .vql-chip:is([data-state="unknown"], [data-state="unavailable"]) { border-color: rgb(251 191 36 / 45%); background: rgb(251 191 36 / 8%); color: #fcd34d; }
+
+/* ---------- Featured and empty ---------- */
+html[data-theme] body .vql .vql-featured-body, html[data-theme] body .vql .vql-show-body { padding: 14px; }
+html[data-theme] body .vql .vql-featured h2 { margin: 0 0 4px; color: #fff !important; font: 800 21px/1.25 var(--font-body) !important; text-transform: none; }
+html[data-theme] body .vql .vql-credit { margin: 0 0 10px; color: var(--vql-muted) !important; font-size: 14px; font-weight: 500; }
+html[data-theme] body .vql .vql-credit a { display: inline-flex; align-items: center; gap: 4px; color: var(--vql-gold) !important; font-weight: 700; }
+html[data-theme] body .vql .vql-when { margin: 0 0 12px; color: var(--vql-ivory) !important; font-size: 15px; font-weight: 700; }
+html[data-theme] body .vql .vql-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border-radius: 6px; background: linear-gradient(180deg, #f0c870, #d4a24c) !important; color: #20130d !important;
+  font: 700 15px/1 var(--font-body); text-decoration: none;
+}
+html[data-theme] body .vql .vql-empty { display: grid; justify-items: start; gap: 8px; padding: 18px 16px; color: var(--vql-gold); }
+html[data-theme] body .vql .vql-empty h2 { margin: 0; color: #fff !important; font: 800 18px/1.3 var(--font-body) !important; text-transform: none; }
+html[data-theme] body .vql .vql-empty p { margin: 0 0 4px; color: var(--vql-muted) !important; font-size: 14px; line-height: 1.45; }
+
+/* ---------- Guide ---------- */
+html[data-theme] body .vql .vql-guide { margin-top: 22px; }
+html[data-theme] body .vql .vql-day { margin-top: 12px; }
+html[data-theme] body .vql .vql-day h3 { margin: 0 0 8px; color: var(--vql-ivory) !important; font: 700 14px/1.3 var(--font-body) !important; text-transform: none; }
+html[data-theme] body .vql .vql-day ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+html[data-theme] body .vql .vql-row {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px;
+  border: 1px solid rgb(229 184 92 / 28%); border-radius: 6px; background: linear-gradient(180deg, var(--vql-card-2), var(--vql-card));
+  color: var(--vql-ivory) !important; text-decoration: none;
+}
+html[data-theme] body .vql .vql-row:hover { border-color: rgb(229 184 92 / 60%); }
+html[data-theme] body .vql .vql-row[data-state="live"] { border-color: rgb(229 184 92 / 70%); box-shadow: 0 0 14px rgb(229 184 92 / 14%); }
+html[data-theme] body .vql .vql-row time { min-width: 78px; white-space: nowrap; color: var(--vql-gold); font: 700 14px/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
+html[data-theme] body .vql .vql-row-main { display: grid; min-width: 0; }
+html[data-theme] body .vql .vql-row-main b { overflow: hidden; color: #fff; font-size: 15px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] body .vql .vql-row-main small { overflow: hidden; color: var(--vql-muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme] body .vql .vql-foot { margin: 22px 0 0; color: var(--vql-muted) !important; font-size: 12px; line-height: 1.45; }
+
+/* ---------- Player: 16:9 reserved in every state ---------- */
+html[data-theme] body .vql .vql-player { display: grid; gap: 8px; margin: 4px 0 12px; }
+html[data-theme] body .vql .vql-frame {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+  border: 1px solid rgb(229 184 92 / 35%); border-radius: 6px; background: radial-gradient(circle at 50% 40%, #2b1820, #0f080b);
+}
+html[data-theme] body .vql .vql-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+html[data-theme] body .vql .vql-load {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px;
+  background: linear-gradient(180deg, #f0c870, #d4a24c) !important; color: #20130d !important; font: 700 16px/1 var(--font-body); cursor: pointer;
+}
+html[data-theme] body .vql .vql-load:disabled { opacity: .45; cursor: not-allowed; }
+html[data-theme] body .vql .vql-load:focus-visible, html[data-theme] body .vql .vql-age input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+html[data-theme] body .vql .vql-age { display: grid; justify-items: center; gap: 10px; padding: 12px; text-align: center; }
+html[data-theme] body .vql .vql-age b { color: #fff; font-size: 15px; font-weight: 800; }
+html[data-theme] body .vql .vql-age label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: #f5f1f3; font-size: 14px; font-weight: 600; cursor: pointer; }
+html[data-theme] body .vql .vql-age input { width: 20px; height: 20px; margin: 0; accent-color: #e5b85c; }
+@media (max-width: 420px) {
+  html[data-theme] body .vql .vql-age { gap: 2px; padding: 6px; }
+  html[data-theme] body .vql .vql-age b { font-size: 13px; }
+  html[data-theme] body .vql .vql-age .vql-load { min-height: 44px; padding: 0 18px; font-size: 15px; }
+}
+html[data-theme] body .vql .vql-frame-msg { display: grid; gap: 4px; padding: 16px; text-align: center; }
+html[data-theme] body .vql .vql-frame-msg b { color: #fff; font-size: 17px; font-weight: 800; }
+html[data-theme] body .vql .vql-frame-msg span { color: var(--vql-muted); font-size: 14px; }
+html[data-theme] body .vql .vql-note { margin: 0; color: var(--vql-muted) !important; font-size: 12px; }
+html[data-theme] body .vql .vql-out { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--vql-gold) !important; font-weight: 700; font-size: 14px; }
+html[data-theme] body .vql .vql-desc { margin: 4px 0 0; color: var(--vql-ivory) !important; font-size: 15px; line-height: 1.5; }
+
+/* ---------- Show page ---------- */
+html[data-theme] body .vql .vql-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 6px; color: var(--vql-gold) !important; font-weight: 700; font-size: 14px; }
+html[data-theme] body .vql .vql-show h1 { font-size: 22px !important; }
+html[data-theme] body .vql .vql-list { display: grid; margin: 0; padding: 4px 14px 10px; list-style: none; }
+html[data-theme] body .vql .vql-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--vql-line); }
+html[data-theme] body .vql .vql-list li:last-child { border-bottom: 0; }
+html[data-theme] body .vql .vql-list time { color: var(--vql-ivory); font-weight: 700; font-size: 14px; }
+html[data-theme] body .vql .vql-links { display: grid; padding: 4px 14px 8px; }
+html[data-theme] body .vql .vql-links a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--vql-ivory) !important; font-weight: 700; font-size: 14px; border-bottom: 1px solid var(--vql-line); }
+html[data-theme] body .vql .vql-links a:last-child { border-bottom: 0; }
+
+@media (min-width: 900px) {
+  html[data-theme] body .vql { padding: 28px 24px 40px; }
+  html[data-theme] body .vql h1 { font-size: 30px !important; }
+  html[data-theme] body .vql .vql-show { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+  html[data-theme] body .vql .vql-featured-body, html[data-theme] body .vql .vql-show-body { padding: 18px 20px; }
+  html[data-theme] body .vql .vql-featured h2 { font-size: 26px !important; }
+  html[data-theme] body .vql .vql-row { min-height: 60px; padding: 10px 16px; }
+  html[data-theme] body .vql .vql-row time { min-width: 96px; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-theme] body .vql * { transition: none !important; } }
+@media (prefers-contrast: more) { html[data-theme] body .vql .vql-card { box-shadow: none; } }
+
+/* ---------- v2 states: checking, unavailable, closed player ---------- */
+html[data-theme] body .vql .vql-checking { min-height: 140px; display: grid; place-items: center; color: var(--vql-muted); }
+html[data-theme] body .vql .vql-empty[data-kind="unavailable"] svg { color: #e0a84a; }
+html[data-theme] body .vql .vql-retry {
+  justify-self: center; margin-top: 8px; min-height: 44px; padding: 0 18px; border: 1px solid rgb(229 184 92 / 55%); border-radius: 999px;
+  background: transparent; color: var(--vql-gold) !important; font: 700 14px/1 var(--font-body); cursor: pointer;
+}
+html[data-theme] body .vql .vql-retry:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

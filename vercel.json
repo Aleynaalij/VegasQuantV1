@@ -171,6 +171,7 @@
       "claude/zone-mockup-1to1": false,
       "claude/zone-nfl-polls": false,
       "claude/home-board-only": false,
+      "claude/vq-live-viewer": false,
       "claude/membership-hydration": false,
       "claude/nhl-live-scores": false,
       "claude/duo-tab-bar": false,
