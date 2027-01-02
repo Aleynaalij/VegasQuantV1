@@ -1,10 +1,13 @@
+import { membershipPortalSession } from "@/lib/billing-portal";
 import {
   appOrigin,
   billingEnabled,
+  billingMode,
   requestUser,
   sameOrigin,
   serviceDb,
   stripeClient,
+  verifyRestrictedSandboxAccount,
 } from "@/lib/billing-server";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
@@ -53,37 +56,19 @@ export async function POST(req: Request) {
     });
     if (error || !data)
       return Response.json({ error: "No subscription found" }, { status: 404 });
+    await verifyRestrictedSandboxAccount();
     const stripe = stripeClient();
     // Customer comes exclusively from our server-side account mapping, never the browser.
-    // Ensure cancellation is available even before a Dashboard portal is configured.
-    const configs = await stripe.billingPortal.configurations.list({
-      active: true,
-      limit: 100,
-    });
-    let config = configs.data.find(
-      (c) => c.metadata?.vegas_quant === "membership-v1",
+    // Validate the effective provider policy and session binding before redirecting.
+    const url = await membershipPortalSession(
+      stripe.billingPortal.configurations,
+      stripe.billingPortal.sessions,
+      data.customer_id,
+      appOrigin(),
+      billingMode(),
     );
-    if (!config)
-      config = await stripe.billingPortal.configurations.create(
-        {
-          business_profile: { headline: "Manage your Vegas Quant membership" },
-          default_return_url: `${appOrigin()}/membership`,
-          features: {
-            payment_method_update: { enabled: true },
-            invoice_history: { enabled: true },
-            subscription_cancel: { enabled: true, mode: "at_period_end" },
-          },
-          metadata: { vegas_quant: "membership-v1" },
-        },
-        { idempotencyKey: "vq-portal-membership-v1" },
-      );
-    const portal = await stripe.billingPortal.sessions.create({
-      configuration: config.id,
-      customer: data.customer_id,
-      return_url: `${appOrigin()}/membership`,
-    });
     return Response.json(
-      { url: portal.url },
+      { url },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

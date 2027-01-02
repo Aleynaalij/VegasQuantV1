@@ -4,12 +4,39 @@ import { supabaseUrl, publishableKey } from "./supabase";
 export function billingMode() {
   return process.env.STRIPE_MODE === "live" ? "live" : "test";
 }
+// Restricted keys are accepted only on the explicit, local disposable sandbox
+// journey. Never change production live-key or test-event fulfillment gates.
+export function restrictedSandboxEnabled() {
+  if (process.env.STRIPE_MODE !== "test" ||
+      process.env.VQ_STRIPE_SANDBOX_ACCEPTANCE !== "true" ||
+      process.env.STRIPE_SANDBOX_ACCOUNT_ID !== "acct_1ULCigB6XHJ0LCNq") return false;
+  try {
+    const app = new URL(process.env.APP_URL || "");
+    const db = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "");
+    return app.protocol === "http:" && app.hostname === "127.0.0.1" &&
+      db.protocol === "http:" && db.hostname === "127.0.0.1";
+  } catch { return false; }
+}
+/** Verify the actual restricted key's account before any sandbox billing order write.
+ * No production key path calls this read-only preflight. No response or key is logged.
+ */
+export async function verifyRestrictedSandboxAccount() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key?.startsWith("rk_test_")) return;
+  if (!restrictedSandboxEnabled()) throw new Error("Restricted sandbox is not isolated");
+  const r = await fetch("https://api.stripe.com/v1/account", {
+    headers: { Authorization: `Bearer ${key}` },
+    redirect: "error", cache: "no-store",
+  });
+  if (!r.ok || (await r.json())?.id !== "acct_1ULCigB6XHJ0LCNq")
+    throw new Error("Restricted sandbox account mismatch");
+}
 export function billingEnabled() {
   const mode = billingMode();
+  const key = process.env.STRIPE_SECRET_KEY;
   return Boolean(
-    process.env.STRIPE_SECRET_KEY?.startsWith(
-      mode === "test" ? "sk_test_" : "sk_live_",
-    ) &&
+    (key?.startsWith(mode === "test" ? "sk_test_" : "sk_live_") ||
+      (key?.startsWith("rk_test_") && restrictedSandboxEnabled())) &&
       process.env.STRIPE_WEBHOOK_SECRET &&
       process.env.SUPABASE_SERVICE_ROLE_KEY &&
       process.env.BILLING_ENABLED === "true" &&

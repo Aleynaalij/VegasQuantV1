@@ -32,6 +32,7 @@ export async function POST(req: Request) {
         stripe,
         (event.data.object as Stripe.Subscription).id,
         event,
+        db,
       );
       return Response.json({ received: true });
     }
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
         (event.data.object as Stripe.Invoice).id,
       );
       const sid = idOf(inv.parent?.subscription_details?.subscription);
-      if (sid) await syncSubscription(stripe, sid, event, inv.id);
+      if (sid) await syncSubscription(stripe, sid, event, db, inv.id);
       return Response.json({ received: true });
     }
     if (
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
       }
       if (session.mode === "subscription") {
         const sid = idOf(session.subscription);
-        if (sid) await syncSubscription(stripe, sid, event);
+        if (sid) await syncSubscription(stripe, sid, event, db);
         return Response.json({ received: true });
       }
       if (session.payment_status !== "paid")

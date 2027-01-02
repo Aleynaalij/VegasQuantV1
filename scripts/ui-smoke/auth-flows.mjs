@@ -40,8 +40,8 @@ const results = [];
 
 // One isolated browser context per case. `expiresIn` sets the stored session's expiry in seconds
 // (negative = already expired); null = signed out.
-async function scenario(name, { expiresIn = 86400 * 400, setup } = {}, body) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+async function scenario(name, { expiresIn = 86400 * 400, setup, width=390 } = {}, body) {
+  const ctx = await browser.newContext({ viewport: { width, height: width===390?844:900 }, reducedMotion: "reduce" });
   await sabotage(ctx);
   if (expiresIn !== null)
     await ctx.addInitScript(([u, e]) => localStorage.setItem("sb-127-auth-token", JSON.stringify({
@@ -106,6 +106,163 @@ await scenario("signed out", { expiresIn: null, setup: (ctx) => membership(ctx, 
   if (await has(MEMBER_POST)) fail("feed shows member research to a signed-out visitor");
   await go("/notifications");
   if (!(await has("to see your notifications"))) fail("/notifications has no sign-in prompt");
+});
+
+await scenario("signup starts free and retry shows only current quote prices", {
+  expiresIn: null,
+  setup: async (ctx, state) => {
+    await membership(ctx, denied);
+    await ctx.route("**/api/billing/quote", (r) => {
+      state.quoteReads = (state.quoteReads || 0) + 1;
+      if (state.quoteReads === 1) return r.fulfill({ status: 503, json: { error: "Synthetic failure" } });
+      return r.fulfill({ json: {
+        enabled: true, mode: "live",
+        quotes: [{ plan: "monthly", amount: 799, recurring: true, expires_at: null }],
+      } });
+    });
+    await ctx.route("**/auth/v1/signup**", (r) => {
+      state.registrations = (state.registrations || 0) + 1;
+      state.consent = r.request().postDataJSON().data?.vq_age_21_self_attested;
+      return r.fulfill({ json: { ...user, email: "new-signup@example.invalid", identities: [{ id: "signup-smoke" }] } });
+    });
+    await ctx.route("**/api/checkout", (r) => {
+      state.checkoutCalls = (state.checkoutCalls || 0) + 1;
+      return r.fulfill({ status: 500, json: { error: "Signup must not start checkout" } });
+    });
+  },
+}, async ({ go, page, has, fail, state }) => {
+  await go("/membership?signup=1");
+  await page.getByRole("heading", { name: "Create your free account" }).waitFor();
+  if (!(await has("No card required")) || !(await has("never converts to a paid plan automatically"))) fail("missing free signup terms");
+  if (!(await has("Current prices couldn’t be loaded"))) fail("cannot tell that pricing failed");
+  if (await has("$5") || await has("$20")) fail("invented prices while the quote was unavailable");
+  await page.getByRole("button", { name: "Retry prices" }).click();
+  const prices = page.getByRole("region", { name: "Current Premium prices" });
+  await prices.getByText("$7.99", { exact: true }).waitFor();
+  if (!(await prices.getByRole("button", { name: "Sign in to continue" }).isDisabled())) fail("a guest can start checkout");
+  await page.locator('input[name="email"]').fill("new-signup@example.invalid");
+  await page.locator('input[name="password"]').fill("no-real-password-123");
+  const register = page.getByRole("button", { name: "Register", exact: true });
+  await register.click();
+  if (state.registrations) fail("signup sent without 21+ and terms consent");
+  await page.locator('input[name="legal_consent"]').check();
+  await register.click();
+  await page.getByRole("status").filter({ hasText: /check your email/i }).waitFor();
+  if (state.registrations !== 1 || state.consent !== true || state.checkoutCalls) fail("unexpected signup or checkout requests");
+});
+
+for(const width of [390,1440]) await scenario("free trial and new quote, no retiring offers @"+width,{
+ width,expiresIn:null,
+ setup:async(ctx,state)=>{
+  await membership(ctx,denied);
+  await ctx.route("**/api/billing/quote",r=>{
+   state.quoteReads=(state.quoteReads||0)+1;
+   return r.fulfill({json:{
+    enabled:true,mode:"live",
+    quotes:state.quoteReads===1
+      ? [{plan:"monthly",amount:500,recurring:true,expires_at:null},{plan:"full",amount:2000,recurring:false,expires_at:"2027-02-16T12:00:00Z"}]
+      : [{plan:"monthly",amount:999,recurring:true,expires_at:null}],
+   }});
+  });
+  await ctx.route("**/api/checkout",r=>{
+   state.checkoutCalls=(state.checkoutCalls||0)+1;return r.fulfill({status:500,json:{error:"guest cannot checkout"}});
+  });
+ },
+},async({go,page,has,fail,state})=>{
+ await go("/membership");
+ const cta=page.getByRole("button",{name:"New here? Create an account",exact:true});
+ await cta.waitFor();
+ const ctaBox=await cta.boundingBox();
+ if(!ctaBox||ctaBox.y<0||ctaBox.y+ctaBox.height>page.viewportSize().height)fail("free-account CTA not in initial viewport");
+ const prices=page.getByRole("region",{name:"Current Premium prices"});
+ await prices.getByText(/new paid plan is not available yet/i).waitFor();
+ if(await prices.getByText("$5.00",{exact:true}).count()||await prices.getByText("$20.00",{exact:true}).count())fail("retiring price rendered");
+ if(await prices.getByRole("button",{name:/checkout/i}).count())fail("staged catalog has checkout CTA");
+ if(await has("Community profiles"))fail("stale profile claim");
+ await go("/membership");
+ await prices.getByText("$9.99",{exact:true}).waitFor();
+ if(await prices.locator(".pass-grid>div").count()!==1)fail("expected one monthly offer");
+ if(!(await prices.getByRole("button",{name:"Sign in to continue"}).isDisabled()))fail("guest could checkout");
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))fail("signup/pricing overflows viewport");
+ await cta.click();
+ await page.getByRole("heading",{name:"Create your free account"}).waitFor();
+ if(!(await has("No card required"))||!(await has("never converts to a paid plan automatically")))fail("missing no-card/no-charge trial terms");
+ if(state.checkoutCalls)fail("guest signup triggered checkout");
+});
+
+await scenario("one-table Account: exact offer, trial and paid-through cancellation @390",{
+ width:390,
+ setup:async(ctx,state)=>{
+  const paidUntil="2026-11-14T02:00:00Z";
+  state.access="free";state.checkoutCalls=0;state.portalCalls=0;
+  await membership(ctx,()=>({json:{
+   allowed:state.access!=="free",admin:false,admin_account:false,member_code:"SAMPLE",
+   trial_active:state.access==="trial",complimentary_premium:false,
+   expires_at:state.access==="paid"?paidUntil:null,
+  }}));
+  await ctx.route("**/rest/v1/rpc/age_verification_status",r=>r.fulfill({json:{required:false,verified:true,state:"verified",version:1}}));
+  await ctx.route("**/api/billing/quote",r=>r.fulfill({json:{
+    enabled:true,mode:"test",quotes:[{plan:"monthly",amount:999,recurring:true,expires_at:null}],
+  }}));
+  await ctx.route("**/api/checkout",r=>{
+    state.checkoutCalls++;state.checkoutBody=r.request().postDataJSON();
+    return r.fulfill({status:409,json:{error:"Synthetic checkout stopped before any provider call."}});
+  });
+  await ctx.route("**/api/billing/account",r=>{
+    if(r.request().method()==="POST"){
+      state.portalCalls++;
+      return r.fulfill({status:502,json:{error:"Billing portal unavailable. Please contact support."}});
+    }
+    return r.fulfill({json:{subscription:state.access==="paid"?{
+      status:"active",cancel_at_period_end:true,paid_until:paidUntil,blocked:false,
+    }:null}});
+  });
+ },
+},async({go,page,has,fail,state})=>{
+ const checkTable=async()=>{
+   const table=page.getByRole("region",{name:"Account settings"});
+   await table.waitFor();
+   if(await table.count()!==1||await table.locator("#access-settings").count()!==1)fail("expected sole account table and Membership row");
+   const danger=page.getByRole("heading",{name:"Danger zone",exact:true});
+   if(await danger.count()!==1||await table.getByRole("heading",{name:"Danger zone",exact:true}).count())fail("Danger zone must be separate and unique");
+   if(await page.getByRole("heading",{name:"Your monthly subscription",exact:true}).count())fail("standalone subscription panel returned");
+   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))fail("Account horizontal document overflow");
+   return table.locator("#access-settings");
+ };
+ await go("/membership");
+ let row=await checkTable();
+ await row.getByText(/Free Community · Published picks/).waitFor();
+ await row.getByText("See Premium plans",{exact:true}).click();
+ const price=row.getByRole("region",{name:"Current Premium prices"});
+ await price.getByText("$9.99",{exact:true}).waitFor();
+ if(await price.locator(".pass-grid>div").count()!==1||await has("$5.00")||await has("$20.00"))fail("retired or duplicate offer");
+ if(await page.getByRole("region",{name:"Current Premium prices"}).count()!==1)fail("duplicate signed-in price section");
+ const button=price.getByRole("button",{name:"Try test checkout",exact:true});
+ await button.waitFor();
+ const clipped=await button.evaluate(el=>{
+    const rect=el.getBoundingClientRect(),row=el.closest("#access-settings").getBoundingClientRect();
+    return rect.left<row.left-1||rect.right>row.right+1||rect.left<0||rect.right>window.innerWidth+1;
+ });
+ if(clipped)fail("checkout button clipped in compact Membership row");
+ await button.click();
+ await page.getByRole("status").filter({hasText:/Synthetic checkout stopped/}).waitFor();
+ if(state.checkoutCalls!==1||state.checkoutBody?.plan!=="monthly"||state.checkoutBody?.amount!==999)fail("checkout did not carry displayed exact quote");
+ state.access="trial";
+ await go("/membership");
+ row=await checkTable();
+ await row.getByText(/14-day signup trial included/).waitFor();
+ if(await page.getByRole("region",{name:"Current Premium prices"}).count()||await row.getByText("See Premium plans",{exact:true}).count())fail("active trial invited paid purchase");
+ state.access="paid";
+ await go("/membership");
+ row=await checkTable();
+ await row.getByText(/Canceled · no further renewals/).waitFor();
+ if(!(await row.getByText(/Paid through Nov 13, 2026/).count()))fail("lost paid-through display for period-end cancellation");
+ const manage=row.getByRole("button",{name:"Manage payment / cancel subscription",exact:true});
+ if(await page.getByRole("button",{name:"Manage payment / cancel subscription",exact:true}).count()!==1)fail("billing control not uniquely in Membership row");
+ await manage.click();
+ await row.getByRole("alert").filter({hasText:/Billing portal unavailable. Please contact support/}).waitFor();
+ if(state.portalCalls!==1||state.checkoutCalls!==1)fail("wrong number of synthetic billing calls");
+ if(await page.getByRole("region",{name:"Current Premium prices"}).count())fail("paid member sees new purchase section");
 });
 
 await scenario("slow access check (loading)", { setup: (ctx) => membership(ctx, allowed, { delay: 4000 }) }, async ({ page, has, fail }) => {
