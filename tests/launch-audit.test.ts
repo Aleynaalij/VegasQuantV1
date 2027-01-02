@@ -75,7 +75,14 @@ test("D18: public terms and privacy describe current behavior", () => {
   assert.match(copy, /Stripe Identity/);
 });
 
-test("D4: failed and malformed entitlement checks stop before any billing mutation", async () => {
+// Synthetic checkout only: intercept every fetch, including the service-role catalog read.
+// Any attempted order, Stripe request or other endpoint is a test failure, never a real call.
+async function checkoutFixture(
+  body: unknown,
+  membership: { payload: unknown; status: number },
+  expected: number,
+  expectedCalls: string[],
+) {
   const keys = {
     BILLING_ENABLED: "true",
     STRIPE_MODE: "test",
@@ -86,50 +93,35 @@ test("D4: failed and malformed entitlement checks stop before any billing mutati
   };
   const env = { ...process.env };
   const fetch = globalThis.fetch;
+  const calls: string[] = [];
   try {
     Object.assign(process.env, keys);
+    globalThis.fetch = async (input) => {
+      const path = new URL(
+        input instanceof Request ? input.url : String(input),
+      ).pathname;
+      calls.push(path);
+      if (path.endsWith("/user"))
+        return Response.json({ id: "fixture", email_confirmed_at: "2026-01-01" });
+      if (path.endsWith("/age_verification_status"))
+        return Response.json({ required: true, verified: true });
+      if (path.endsWith("/billing_catalog_v2"))
+        return Response.json([{ plan: "monthly", amount: 999, recurring: true, expires_at: null }]);
+      if (path.endsWith("/membership_status"))
+        return Response.json(membership.payload, { status: membership.status });
+      throw new Error("unexpected API: " + path);
+    };
+    // Install the fetch trap before importing the route; no external service may be called.
     const { POST } = await import("../src/app/api/checkout/route");
-    for (const [body, status, expected] of [
-      [{ message: "offline" }, 500, 503],
-      [null, 200, 503],
-      [{ allowed: false }, 200, 503],
-      [{ allowed: true, admin_account: false }, 200, 409],
-      [{ allowed: false, admin_account: true }, 200, 409],
-    ] as const) {
-      const calls: string[] = [];
-      globalThis.fetch = async (input) => {
-        const path = new URL(
-          input instanceof Request ? input.url : String(input),
-        ).pathname;
-        calls.push(path);
-        if (path.endsWith("/user"))
-          return Response.json({
-            id: "fixture",
-            email_confirmed_at: "2026-01-01",
-          });
-        if (path.endsWith("/age_verification_status"))
-          return Response.json({ required: true, verified: true });
-        if (path.endsWith("/membership_status"))
-          return Response.json(body, { status });
-        throw new Error("unexpected API");
-      };
-      const response = await POST(
-        new Request("https://example.test/api/checkout", {
-          method: "POST",
-          body: JSON.stringify({ plan: "monthly" }),
-          headers: {
-            origin: "https://example.test",
-            authorization: "Bearer synthetic",
-          },
-        }),
-      );
-      assert.equal(response.status, expected, await response.text());
-      assert.deepEqual(calls, [
-        "/auth/v1/user",
-        "/rest/v1/rpc/age_verification_status",
-        "/rest/v1/rpc/membership_status",
-      ]);
-    }
+    const response = await POST(
+      new Request("https://example.test/api/checkout", {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: { origin: "https://example.test", authorization: "Bearer synthetic" },
+      }),
+    );
+    assert.equal(response.status, expected, await response.text());
+    assert.deepEqual(calls, expectedCalls);
   } finally {
     globalThis.fetch = fetch;
     for (const key of Object.keys(keys)) {
@@ -137,4 +129,41 @@ test("D4: failed and malformed entitlement checks stop before any billing mutati
       else process.env[key] = env[key];
     }
   }
+}
+
+const authReads = ["/auth/v1/user", "/rest/v1/rpc/age_verification_status"];
+const catalogReads = [...authReads, "/rest/v1/rpc/billing_catalog_v2"];
+
+test("D4: failed and malformed entitlement checks stop before any billing mutation", async () => {
+  for (const [payload, status, expected] of [
+    [{ message: "offline" }, 500, 503],
+    [null, 200, 503],
+    [{ allowed: false }, 200, 503],
+    [{ admin_account: false }, 200, 503],
+    [{ allowed: "false", admin_account: false }, 200, 503],
+    [{ allowed: false, admin_account: "false" }, 200, 503],
+    [{ allowed: true, admin_account: false }, 200, 409],
+    [{ allowed: false, admin_account: true }, 200, 409],
+  ] as const) {
+    // Valid current public quote, not the old plan-only fixture: the test must reach entitlement.
+    await checkoutFixture(
+      { plan: "monthly", amount: 999 },
+      { payload, status },
+      expected,
+      [...catalogReads, "/rest/v1/rpc/membership_status"],
+    );
+  }
+});
+
+test("D4 pricing negatives: missing or invalid confirmed amount stops before catalog; stale amount or retired plan stops before entitlement/order", async () => {
+  const denied = { payload: { allowed: false, admin_account: false }, status: 200 };
+  for (const body of [
+    { plan: "monthly" },
+    { plan: "monthly", amount: "999" },
+    { plan: "monthly", amount: 9.99 },
+    { plan: "monthly", amount: 0 },
+    { plan: "unknown", amount: 999 },
+  ]) await checkoutFixture(body, denied, 400, authReads);
+  await checkoutFixture({ plan: "monthly", amount: 500 }, denied, 409, catalogReads);
+  await checkoutFixture({ plan: "full", amount: 2000 }, denied, 409, catalogReads);
 });

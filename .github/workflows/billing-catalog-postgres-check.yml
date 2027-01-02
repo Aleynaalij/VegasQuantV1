@@ -1,0 +1,52 @@
+name: Disposable PG16 billing catalog check
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261213113000_premium_price_catalog.sql"
+      - "supabase/migrations/20260930133259_membership_and_payments.sql"
+      - "supabase/migrations/20261001124054_subscription_billing.sql"
+      - "supabase/migrations/20261003215821_signup_premium_trial.sql"
+      - "supabase/migrations/20261014095726_full_account_deletion.sql"
+      - "tests/sql/billing-catalog-postgres.mjs"
+      - "tests/sql/billing-checkout-concurrency.mjs"
+      - ".github/workflows/billing-catalog-postgres-check.yml"
+  push:
+    paths:
+      - "supabase/migrations/20261213113000_premium_price_catalog.sql"
+      - "supabase/migrations/20260930133259_membership_and_payments.sql"
+      - "supabase/migrations/20261001124054_subscription_billing.sql"
+      - "supabase/migrations/20261003215821_signup_premium_trial.sql"
+      - "supabase/migrations/20261014095726_full_account_deletion.sql"
+      - "tests/sql/billing-catalog-postgres.mjs"
+      - "tests/sql/billing-checkout-concurrency.mjs"
+      - ".github/workflows/billing-catalog-postgres-check.yml"
+permissions:
+  contents: read
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vq_billing_fixture
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: vq_fixture_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vq_billing_fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/sql/billing-catalog-postgres.mjs
+      - run: node tests/sql/billing-checkout-concurrency.mjs
